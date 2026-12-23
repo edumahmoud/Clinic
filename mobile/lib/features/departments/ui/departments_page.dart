@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../doctors/ui/doctors_page.dart';
@@ -144,56 +143,63 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
       _loading = true;
       _error = null;
     });
-    try {
-      final repository = AppScope.of(context).marketplace;
-      // The departments the centre named, asked strictly: a screen that cannot
-      // tell a failed request from an empty centre says "no departments yet"
-      // about a centre that has seven.
-      // The specialties route is the tab's own data. A backend that does not
-      // answer it yet keeps the departments the catalogue names, so the tab is
-      // never empty on a centre that has doctors.
-      List<ProviderSpecialty> specialties = const <ProviderSpecialty>[];
-      bool specialtiesMissing = false;
-      try {
-        specialties = await repository.specialties(
-          widget.providerId,
-          strict: true,
-        );
-      } on ApiException {
-        specialtiesMissing = true;
-      }
-      List<ServiceCategory> departments = const <ServiceCategory>[];
-      bool failed = false;
-      if (specialtiesMissing) {
+    final repository = AppScope.of(context).marketplace;
+    // Three reads, fired together. Asked one after another, a route that never
+    // answers held the tab on its four skeleton cards while the other two
+    // waited their turn behind it; together, the tab settles in one wait.
+    //
+    // The specialties route is the tab's own data. A centre whose categories
+    // route answers nothing falls back to the departments its offerings name,
+    // so the tab is never empty on a centre that has doctors.
+    List<ProviderSpecialty>? specialties;
+    List<ServiceCategory>? categories;
+    Cached<ClinicCatalogue>? catalogue;
+    Object? failure;
+    await Future.wait<void>(<Future<void>>[
+      () async {
         try {
-          departments = await repository.categories(
+          specialties = await repository.specialties(
             widget.providerId,
             strict: true,
           );
-        } on ApiException {
-          failed = true;
+        } catch (error) {
+          failure ??= error;
         }
-      }
-      final catalogue = await repository.catalogue(widget.providerId);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _specialties = specialties;
-        _departments = departments;
-        _categoriesFailed = failed;
-        _catalogue = catalogue;
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _error = error;
-        _loading = false;
-      });
+      }(),
+      () async {
+        try {
+          categories = await repository.categories(
+            widget.providerId,
+            strict: true,
+          );
+        } catch (error) {
+          failure ??= error;
+        }
+      }(),
+      () async {
+        try {
+          catalogue = await repository.catalogue(widget.providerId);
+        } catch (error) {
+          failure ??= error;
+        }
+      }(),
+    ]);
+    if (!mounted) {
+      return;
     }
+    // Nothing answered at all: that is a failure, and the screen says so with
+    // the API's own reason and a retry. One answer is enough to draw the tab,
+    // and the note under it says which part could not be refreshed.
+    final bool answered =
+        specialties != null || categories != null || catalogue != null;
+    setState(() {
+      _specialties = specialties ?? const <ProviderSpecialty>[];
+      _departments = categories ?? const <ServiceCategory>[];
+      _categoriesFailed = specialties == null && categories == null;
+      _catalogue = catalogue;
+      _error = answered ? null : failure;
+      _loading = false;
+    });
   }
 
   void _open(String category, ClinicCatalogue catalogue) {
@@ -219,9 +225,12 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     // The API's own departments; a centre whose categories route answers
     // nothing falls back to the departments its offerings name, so the tab
     // still shows what the home shows.
-    final List<ProviderSpecialty> specialties = _specialties
-        .where((ProviderSpecialty row) => row.hasDoctors)
-        .toList(growable: false);
+    // Every specialty the centre named, including the ones no doctor is
+    // attached to yet: the centre adds its specialties first and its doctors
+    // after, and a row that stays hidden until somebody is affiliated reads as
+    // "I added it and the app lost it". The card says how many doctors it has,
+    // and the specialty's own page says the same when the answer is none.
+    final List<ProviderSpecialty> specialties = _specialties;
     final List<_Department> departments = specialties.isNotEmpty
         ? <_Department>[
             for (final ProviderSpecialty row in specialties)
@@ -260,10 +269,20 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                         _catalogue == null ||
                         (_catalogue?.isStale ?? false)
                     ? l10n.t('departments.emptyFailed')
-                    : l10n.t('clinics.emptyBody'),
+                    : l10n.t('departments.noneBody'),
                 icon: Icons.grid_view_rounded,
-                actionLabel: l10n.t('common.retry'),
-                onAction: _load,
+                // A centre that has added nothing yet has nothing to retry:
+                // the button belongs to the failure, not to the emptiness.
+                actionLabel: _categoriesFailed ||
+                        _catalogue == null ||
+                        (_catalogue?.isStale ?? false)
+                    ? l10n.t('common.retry')
+                    : null,
+                onAction: _categoriesFailed ||
+                        _catalogue == null ||
+                        (_catalogue?.isStale ?? false)
+                    ? _load
+                    : null,
               )
             : RefreshIndicator(
                 onRefresh: _load,
@@ -406,11 +425,13 @@ class _DepartmentCard extends StatelessWidget {
                 Text(
                   // The doctors the catalogue can place; otherwise the count
                   // the API itself sent for the department.
-                  doctors > 0
-                      ? doctorCountLabel(l10n, doctors)
-                      : l10n.t('departments.servicesCount', <String, Object?>{
+                  // A specialty's row counts doctors even when the count is
+                  // zero; a service department's row counts services.
+                  services > 0
+                      ? l10n.t('departments.servicesCount', <String, Object?>{
                           'count': services,
-                        }),
+                        })
+                      : doctorCountLabel(l10n, doctors),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: AppColors.muted),

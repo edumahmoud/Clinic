@@ -127,7 +127,7 @@ tools/build_center.sh \
   --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
   --name "عيادة النور" \
   --icon centers/nour/icon.png \
-  --package com.clinicflow.nour
+  --package com.clinicflow.itqan
 ```
 
 It prints the APK path, its size and its sha256. Without `--icon` the app keeps

@@ -170,8 +170,17 @@ String? _reason(L10n l10n, String reason) {
     case 'slot_taken':
     case 'slot_unavailable':
       return l10n.t('errors.slotTaken');
+    // The API's own name for the day rule: one visit a day, and this patient
+    // already has one. It is not the slot being taken by somebody else, and
+    // saying "that was already taken" sends them to another slot on the same
+    // day to be refused again.
+    case 'already_booked_that_day':
     case 'already_booked':
       return l10n.t('errors.alreadyBooked');
+    // The race the other way: the slot went to another patient between the
+    // patient picking it and confirming. That one keeps the generic sentence.
+    case 'slot_already_reserved':
+      return l10n.t('errors.conflict');
   }
   return null;
 }

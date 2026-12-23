@@ -248,10 +248,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // «كشف» has a doctor reachable, so it is a row. «تقويم» has none, so the
-    // tab leaves it out instead of opening a page with nobody on it.
+    // «كشف» has a doctor reachable, so it is a row. «تقويم» has none, and is a
+    // row that says so rather than a row the tab hides.
     expect(find.text('تقويم أسنان'), findsOneWidget);
-    expect(find.text('تقويم'), findsNothing);
+    expect(find.text('تقويم'), findsOneWidget);
+    expect(find.text('لا يوجد أطباء'), findsWidgets);
     expect(find.text('لا توجد تخصصات بعد'), findsNothing);
     expect(
       backend.requestedPaths.any(

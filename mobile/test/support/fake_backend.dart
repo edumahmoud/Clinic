@@ -14,15 +14,28 @@ class FakeBackend {
   static const String baseUrl = 'https://api.test/api/v1';
 
   bool offline = false;
+
   /// Offerings that answer with an empty calendar, for the screens that have to
   /// say "no free time" or look further than the cheapest service.
   final Set<String> emptyOfferings = <String>{};
   bool emptyBookings = false;
+
+  /// How many upcoming visits the list carries. More than one is the row of
+  /// cards the home swipes through; one is the single card it has always been.
+  int upcomingCount = 1;
   bool refuseCancel = false;
 
   /// The API refuses a booking because the phone is not confirmed: a 403 that
   /// carries the machine-readable reason, the shape the live API sends.
   bool refuseBookingForPhone = false;
+
+  /// The centre's one-visit-a-day rule: the booking is refused because the
+  /// patient already has a visit on that day. The reason is the API's own.
+  bool refuseBookingSameDay = false;
+
+  /// The other conflict: the slot went to another patient between picking it
+  /// and confirming.
+  bool refuseBookingSlotTaken = false;
 
   /// The same refusal on the availability route, which is where the reschedule
   /// screen asks first.
@@ -94,12 +107,14 @@ class FakeBackend {
 
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
+
   /// When false, the upload answers with an address the profile read does not
   /// carry yet: the state that left the circle on the letters.
   bool photoInProfile = true;
   String? uploadedPhotoUrl;
 
-  static const String previewProviderId = 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
+  static const String previewProviderId =
+      'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
 
   /// A centre with the client's seven departments and four doctors, for the
   /// screens that count doctors per department.
@@ -123,41 +138,57 @@ class FakeBackend {
   ];
 
   Map<String, dynamic> catalogue(String providerId) => <String, dynamic>{
-        'provider_id': providerId,
-        'services': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'id': 'svc1',
-            'name_ar': 'كشف أسنان',
-            'name_en': 'Dental checkup',
-            'default_duration_minutes': 30,
-            // The clinic's own picture for the service, as the live API sends
-            // it: a path the app resolves against the host.
-            if (!servicesWithoutPhoto)
-              'photo_url': 'services/svc1/photo?v=abc123',
-          },
-        ],
-        'offerings': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'id': 'off1',
-            'service_id': 'svc1',
-            'doctor_profile_id': 'doc1',
-            'branch_id': 'br1',
-            'booking_mode': 'instant',
-            'duration_minutes': 30,
-            'price_minor': 35000,
-            'currency': 'EGP',
-            'collection_policy': 'at_clinic',
-            'doctor_name': 'د. هالة منصور',
-            'doctor_gender': 'female',
-            'doctor_specialty': 'تقويم أسنان',
-            'category': 'كشف',
-            'photo_url': 'https://example.test/hala.jpg',
-            if (!servicesWithoutPhoto)
-              'service_photo_url': 'services/svc1/photo?v=abc123',
-            'branch_name': 'فرع مدينة نصر',
-          },
-        ],
-      };
+    'provider_id': providerId,
+    'services': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'id': 'svc1',
+        'name_ar': 'كشف أسنان',
+        'name_en': 'Dental checkup',
+        'default_duration_minutes': 30,
+        // The clinic's own picture for the service, as the live API sends
+        // it: a path the app resolves against the host.
+        if (!servicesWithoutPhoto) 'photo_url': 'services/svc1/photo?v=abc123',
+      },
+    ],
+    'offerings': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'id': 'off1',
+        'service_id': 'svc1',
+        'doctor_profile_id': 'doc1',
+        'branch_id': 'br1',
+        'booking_mode': 'instant',
+        'duration_minutes': 30,
+        'price_minor': 35000,
+        'currency': 'EGP',
+        'collection_policy': 'at_clinic',
+        'doctor_name': 'د. هالة منصور',
+        'doctor_gender': 'female',
+        'doctor_specialty': 'تقويم أسنان',
+        'category': 'كشف',
+        'photo_url': 'https://example.test/hala.jpg',
+        if (!servicesWithoutPhoto)
+          'service_photo_url': 'services/svc1/photo?v=abc123',
+        'branch_name': 'فرع مدينة نصر',
+      },
+      if (siblingDoctor)
+        <String, dynamic>{
+          'id': 'off2',
+          'service_id': 'svc1',
+          'doctor_profile_id': 'doc2',
+          'branch_id': 'br1',
+          'booking_mode': 'instant',
+          'duration_minutes': 30,
+          'price_minor': 40000,
+          'currency': 'EGP',
+          'collection_policy': 'at_clinic',
+          'doctor_name': 'د. عمر فتحي',
+          'doctor_gender': 'male',
+          'doctor_specialty': 'علاج جذور',
+          'category': 'كشف',
+          'branch_name': 'فرع مدينة نصر',
+        },
+    ],
+  };
 
   /// Seven departments, four doctors: the shape the client described, so a
   /// department card shows a real count.
@@ -168,10 +199,31 @@ class FakeBackend {
       <String>['svc-exam', 'كشف أسنان', 'Dental checkup', 'كشف', '30', '35000'],
       <String>['svc-fill', 'حشو وضرس', 'Filling', 'حشو تجميلي', '45', '45000'],
       <String>['svc-surg', 'خلع جراحي', 'Surgery', 'جراحة فم', '60', '90000'],
-      <String>['svc-ortho', 'تقويم أسنان', 'Orthodontics', 'تقويم', '45', '60000'],
+      <String>[
+        'svc-ortho',
+        'تقويم أسنان',
+        'Orthodontics',
+        'تقويم',
+        '45',
+        '60000',
+      ],
       <String>['svc-cosm', 'تبييض أسنان', 'Whitening', 'تجميل', '45', '70000'],
-      <String>['svc-kids', 'أسنان أطفال', 'Kids dentistry', 'أسنان أطفال', '30', '30000'],
-      <String>['svc-gum', 'علاج لثة', 'Gum treatment', 'أمراض لثة', '40', '40000'],
+      <String>[
+        'svc-kids',
+        'أسنان أطفال',
+        'Kids dentistry',
+        'أسنان أطفال',
+        '30',
+        '30000',
+      ],
+      <String>[
+        'svc-gum',
+        'علاج لثة',
+        'Gum treatment',
+        'أمراض لثة',
+        '40',
+        '40000',
+      ],
     ];
     const Map<String, List<String>> work = <String, List<String>>{
       'doc1': <String>['svc-exam', 'svc-cosm'],
@@ -203,7 +255,9 @@ class FakeBackend {
     int n = 0;
     for (final MapEntry<String, List<String>> entry in work.entries) {
       for (final String serviceId in entry.value) {
-        final service = services.firstWhere((List<String> s) => s[0] == serviceId);
+        final service = services.firstWhere(
+          (List<String> s) => s[0] == serviceId,
+        );
         n++;
         offerings.add(<String, dynamic>{
           'id': 'doff-$n',
@@ -256,6 +310,14 @@ class FakeBackend {
   /// departments the catalogue names.
   bool failSpecialties = false;
 
+  /// The device tokens the app registered, and the ones it took back.
+  final List<String> deviceTokens = <String>[];
+  final List<String> forgottenDeviceTokens = <String>[];
+
+  /// A centre whose database genuinely holds no specialties and no services:
+  /// the screens must say «لا توجد بيانات», never «حدث خطأ».
+  bool emptyCentre = false;
+
   /// When set, the appointment it is asked for comes back as a booking that
   /// was moved to this id.
   String? replacedById;
@@ -274,6 +336,11 @@ class FakeBackend {
 
   /// When set, the appointment comes back cancelled by the doctor's apology.
   bool doctorApology = false;
+
+  /// A second doctor who gives the same service, so "another doctor" has an
+  /// answer to point at. Off by default: every other test's catalogue keeps the
+  /// one doctor it expects.
+  bool siblingDoctor = false;
 
   /// The slot the last booking asked for.
   String? bookedSlotId;
@@ -307,88 +374,90 @@ class FakeBackend {
   /// The plan the doctor set: three items, one partly paid, one finished and
   /// settled, one not started.
   Map<String, dynamic> treatmentPlan() => <String, dynamic>{
-        'id': 'plan1',
-        'status': 'active',
-        'opened_at': '2026-12-01T09:00:00+00:00',
-        'notes': 'أربع جلسات على مدار شهر.',
-        'doctor_name': 'د. منى فؤاد',
-        'branch_name': 'فرع مدينة نصر',
-        'items': <Map<String, dynamic>>[
+    'id': 'plan1',
+    'status': 'active',
+    'opened_at': '2026-12-01T09:00:00+00:00',
+    'notes': 'أربع جلسات على مدار شهر.',
+    'doctor_name': 'د. منى فؤاد',
+    'branch_name': 'فرع مدينة نصر',
+    'items': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'id': 'item1',
+        'service_name': 'حشو عصب',
+        'service_name_en': 'Root canal',
+        'tooth_area': 'الضرس السفلي الأيمن',
+        'price_minor': 35000,
+        'currency': 'EGP',
+        'sessions': 3,
+        'status': 'in_progress',
+        'appointments': <Map<String, dynamic>>[
           <String, dynamic>{
-            'id': 'item1',
-            'service_name': 'حشو عصب',
-            'service_name_en': 'Root canal',
-            'tooth_area': 'الضرس السفلي الأيمن',
-            'price_minor': 35000,
-            'currency': 'EGP',
-            'sessions': 3,
-            'status': 'in_progress',
-            'appointments': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 'apt1',
-                'starts_at': '2026-12-22 08:00:00',
-                'status': 'confirmed',
-              },
-            ],
-            'obligation': <String, dynamic>{
-              'id': 'obl1',
-              'appointment_id': 'apt1',
-              'plan_item_id': 'item1',
-              'amount_minor': 35000,
-              'paid_minor': 15000,
-              'remaining_minor': 20000,
-              'currency': 'EGP',
-              'state': 'partially_paid',
-            },
-          },
-          <String, dynamic>{
-            'id': 'item2',
-            'service_name': 'تنظيف جير',
-            'service_name_en': 'Scaling',
-            'tooth_area': null,
-            'price_minor': 12000,
-            'currency': 'EGP',
-            'sessions': 1,
-            'status': 'planned',
-            'appointments': <Map<String, dynamic>>[],
-            'obligation': null,
-          },
-          <String, dynamic>{
-            'id': 'item3',
-            'service_name': 'خلع ضرس',
-            'service_name_en': 'Extraction',
-            'tooth_area': 'ضرس العقل',
-            'price_minor': 20000,
-            'currency': 'EGP',
-            'sessions': 1,
-            'status': 'completed',
-            'appointments': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 'apt0',
-                'starts_at': '2026-12-05 10:00:00',
-                'status': 'completed',
-              },
-            ],
-            'obligation': <String, dynamic>{
-              'id': 'obl3',
-              'appointment_id': 'apt0',
-              'plan_item_id': 'item3',
-              'amount_minor': 20000,
-              'paid_minor': 20000,
-              'remaining_minor': 0,
-              'currency': 'EGP',
-              'state': 'paid',
-            },
+            'id': 'apt1',
+            'starts_at': '2026-12-22 08:00:00',
+            'status': 'confirmed',
           },
         ],
-      };
+        'obligation': <String, dynamic>{
+          'id': 'obl1',
+          'appointment_id': 'apt1',
+          'plan_item_id': 'item1',
+          'amount_minor': 35000,
+          'paid_minor': 15000,
+          'remaining_minor': 20000,
+          'currency': 'EGP',
+          'state': 'partially_paid',
+        },
+      },
+      <String, dynamic>{
+        'id': 'item2',
+        'service_name': 'تنظيف جير',
+        'service_name_en': 'Scaling',
+        'tooth_area': null,
+        'price_minor': 12000,
+        'currency': 'EGP',
+        'sessions': 1,
+        'status': 'planned',
+        'appointments': <Map<String, dynamic>>[],
+        'obligation': null,
+      },
+      <String, dynamic>{
+        'id': 'item3',
+        'service_name': 'خلع ضرس',
+        'service_name_en': 'Extraction',
+        'tooth_area': 'ضرس العقل',
+        'price_minor': 20000,
+        'currency': 'EGP',
+        'sessions': 1,
+        'status': 'completed',
+        'appointments': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'apt0',
+            'starts_at': '2026-12-05 10:00:00',
+            'status': 'completed',
+          },
+        ],
+        'obligation': <String, dynamic>{
+          'id': 'obl3',
+          'appointment_id': 'apt0',
+          'plan_item_id': 'item3',
+          'amount_minor': 20000,
+          'paid_minor': 20000,
+          'remaining_minor': 0,
+          'currency': 'EGP',
+          'state': 'paid',
+        },
+      },
+    ],
+  };
 
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
     String? id,
+    DateTime? start,
+    String? doctorName,
   }) {
-    final start = past ? DateTime(2026, 12, 11, 10) : slotDay;
+    final when = start ?? (past ? DateTime(2026, 12, 11, 10) : slotDay);
     return <String, dynamic>{
       'id': id ?? (past ? 'appt-past' : 'appt1'),
       'provider_id': 'prov1',
@@ -396,8 +465,11 @@ class FakeBackend {
       'doctor_profile_id': 'doc1',
       'offering_id': 'off1',
       'status': status,
-      'starts_at': start.toUtc().toIso8601String(),
-      'ends_at': start.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
+      'starts_at': when.toUtc().toIso8601String(),
+      'ends_at': when
+          .add(const Duration(minutes: 30))
+          .toUtc()
+          .toIso8601String(),
       'duration_minutes': 30,
       'price_minor': 35000,
       'currency': 'EGP',
@@ -409,7 +481,8 @@ class FakeBackend {
         // The centre's own sentence, as the doctor wrote it — the app shows it
         // exactly as it arrives and invents nothing.
         'cancel_reason_note': 'اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.',
-        'cancel_reason_note_ar': 'اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.',
+        'cancel_reason_note_ar':
+            'اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.',
         'cancel_reason_note_en':
             'The doctor apologised for the rest of the day from 5 pm.',
         'cancelled_at': '2026-12-20T09:00:00Z',
@@ -417,7 +490,7 @@ class FakeBackend {
       },
       if (replacedById != null)
         'reschedule_deadline_at': '2027-03-11T06:00:00Z',
-      'doctor_name': 'د. منى فؤاد',
+      'doctor_name': doctorName ?? 'د. منى فؤاد',
       'doctor_specialty': 'تقويم أسنان',
       'doctor_photo_url': 'doctors/photo-1.jpg',
       'doctor_avatar_url': 'doctors/photo-1.jpg',
@@ -443,7 +516,9 @@ class FakeBackend {
 
     if (request.method == 'POST' && path == '/auth/patient/code') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
-      phone = '${body['phone']}'.startsWith('+') ? '${body['phone']}' : '+20${body['phone']}';
+      phone = '${body['phone']}'.startsWith('+')
+          ? '${body['phone']}'
+          : '+20${body['phone']}';
       if (refuseCodeWith != null) {
         return _json(<String, dynamic>{
           'message': 'The code could not be sent.',
@@ -490,15 +565,25 @@ class FakeBackend {
       }
       return _json(<String, dynamic>{
         'token': 'patient-token',
-        'user': <String, dynamic>{'id': 'u1', 'name': 'Mahmoud Ramadan', 'phone': phone},
-        'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
+        'user': <String, dynamic>{
+          'id': 'u1',
+          'name': 'Mahmoud Ramadan',
+          'phone': phone,
+        },
+        'patient': <String, dynamic>{
+          'id': 'p1',
+          'display_name': 'Mahmoud Ramadan',
+        },
       });
     }
     if (path == '/platform/providers') {
       if (!platformAdmin) {
         return _json(<String, dynamic>{'message': 'Forbidden.'}, 403);
       }
-      return _json(<String, dynamic>{'data': <Map<String, dynamic>>[], 'meta': <String, dynamic>{}});
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[],
+        'meta': <String, dynamic>{},
+      });
     }
     if (path == '/me/memberships') {
       return _json(<String, dynamic>{'data': memberships});
@@ -513,7 +598,10 @@ class FakeBackend {
             'id': 'appt1',
             'status': 'confirmed',
             'starts_at': slotDay.toUtc().toIso8601String(),
-            'ends_at': slotDay.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
+            'ends_at': slotDay
+                .add(const Duration(minutes: 30))
+                .toUtc()
+                .toIso8601String(),
             'patient_name': 'Sara Adel',
             'service_name': 'كشف أسنان',
             'branch_name': 'فرع مدينة نصر',
@@ -523,7 +611,8 @@ class FakeBackend {
         ],
       });
     }
-    if (request.method == 'POST' && path.startsWith('/me/doctor/appointments/')) {
+    if (request.method == 'POST' &&
+        path.startsWith('/me/doctor/appointments/')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final action = '${body['action']}';
       doctorActions.add(action);
@@ -547,15 +636,20 @@ class FakeBackend {
       });
     }
     if (!hasPatientRecord && path == '/patient/profile') {
-      return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
+      return _json(<String, dynamic>{
+        'reason': 'patient_profile_not_found',
+      }, 404);
     }
     if (!hasPatientRecord && path == '/me/patient') {
-      return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
+      return _json(<String, dynamic>{
+        'reason': 'patient_profile_not_found',
+      }, 404);
     }
     // The photo contract: one file in, its address out.
     if (path == '/auth/patient/photo' && request.method == 'POST') {
       photoUploads++;
-      uploadedPhotoUrl = 'https://cdn.example.test/patient/'
+      uploadedPhotoUrl =
+          'https://cdn.example.test/patient/'
           'photo-$photoUploads.jpg';
       if (photoInProfile) {
         patient['photo_url'] = uploadedPhotoUrl;
@@ -569,7 +663,10 @@ class FakeBackend {
       return _json(<String, dynamic>{'photo_url': null});
     }
     if (path == '/patient/profile' && request.method == 'GET') {
-      return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
+      return _json(<String, dynamic>{
+        'user': user,
+        'patient': profilePatient(),
+      });
     }
     if (path == '/patient/profile' && request.method == 'PATCH') {
       lastProfilePatch = jsonDecode(request.body) as Map<String, dynamic>;
@@ -588,7 +685,10 @@ class FakeBackend {
       if (unreadableProfileAnswer) {
         return _json(<String, dynamic>{'saved': true});
       }
-      return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
+      return _json(<String, dynamic>{
+        'user': user,
+        'patient': profilePatient(),
+      });
     }
     if (request.method == 'POST' && path == '/auth/patient/login') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -605,7 +705,10 @@ class FakeBackend {
           'name': 'Mahmoud Ramadan',
           'phone': '${body['phone']}',
         },
-        'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
+        'patient': <String, dynamic>{
+          'id': 'p1',
+          'display_name': 'Mahmoud Ramadan',
+        },
       });
     }
     if (request.method == 'POST' && path == '/auth/patient/register') {
@@ -706,6 +809,9 @@ class FakeBackend {
       if (failSpecialties) {
         return _json(<String, dynamic>{'message': 'Server Error'}, 500);
       }
+      if (emptyCentre) {
+        return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
+      }
       // The shape the live API answers with: the centre's own specialty names,
       // their order, and how many doctors are reachable in each. «تقويم» has
       // nobody reachable, so the tab must leave it out.
@@ -744,8 +850,18 @@ class FakeBackend {
         ],
       });
     }
-    if (path.startsWith('/marketplace/providers/') && path.endsWith('/offerings')) {
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/offerings')) {
       final providerId = path.split('/')[3];
+      if (emptyCentre) {
+        // A centre whose database holds nothing: the catalogue answers, and
+        // answers with nothing. That is a fact, not a failure.
+        return _json(<String, dynamic>{
+          'provider_id': providerId,
+          'services': <Map<String, dynamic>>[],
+          'offerings': <Map<String, dynamic>>[],
+        });
+      }
       return _json(
         providerId == departmentProviderId
             ? departmentCatalogue(providerId)
@@ -756,6 +872,9 @@ class FakeBackend {
         path.endsWith('/categories')) {
       if (failCategories) {
         return _json(<String, dynamic>{'message': 'Server Error'}, 500);
+      }
+      if (emptyCentre) {
+        return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
       }
       // The shape the live API answers with: an Arabic name, an order and how
       // many services sit under it. No English name, no picture.
@@ -779,7 +898,8 @@ class FakeBackend {
         ],
       });
     }
-    if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
+    if (path.startsWith('/marketplace/offerings/') &&
+        path.endsWith('/availability')) {
       if (refuseAvailabilityForPhone) {
         return _json(<String, dynamic>{
           'message': 'تأكد رقم الهاتف الأول قبل الحجز',
@@ -812,7 +932,22 @@ class FakeBackend {
         // the screen shows only the days it can book on.
         'slots': <Map<String, dynamic>>[
           for (final MapEntry<int, List<int>> day in <int, List<int>>{
-            0: <int>[0, 30, 60, 90, 120, 150, 210, 240, 270, 300, 330, 360, 390, 420],
+            0: <int>[
+              0,
+              30,
+              60,
+              90,
+              120,
+              150,
+              210,
+              240,
+              270,
+              300,
+              330,
+              360,
+              390,
+              420,
+            ],
             2: <int>[0, 30, 60, 150, 210],
             3: <int>[0, 240],
             5: <int>[0, 30, 90, 150, 210, 270, 330],
@@ -886,6 +1021,32 @@ class FakeBackend {
           },
         });
       }
+      if (!past && upcomingCount > 1) {
+        const List<String> doctors = <String>[
+          'د. منى فؤاد',
+          'د. عمر فتحي',
+          'د. يارا عادل',
+          'د. نور حسن',
+          'د. هالة منصور',
+        ];
+        final List<Map<String, dynamic>> many = <Map<String, dynamic>>[
+          for (int i = 0; i < upcomingCount; i++)
+            appointment(
+              id: 'appt${i + 1}',
+              start: slotDay.add(Duration(days: i)),
+              doctorName: doctors[i % doctors.length],
+            ),
+        ];
+        return _json(<String, dynamic>{
+          'data': many,
+          'meta': <String, dynamic>{
+            'total': many.length,
+            'per_page': 50,
+            'current_page': 1,
+            'last_page': 1,
+          },
+        });
+      }
       return _json(<String, dynamic>{
         'data': <Map<String, dynamic>>[appointment(past: past)],
         'meta': <String, dynamic>{
@@ -896,8 +1057,7 @@ class FakeBackend {
         },
       });
     }
-    if (path.startsWith('/me/appointments/') &&
-        path.endsWith('/obligation')) {
+    if (path.startsWith('/me/appointments/') && path.endsWith('/obligation')) {
       if (obligationState == null) {
         return _json(<String, dynamic>{'message': 'Not found'}, 404);
       }
@@ -956,8 +1116,7 @@ class FakeBackend {
         ],
       });
     }
-    if (path.startsWith('/me/appointments/') &&
-        path.endsWith('/orders')) {
+    if (path.startsWith('/me/appointments/') && path.endsWith('/orders')) {
       final id = path.split('/')[3];
       if (id != 'appt-past' && !(completed && id == 'appt-done')) {
         return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
@@ -1061,8 +1220,11 @@ class FakeBackend {
         ],
       });
     }
-    if (path.startsWith('/me/appointments/') && path.endsWith('/medical-record')) {
-      return _json(<String, dynamic>{'reason': 'medical_record_not_found'}, 404);
+    if (path.startsWith('/me/appointments/') &&
+        path.endsWith('/medical-record')) {
+      return _json(<String, dynamic>{
+        'reason': 'medical_record_not_found',
+      }, 404);
     }
     if (path.startsWith('/me/appointments/')) {
       final id = path.split('/').last;
@@ -1081,10 +1243,21 @@ class FakeBackend {
       });
     }
     if (request.method == 'POST' && path == '/appointments') {
-      bookedSlotId = (jsonDecode(request.body) as Map<String, dynamic>)['slot_id']
-          ?.toString();
+      bookedSlotId = (jsonDecode(
+        request.body,
+      ) as Map<String, dynamic>)['slot_id']?.toString();
       if (alternativeTaken && (bookedSlotId ?? '').startsWith('alt-')) {
+        return _json(<String, dynamic>{'reason': 'slot_already_reserved'}, 409);
+      }
+      if (refuseBookingSameDay) {
         return _json(<String, dynamic>{
+          'message': 'You already have an appointment on this day.',
+          'reason': 'already_booked_that_day',
+        }, 409);
+      }
+      if (refuseBookingSlotTaken) {
+        return _json(<String, dynamic>{
+          'message': 'That slot was just taken.',
           'reason': 'slot_already_reserved',
         }, 409);
       }
@@ -1116,7 +1289,8 @@ class FakeBackend {
       return _json(<String, dynamic>{'status': 'cancelled'});
     }
     if (path == '/me/notifications') {
-      final page = int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
+      final page =
+          int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
       final first = <Map<String, dynamic>>[
         if (manualNotice)
           <String, dynamic>{
@@ -1197,7 +1371,9 @@ class FakeBackend {
         <String, dynamic>{
           'id': 'n3',
           'event_type': 'appointment.confirmed',
-          'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في عيادة سمايل'},
+          'payload': <String, dynamic>{
+            'message': 'تم تأكيد حجزك في عيادة سمايل',
+          },
           'read_at': '2026-12-17T09:00:00+00:00',
           'created_at': '2026-12-17T08:00:00+00:00',
         },
@@ -1211,6 +1387,24 @@ class FakeBackend {
           'unread_count': 2,
         },
       });
+    }
+    if (path == '/me/device-tokens' && request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final token = '${body['token'] ?? ''}';
+      if (token.isEmpty) {
+        return _json(<String, dynamic>{
+          'message': 'The token field is required.',
+        }, 422);
+      }
+      deviceTokens.add(token);
+      return _json(<String, dynamic>{'registered': true}, 201);
+    }
+    if (path == '/me/device-tokens' && request.method == 'DELETE') {
+      final body = request.body.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(request.body) as Map<String, dynamic>;
+      forgottenDeviceTokens.add('${body['token'] ?? ''}');
+      return _json(<String, dynamic>{'registered': false});
     }
     if (path == '/me/notifications/read-all' && request.method == 'POST') {
       return _json(<String, dynamic>{'marked': true});

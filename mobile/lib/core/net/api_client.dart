@@ -45,10 +45,8 @@ class ApiClient {
   Future<Map<String, dynamic>> patch(String path, {Object? body}) =>
       _send('PATCH', path, body: body);
 
-  Future<Map<String, dynamic>> put(String path, {Object? body}) =>
-      _send('PUT', path, body: body);
-
-  Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
+  Future<Map<String, dynamic>> delete(String path, {Object? body}) =>
+      _send('DELETE', path, body: body);
 
   /// One file, one field. The photo endpoints take a single image and answer
   /// with its address, so nothing else travels with it.
@@ -73,9 +71,7 @@ class ApiClient {
 
     http.Response response;
     try {
-      response = await http.Response.fromStream(
-        await _client.send(request).timeout(timeout ?? this.timeout),
-      );
+      response = await _readResponse(request, timeout ?? this.timeout);
     } on TimeoutException {
       throw ApiException(
         statusCode: null,
@@ -92,6 +88,27 @@ class ApiClient {
     }
 
     return _complete(response);
+  }
+
+  /// Sends [request] and reads the whole answer within one [limit].
+  ///
+  /// The timeout has to cover the body, not only the headers. A serverless
+  /// function that answers its headers and then stalls left the screen on its
+  /// skeleton for ever: `send()` had returned, so the timeout never fired, and
+  /// the body was still being awaited. One deadline for both halves is what
+  /// makes a slow answer an error the patient can retry.
+  Future<http.Response> _readResponse(
+    http.BaseRequest request,
+    Duration limit,
+  ) async {
+    final DateTime deadline = DateTime.now().add(limit);
+    final http.StreamedResponse streamed = await _client
+        .send(request)
+        .timeout(limit);
+    final Duration left = deadline.difference(DateTime.now());
+    return http.Response.fromStream(
+      streamed,
+    ).timeout(left.isNegative ? Duration.zero : left);
   }
 
   void close() => _client.close();
@@ -126,9 +143,7 @@ class ApiClient {
 
     http.Response response;
     try {
-      response = await http.Response.fromStream(
-        await _client.send(request).timeout(timeout ?? this.timeout),
-      );
+      response = await _readResponse(request, timeout ?? this.timeout);
     } on TimeoutException {
       throw ApiException(
         statusCode: null,

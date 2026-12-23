@@ -7,12 +7,12 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../booking/ui/service_doctors_page.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../data/appointment_view.dart';
 import '../models/appointment.dart';
 import 'appointment_card.dart';
-import 'alternatives_page.dart';
 import 'medical_record_section.dart';
 
 /// One booking, with the two things a patient can do to a live one.
@@ -31,6 +31,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
   Object? _error;
   AppointmentView? _view;
   Offering? _offering;
+  ClinicCatalogue? _catalogue;
   PaymentObligation? _obligation;
   String? _planItemName;
 
@@ -56,8 +57,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         Localizations.localeOf(context).languageCode,
       ).resolve(appointment);
       Offering? offering;
+      ClinicCatalogue? catalogue;
       try {
-        final catalogue = (await scope.marketplace.catalogue(
+        catalogue = (await scope.marketplace.catalogue(
           appointment.providerId,
         )).value;
         for (final candidate in catalogue.offerings) {
@@ -107,6 +109,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       setState(() {
         _view = view;
         _offering = offering;
+        _catalogue = catalogue;
         _obligation = obligation;
         _planItemName = planItemName;
         _loading = false;
@@ -324,16 +327,24 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               border: AppColors.border,
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          OutlinedButton(
-            onPressed: () => _openAlternatives(AlternativesFocus.sameDoctor),
-            child: Text(l10n.t('appointments.nearestSameDoctor')),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          OutlinedButton(
-            onPressed: () => _openAlternatives(AlternativesFocus.otherDoctor),
-            child: Text(l10n.t('appointments.nearestOtherDoctor')),
-          ),
+          // Two ways to another time, both through the flow that already
+          // works: the same doctor's own calendar for this service, and the
+          // other doctors who give it. A button is only drawn when the answer
+          // behind it exists, so neither one leads to an empty screen.
+          if (_offering != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton(
+              onPressed: () => _openSameDoctor(view),
+              child: Text(l10n.t('appointments.nearestSameDoctor')),
+            ),
+          ],
+          if (_siblings.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: () => _openOtherDoctor(view),
+              child: Text(l10n.t('appointments.nearestOtherDoctor')),
+            ),
+          ],
         ],
         // The visit happened, so the doctor's note belongs here: what he
         // found, what he wrote, and the files he attached.
@@ -419,12 +430,63 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     );
   }
 
-  Future<void> _openAlternatives(AlternativesFocus focus) async {
-    final changed = await Navigator.of(context).push<bool>(
+  /// The other offerings of this visit's own service, given by someone else.
+  ///
+  /// "Another doctor" means another doctor for the same treatment, which is
+  /// what the patient lost when this one apologised: the catalogue already on
+  /// the phone says who they are, so no extra request is made for it.
+  List<Offering> get _siblings {
+    final catalogue = _catalogue;
+    final offering = _offering;
+    if (catalogue == null || offering == null) {
+      return const <Offering>[];
+    }
+    return catalogue.offerings
+        .where(
+          (Offering candidate) =>
+              candidate.serviceId == offering.serviceId &&
+              candidate.doctorProfileId != offering.doctorProfileId,
+        )
+        .toList(growable: false);
+  }
+
+  /// The same doctor's calendar for this service: the picker the reschedule
+  /// button already uses, so a new time is chosen and booked the same way.
+  Future<void> _openSameDoctor(AppointmentView view) async {
+    final offering = _offering;
+    if (offering == null) {
+      return;
+    }
+    final l10n = L10n.of(context);
+    final bool? changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => AlternativesPage(
-          appointmentId: widget.appointmentId,
-          focus: focus,
+        builder: (_) => SlotPickerPage(
+          offering: offering,
+          providerName: view.providerName ?? '',
+          serviceName: view.serviceName ?? l10n.t('clinics.offering'),
+          rescheduleFor: view.appointment,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _load();
+    }
+  }
+
+  /// The same service with the other doctors who give it, from the catalogue
+  /// the app already holds: choosing one opens their days and times.
+  Future<void> _openOtherDoctor(AppointmentView view) async {
+    final l10n = L10n.of(context);
+    final List<Offering> siblings = _siblings;
+    if (siblings.isEmpty) {
+      return;
+    }
+    final bool? changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ServiceDoctorsPage(
+          serviceName: view.serviceName ?? l10n.t('clinics.offering'),
+          providerName: view.providerName ?? '',
+          offerings: siblings,
         ),
       ),
     );
