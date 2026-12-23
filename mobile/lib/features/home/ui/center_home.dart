@@ -249,14 +249,14 @@ class _CenterHomeState extends State<CenterHome> {
               _HomeHeaderSliver(name: _patientName()),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
+                  0,
                   AppSpacing.lg,
-                  AppSpacing.lg,
-                  AppSpacing.lg,
+                  0,
                   // Room under the last card so the bar never sits on it.
                   AppSpacing.xxxl + 48,
                 ),
                 sliver: SliverList(
-                  delegate: SliverChildListDelegate(<Widget>[
+                  delegate: SliverChildListDelegate(_padded(<Widget>[
                     const SizedBox.shrink(),
                     // No heading over the card, and no gap of its own either: it
                     // says «موعدك القادم» in its own header line, and the header's
@@ -447,7 +447,7 @@ class _CenterHomeState extends State<CenterHome> {
                           ),
                         ),
                     ],
-                  ]),
+                  ])),
                 ),
               ),
             ],
@@ -455,6 +455,22 @@ class _CenterHomeState extends State<CenterHome> {
         ),
       ),
     );
+  }
+
+  /// Every child of the page keeps its white gutter; the doctors row is the one
+  /// child that goes edge to edge, so the cards run to the glass and dissolve
+  /// into the white that is drawn over them.
+  List<Widget> _padded(List<Widget> children) {
+    return <Widget>[
+      for (final Widget child in children)
+        if (child is _DoctorsRow)
+          child
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: child,
+          ),
+    ];
   }
 
   String _patientName() {
@@ -674,56 +690,29 @@ class _DoctorsRowState extends State<_DoctorsRow> {
 
   @override
   Widget build(BuildContext context) {
-    // The row lives inside the page's white margin, and the margin is drawn
-    // over its ends: a card slides under the white instead of being cut by a
-    // hard line, so the white reaches the glass while the cards never do.
+    // The row is full-bleed, and the page's white is drawn over its ends: a
+    // card meets the glass and dissolves into the white there instead of being
+    // cut by a hard line.
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double width = constraints.maxWidth;
-        return Stack(
-          children: <Widget>[
-            _row(width),
-            PositionedDirectional(
-              start: 0,
-              top: 0,
-              bottom: 0,
-              width: _edge,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: <Color>[
-                        AppColors.background,
-                        AppColors.background.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            PositionedDirectional(
-              end: 0,
-              top: 0,
-              bottom: 0,
-              width: _edge,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: <Color>[
-                        AppColors.background.withValues(alpha: 0),
-                        AppColors.background,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        // The gradient is built while the row paints, where the reading
+        // direction is not in scope: it is read here, in the build.
+        final bool rtl = Directionality.of(context) == TextDirection.rtl;
+        return ShaderMask(
+          shaderCallback: (Rect bounds) => LinearGradient(
+            begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+            end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+            colors: const <Color>[
+              Color(0x00FFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0x00FFFFFF),
+            ],
+            stops: <double>[0, _edge / bounds.width, 1 - _edge / bounds.width, 1],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: _row(width),
         );
       },
     );

@@ -8,7 +8,7 @@ import 'support/fake_backend.dart';
 import 'support/harness.dart';
 
 /// The doctors are a plain horizontal row: full-size cards, a tight gap, and
-/// the row inside the page's white margin, which fades over its ends. Nothing turns,
+/// the row running to the glass under the page's white fade. Nothing turns,
 /// shrinks or fades, and the row does not settle itself anywhere - the finger
 /// does the scrolling.
 void main() {
@@ -40,7 +40,7 @@ void main() {
   }
 
   for (final String locale in <String>['ar', 'en']) {
-    testWidgets('full-size cards, a 20px gap, inside the page margin, '
+    testWidgets('full-size cards, a 20px gap, running to the glass, '
         '$locale', (tester) async {
       await pumpHome(tester, locale);
 
@@ -55,15 +55,14 @@ void main() {
       final Rect second = tester.getRect(cards.at(1));
       expect((first.left - second.left).abs(), closeTo(192, 1));
 
-      // The row sits inside the page's white margin, and that margin is drawn
-      // over its ends, so the cards never reach the glass.
-      const double gutter = 16;
+      // Full-bleed: the first card reaches the glass, and the page's white is
+      // drawn over its end as a fade rather than pushing it in.
       final double screen =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
       final bool rtl = locale == 'ar';
       expect(
         rtl ? first.right : first.left,
-        closeTo(rtl ? screen - gutter : gutter, 1),
+        closeTo(rtl ? screen : 0, 1),
       );
     });
   }
