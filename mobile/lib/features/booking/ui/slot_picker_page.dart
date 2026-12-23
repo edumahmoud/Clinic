@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/models/appointment.dart';
 import '../../auth/ui/phone_verify.dart';
+import '../../marketplace/data/marketplace_repository.dart' show Cached;
 import '../../marketplace/models/marketplace.dart';
 import 'confirm_booking_page.dart';
 import 'day_cards.dart';
