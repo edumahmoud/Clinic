@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:clinicflow/core/clock.dart';
 import 'package:clinicflow/features/appointments/models/appointment.dart';
 import 'package:clinicflow/features/appointments/ui/appointment_card.dart';
 import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
@@ -130,8 +131,6 @@ Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
     await tester.pump(const Duration(milliseconds: 120));
   }
 }
-
-import 'package:clinicflow/core/clock.dart';
 
 void main() {
   // The countdown on a booking card is computed, not baked in: the
