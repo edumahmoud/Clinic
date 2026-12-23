@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
@@ -10,14 +12,37 @@ import '../../../core/photo_picker.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../auth/ui/phone_verify.dart';
-import '../../appointments/ui/patient_medical_file_page.dart';
+import '../../medical_file/ui/patient_file_page.dart';
 import '../../appointments/ui/my_plan_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
 
 /// The patient's own details, the language switch, and the way out.
-class AccountPage extends StatelessWidget {
+class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
+
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> {
+  final ScrollController _scroll = ScrollController();
+
+  /// Whether this page can actually scroll far enough for the header to fold
+  /// into its bar. The account page is short - a name, four rows, the language
+  /// and the way out - so on most phones it ends before the face has travelled
+  /// the whole way, and the patient is left looking at a face stuck halfway
+  /// down the page. When there is not enough content to finish the move, the
+  /// header simply stays as it is: a still picture beats one that never lands.
+  bool _canCollapse = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _measure(ScrollMetrics metrics) => metrics.maxScrollExtent > 24;
 
   @override
   Widget build(BuildContext context) {
@@ -39,193 +64,229 @@ class AccountPage extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        // The status bar is the header sliver's own padding (`primary: true`);
-        // taking it here as well lifted the whole header by its height and cut
-        // the top of the face off on a tall phone.
+        // The status bar is the header sliver's own padding (`primary: true`).
+        // Taking it here as well lifted the whole header by its height, which is
+        // what cut the top of the face off on a tall phone.
         top: false,
         bottom: false,
-        child: CustomScrollView(
-          slivers: <Widget>[
-            // The face in the middle with the name under it and the pencil
-            // beside it, shrinking into a pinned bar as the page scrolls: the
-            // photo is the one thing here the patient changes about
-            // themselves, so it leads and it stays.
-            _AccountHeaderSliver(
-              name: user?.name ?? '',
-              photoUrl: user?.photoUrl ?? patient?.photoUrl,
-              title: l10n.t('account.title'),
-              onEdit: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ProfileEditPage(),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.xxxl,
-              ),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate(<Widget>[
-            const SizedBox(height: AppSpacing.xl),
-            _InfoRow(
-              icon: Icons.mail_outline_rounded,
-              label: l10n.t('account.email'),
-              // An account without an email shows a dash: an empty string is
-              // not a value, and a blank row reads as a screen that failed.
-              value: <String?>[
-                patient?.email,
-                user?.email,
-              ].map((String? value) => (value ?? '').trim()).firstWhere(
-                (String value) => value.isNotEmpty,
-                orElse: () => '—',
-              ),
-            ),
-            _InfoRow(
-              icon: Icons.phone_outlined,
-              label: l10n.t('account.phone'),
-              // The number on the signed-in account, read from the answer the
-              // app just got for it. Nothing here is kept from an earlier
-              // account: signing out clears the lot.
-              value: user?.phone ?? patient?.phone ?? '—',
-              // The state rides on the number's own line: a small tick when it
-              // is confirmed, and the warning beside it when it is not.
-              trailing: _PhoneState(
-                verified: scope.session.phoneVerified,
-                onVerify: () => openPhoneVerification(context),
-              ),
-            ),
-            // The age, right under the number: the API's own number when it
-            // sends one, otherwise counted from the birth date the patient
-            // gave at registration.
-            if (patient?.age != null)
-              _InfoRow(
-                icon: Icons.cake_outlined,
-                label: l10n.t('account.age'),
-                value: l10n.t('account.years', <String, Object?>{
-                  'count': patient!.age,
-                }),
-              ),
-            // The way to fix an unconfirmed number sits right under it, small
-            // and out of the way of the facts above.
-            if (scope.session.phoneVerified == false)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  onPressed: () => openPhoneVerification(context),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(0, 34),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    textStyle: const TextStyle(
-                      fontFamily: kFontFamily,
-                      fontFamilyFallback: kFontFallback,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (ScrollMetricsNotification notice) {
+            final bool can = _measure(notice.metrics);
+            if (can != _canCollapse) {
+              // After the frame: the metrics arrive while this page is being
+              // built, and a setState in the middle of that is a rebuild loop.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  setState(() => _canCollapse = can);
+                }
+              });
+            }
+            return false;
+          },
+          child: CustomScrollView(
+            controller: _scroll,
+            slivers: <Widget>[
+              // The face in the middle with the name under it and the pencil
+              // beside it, shrinking into a pinned bar as the page scrolls: the
+              // photo is the one thing here the patient changes about
+              // themselves, so it leads and it stays. When the page is too short
+              // to complete that move, the same header is drawn still.
+              if (!_canCollapse)
+                SliverToBoxAdapter(
+                  child: _AccountHeaderStill(
+                    name: user?.name ?? '',
+                    photoUrl: user?.photoUrl ?? patient?.photoUrl,
+                    title: l10n.t('account.title'),
+                    onEdit: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProfileEditPage(),
+                      ),
                     ),
                   ),
-                  child: Text(l10n.t('phone.verifyCta')),
+                ),
+              if (_canCollapse)
+                _AccountHeaderSliver(
+                  name: user?.name ?? '',
+                  photoUrl: user?.photoUrl ?? patient?.photoUrl,
+                  title: l10n.t('account.title'),
+                  onEdit: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProfileEditPage(),
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.xxxl,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    _InfoRow(
+                      icon: Icons.mail_outline_rounded,
+                      label: l10n.t('account.email'),
+                      // An account without an email shows a dash: an empty string is
+                      // not a value, and a blank row reads as a screen that failed.
+                      value: <String?>[patient?.email, user?.email]
+                          .map((String? value) => (value ?? '').trim())
+                          .firstWhere(
+                            (String value) => value.isNotEmpty,
+                            orElse: () => '—',
+                          ),
+                    ),
+                    _InfoRow(
+                      icon: Icons.phone_outlined,
+                      label: l10n.t('account.phone'),
+                      // The number on the signed-in account, read from the answer the
+                      // app just got for it. Nothing here is kept from an earlier
+                      // account: signing out clears the lot.
+                      value: user?.phone ?? patient?.phone ?? '—',
+                      // The state rides on the number's own line: a small tick when it
+                      // is confirmed, and the warning beside it when it is not.
+                      trailing: _PhoneState(
+                        verified: scope.session.phoneVerified,
+                        onVerify: () => openPhoneVerification(context),
+                      ),
+                    ),
+                    // The age, right under the number: the API's own number when it
+                    // sends one, otherwise counted from the birth date the patient
+                    // gave at registration.
+                    if (patient?.age != null)
+                      _InfoRow(
+                        icon: Icons.cake_outlined,
+                        label: l10n.t('account.age'),
+                        value: l10n.t('account.years', <String, Object?>{
+                          'count': patient!.age,
+                        }),
+                      ),
+                    // The way to fix an unconfirmed number sits right under it, small
+                    // and out of the way of the facts above.
+                    if (scope.session.phoneVerified == false)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          onPressed: () => openPhoneVerification(context),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 34),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: const TextStyle(
+                              fontFamily: kFontFamily,
+                              fontFamilyFallback: kFontFallback,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: Text(l10n.t('phone.verifyCta')),
+                        ),
+                      ),
+                    // When the medical record carries a different number, saying so is
+                    // better than showing one of the two and letting the other stand
+                    // unexplained.
+                    if ((patient?.phone ?? '').isNotEmpty &&
+                        (user?.phone ?? '').isNotEmpty &&
+                        patient!.phone != user!.phone)
+                      _NoteRow(
+                        icon: Icons.badge_outlined,
+                        text: l10n.t('account.recordPhone', <String, Object?>{
+                          'phone': patient.phone ?? '',
+                        }),
+                      ),
+                    if (patient?.dateOfBirth != null)
+                      _InfoRow(
+                        icon: Icons.cake_outlined,
+                        label: l10n.t('profile.dateOfBirth'),
+                        last: true,
+                        value: formatFullDate(
+                          patient!.dateOfBirth!,
+                          Localizations.localeOf(context).languageCode,
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    const SizedBox(height: AppSpacing.sm),
+                    _ActionRow(
+                      icon: Icons.edit_outlined,
+                      label: l10n.t('profile.editTitle'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ProfileEditPage(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (AppConfig.isSingleProvider) ...<Widget>[
+                      _ActionRow(
+                        icon: Icons.description_outlined,
+                        label: l10n.t('account.medicalRecord'),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PatientFilePage(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _ActionRow(
+                        icon: Icons.assignment_outlined,
+                        label: l10n.t('account.myPlan'),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MyPlanPage(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      l10n.t('account.language'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    // Pills rather than a list: the choice is one tap either way, and
+                    // it reads as one control instead of three rows. فصحى first, then
+                    // العامية المصرية, then English; they wrap when the words do not fit
+                    // one line.
+                    _LanguagePills(
+                      options: <MapEntry<String, String>>[
+                        MapEntry<String, String>(
+                          'ar',
+                          l10n.t('account.pickFusha'),
+                        ),
+                        MapEntry<String, String>(
+                          'ar-EG',
+                          l10n.t('account.pickEgyptian'),
+                        ),
+                        MapEntry<String, String>(
+                          'en',
+                          l10n.t('account.pickEnglish'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    const _NotificationsRow(),
+                    const SizedBox(height: AppSpacing.xxl),
+                    OutlinedButton(
+                      onPressed: () => _confirmSignOut(context, l10n),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                      child: Text(l10n.t('auth.signOut')),
+                    ),
+                  ]),
                 ),
               ),
-            // When the medical record carries a different number, saying so is
-            // better than showing one of the two and letting the other stand
-            // unexplained.
-            if ((patient?.phone ?? '').isNotEmpty &&
-                (user?.phone ?? '').isNotEmpty &&
-                patient!.phone != user!.phone)
-              _NoteRow(
-                icon: Icons.badge_outlined,
-                text: l10n.t('account.recordPhone', <String, Object?>{
-                  'phone': patient.phone ?? '',
-                }),
-              ),
-            if (patient?.dateOfBirth != null)
-              _InfoRow(
-                icon: Icons.cake_outlined,
-                label: l10n.t('profile.dateOfBirth'),
-                last: true,
-                value: formatFullDate(
-                  patient!.dateOfBirth!,
-                  Localizations.localeOf(context).languageCode,
-                ),
-              )
-            else
-              const SizedBox.shrink(),
-            const SizedBox(height: AppSpacing.sm),
-            _ActionRow(
-              icon: Icons.edit_outlined,
-              label: l10n.t('profile.editTitle'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ProfileEditPage(),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _ActionRow(
-              icon: Icons.medical_information_outlined,
-              label: Localizations.localeOf(context).languageCode == 'en'
-                  ? 'Medical file'
-                  : 'الملف الطبي الكامل',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PatientMedicalFilePage(),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (AppConfig.isSingleProvider) ...<Widget>[
-              _ActionRow(
-                icon: Icons.assignment_outlined,
-                label: l10n.t('account.myPlan'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const MyPlanPage()),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
             ],
-            const SizedBox(height: AppSpacing.md),
-            const SizedBox(height: AppSpacing.xl),
-            Text(
-              l10n.t('account.language'),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.muted,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // Pills rather than a list: the choice is one tap either way, and
-            // it reads as one control instead of three rows. فصحى first, then
-            // العامية المصرية, then English; they wrap when the words do not fit
-            // one line.
-            _LanguagePills(
-              options: <MapEntry<String, String>>[
-                MapEntry<String, String>('ar', l10n.t('account.pickFusha')),
-                MapEntry<String, String>(
-                  'ar-EG',
-                  l10n.t('account.pickEgyptian'),
-                ),
-                MapEntry<String, String>('en', l10n.t('account.pickEnglish')),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            const _NotificationsRow(),
-            const SizedBox(height: AppSpacing.xxl),
-            OutlinedButton(
-              onPressed: () => _confirmSignOut(context, l10n),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.border),
-              ),
-              child: Text(l10n.t('auth.signOut')),
-            ),
-                ]),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -865,9 +926,7 @@ class _NotificationsRowState extends State<_NotificationsRow> {
       badge: _unread,
       onTap: () async {
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const NotificationsPage(),
-          ),
+          MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
         );
         await _refresh();
       },
@@ -910,14 +969,49 @@ class _EditChip extends StatelessWidget {
   }
 }
 
-/// The account's header: the face, the name beside it, and the pencil at the
-/// far end.
+/// The account's header: the face, the name under it and the pencil beside it.
 ///
-/// One shape, at rest and while the page scrolls. The face sits on the leading
-/// side and the name beside it, so it is on the right in Arabic and on the left
-/// in English without a hand-placed pixel. The status bar is the bar's own
-/// padding, taken once: taking it here as well lifted the header and cut the top
-/// of the face off.
+/// Pinned, and shrinking as the page scrolls: the face comes down from 96 to
+/// 40 and moves to the leading edge, the name follows it, and the page's title
+/// steps out once the bar has taken over.
+/// The same header, drawn still.
+///
+/// Used when the page has no more content than it shows: the face, the name and
+/// the pencil are laid out exactly as the collapsing header lays them out at
+/// rest, and nothing moves, because there is nowhere for the move to finish.
+class _AccountHeaderStill extends StatelessWidget {
+  const _AccountHeaderStill({
+    required this.name,
+    required this.photoUrl,
+    required this.title,
+    required this.onEdit,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final String title;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    // The same box the sliver occupies at rest: its expanded height plus the
+    // status bar, which the body itself already steps down by. Padding it here
+    // as well would push the face down twice on a phone with a notch.
+    return SizedBox(
+      height:
+          _AccountHeaderSliver.expandedHeight +
+          MediaQuery.paddingOf(context).top,
+      child: _AccountHeaderBody(
+        name: name,
+        photoUrl: photoUrl,
+        title: title,
+        onEdit: onEdit,
+        t: 0,
+      ),
+    );
+  }
+}
+
 class _AccountHeaderSliver extends StatelessWidget {
   const _AccountHeaderSliver({
     required this.name,
@@ -931,41 +1025,169 @@ class _AccountHeaderSliver extends StatelessWidget {
   final String title;
   final VoidCallback onEdit;
 
-  static const double _face = 44;
+  static const double expandedHeight = 196;
+
+  static const double _faceBig = 96;
+  static const double _faceSmall = 40;
 
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
       pinned: true,
       primary: true,
-      toolbarHeight: 64,
+      expandedHeight: expandedHeight,
       backgroundColor: AppColors.background,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       automaticallyImplyLeading: false,
-      titleSpacing: AppSpacing.lg,
-      title: Row(
-        children: <Widget>[
-          _ProfilePhoto(name: name, photoUrl: photoUrl, size: _face),
-          const SizedBox(width: AppSpacing.sm),
-          Flexible(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.text,
+      flexibleSpace: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double rest =
+              expandedHeight + MediaQuery.paddingOf(context).top;
+          final double shrunk =
+              MediaQuery.paddingOf(context).top + kToolbarHeight;
+          final double span = rest - shrunk;
+          final double t = span <= 0
+              ? 1
+              : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
+          return _AccountHeaderBody(
+            name: name,
+            photoUrl: photoUrl,
+            title: title,
+            onEdit: onEdit,
+            t: t,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The header's own layout, for both the sliver and the still version.
+///
+/// [t] is how far the page has folded into its bar: 0 is the face large and
+/// centred with the name under it, 1 is the face in the bar with the name
+/// beside it. One widget draws both ends and everything between, so the two
+/// versions can never drift apart.
+class _AccountHeaderBody extends StatelessWidget {
+  const _AccountHeaderBody({
+    required this.name,
+    required this.photoUrl,
+    required this.title,
+    required this.onEdit,
+    required this.t,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final String title;
+  final VoidCallback onEdit;
+  final double t;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    final double status = MediaQuery.paddingOf(context).top;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double width = constraints.maxWidth;
+        final double face = lerpDouble(
+          _AccountHeaderSliver._faceBig,
+          _AccountHeaderSliver._faceSmall,
+          t,
+        )!;
+        final double faceLead = lerpDouble(
+          width / 2 - _AccountHeaderSliver._faceBig / 2,
+          AppSpacing.lg,
+          t,
+        )!;
+        final double faceTop = lerpDouble(
+          status + 46,
+          status + (kToolbarHeight - _AccountHeaderSliver._faceSmall) / 2,
+          t,
+        )!;
+        final double nameSize = lerpDouble(18, 15.5, t)!;
+        final double nameTop = lerpDouble(
+          status + 46 + _AccountHeaderSliver._faceBig + AppSpacing.md,
+          status + (kToolbarHeight - 30) / 2,
+          t,
+        )!;
+        final double nameLead = lerpDouble(
+          0,
+          AppSpacing.lg + _AccountHeaderSliver._faceSmall + AppSpacing.sm,
+          t,
+        )!;
+        final double nameWidth = lerpDouble(
+          width,
+          width -
+              (AppSpacing.lg +
+                  _AccountHeaderSliver._faceSmall +
+                  AppSpacing.sm) -
+              AppSpacing.lg,
+          t,
+        )!;
+        final double titleFade = (1 - t * 2.4).clamp(0.0, 1.0);
+
+        return Stack(
+          children: <Widget>[
+            if (titleFade > 0.01)
+              PositionedDirectional(
+                start: AppSpacing.lg,
+                top: status + AppSpacing.md,
+                child: Opacity(
+                  opacity: titleFade,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+              ),
+            Positioned(
+              left: rtl ? width - faceLead - face : faceLead,
+              top: faceTop,
+              width: face,
+              height: face,
+              child: _ProfilePhoto(name: name, photoUrl: photoUrl, size: face),
+            ),
+            Positioned(
+              left: rtl ? width - nameLead - nameWidth : nameLead,
+              top: nameTop,
+              width: nameWidth,
+              height: 30,
+              child: Align(
+                alignment: Alignment.lerp(
+                  Alignment.center,
+                  AlignmentDirectional.centerStart.resolve(
+                    Directionality.of(context),
+                  ),
+                  t,
+                )!,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: nameSize,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _EditChip(onTap: onEdit),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          _EditChip(onTap: onEdit),
-        ],
-      ),
-      actions: const <Widget>[SizedBox(width: AppSpacing.sm)],
+          ],
+        );
+      },
     );
   }
 }

@@ -20,8 +20,8 @@ void main() {
     await initializeDateFormatting();
   });
 
-  testWidgets('the tab is the centre\'s specialties, with nobody-less ones left '
-      'out', (tester) async {
+  testWidgets('the tab is the centre\'s specialties, including the ones no '
+      'doctor is attached to yet', (tester) async {
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
     await tester.pumpWidget(
@@ -35,13 +35,16 @@ void main() {
     await settle(tester);
 
     expect(find.text('التخصصات'), findsOneWidget);
-    // Four specialties have a doctor; «تقويم» has none, so it is not a place
-    // to send a patient and the tab does not show it.
+    // Four specialties have a doctor and «تقويم» has none. It is shown all the
+    // same, saying so: the centre adds its specialties before it affiliates
+    // doctors to them, and a row that waits for its first doctor reads as a row
+    // the app lost.
     expect(find.text('تقويم أسنان'), findsOneWidget);
     expect(find.text('علاج جذور'), findsOneWidget);
     expect(find.text('جراحة فم'), findsOneWidget);
     expect(find.text('أسنان أطفال'), findsOneWidget);
-    expect(find.text('تقويم'), findsNothing);
+    expect(find.text('تقويم'), findsOneWidget);
+    expect(find.text('لا يوجد أطباء'), findsWidgets);
     expect(find.text('لا توجد تخصصات بعد'), findsNothing);
   });
 

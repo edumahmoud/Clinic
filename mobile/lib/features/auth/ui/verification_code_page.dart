@@ -48,6 +48,9 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   bool _busy = false;
   String? _error;
 
+  /// The code the server returned outside production. Kept out of the screen
+  /// on purpose: it is only here so a test can read it, never a patient.
+
   /// The challenge the screen is working from. Null while the first code is
   /// still being asked for.
   CodeChallenge? _challenge;

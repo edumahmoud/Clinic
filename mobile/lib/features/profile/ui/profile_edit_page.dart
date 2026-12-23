@@ -71,9 +71,18 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       _error = null;
     });
     try {
+      // The number goes only when it really changed: sending the same one
+      // starts a proof of a new number instead of saving the rest of the form.
+      final String typed = _phone.text.trim();
+      final String current = (AppScope.of(context).session.user?.phone ?? '')
+          .trim();
+      String digits(String value) =>
+          value.replaceAll(RegExp(r'[^0-9+]'), '');
+      final bool phoneChanged =
+          typed.isNotEmpty && digits(typed) != digits(current);
       await AppScope.of(context).session.updateProfile(
         displayName: _name.text.trim(),
-        phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        phone: phoneChanged ? typed : null,
         email: _email.text.trim(),
         dateOfBirth: _dateOfBirth,
       );

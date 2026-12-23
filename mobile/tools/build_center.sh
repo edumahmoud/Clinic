@@ -30,7 +30,7 @@ ICON=""
 PACKAGE=""
 OUT=""
 API="${API_BASE_URL:-https://clinic-azure-eta.vercel.app/api/v1}"
-WEB_URL="${WEB_APP_URL:-https://clinic-web-alpha.vercel.app}"
+WEB_URL="${WEB_APP_URL:-https://clinic-azure-eta.vercel.app}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

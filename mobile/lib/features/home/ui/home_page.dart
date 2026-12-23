@@ -265,6 +265,13 @@ class _SearchField extends StatelessWidget {
 /// invitation: the page never changes height when one comes or goes.
 const double kNextAppointmentCardHeight = 162;
 
+/// The space between the name block and the date line.
+///
+/// The card keeps its height; this is where its spare height goes. Above the
+/// date the room reads as breathing, and the date and the button land with a
+/// normal inset under them instead of sitting on a band of empty coral.
+const double kNextAppointmentDateLead = AppSpacing.lg + 16;
+
 /// The doctor's face on the next-appointment card: twice the circle it used to
 /// be, hanging over the card's top edge.
 const double kNextAppointmentFace = 96;
@@ -284,11 +291,29 @@ class NextAppointmentCard extends StatefulWidget {
     required this.view,
     this.onOpen,
     this.actionLabel,
+    this.headerLabel,
+    this.swipeProgress,
+    this.scrollPosition,
     super.key,
   });
 
   final AppointmentView? view;
   final VoidCallback? onOpen;
+
+  /// What the card's header line says. The first visit in the row is the next
+  /// one; the ones after it say «لاحقاً».
+  final String? headerLabel;
+
+  /// How far this card is from the middle of its row: 0 in the middle, 1 a
+  /// whole page away. It drives the face exactly the way the page's scroll
+  /// does, so a card sliding out of the row shrinks like a card being scrolled
+  /// up - the same curve, the same range, one number.
+  final double? swipeProgress;
+
+  /// The page's own scroll, when the card sits inside something that scrolls
+  /// sideways too (the row): the nearest scrollable there is the row itself,
+  /// and the face must keep following the page, not the swipe.
+  final ScrollPosition? scrollPosition;
 
   /// What the button inside the card says. A centre home opens the details; a
   /// marketplace home offers the reschedule it has always offered.
@@ -322,7 +347,8 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ScrollPosition? position = Scrollable.maybeOf(context)?.position;
+    final ScrollPosition? position =
+        widget.scrollPosition ?? Scrollable.maybeOf(context)?.position;
     if (!identical(position, _position)) {
       _position?.removeListener(_onScroll);
       _position = position?..addListener(_onScroll);
@@ -389,6 +415,23 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
 
   bool _measuring = false;
 
+  /// The doctor's face in its white ring, at [size].
+  Widget _ringedFace(double size, AppointmentView view) => Container(
+    key: _faceKey,
+    padding: const EdgeInsets.all(2),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      shape: BoxShape.circle,
+    ),
+    child: DoctorAvatar(
+      name: view.doctorName ?? '',
+      id: view.doctorId,
+      gender: view.doctorGender,
+      photoUrl: view.doctorPhotoUrl,
+      size: size,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final AppointmentView? view = widget.view;
@@ -403,7 +446,9 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
       // coral: this is an invitation, not an appointment.
       return Container(
         width: double.infinity,
-        constraints: const BoxConstraints(minHeight: kNextAppointmentCardHeight),
+        constraints: const BoxConstraints(
+          minHeight: kNextAppointmentCardHeight,
+        ),
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
@@ -467,17 +512,30 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     }
 
     final appointment = view.appointment;
+    // What the card calls the visit: the doctor, or the service when the
+    // doctor is not named. Under it, the specialty and the service itself - a
+    // visit with no service attached simply has none of it, and says nothing.
+    final String doctorName = (view.doctorName ?? '').trim();
+    final String service = (view.serviceName ?? '').trim();
+    final String specialty = (view.doctorSpecialty ?? '').trim();
+    final String title = doctorName.isNotEmpty
+        ? doctorName
+        : (service.isNotEmpty ? service : l10n.t('appointments.details'));
+    final String subtitle = <String>[
+      specialty,
+      doctorName.isEmpty ? '' : service,
+    ].where((String part) => part.isNotEmpty).join(' · ');
     // The card carries the doctor's own photo when there is one, and nothing
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view.doctorPhotoUrl ?? '').isNotEmpty;
     final Widget card = Container(
-      // A floor, not a height. The slot keeps its size so the page does not
-      // jump when a booking appears, but a long doctor's name on a narrow
-      // phone makes the card taller instead of pushing its own last line out:
-      // a fixed height here overflowed by six pixels at 390 wide.
+      // A floor, not a height: the card keeps the size it has always had, so
+      // the page does not jump when a booking appears, and a long name makes
+      // it taller instead of pushing its last line out.
       constraints: BoxConstraints(
         minHeight:
-            kNextAppointmentCardHeight + (hasFace ? kNextAppointmentHeaderDrop : 0),
+            kNextAppointmentCardHeight +
+            (hasFace ? kNextAppointmentHeaderDrop : 0),
       ),
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -504,7 +562,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  l10n.t('home.nextAppointment'),
+                  widget.headerLabel ?? l10n.t('home.nextAppointment'),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xEBFFFFFF),
@@ -515,14 +573,13 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               // Room for the face that hangs over this corner: the picture is
               // drawn on the card's edge, so the header's own line stops
               // before it instead of running under it.
-              if (hasFace) SizedBox(width: kNextAppointmentFace + AppSpacing.sm),
+              if (hasFace)
+                SizedBox(width: kNextAppointmentFace + AppSpacing.sm),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            view.doctorName ??
-                view.serviceName ??
-                l10n.t('appointments.details'),
+            title,
             // A name wraps to a second line and then stops: the card grows by
             // that line, and a name longer than two lines is shortened rather
             // than allowed to push the date off the card.
@@ -534,13 +591,16 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               color: Colors.white,
             ),
           ),
-          // The doctor's own specialty under the doctor's name. The centre's
-          // name is not a line about a person, and the patient is already in
-          // that centre: it stays in the page's header.
-          if ((view.doctorSpecialty ?? '').trim().isNotEmpty) ...<Widget>[
+          // One line under the name: the doctor's own specialty, and what the
+          // visit is for - the service the centre booked, in the centre's own
+          // words. It shares the line the specialty already had, so the card
+          // says more without growing. The centre's name is not a line about a
+          // person, and the patient is already in that centre: it stays in the
+          // page's header.
+          if (subtitle.isNotEmpty) ...<Widget>[
             const SizedBox(height: 2),
             Text(
-              view.doctorSpecialty!.trim(),
+              subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -550,7 +610,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: kNextAppointmentDateLead),
           Row(
             children: <Widget>[
               const Icon(Icons.schedule_rounded, size: 16, color: Colors.white),
@@ -623,11 +683,17 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     final double close = line.isFinite
         ? ((line + reach) / reach).clamp(0.0, 1.0)
         : 0.0;
-    final double face = kNextAppointmentFace * (1 - 0.4 * close);
+    // The scroll and the swipe are the same motion to the face: the row's
+    // distance is added to the page's scroll, so a card half-way out of the
+    // row is drawn exactly as a card half-way up the page. One number for the
+    // size and the overhang both, never a second effect stacked on the first.
+    final double swipe = (widget.swipeProgress ?? 0).clamp(0.0, 1.0);
+    final double fold = (close + swipe).clamp(0.0, 1.0);
+    final double face = kNextAppointmentFace * (1 - 0.4 * fold);
     // At the end of the shrink the picture is the size the card carries it at,
     // and it sits inside the card's own edge, not over it: from there it is
     // part of the card and goes under the header with the rest of the page.
-    final double faceTop = -kNextAppointmentFaceOverhang * (1 - close);
+    final double faceTop = -kNextAppointmentFaceOverhang * (1 - fold);
 
     return Padding(
       key: _cardKey,
@@ -639,21 +705,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
           PositionedDirectional(
             top: faceTop,
             end: AppSpacing.lg,
-            child: Container(
-              key: _faceKey,
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: DoctorAvatar(
-                name: view.doctorName ?? '',
-                id: view.doctorId,
-                gender: view.doctorGender,
-                photoUrl: view.doctorPhotoUrl,
-                size: face,
-              ),
-            ),
+            child: _ringedFace(face, view),
           ),
         ],
       ),

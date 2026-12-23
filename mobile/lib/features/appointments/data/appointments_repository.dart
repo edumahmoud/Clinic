@@ -174,57 +174,6 @@ class AppointmentsRepository {
     }
   }
 
-  /// The patient's complete longitudinal medical file.
-  Future<Map<String, dynamic>> medicalFile() => _api.get('/me/medical-file');
-
-  Future<void> updateMedicalProfile(Map<String, dynamic> profile) async {
-    await _api.put('/me/medical-file/profile', body: profile);
-  }
-
-  /// Resolve a doctor's public centre code and verified licence before consent.
-  Future<Map<String, dynamic>> previewMedicalFileConsent({
-    required String providerCode,
-    required String doctorLicense,
-  }) async {
-    final json = await _api.post(
-      '/me/medical-file/consents/preview',
-      body: <String, String>{
-        'provider_code': providerCode,
-        'doctor_license': doctorLicense,
-      },
-    );
-    final preview = json['preview'];
-    return preview is Map<String, dynamic> ? preview : <String, dynamic>{};
-  }
-
-  Future<List<Map<String, dynamic>>> medicalFileConsents() async {
-    final json = await _api.get('/me/medical-file/consents');
-    final raw = json['data'];
-    if (raw is! List) return const <Map<String, dynamic>>[];
-    return raw.whereType<Map<String, dynamic>>().toList(growable: false);
-  }
-
-  Future<Map<String, dynamic>> grantMedicalFileConsent({
-    required String providerId,
-    required String doctorUserId,
-    required String purpose,
-  }) async {
-    final json = await _api.post(
-      '/me/medical-file/consents',
-      body: <String, String>{
-        'provider_id': providerId,
-        'doctor_user_id': doctorUserId,
-        'purpose': purpose,
-      },
-    );
-    final consent = json['consent'];
-    return consent is Map<String, dynamic> ? consent : <String, dynamic>{};
-  }
-
-  Future<void> revokeMedicalFileConsent(String consentId) async {
-    await _api.delete('/me/medical-file/consents/$consentId');
-  }
-
   /// The patient's own treatment plans: what the doctor planned, the visits
   /// booked against it, and what each item costs and still owes.
   Future<List<TreatmentPlan>> treatmentPlans() async {

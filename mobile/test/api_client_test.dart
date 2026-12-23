@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clinicflow/core/net/api_client.dart';
@@ -42,7 +43,10 @@ void main() {
       headers: <String, String>{'Idempotency-Key': 'key-1'},
     );
 
-    expect(jsonDecode(seen.body), <String, dynamic>{'slot_id': 's1', 'patient_id': 'p1'});
+    expect(jsonDecode(seen.body), <String, dynamic>{
+      'slot_id': 's1',
+      'patient_id': 'p1',
+    });
     expect(seen.headers['Idempotency-Key'], 'key-1');
     expect(seen.headers['Content-Type'], contains('application/json'));
   });
@@ -78,7 +82,10 @@ void main() {
   test('reports an unauthorized answer and tells the session', () async {
     var expired = 0;
     final client = MockClient((http.Request request) async {
-      return http.Response(jsonEncode(<String, dynamic>{'message': 'Unauthenticated.'}), 401);
+      return http.Response(
+        jsonEncode(<String, dynamic>{'message': 'Unauthenticated.'}),
+        401,
+      );
     });
     final api = ApiClient(
       baseUrl: 'https://api.test/api/v1',
@@ -88,7 +95,13 @@ void main() {
 
     await expectLater(
       api.get('/auth/me'),
-      throwsA(isA<ApiException>().having((ApiException e) => e.isUnauthorized, 'isUnauthorized', isTrue)),
+      throwsA(
+        isA<ApiException>().having(
+          (ApiException e) => e.isUnauthorized,
+          'isUnauthorized',
+          isTrue,
+        ),
+      ),
     );
     expect(expired, 1);
   });
@@ -101,7 +114,42 @@ void main() {
 
     await expectLater(
       api.get('/marketplace/providers'),
-      throwsA(isA<ApiException>().having((ApiException e) => e.isNetwork, 'isNetwork', isTrue)),
+      throwsA(
+        isA<ApiException>().having(
+          (ApiException e) => e.isNetwork,
+          'isNetwork',
+          isTrue,
+        ),
+      ),
     );
   });
+
+  test('a body that never finishes still times out', () async {
+    // Headers arrive, the body stalls: the shape that left the specialities
+    // tab on its skeletons for ever, because the timeout only covered the
+    // headers and `send()` had already returned.
+    final api = ApiClient(
+      baseUrl: 'https://api.test/api/v1',
+      client: _StalledBodyClient(),
+      timeout: const Duration(milliseconds: 150),
+    );
+
+    await expectLater(
+      api.get('/marketplace/providers/p1/specialties'),
+      throwsA(
+        isA<ApiException>()
+            .having((ApiException e) => e.isTimeout, 'isTimeout', isTrue)
+            .having((ApiException e) => e.isNetwork, 'isNetwork', isTrue),
+      ),
+    );
+  });
+}
+
+/// Answers headers at once and then never sends a byte of body.
+class _StalledBodyClient extends http.BaseClient {
+  final StreamController<List<int>> _body = StreamController<List<int>>();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(_body.stream, 200);
 }

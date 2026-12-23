@@ -5,8 +5,8 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../medical_file/data/patient_file_repository.dart';
 import '../data/appointment_view.dart';
-import '../models/appointment.dart';
 import 'medical_record_page.dart';
 
 /// The record tab: the visits that produced a clinical note, newest first.
@@ -44,53 +44,13 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
     });
     final scope = AppScope.of(context);
     try {
-      final page = await scope.appointments.list(past: true);
-      final views = await AppointmentPresenter(
-        scope.marketplace,
-        Localizations.localeOf(context).languageCode,
-      ).resolveAll(page.value);
-      // The API says which visits have a note, so the list is built from that
-      // flag: no request per visit, and a visit the doctor has not written up
-      // yet simply is not here.
-      final known = views
-          .where(
-            (AppointmentView view) =>
-                view.appointment.hasMedicalRecord == true,
-          )
-          .toList(growable: false);
-      final unknown = views
-          .where(
-            (AppointmentView view) => view.appointment.hasMedicalRecord == null,
-          )
-          .toList(growable: false);
-      final withNote = <AppointmentView>[...known];
-      if (unknown.isNotEmpty) {
-        // A deployment that does not send the flag still gets an honest list:
-        // one ask per visit, a few at a time.
-        const int batch = 4;
-        for (int i = 0; i < unknown.length; i += batch) {
-          final slice = unknown.skip(i).take(batch);
-          final found = await Future.wait(
-            slice.map(
-              (AppointmentView view) => scope.appointments
-                  .record(view.appointment.id)
-                  .then(
-                    (MedicalRecord? record) =>
-                        MapEntry<AppointmentView, bool>(view, record != null),
-                  ),
-            ),
-          );
-          for (final entry in found) {
-            if (entry.value) {
-              withNote.add(entry.key);
-            }
-          }
-        }
-        withNote.sort(
-          (AppointmentView a, AppointmentView b) =>
-              b.appointment.startsAt.compareTo(a.appointment.startsAt),
-        );
-      }
+      // The same read the medical file does, in one place: which visits have a
+      // note, newest first, without a request per visit.
+      final withNote = await PatientFileRepository(
+        appointments: scope.appointments,
+        marketplace: scope.marketplace,
+        locale: Localizations.localeOf(context).languageCode,
+      ).visitsWithNotes();
       if (!mounted) {
         return;
       }

@@ -3,35 +3,16 @@
 /// The base URL is a build-time value so one binary can talk to a local API, a
 /// staging host or production without a code change:
 /// `flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1`
-/// or, for a file of values, `--dart-define-from-file=env/dev.json`.
 ///
-/// With no value given, a debug or profile build points at the Android
-/// emulator's alias for the host machine, which is where `php artisan serve`
-/// runs during development. `localhost` is the phone itself, never this laptop,
-/// so it is not used here. A release build with no value points at production,
-/// which is what the release CI builds.
+/// The default is the Android emulator's alias for the host machine, which is
+/// where `php artisan serve` runs during development.
 class AppConfig {
   const AppConfig._();
 
-  static const String _apiBaseOverride = String.fromEnvironment(
+  static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: '',
+    defaultValue: 'https://clinic-azure-eta.vercel.app/api/v1',
   );
-
-  /// The host machine as seen from the Android emulator. 10.0.2.2 is the one
-  /// address the emulator routes to the laptop; localhost is the phone itself.
-  static const String _emulatorBase = 'http://10.0.2.2:8000/api/v1';
-
-  /// What a release build answers when no value is passed.
-  static const String _productionBase =
-      'https://clinic-azure-eta.vercel.app/api/v1';
-
-  /// True in an AOT release build; false for `flutter run` and `flutter test`.
-  static const bool _isRelease = bool.fromEnvironment('dart.vm.product');
-
-  static const String apiBaseUrl = _apiBaseOverride != ''
-      ? _apiBaseOverride
-      : (_isRelease ? _productionBase : _emulatorBase);
 
   /// Where the web client lives. A staff account is sent there from the phone;
   /// the value is a build-time setting like the API base.
@@ -86,9 +67,7 @@ class AppConfig {
   /// before it answers, so they get a longer line than a list request does.
   // Sending a code makes the API hand a message to the provider before it
   // answers; delivery takes a minute, so the request waits longer than it.
-  // The API function is capped at 60 s on the host; waiting twice that only turns a
-  // server timeout into a phone that looks frozen.
-  static const Duration authTimeout = Duration(seconds: 45);
+  static const Duration authTimeout = Duration(seconds: 120);
 
   /// The window the availability screen asks for in one call. The API refuses
   /// more than 62 days, so 14 is comfortably inside it.
