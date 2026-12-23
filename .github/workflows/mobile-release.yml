@@ -25,6 +25,11 @@ on:
         required: false
         default: ''
         type: string
+      centre_provider_id:
+        description: 'The centre this build belongs to. A build without it is the multi-centre app, not the centre app.'
+        required: false
+        default: '9795dbc8-4245-489f-bdf6-71bc06b6d4b3'
+        type: string
 
 permissions:
   contents: write
@@ -107,6 +112,7 @@ jobs:
         working-directory: mobile
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
+          CENTRE_PROVIDER_ID: ${{ inputs.centre_provider_id }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -116,10 +122,16 @@ jobs:
                    -PreleaseKeyStorePassword="${KEYSTORE_PASSWORD}"
                    -PreleaseKeyAlias="${KEY_ALIAS}"
                    -PreleaseKeyPassword="${KEY_PASSWORD}")
+          # The centre build is a build-time fact: with CENTER_PROVIDER_ID the app is the
+          # centre's own (its home, its departments, its header); without it the same
+          # source builds the multi-centre app. That is why a plain release build did not
+          # look like the app he had.
+          defines=(--dart-define=CENTER_PROVIDER_ID="${CENTRE_PROVIDER_ID}"
+                   --dart-define=APP_PACKAGE_ID="com.clinicflow.itqan")
           if [ -n "${API_BASE_URL}" ]; then
-            flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}" "${signing[@]}"
+            flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
           else
-            flutter build apk --release "${signing[@]}"
+            flutter build apk --release "${defines[@]}" "${signing[@]}"
           fi
 
       # The build passing only proves the plugin found an entry. What makes push work is
