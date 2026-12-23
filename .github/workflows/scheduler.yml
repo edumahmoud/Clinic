@@ -1,0 +1,59 @@
+name: scheduler
+
+# The deployment has no scheduler of its own.
+#
+# `routes/console.php` schedules five commands every minute - the sweep that frees a
+# hold whose deadline passed, the reminders, the outbox that turns a committed event
+# into an in-app notification, the delivery flush and the idempotency prune. A serverless
+# host runs none of them, so without this workflow an abandoned checkout closes its slot
+# for ever and a patient is never reminded of a visit.
+#
+# GitHub's own schedule is the clock: it fires this job every five minutes, the job calls
+# the guarded door with the deployment's token, and the door runs `schedule:run` exactly
+# as a cron on a server would. Five minutes, not one: GitHub does not schedule finer than
+# that, and the availability query no longer depends on the sweep having run (an expired
+# hold does not block a slot), so five is a ceiling on staleness rather than a correctness
+# requirement.
+#
+# Set the repository secret SCHEDULE_RUN_TOKEN to the deployment's SCHEDULE_RUN_TOKEN.
+# Until it exists the job does nothing and says so.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduler
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Run the deployment's schedule
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Call the guarded door
+        env:
+          API_ORIGIN: https://clinic-azure-eta.vercel.app
+          SCHEDULE_RUN_TOKEN: ${{ secrets.SCHEDULE_RUN_TOKEN }}
+        run: |
+          if [ -z "$SCHEDULE_RUN_TOKEN" ]; then
+            echo "SCHEDULE_RUN_TOKEN is not set; nothing to run."
+            exit 0
+          fi
+
+          code=$(curl -sS -o /tmp/schedule.json -w '%{http_code}' \
+            -X POST "$API_ORIGIN/api/v1/internal/schedule/run" \
+            -H "X-Schedule-Token: $SCHEDULE_RUN_TOKEN" \
+            --max-time 60)
+
+          cat /tmp/schedule.json
+          echo
+
+          if [ "$code" != "200" ]; then
+            echo "The schedule door answered $code"
+            exit 1
+          fi
