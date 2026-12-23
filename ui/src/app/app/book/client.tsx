@@ -6,7 +6,7 @@ import { PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { bookSlot, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
-import { money, time12 } from "@/lib/format";
+import { price, time12 } from "@/lib/format";
 import { useProviderPatients } from "@/lib/visits";
 
 const dayOffset = (days: number): string =>
@@ -266,7 +266,7 @@ export default function BookPage() {
                           : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
                       }
                     >
-                      {service.serviceName} · {money(service.priceMinor, service.currency)} · {service.durationMinutes} د
+                      {service.serviceName} · {price(service.priceMinor, service.currency)} · {service.durationMinutes} د
                     </button>
                   ))}
                 </div>
@@ -319,7 +319,7 @@ export default function BookPage() {
               <div className="flex flex-wrap items-center gap-2 border-t border-[#eef2ee] pt-3">
                 <div className="min-w-0 flex-1 text-[11.5px] text-[#77837d]">
                   {patient === null ? "اختر المريض أولًا." : `المريض: ${patient.name}`}
-                  {chosen === null ? "" : ` · ${chosen.serviceName} · ${money(chosen.priceMinor, chosen.currency)}`}
+                  {chosen === null ? "" : ` · ${chosen.serviceName} · ${price(chosen.priceMinor, chosen.currency)}`}
                 </div>
                 <ToneBadge tone="gray">السعر يُثبَّت على الحجز</ToneBadge>
                 <button
