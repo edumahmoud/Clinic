@@ -1,4 +1,5 @@
 import '../../../core/i18n/l10n.dart';
+import '../../../core/net/api_exception.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/data/appointments_repository.dart';
 import '../../appointments/models/appointment.dart';
@@ -99,12 +100,45 @@ class PatientFileRepository {
     return found;
   }
 
-  /// What is known about the patient, or null while the API has no route for it.
+  /// What is known about the patient, read from the one route that carries it.
   ///
-  /// Deliberately null rather than an invented answer: the screen draws the
-  /// section only when there is something in it, so a missing route shows a
-  /// file without a profile rather than a profile full of guesses.
-  Future<PatientProfile?> profile() async => null;
+  /// The values are the API's own: `blood_group`, `allergies`,
+  /// `chronic_conditions` and `current_medications`, exactly the fields the
+  /// provider's copy of this file shows. A field the API sends empty stays
+  /// empty here, and the screens say so instead of hiding the row. Null only
+  /// when the API answers with no profile at all.
+  Future<PatientProfile?> profile() async {
+    Map<String, dynamic>? json;
+    try {
+      json = await _appointments.medicalFileProfile();
+    } on ApiException {
+      // The profile is the optional half of this file: a deployment that has
+      // no route for it, or an answer the patient is not allowed to read,
+      // leaves the visits below it intact rather than blanking the screen.
+      return null;
+    }
+    if (json == null) {
+      return null;
+    }
+
+    List<String> words(Object? value) {
+      if (value is! List) {
+        return const <String>[];
+      }
+      return value
+          .map((Object? item) => '${item ?? ''}'.trim())
+          .where((String item) => item.isNotEmpty)
+          .toList(growable: false);
+    }
+
+    final String? blood = (json['blood_group'] as String?)?.trim();
+    return PatientProfile(
+      bloodType: (blood ?? '').isEmpty ? null : blood,
+      allergies: words(json['allergies']),
+      medications: words(json['current_medications']),
+      chronicConditions: words(json['chronic_conditions']),
+    );
+  }
 }
 
 /// The label a profile row is drawn under, in the language of the screen.

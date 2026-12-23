@@ -188,6 +188,22 @@ class AppointmentsRepository {
         .toList(growable: false);
   }
 
+  /// The profile the patient's own medical file carries: blood group,
+  /// allergies, the medication they are on, and any long-standing condition.
+  ///
+  /// `GET /me/medical-file` is the one route that answers this for the patient
+  /// themselves, and it is the same answer the provider's copy of the file is
+  /// built from - so the account screen and the medical file cannot disagree.
+  /// Null when the API has nothing recorded for them yet.
+  Future<Map<String, dynamic>?> medicalFileProfile() async {
+    final json = await _api.get('/me/medical-file');
+    final profile = json['profile'];
+    if (profile is! Map<String, dynamic>) {
+      return null;
+    }
+    return profile;
+  }
+
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is! List) {
       return const <Map<String, dynamic>>[];

@@ -754,7 +754,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "booking.confirmedBody": "تم حجز موعدك. الدفع في المركز عند وصولك.",
     "booking.viewBooking": "عرض الحجز",
     "booking.backHome": "الرئيسية",
-    "booking.dayAlreadyBooked": "اليوم اللي عندك فيه موعد مش معروض هنا.",
+    "booking.dayAlreadyBooked": "اليوم الذي لديك فيه موعد غير معروض هنا.",
     "booking.reference": "رقم الحجز",
     "booking.free": "مجاناً",
     "booking.priceLater": "السعر يُحدَّد لاحقاً",

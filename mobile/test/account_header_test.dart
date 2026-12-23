@@ -64,10 +64,12 @@ void main() {
   testWidgets('a page with nothing left to scroll leaves the header still', (
     tester,
   ) async {
-    // The account page at its real height: the content ends before the header
+    // A viewport the whole page fits in: the content ends before the header
     // could finish folding, so the header stays as it is instead of stopping
-    // halfway down the page.
-    tester.view.physicalSize = const Size(390, 844);
+    // halfway down the page. The page carries the health summary now, so the
+    // height that used to fit it (844) no longer does - the still header is
+    // the case where nothing is left to scroll at all.
+    tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 

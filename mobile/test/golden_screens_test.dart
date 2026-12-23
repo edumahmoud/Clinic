@@ -668,6 +668,30 @@ void main() {
     );
   });
 
+  // The health summary the account screen now carries: the same four fields
+  // the medical file shows, read from the same route. Scrolled to, because it
+  // sits under the identity rows on a phone-height screen.
+  testWidgets('golden: the health summary on the account screen, Arabic', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('الملف الصحي'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/81_account_health_ar.png'),
+    );
+  });
+
   testWidgets('golden: empty bookings, Arabic', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;

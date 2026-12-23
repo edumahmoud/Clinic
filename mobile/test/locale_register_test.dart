@@ -48,6 +48,16 @@ void main() {
     await tester.pumpWidget(harness.screen(const AccountPage()));
     await tester.pumpAndSettle();
 
+    // The switch sits below the health summary on this page, so on a phone
+    // it is reached by scrolling - which is the point of the check that
+    // follows: the choice is still on the screen, just further down.
+    await tester.scrollUntilVisible(
+      find.text('العربية (فصحى)'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
     // فصحى is the one the app opens in, so it is the one that is filled.
     expect(find.text('العربية (فصحى)'), findsOneWidget);
     expect(find.text('العربية (عامية)'), findsOneWidget);
