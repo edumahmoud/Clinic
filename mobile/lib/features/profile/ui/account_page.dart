@@ -12,8 +12,8 @@ import '../../../core/photo_picker.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../auth/ui/phone_verify.dart';
-import '../../appointments/ui/medical_record_tab.dart';
 import '../../appointments/ui/my_plan_page.dart';
+import '../../medical_file/ui/patient_file_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
 
@@ -224,12 +224,7 @@ class _AccountPageState extends State<AccountPage> {
                         label: l10n.t('account.medicalRecord'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => Scaffold(
-                              appBar: AppBar(
-                                title: Text(l10n.t('account.medicalRecord')),
-                              ),
-                              body: const MedicalRecordTab(),
-                            ),
+                            builder: (_) => const PatientFilePage(),
                           ),
                         ),
                       ),
