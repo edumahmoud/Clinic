@@ -644,7 +644,7 @@ class _DoctorsRowState extends State<_DoctorsRow> {
   /// The card's own width, and the air between two cards: enough to separate
   /// them, tight enough that the row reads as one run of cards.
   static const double _cardWidth = 172;
-  static const double _gap = 16;
+  static const double _gap = 20;
 
   final ScrollController _controller = ScrollController();
   double _offset = 0;
@@ -668,15 +668,61 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     }
   }
 
+  /// How wide the white margin drawn over each end of the row is, and how it
+  /// fades: solid at the glass, clear where the row is readable.
+  static const double _edge = 24;
+
   @override
   Widget build(BuildContext context) {
-    // Inside the page's white gutter, like every other row on it: the row's box
-    // is the page's own width, so a sliver of white shows beside the first and
-    // the last card, and a card leaving the row is cut at that margin rather
-    // than at the glass.
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) =>
-          _row(constraints.maxWidth),
+    // The row runs edge to edge, and the page's white margin is laid over it:
+    // a card slides under the white instead of being cut by a hard line, so the
+    // margin reaches the glass and the cards pass beneath it.
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    return OverflowBox(
+      maxWidth: double.infinity,
+      alignment: AlignmentDirectional.center,
+      child: SizedBox(
+        width: screenWidth,
+        child: Stack(
+          children: <Widget>[
+            _row(screenWidth),
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              bottom: 0,
+              width: _edge,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: <Color>[AppColors.background, AppColors.background.withValues(alpha: 0)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: _edge,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: <Color>[AppColors.background.withValues(alpha: 0), AppColors.background],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

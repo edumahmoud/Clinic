@@ -8,8 +8,9 @@ import 'support/fake_backend.dart';
 import 'support/harness.dart';
 
 /// The doctors are a plain horizontal row: full-size cards, a tight gap, and
-/// the row inside the page's white gutter. Nothing turns, shrinks or fades, and
-/// the row does not settle itself anywhere - the finger does the scrolling.
+/// the row running edge to edge under the page's white margin. Nothing turns,
+/// shrinks or fades, and the row does not settle itself anywhere - the finger
+/// does the scrolling.
 void main() {
   void noop() {}
 
@@ -39,7 +40,7 @@ void main() {
   }
 
   for (final String locale in <String>['ar', 'en']) {
-    testWidgets('full-size cards, a 16px gap, inside the page gutter, '
+    testWidgets('full-size cards, a 20px gap, running edge to edge, '
         '$locale', (tester) async {
       await pumpHome(tester, locale);
 
@@ -52,17 +53,16 @@ void main() {
       // And the air between two cards is the gap, nothing more.
       final Rect first = tester.getRect(cards.at(0));
       final Rect second = tester.getRect(cards.at(1));
-      expect((first.left - second.left).abs(), closeTo(188, 1));
+      expect((first.left - second.left).abs(), closeTo(192, 1));
 
-      // Inside the page's white gutter: a sliver of white sits between the
-      // first card and the glass, on whichever side the row starts.
-      const double gutter = 16;
+      // Edge to edge: the first card reaches the glass, and the page's white
+      // margin is drawn over it rather than pushing it in.
       final double screen =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
       final bool rtl = locale == 'ar';
       expect(
         rtl ? first.right : first.left,
-        closeTo(rtl ? screen - gutter : gutter, 1),
+        closeTo(rtl ? screen : 0, 1),
       );
     });
   }
