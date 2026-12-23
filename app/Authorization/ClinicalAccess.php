@@ -80,6 +80,22 @@ final class ClinicalAccess
             return false;
         }
 
+        // A doctor working at this centre reads a patient of this centre without asking
+        // anyone first. The file is the clinic's own record of its own patient, and the
+        // doctor signed in to the centre is the one who treats them: a gate here only
+        // stopped a doctor reading a file they are responsible for. The read is still
+        // logged by every caller, and writing is untouched - only the visit's doctor
+        // writes. Cross-provider reads still need the patient's exact, stated-purpose
+        // consent below.
+        if ($this->isActiveDoctorOf($providerId, $actorUserId)
+            && DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('patient_id', $patientId)
+                ->exists()
+        ) {
+            return true;
+        }
+
         $isTreatingDoctor = DB::table('appointments as a')
             ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
             ->where('a.provider_id', $providerId)
@@ -143,6 +159,22 @@ final class ClinicalAccess
     public function mayWritePlan(string $providerId, string $planId, string $actorUserId): bool
     {
         return $this->isThePlansDoctor($providerId, $planId, $actorUserId, false);
+    }
+
+    /** Whether this account is a verified doctor working at this centre. */
+    private function isActiveDoctorOf(string $providerId, string $actorUserId): bool
+    {
+        if ($providerId === '' || $actorUserId === '') {
+            return false;
+        }
+
+        return DB::table('doctor_profiles as d')
+            ->join('doctor_affiliations as a', 'a.doctor_profile_id', '=', 'd.id')
+            ->where('a.provider_id', $providerId)
+            ->where('d.user_id', $actorUserId)
+            ->where('d.verification_status', 'verified')
+            ->where('a.status', 'active')
+            ->exists();
     }
 
     private function isOnTheVisit(string $providerId, string $appointmentId, string $actorUserId): bool
