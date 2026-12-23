@@ -132,6 +132,15 @@ void main() {
     await tester.pumpWidget(harness.screen(const AccountPage()));
     await tester.pumpAndSettle();
 
+    // «خطتي» sits under the health summary on that page now, so the patient
+    // scrolls to it: the row is still there, further down.
+    await tester.scrollUntilVisible(
+      find.text('خطتي'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
     final Finder row = find.text('خطتي');
     expect(row, findsOneWidget);
     await tester.tap(row);
