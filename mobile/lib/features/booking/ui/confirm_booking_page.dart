@@ -217,7 +217,9 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                         color: Colors.white,
                       ),
                     )
-                  : Text(l10n.t('booking.confirmCta')),
+                  : Text(l10n.t('booking.confirmCtaWhen', <String, Object?>{
+                      'when': formatDayTime(widget.slot.startsAt, locale),
+                    })),
             ),
           ],
         ),

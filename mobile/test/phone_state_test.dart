@@ -182,7 +182,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.tap(find.ancestor(of: find.byWidgetPredicate((Widget w) => w is Text && (w.data ?? '').startsWith('تأكيد الحجز')), matching: find.byType(FilledButton)));
     await tester.pumpAndSettle();
 
     expect(
@@ -199,7 +199,7 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     final FilledButton cta = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'تأكيد الحجز'),
+      find.ancestor(of: find.byWidgetPredicate((Widget w) => w is Text && (w.data ?? '').startsWith('تأكيد الحجز')), matching: find.byType(FilledButton)),
     );
     expect(
       cta.onPressed,

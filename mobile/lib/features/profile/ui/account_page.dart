@@ -97,11 +97,6 @@ class _AccountPageState extends State<AccountPage> {
                     name: user?.name ?? '',
                     photoUrl: user?.photoUrl ?? patient?.photoUrl,
                     title: l10n.t('account.title'),
-                    onEdit: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ProfileEditPage(),
-                      ),
-                    ),
                   ),
                 ),
               if (_canCollapse)
@@ -109,11 +104,6 @@ class _AccountPageState extends State<AccountPage> {
                   name: user?.name ?? '',
                   photoUrl: user?.photoUrl ?? patient?.photoUrl,
                   title: l10n.t('account.title'),
-                  onEdit: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ProfileEditPage(),
-                    ),
-                  ),
                 ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
@@ -934,41 +924,6 @@ class _NotificationsRowState extends State<_NotificationsRow> {
   }
 }
 
-/// The small pencil beside the name: the way into the profile form without a
-/// second full row saying the same thing.
-class _EditChip extends StatelessWidget {
-  const _EditChip({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    return Semantics(
-      button: true,
-      label: l10n.t('profile.editTitle'),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.background,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: const Icon(
-            Icons.edit_outlined,
-            size: 15,
-            color: AppColors.text,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The account's header: the face, the name under it and the pencil beside it.
 ///
 /// Pinned, and shrinking as the page scrolls: the face comes down from 96 to
@@ -984,13 +939,11 @@ class _AccountHeaderStill extends StatelessWidget {
     required this.name,
     required this.photoUrl,
     required this.title,
-    required this.onEdit,
   });
 
   final String name;
   final String? photoUrl;
   final String title;
-  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1005,7 +958,6 @@ class _AccountHeaderStill extends StatelessWidget {
         name: name,
         photoUrl: photoUrl,
         title: title,
-        onEdit: onEdit,
         t: 0,
       ),
     );
@@ -1017,13 +969,11 @@ class _AccountHeaderSliver extends StatelessWidget {
     required this.name,
     required this.photoUrl,
     required this.title,
-    required this.onEdit,
   });
 
   final String name;
   final String? photoUrl;
   final String title;
-  final VoidCallback onEdit;
 
   static const double expandedHeight = 196;
 
@@ -1055,8 +1005,7 @@ class _AccountHeaderSliver extends StatelessWidget {
             name: name,
             photoUrl: photoUrl,
             title: title,
-            onEdit: onEdit,
-            t: t,
+                t: t,
           );
         },
       ),
@@ -1075,14 +1024,12 @@ class _AccountHeaderBody extends StatelessWidget {
     required this.name,
     required this.photoUrl,
     required this.title,
-    required this.onEdit,
     required this.t,
   });
 
   final String name;
   final String? photoUrl;
   final String title;
-  final VoidCallback onEdit;
   final double t;
 
   @override
@@ -1179,8 +1126,6 @@ class _AccountHeaderBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    _EditChip(onTap: onEdit),
                   ],
                 ),
               ),

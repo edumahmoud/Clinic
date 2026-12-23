@@ -69,7 +69,7 @@ void main() {
     await settle(tester);
     expect(find.text('Confirm booking'), findsWidgets);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Confirm and book'));
+    await tester.tap(find.ancestor(of: find.byWidgetPredicate((Widget w) => w is Text && (w.data ?? '').startsWith('Confirm')), matching: find.byType(FilledButton)));
     await settle(tester);
 
     expect(find.text('Booking confirmed'), findsOneWidget);
