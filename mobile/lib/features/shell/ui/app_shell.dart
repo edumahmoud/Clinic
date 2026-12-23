@@ -10,6 +10,7 @@ import '../../departments/ui/departments_page.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../home/ui/center_home.dart';
 import '../../home/ui/home_page.dart';
+import '../../marketplace/ui/branches_page.dart';
 import '../../marketplace/ui/search_page.dart';
 import '../../profile/ui/account_page.dart';
 
@@ -90,6 +91,19 @@ class _AppShellState extends State<AppShell> {
     _select(next);
   }
 
+  /// The doctors, one tap from the home page's «عرض الكل»: they are a page of
+  /// their own now, not a tab, because the bar's second tab is the branches.
+  void _openDoctors(String providerId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorsPage(
+          providerId: providerId,
+          providerName: AppConfig.brandName,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -102,9 +116,9 @@ class _AppShellState extends State<AppShell> {
               providerId: providerId,
               providerName: AppConfig.brandName,
             ),
-            DoctorsPage(providerId: providerId),
+            BranchesPage(providerId: providerId),
             CenterHome(
-              onOpenDoctors: () => _select(1),
+              onOpenDoctors: () => _openDoctors(providerId),
               onOpenBookings: () => _select(3),
             ),
             const MyBookingsPage(),
@@ -126,9 +140,9 @@ class _AppShellState extends State<AppShell> {
               label: l10n.t('nav.departments'),
             ),
             _Destination(
-              icon: Icons.groups_outlined,
-              selectedIcon: Icons.groups_rounded,
-              label: l10n.t('nav.doctors'),
+              icon: Icons.place_outlined,
+              selectedIcon: Icons.place_rounded,
+              label: l10n.t('nav.branches'),
             ),
             _Destination(
               icon: Icons.home_outlined,
