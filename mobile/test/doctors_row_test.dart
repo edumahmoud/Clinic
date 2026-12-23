@@ -81,7 +81,9 @@ void main() {
     final ScrollableState state = tester.state<ScrollableState>(row.first);
     expect(state.position.pixels, 0);
 
-    await tester.drag(row.first, const Offset(-90, 0));
+    // In Arabic the row starts at the right end, so the finger moves right to
+    // bring the next card in.
+    await tester.drag(row.first, const Offset(90, 0));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
