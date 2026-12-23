@@ -29,6 +29,7 @@ final class ProviderCatalogue
     {
         $id = (string) Str::uuid();
         $now = now();
+        $pin = self::pin($attributes['latitude'] ?? null, $attributes['longitude'] ?? null);
 
         DB::table('branches')->insert([
             'id' => $id,
@@ -45,6 +46,8 @@ final class ProviderCatalogue
             'country_code' => strtoupper((string) ($attributes['country_code'] ?? 'EG')),
             'timezone' => (string) ($attributes['timezone'] ?? 'Africa/Cairo'),
             'status' => (string) ($attributes['status'] ?? 'active'),
+            'latitude' => $pin[0],
+            'longitude' => $pin[1],
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -54,6 +57,23 @@ final class ProviderCatalogue
         }
 
         return $id;
+    }
+
+    /**
+     * A branch's coordinates, as the table wants them: both, or neither.
+     *
+     * A latitude without a longitude is not a place, and the table refuses it, so a
+     * half-sent pin is no pin at all.
+     *
+     * @return array{0: float|null, 1: float|null}
+     */
+    private static function pin(mixed $latitude, mixed $longitude): array
+    {
+        if ($latitude === null || $longitude === null || $latitude === '' || $longitude === '') {
+            return [null, null];
+        }
+
+        return [(float) $latitude, (float) $longitude];
     }
 
     /**
@@ -94,6 +114,25 @@ final class ProviderCatalogue
 
         if (isset($attributes['code'])) {
             $update['code'] = strtoupper((string) $attributes['code']);
+        }
+
+        // A pin is set, moved or cleared from the console. Sending only one half
+        // keeps the other where it was, and clearing both empties the pin rather
+        // than leaving a branch half-placed.
+        if (array_key_exists('latitude', $attributes) || array_key_exists('longitude', $attributes)) {
+            $current = DB::table('branches')
+                ->where('provider_id', $providerId)
+                ->where('id', $branchId)
+                ->first(['latitude', 'longitude']);
+
+            $latitude = array_key_exists('latitude', $attributes)
+                ? $attributes['latitude']
+                : ($current->latitude ?? null);
+            $longitude = array_key_exists('longitude', $attributes)
+                ? $attributes['longitude']
+                : ($current->longitude ?? null);
+
+            [$update['latitude'], $update['longitude']] = self::pin($latitude, $longitude);
         }
 
         if (($attributes['is_primary'] ?? null) === true) {
