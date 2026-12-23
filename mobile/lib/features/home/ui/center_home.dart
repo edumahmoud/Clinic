@@ -612,9 +612,12 @@ class _DoctorsWheel extends StatefulWidget {
 }
 
 class _DoctorsWheelState extends State<_DoctorsWheel> {
-  /// The card's own width, and the air between two cards.
+  /// The card's own width, and the air between two cards. The gap is wide
+  /// enough that two cards never touch at their nearest edges, at rest or
+  /// halfway through a swipe, and still leaves a good third of the next card
+  /// showing at the edge of the screen.
   static const double _cardWidth = 172;
-  static const double _gap = AppSpacing.sm;
+  static const double _gap = 40;
 
   final ScrollController _controller = ScrollController();
   double _offset = 0;
@@ -625,10 +628,6 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   /// whole card away. Enough that the turn reads as a turning circle, shallow
   /// enough that the photo and the name are still readable on the side cards.
   static const double _maxTurn = 0.52;
-
-  /// How far a side card slides in under its neighbour, so more of it shows at
-  /// the edge of the screen than the page's own spacing would leave.
-  static const double _peek = 14;
 
   @override
   void initState() {
@@ -718,14 +717,7 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                         -signed.clamp(-1.0, 1.0) * _maxTurn * direction;
                     return Opacity(
                       opacity: 1 - 0.22 * d,
-                      child: Transform.translate(
-                        // Toward the middle, so the card at the edge is less
-                        // cut off by the screen and more of it is on show.
-                        offset: Offset(
-                          -direction * signed.clamp(-1.0, 1.0) * _peek,
-                          0,
-                        ),
-                        child: Transform(
+                      child: Transform(
                           alignment: Alignment.center,
                           // The depth is what makes a turn read as a turn. At
                           // a token value the card only narrows; this puts the
