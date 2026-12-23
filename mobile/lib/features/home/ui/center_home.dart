@@ -601,6 +601,27 @@ class _DoctorChip extends StatelessWidget {
 /// moves is the arrangement: the card nearest the middle is full size and full
 /// strength, the ones either side step back a little and fade a little, and the
 /// row stops where a card is centred instead of wherever the finger left it.
+/// The cards worth building for the part of the row on screen: the ones the
+/// viewport holds, plus one either side so a card is already laid out when it
+/// slides in. Everything outside it is a spacer, so a centre with forty doctors
+/// costs the same as a centre with four.
+@visibleForTesting
+(int, int) doctorsWheelWindow({
+  required double offset,
+  required double viewportWidth,
+  required int count,
+  double cardWidth = 172,
+  double gap = 20,
+}) {
+  if (count <= 0) {
+    return (0, -1);
+  }
+  final double step = cardWidth + gap;
+  final int first = ((offset - cardWidth) / step).floor();
+  final int last = ((offset + viewportWidth + cardWidth) / step).ceil();
+  return (first.clamp(0, count - 1), last.clamp(0, count - 1));
+}
+
 class _DoctorsWheel extends StatefulWidget {
   const _DoctorsWheel({required this.doctors, required this.onOpen});
 
@@ -617,7 +638,7 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   /// halfway through a swipe, and still leaves a good third of the next card
   /// showing at the edge of the screen.
   static const double _cardWidth = 172;
-  static const double _gap = 40;
+  static const double _gap = 20;
 
   final ScrollController _controller = ScrollController();
   double _offset = 0;
@@ -684,6 +705,14 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
     // side in Arabic, and it must turn away from the viewer there too.
     final double direction =
         Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
+      offset: _offset,
+      viewportWidth: width,
+      count: widget.doctors.length,
+      cardWidth: _cardWidth,
+      gap: _gap,
+    );
+
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         if (notification is ScrollEndNotification) {
@@ -704,6 +733,10 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                 if (i > 0) const SizedBox(width: _gap),
                 Builder(
                   builder: (BuildContext context) {
+                    // A card nobody can see is a spacer: same width, no cost.
+                    if (i < firstBuilt || i > lastBuilt) {
+                      return const SizedBox(width: _cardWidth);
+                    }
                     final double signed = _distance(i, width);
                     final double d = signed.abs().clamp(0.0, 1.0);
                     // The card turns away from the viewer as it moves to the
