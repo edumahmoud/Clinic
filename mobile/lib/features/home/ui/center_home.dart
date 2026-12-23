@@ -670,17 +670,13 @@ class _DoctorsRowState extends State<_DoctorsRow> {
 
   @override
   Widget build(BuildContext context) {
-    // Full-bleed: the page's other rows keep its white gutter, this one does
-    // not. It is laid out at the screen's width and centred over the gutter, so
-    // the cards run to the glass on both sides.
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    return OverflowBox(
-      maxWidth: double.infinity,
-      alignment: AlignmentDirectional.center,
-      child: SizedBox(
-        width: screenWidth,
-        child: _row(screenWidth),
-      ),
+    // Inside the page's white gutter, like every other row on it: the row's box
+    // is the page's own width, so a sliver of white shows beside the first and
+    // the last card, and a card leaving the row is cut at that margin rather
+    // than at the glass.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          _row(constraints.maxWidth),
     );
   }
 
