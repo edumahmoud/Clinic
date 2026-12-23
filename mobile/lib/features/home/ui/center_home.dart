@@ -645,10 +645,10 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
 
   static const Duration _settleTime = Duration(milliseconds: 260);
 
-  /// How far a side card turns away from the viewer: about 19 degrees at a
+  /// How far a side card turns away from the viewer: about 15 degrees at a
   /// whole card away. The depth is what makes it read as a turn; the angle is
   /// kept modest so the photo and the name stay square enough to read.
-  static const double _maxTurn = 0.33;
+  static const double _maxTurn = 0.27;
 
   @override
   void initState() {
