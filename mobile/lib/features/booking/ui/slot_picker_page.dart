@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/models/appointment.dart';
 import '../../auth/ui/phone_verify.dart';
+import '../../marketplace/data/marketplace_repository.dart' show Cached;
 import '../../marketplace/models/marketplace.dart';
 import 'confirm_booking_page.dart';
 import 'day_cards.dart';
@@ -59,6 +60,32 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     }
   }
 
+  /// The days the patient already has a visit on. One visit a day is the
+  /// clinic's rule, and the API refuses a second one for the day - so the day
+  /// is not offered at all, instead of letting them pick a time and be refused
+  /// at the end. The appointment being moved is not one of them: it is the one
+  /// leaving.
+  Future<Set<String>> _daysAlreadyBooked() async {
+    final Set<String> booked = <String>{};
+    try {
+      final Cached<List<Appointment>> answer =
+          await AppScope.of(context).appointments.list();
+      for (final Appointment appointment in answer.value) {
+        if (!appointment.isLive) {
+          continue;
+        }
+        if (appointment.id == widget.rescheduleFor?.id) {
+          continue;
+        }
+        booked.add(_dayKey(appointment.startsAt.toLocal()));
+      }
+    } catch (_) {
+      // The rule is still enforced by the API; a list that will not load must
+      // not stop the patient from seeing the times.
+    }
+    return booked;
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -67,10 +94,15 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     try {
       final availability = await AppScope.of(context).marketplace
           .availability(widget.offering.id);
+      final Set<String> booked = await _daysAlreadyBooked();
       if (!mounted) {
         return;
       }
-      final days = _groupByDay(availability.slots).keys.toList();
+      final allDays = _groupByDay(availability.slots).keys.toList();
+      final days = allDays
+          .where((String day) => !booked.contains(day))
+          .toList(growable: false);
+      _hiddenDays = allDays.length - days.length;
       setState(() {
         _availability = availability;
         _selectedDay =
@@ -91,6 +123,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       });
     }
   }
+
+  /// How many days the rule took off the row, so the screen can say why.
+  int _hiddenDays = 0;
 
   String _dayKey(DateTime value) {
     final month = value.month.toString().padLeft(2, '0');
@@ -263,6 +298,13 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
+                if (_hiddenDays > 0) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    l10n.t('booking.dayAlreadyBooked'),
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.lg),
                 DayCards(
                   days: days,
@@ -329,8 +371,11 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+      // The API answers with a reason code; the screen says the sentence a
+      // patient reads, the same way every other refusal in the app does.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(describeFailure(context, error))),
+      );
     }
   }
 }

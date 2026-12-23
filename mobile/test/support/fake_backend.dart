@@ -368,6 +368,12 @@ class FakeBackend {
   /// No plan has been set for the patient yet.
   bool emptyTreatmentPlans = false;
 
+  /// When true the patient already has a live visit on the first day the
+  /// availability offers: the one-visit-a-day rule's own case, so a test can
+  /// check that the day is not offered at all. Off by default, so the picker's
+  /// fixtures keep every day the API offers.
+  bool bookedOnFirstOfferedDay = false;
+
   /// The clinic has not given its services a picture.
   bool servicesWithoutPhoto = false;
 
@@ -457,7 +463,12 @@ class FakeBackend {
     DateTime? start,
     String? doctorName,
   }) {
-    final when = start ?? (past ? DateTime(2026, 12, 11, 10) : slotDay);
+    final when = start ??
+        (past
+            ? DateTime(2026, 12, 11, 10)
+            : (bookedOnFirstOfferedDay
+                  ? slotDay
+                  : slotDay.add(const Duration(days: 20))));
     return <String, dynamic>{
       'id': id ?? (past ? 'appt-past' : 'appt1'),
       'provider_id': 'prov1',
