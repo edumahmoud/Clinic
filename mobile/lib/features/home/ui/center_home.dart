@@ -711,8 +711,11 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                     // side: a shallow turn on its vertical axis, with a little
                     // perspective, so the row reads as a wheel and not as a
                     // flat line. The middle card is square-on.
+                    // The edge that faces the middle of the row is the near
+                    // edge, and the edge away from it recedes: the row is seen
+                    // from outside the circle, not from inside a bowl.
                     final double turn =
-                        signed.clamp(-1.0, 1.0) * _maxTurn * direction;
+                        -signed.clamp(-1.0, 1.0) * _maxTurn * direction;
                     return Opacity(
                       opacity: 1 - 0.22 * d,
                       child: Transform.translate(
