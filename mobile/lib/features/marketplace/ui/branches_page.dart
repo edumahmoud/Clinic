@@ -215,9 +215,10 @@ class _BranchesPageState extends State<BranchesPage> {
       options: MapOptions(
         initialCenter: centre,
         initialZoom: placed.isEmpty ? 6 : 14,
-        // The map is one screen inside a tab; a hard drag stays on it.
+        // A sideways drag belongs to the shell, which turns the tab: the map
+        // answers a pinch and a double tap, and leaves the swipe to the bar.
         interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+          flags: InteractiveFlag.pinchZoom | InteractiveFlag.doubleTapZoom,
         ),
         onTap: (_, __) {},
       ),
