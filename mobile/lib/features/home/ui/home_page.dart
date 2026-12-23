@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
+import '../../../core/clock.dart';
+import '../../../core/countdown.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/initials_avatar.dart';
@@ -512,6 +514,11 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     }
 
     final appointment = view.appointment;
+    // How long until the visit, on the same rule the bookings list uses: a
+    // booking that was called off or has already happened says nothing.
+    final String? countdown = appointment.isLive
+        ? countdownLabel(appointment.startsAt, appNow(), l10n)
+        : null;
     // What the card calls the visit: the doctor, or the service when the
     // doctor is not named. Under it, the specialty and the service itself - a
     // visit with no service attached simply has none of it, and says nothing.
@@ -570,6 +577,29 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
                   ),
                 ),
               ),
+              if (countdown != null) ...<Widget>[
+                const SizedBox(width: AppSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    // The card is coral and every word on it is white; the
+                    // pill is the same white, thinned, so it reads as a chip.
+                    color: const Color(0x2EFFFFFF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    countdown,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xF2FFFFFF),
+                    ),
+                  ),
+                ),
+              ],
               // Room for the face that hangs over this corner: the picture is
               // drawn on the card's edge, so the header's own line stops
               // before it instead of running under it.
