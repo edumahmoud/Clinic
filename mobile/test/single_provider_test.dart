@@ -73,7 +73,7 @@ void main() {
     expect(find.text('فرع مدينة نصر'), findsWidgets);
   });
 
-  testWidgets('the centre bar is departments, doctors, home, appointments, account', (
+  testWidgets('the centre bar is departments, branches, home, appointments, account', (
     tester,
   ) async {
     AppConfig.overrideCenter(
@@ -84,7 +84,7 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    for (final String label in <String>['التخصصات', 'الأطباء', 'مواعيدي', 'حسابي']) {
+    for (final String label in <String>['التخصصات', 'الفروع', 'مواعيدي', 'حسابي']) {
       expect(
         find.descendant(
           of: find.byKey(const Key('bottom-bar')),
@@ -94,12 +94,9 @@ void main() {
       );
     }
 
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('bottom-bar')),
-        matching: find.text('الأطباء'),
-      ),
-    );
+    // The doctors are a page of their own now: the bar's second tab is the
+    // branches, and the doctors open from the home page's «عرض الكل».
+    await tester.tap(find.text('عرض الكل').first);
     await settle(tester);
 
     expect(find.byType(DoctorsPage), findsOneWidget);
