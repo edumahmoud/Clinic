@@ -339,7 +339,7 @@ class _CenterHomeState extends State<CenterHome> {
                         // The row takes the height of its tallest card instead of a
                         // number: the card is its picture plus its own two lines, and
                         // a fixed height left an empty band under the shorter names.
-                        _DoctorsWheel(
+                        _DoctorsRow(
                           doctors: doctors,
                           onOpen: (CenterDoctor doctor) {
                             Navigator.of(context).push(
@@ -623,37 +623,31 @@ class _DoctorChip extends StatelessWidget {
   return (first.clamp(0, count - 1), last.clamp(0, count - 1));
 }
 
-class _DoctorsWheel extends StatefulWidget {
-  const _DoctorsWheel({required this.doctors, required this.onOpen});
+/// The doctors, as a plain horizontal row: full-size cards, the page's own
+/// gutter at both edges, and the finger does the scrolling. No turn, no scale
+/// step, no shadow, no fade, and no settle of its own - the row moves the way
+/// a row moves.
+///
+/// Only the cards the viewport can reach are built, so a centre with forty
+/// doctors costs the same as a centre with four.
+class _DoctorsRow extends StatefulWidget {
+  const _DoctorsRow({required this.doctors, required this.onOpen});
 
   final List<CenterDoctor> doctors;
   final ValueChanged<CenterDoctor> onOpen;
 
   @override
-  State<_DoctorsWheel> createState() => _DoctorsWheelState();
+  State<_DoctorsRow> createState() => _DoctorsRowState();
 }
 
-class _DoctorsWheelState extends State<_DoctorsWheel> {
-  /// The card's own width, and the air between two cards. The gap is wide
-  /// enough that two cards never touch at their nearest edges, at rest or
-  /// halfway through a swipe, and still leaves a good third of the next card
-  /// showing at the edge of the screen.
+class _DoctorsRowState extends State<_DoctorsRow> {
+  /// The card's own width, and the air between two cards: enough to separate
+  /// them, tight enough that the row reads as one run of cards.
   static const double _cardWidth = 172;
-  static const double _gap = 40;
+  static const double _gap = 16;
 
   final ScrollController _controller = ScrollController();
   double _offset = 0;
-
-  static const Duration _settleTime = Duration(milliseconds: 260);
-
-  /// No vertical drop: the wheel turns on the horizontal axis, it does not
-  /// dip. A side card sits on the same line as the middle one; what separates
-  /// them is the turn and the size step, and nothing else.
-
-  /// How far a side card turns away from the viewer: about 16 degrees at a
-  /// whole card away. The depth is what makes it read as a turn; the angle is
-  /// kept modest so the photo and the name stay square enough to read.
-  static const double _maxTurn = 0.28;
 
   @override
   void initState() {
@@ -674,72 +668,23 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
     }
   }
 
-  double get _step => _cardWidth + _gap;
-
-  /// How far a card sits from the middle, in card widths: 0 centred, 1 a whole
-  /// card away, negative on the side the row has already passed. It drives the
-  /// size, the strength and the angle of that card.
-  double _distance(int index, double width) {
-    // The row carries half the leftover width as padding on each side, so the
-    // first card starts that far in: a card's place is measured from the same
-    // edge the scroll counts from, or the card the eye sees as centred is not
-    // the one the turn and the scale treat as centred.
-    final double edge = (width - _cardWidth) / 2;
-    final double middle = _offset + width / 2;
-    final double cardMiddle = edge + index * _step + _cardWidth / 2;
-    return (cardMiddle - middle) / _step;
-  }
-
-  /// True while the row is gliding to a card, so the settle that follows the
-  /// glide cannot start a second one.
-  bool _settling = false;
-
-  /// The finger lifted: the row carries on to the nearest card and stops with
-  /// it centred, easing out rather than cutting. It picks a card from wherever
-  /// the row is, including the exact middle of two, so a slow release never
-  /// leaves the row between cards.
-  Future<void> _settle() async {
-    if (!_controller.hasClients || _settling) {
-      return;
-    }
-    final int index = (_offset / _step).round().clamp(0, widget.doctors.length - 1);
-    final double target = (index * _step).clamp(
-      0.0,
-      _controller.position.maxScrollExtent,
-    );
-    if ((target - _controller.offset).abs() < 0.5) {
-      return;
-    }
-    _settling = true;
-    try {
-      await _controller.animateTo(
-        target,
-        duration: _settleTime,
-        curve: Curves.easeOutCubic,
-      );
-    } finally {
-      _settling = false;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    // The row's own box, not the screen: the page keeps its white gutter at the
-    // edges, so the row is narrower than the glass and the card that centres
-    // must be centred in the box it is actually drawn in.
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        return _row(context, constraints.maxWidth);
-      },
+    // Full-bleed: the page's other rows keep its white gutter, this one does
+    // not. It is laid out at the screen's width and centred over the gutter, so
+    // the cards run to the glass on both sides.
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    return OverflowBox(
+      maxWidth: double.infinity,
+      alignment: AlignmentDirectional.center,
+      child: SizedBox(
+        width: screenWidth,
+        child: _row(screenWidth),
+      ),
     );
   }
 
-  Widget _row(BuildContext context, double width) {
-    final double edge = (width - _cardWidth) / 2;
-    // Which way the row runs: the card that is coming in sits on the other
-    // side in Arabic, and it must turn away from the viewer there too.
-    final double direction =
-        Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+  Widget _row(double width) {
     final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
       offset: _offset,
       viewportWidth: width,
@@ -747,118 +692,28 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
       cardWidth: _cardWidth,
       gap: _gap,
     );
-
-    // The row is clipped at the page's gutter: the card leaving the row
-    // dissolves under the fade there instead of being sliced at the glass.
-    return ClipRect(
-      child: NotificationListener<ScrollNotification>(
-        onNotification: (ScrollNotification notification) {
-        if (notification is ScrollEndNotification) {
-          _settle();
-        }
-        return false;
-      },
-      child: ShaderMask(
-        // A card leaving the row dissolves instead of being cut by a straight
-        // line at the edge of the screen.
-        shaderCallback: (Rect bounds) => const LinearGradient(
-          colors: <Color>[Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-          stops: <double>[0, 0.06, 0.94, 1],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: SingleChildScrollView(
-        controller: _controller,
-        scrollDirection: Axis.horizontal,
-        // No momentum is carried past the finger: a fling stops where it was
-        // let go and the row glides to the nearest card from there, so the row
-        // is never left between two cards and never sails past the one the
-        // patient meant.
-        physics: const _SnapPhysics(parent: BouncingScrollPhysics()),
-        // A turned card is taller than an unturned one at its near edge, and a
-        // scroll view clips to its own box: the row keeps the room for that,
-        // and never clips, so no edge of a card is ever cut off.
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.symmetric(horizontal: edge, vertical: 10),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: _gap),
-                Builder(
-                  builder: (BuildContext context) {
-                    // A card nobody can see is a spacer: same width, no cost.
-                    if (i < firstBuilt || i > lastBuilt) {
-                      return const SizedBox(width: _cardWidth);
-                    }
-                    final double signed = _distance(i, width);
-                    final double d = signed.abs().clamp(0.0, 1.0);
-                    // The edge that faces the middle of the row is the near
-                    // edge, and the edge away from it recedes: the row is seen
-                    // from outside the circle, not from inside a bowl.
-                    final double turn =
-                        -signed.clamp(-1.0, 1.0) * _maxTurn * direction;
-                    // The middle card is in front: it carries a shadow, and the
-                    // cards either side step back far enough to read as behind
-                    // it rather than beside it.
-                    final bool centred = d < 0.25;
-                    return Opacity(
-                      opacity: 1 - 0.20 * d,
-                      child: Transform(
-                        alignment: Alignment.center,
-                        // The depth is what makes a turn read as a turn. At a
-                        // token value the card only narrows; this puts the eye
-                        // about 170px from a 172px card, so its far edge
-                        // genuinely recedes.
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.006)
-                          ..rotateY(turn),
-                        child: Transform.scale(
-                          scale: 1 - 0.13 * d,
-                          child: Container(
-                            decoration: centred
-                                ? const BoxDecoration(
-                                    boxShadow: <BoxShadow>[
-                                      BoxShadow(
-                                        color: Color(0x1F000000),
-                                        blurRadius: 16,
-                                        offset: Offset(0, 6),
-                                      ),
-                                    ],
-                                  )
-                                : null,
-                            child: _DoctorChip(
-                              doctor: widget.doctors[i],
-                              onTap: () => widget.onOpen(widget.doctors[i]),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+    return SingleChildScrollView(
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: _gap),
+              if (i < firstBuilt || i > lastBuilt)
+                const SizedBox(width: _cardWidth)
+              else
+                _DoctorChip(
+                  doctor: widget.doctors[i],
+                  onTap: () => widget.onOpen(widget.doctors[i]),
                 ),
-              ],
             ],
-          ),
-        ),
-        ),
+          ],
         ),
       ),
     );
   }
-}
-
-/// A scroll that carries no momentum: the row stops when the finger leaves it,
-/// and the wheel's own settle takes it the rest of the way to a card.
-class _SnapPhysics extends ScrollPhysics {
-  const _SnapPhysics({super.parent});
-
-  @override
-  _SnapPhysics applyTo(ScrollPhysics? ancestor) =>
-      _SnapPhysics(parent: buildParent(ancestor));
-
-  @override
-  double carriedMomentum(double existingVelocity) => 0;
 }
 
 class _Branch {
@@ -1041,11 +896,8 @@ class _SpecialtyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    // Same gutter as the rest of the page: a circle leaving the row is cut at
-    // the page's white margin, not at the glass.
-    return ClipRect(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1093,7 +945,6 @@ class _SpecialtyRow extends StatelessWidget {
             ),
           ],
         ],
-      ),
       ),
     );
   }
