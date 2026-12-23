@@ -174,6 +174,28 @@ jobs:
           done
           exit 1
 
+      # The build passing only proves the plugin found an entry in google-services.json.
+      # What makes push work is that the app id baked into the build belongs to the
+      # Firebase project's Android app, so the generated resource is held to it here.
+      - name: Check the Firebase app id baked into the build
+        run: |
+          set -euo pipefail
+          expected="$(python3 -c "import json;d=json.load(open('mobile/android/app/google-services.json'));print(d['client'][0]['client_info']['mobilesdk_app_id'])")"
+          # Where the plugin writes it differs between Flutter versions, so find the
+          # generated resource by what it contains rather than by its path.
+          file="$(grep -rl 'google_app_id' --include=values.xml mobile 2>/dev/null | head -1)"
+          if [ -z "${file}" ]; then
+            echo "::error::No generated google-services values.xml with google_app_id: the Firebase plugin did not run."
+            exit 1
+          fi
+          baked="$(grep -o '1:[0-9]*:android:[0-9a-f]*' "${file}" | head -1)"
+          echo "expected: ${expected}"
+          echo "baked:    ${baked}"
+          if [ "${baked}" != "${expected}" ]; then
+            echo "::error::The APK carries ${baked:-no app id} but google-services.json names ${expected}."
+            exit 1
+          fi
+
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:

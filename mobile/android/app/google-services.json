@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "572128549036",
-    "project_id": "clinicflow-2d09d",
-    "storage_bucket": "clinicflow-2d09d.firebasestorage.app"
+    "project_number": "1031308416311",
+    "project_id": "itqan-f8d34",
+    "storage_bucket": "itqan-f8d34.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:572128549036:android:0d00a99d3dfd43e54e6709",
+        "mobilesdk_app_id": "1:1031308416311:android:cc14e76b2cf3b77e14f6b2",
         "android_client_info": {
           "package_name": "com.clinicflow.itqan"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBK_aDAr5TWVpUkk3C-HBq6VQXPIaZThBw"
+          "current_key": "AIzaSyDI07ShsRPbxf9xqzHqLB0Y2cIRjpAvhGs"
         }
       ],
       "services": {
