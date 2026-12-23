@@ -157,6 +157,11 @@ class _AccountPageState extends State<AccountPage> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate(<Widget>[
                     const SizedBox(height: AppSpacing.xl),
+                    // The page is four groups, in the order a patient reads
+                    // them: who he is, what the clinic knows about his health,
+                    // what he prefers, and the way out.
+                    _SectionTitle(l10n.t('account.section.personal')),
+                    const SizedBox(height: AppSpacing.md),
                     _InfoRow(
                       icon: Icons.mail_outline_rounded,
                       label: l10n.t('account.email'),
@@ -249,6 +254,15 @@ class _AccountPageState extends State<AccountPage> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.xl),
+                    _HealthBlock(
+                      profile: _health,
+                      onOpen: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PatientFilePage(),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.sm),
                     if (AppConfig.isSingleProvider) ...<Widget>[
                       _ActionRow(
@@ -273,15 +287,8 @@ class _AccountPageState extends State<AccountPage> {
                       const SizedBox(height: AppSpacing.sm),
                     ],
                     const SizedBox(height: AppSpacing.xl),
-                    _HealthBlock(
-                      profile: _health,
-                      onOpen: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PatientFilePage(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
+                    _SectionTitle(l10n.t('account.section.preferences')),
+                    const SizedBox(height: AppSpacing.md),
                     Text(
                       l10n.t('account.language'),
                       style: const TextStyle(
@@ -313,7 +320,9 @@ class _AccountPageState extends State<AccountPage> {
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     const _NotificationsRow(),
-                    const SizedBox(height: AppSpacing.xxl),
+                    const SizedBox(height: AppSpacing.xl),
+                    _SectionTitle(l10n.t('account.section.account')),
+                    const SizedBox(height: AppSpacing.md),
                     OutlinedButton(
                       onPressed: () => _confirmSignOut(context, l10n),
                       style: OutlinedButton.styleFrom(
@@ -1280,6 +1289,27 @@ class _AccountHeaderBody extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A group's name over its rows: the same weight and colour the rest of the app
+/// gives a section, so the page reads as groups of the same kind of thing
+/// rather than one long list.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: AppColors.text,
+      ),
     );
   }
 }

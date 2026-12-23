@@ -724,7 +724,17 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
 
   @override
   Widget build(BuildContext context) {
-    final double width = MediaQuery.sizeOf(context).width;
+    // The row's own box, not the screen: the page keeps its white gutter at the
+    // edges, so the row is narrower than the glass and the card that centres
+    // must be centred in the box it is actually drawn in.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return _row(context, constraints.maxWidth);
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, double width) {
     final double edge = (width - _cardWidth) / 2;
     // Which way the row runs: the card that is coming in sits on the other
     // side in Arabic, and it must turn away from the viewer there too.
@@ -738,8 +748,11 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
       gap: _gap,
     );
 
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
+    // The row is clipped at the page's gutter: the card leaving the row
+    // dissolves under the fade there instead of being sliced at the glass.
+    return ClipRect(
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (ScrollNotification notification) {
         if (notification is ScrollEndNotification) {
           _settle();
         }
@@ -827,6 +840,7 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
               ],
             ],
           ),
+        ),
         ),
         ),
       ),
@@ -1027,8 +1041,11 @@ class _SpecialtyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Same gutter as the rest of the page: a circle leaving the row is cut at
+    // the page's white margin, not at the glass.
+    return ClipRect(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1076,6 +1093,7 @@ class _SpecialtyRow extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }
