@@ -1,6 +1,5 @@
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
-import 'package:clinicflow/features/marketplace/ui/branches_page.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
 import 'package:flutter/material.dart';
@@ -98,9 +97,12 @@ void main() {
     final double kept = tester.state<ScrollableState>(vertical.first).position.pixels;
     expect(kept, greaterThan(0));
 
-    await swipe(tester, next: false); // branches
-    expect(find.byType(BranchesPage), findsOneWidget);
-    await swipe(tester, next: true); // back to home
+    // The way back is through the appointments tab, not the branches: the map
+    // on that tab owns the sideways drag now, which is the whole point of it
+    // being a live map.
+    await swipe(tester, next: true); // appointments
+    expect(find.byType(MyBookingsPage), findsOneWidget);
+    await swipe(tester, next: false); // back to home
     expect(find.byType(CenterHome), findsOneWidget);
     expect(
       tester.state<ScrollableState>(vertical.first).position.pixels,

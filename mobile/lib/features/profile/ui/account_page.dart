@@ -42,7 +42,12 @@ class _AccountPageState extends State<AccountPage> {
     super.dispose();
   }
 
-  bool _measure(ScrollMetrics metrics) => metrics.maxScrollExtent > 24;
+  /// The page has to scroll at least as far as the header has to travel, or
+  /// the face stops halfway and sits on top of the rows: the fold needs the
+  /// full expanded height minus the bar it folds into.
+  bool _measure(ScrollMetrics metrics) =>
+      metrics.maxScrollExtent >=
+      _AccountHeaderSliver.expandedHeight - kToolbarHeight + 8;
 
   @override
   Widget build(BuildContext context) {

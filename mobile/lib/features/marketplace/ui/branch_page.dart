@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/i18n/l10n.dart';
+import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// One branch of the centre: where it is, how to ring it, and when it works.
@@ -17,6 +18,8 @@ class BranchPage extends StatelessWidget {
     this.phone,
     this.hours,
     this.week,
+    this.latitude,
+    this.longitude,
     super.key,
   });
 
@@ -25,6 +28,11 @@ class BranchPage extends StatelessWidget {
   final String? address;
   final String? phone;
   final String? hours;
+
+  /// The pin the centre set for this branch, when it has one: it is what the
+  /// directions button hands to the phone's maps app.
+  final double? latitude;
+  final double? longitude;
 
   /// The week as the API sends it: a day code to its hours. A day named with
   /// nothing is closed.
@@ -65,6 +73,15 @@ class BranchPage extends StatelessWidget {
               latin: true,
             ),
             _Hours(hours: hours, week: week),
+            if (latitude != null && longitude != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.icon(
+                onPressed: () =>
+                    openDirections(latitude!, longitude!, label: name),
+                icon: const Icon(Icons.directions_rounded, size: 18),
+                label: Text(l10n.t('branches.directions')),
+              ),
+            ],
           ],
         ),
       ),

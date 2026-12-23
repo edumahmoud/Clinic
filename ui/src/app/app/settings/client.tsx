@@ -455,6 +455,9 @@ export default function SettingsPage() {
                         {branch.code}
                         {branch.city === null ? "" : ` · ${branch.city}`}
                         {branch.phone === null ? "" : ` · ${branch.phone}`}
+                        {branch.latitude === null || branch.longitude === null
+                          ? " · بلا دبوس على الخريطة"
+                          : ` · 📍 ${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`}
                       </p>
                     </div>
                     <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>
@@ -527,6 +530,35 @@ export default function SettingsPage() {
                 placeholder="فرع المعادي"
               />
             </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط العرض (Latitude)</span>
+                <input
+                  value={draft.latitude}
+                  onChange={(event) => setDraft({ ...draft, latitude: event.target.value })}
+                  className="input text-start"
+                  dir="ltr"
+                  inputMode="decimal"
+                  placeholder="30.0444"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط الطول (Longitude)</span>
+                <input
+                  value={draft.longitude}
+                  onChange={(event) => setDraft({ ...draft, longitude: event.target.value })}
+                  className="input text-start"
+                  dir="ltr"
+                  inputMode="decimal"
+                  placeholder="31.2357"
+                />
+              </label>
+            </div>
+            <p className="text-[11px] leading-5 text-[#9aa59f]">
+              مكان الفرع على الخريطة، وهو ما يظهر للمريض في التطبيق. انسخ الرقمين من خرائط جوجل: اضغط على الموقع
+              بالزر الأيمن واختر الإحداثيات، فيظهر خط العرض أولًا ثم خط الطول. اتركهما فارغين إن لم تكن متأكدًا،
+              ولا يُرسم للفرع دبوس حتى تصحّحه.
+            </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">كود الفرع</span>
@@ -558,35 +590,6 @@ export default function SettingsPage() {
                 placeholder="١٢ شارع ٩، المعادي"
               />
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط العرض (Latitude)</span>
-                <input
-                  value={draft.latitude}
-                  onChange={(event) => setDraft({ ...draft, latitude: event.target.value })}
-                  className="input text-start"
-                  dir="ltr"
-                  inputMode="decimal"
-                  placeholder="30.0444"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط الطول (Longitude)</span>
-                <input
-                  value={draft.longitude}
-                  onChange={(event) => setDraft({ ...draft, longitude: event.target.value })}
-                  className="input text-start"
-                  dir="ltr"
-                  inputMode="decimal"
-                  placeholder="31.2357"
-                />
-              </label>
-            </div>
-            <p className="text-[11px] leading-5 text-[#9aa59f]">
-              مكان الفرع على الخريطة، وهو ما يظهر للمريض في التطبيق. انسخ الرقمين من خرائط جوجل: اضغط على الموقع
-              بالزر الأيمن واختر الإحداثيات، فيظهر خط العرض أولًا ثم خط الطول. اتركهما فارغين إن لم تكن متأكدًا،
-              ولا يُرسم للفرع دبوس حتى تصحّحه.
-            </p>
             <label className="block">
               <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">هاتف الفرع</span>
               <input
