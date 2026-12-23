@@ -158,9 +158,12 @@ export interface Catalogue {
   offerings: CatalogueOffering[];
   doctors: CatalogueDoctor[];
   branches: CatalogueBranch[];
+  /** Whether any doctor has a published week, which is the last first-run step. */
+  hasWeek: boolean;
 }
 
 interface ApiCatalogue {
+  has_week?: boolean;
   services?: {
     id: string;
     service_code: string;
@@ -242,6 +245,7 @@ export function useCatalogue(providerId: string | null): {
         verification: row.verification_status ?? null,
         photoUrl: row.photo_url ?? null,
       })),
+      hasWeek: data?.has_week === true,
       branches: (data?.branches ?? []).map((row) => ({
         id: row.id,
         code: row.code,

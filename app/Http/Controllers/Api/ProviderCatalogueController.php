@@ -371,6 +371,13 @@ final class ProviderCatalogueController extends Controller
             'specialties' => $specialties['data'] ?? [],
             'doctors' => $doctors,
             'branches' => $branches['data'] ?? [],
+            // Whether the centre has published any doctor's week. The first-run panel on
+            // the day's screen asked the person to set a week and had no way to tell that
+            // one was already set, so it asked for ever.
+            'has_week' => DB::table('doctor_schedules')
+                ->where('provider_id', $provider)
+                ->where('status', 'published')
+                ->exists(),
         ]);
     }
 

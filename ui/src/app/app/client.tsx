@@ -301,11 +301,15 @@ export default function DashboardPage() {
         hint: "الأسبوع هو ما تُولَّد منه المواعيد المتاحة للحجز.",
         action: "افتح الأسبوع",
         href: "/app/schedule",
-        done: false,
+        done: catalogue.data.hasWeek,
       },
     ];
 
     const done = steps.filter((step) => step.done).length;
+
+    // Every step is done: the panel has said what it came to say and stops drawing. It
+    // used to stay for ever, because the week step could never be answered.
+    if (done === steps.length) return null;
     const current = steps.findIndex((step) => !step.done);
 
     return {
