@@ -1,6 +1,6 @@
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
-import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
+import 'package:clinicflow/features/marketplace/ui/branches_page.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
 import 'package:flutter/material.dart';
@@ -98,8 +98,8 @@ void main() {
     final double kept = tester.state<ScrollableState>(vertical.first).position.pixels;
     expect(kept, greaterThan(0));
 
-    await swipe(tester, next: false); // doctors
-    expect(find.byType(DoctorsPage), findsOneWidget);
+    await swipe(tester, next: false); // branches
+    expect(find.byType(BranchesPage), findsOneWidget);
     await swipe(tester, next: true); // back to home
     expect(find.byType(CenterHome), findsOneWidget);
     expect(
