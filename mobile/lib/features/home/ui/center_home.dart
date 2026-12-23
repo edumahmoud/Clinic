@@ -674,21 +674,15 @@ class _DoctorsRowState extends State<_DoctorsRow> {
 
   @override
   Widget build(BuildContext context) {
-    // The row runs edge to edge, and the page's white margin is laid over it:
-    // a card slides under the white instead of being cut by a hard line, so the
-    // margin reaches the glass and the cards pass beneath it.
-    final double screenWidth = MediaQuery.sizeOf(context).width;
-    // Free in the horizontal direction only: the row is the screen's width
-    // while its height still comes from the cards themselves.
-    return OverflowBox(
-      minWidth: screenWidth,
-      maxWidth: screenWidth,
-      alignment: AlignmentDirectional.center,
-      child: SizedBox(
-        width: screenWidth,
-        child: Stack(
+    // The row lives inside the page's white margin, and the margin is drawn
+    // over its ends: a card slides under the white instead of being cut by a
+    // hard line, so the white reaches the glass while the cards never do.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double width = constraints.maxWidth;
+        return Stack(
           children: <Widget>[
-            _row(screenWidth),
+            _row(width),
             PositionedDirectional(
               start: 0,
               top: 0,
@@ -700,7 +694,10 @@ class _DoctorsRowState extends State<_DoctorsRow> {
                     gradient: LinearGradient(
                       begin: AlignmentDirectional.centerStart,
                       end: AlignmentDirectional.centerEnd,
-                      colors: <Color>[AppColors.background, AppColors.background.withValues(alpha: 0)],
+                      colors: <Color>[
+                        AppColors.background,
+                        AppColors.background.withValues(alpha: 0),
+                      ],
                     ),
                   ),
                 ),
@@ -717,15 +714,18 @@ class _DoctorsRowState extends State<_DoctorsRow> {
                     gradient: LinearGradient(
                       begin: AlignmentDirectional.centerStart,
                       end: AlignmentDirectional.centerEnd,
-                      colors: <Color>[AppColors.background.withValues(alpha: 0), AppColors.background],
+                      colors: <Color>[
+                        AppColors.background.withValues(alpha: 0),
+                        AppColors.background,
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
