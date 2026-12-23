@@ -417,6 +417,134 @@ final class ProviderCatalogueController extends Controller
         return response()->json(['specialty' => ['id' => $id, 'name' => $name]], 201);
     }
 
+    /**
+     * The clinic's whole speciality list, for the screen that manages it.
+     *
+     * The marketplace's own read answers only the active names, because a patient is
+     * choosing; this one answers every row with how many doctors sit under it, so a
+     * manager can see what a delete would touch before pressing it.
+     */
+    public function indexSpecialties(string $provider): JsonResponse
+    {
+        $rows = DB::table('specialties as sp')
+            ->leftJoin('doctor_affiliations as a', function ($join) use ($provider): void {
+                $join->on('a.specialty_id', '=', 'sp.id')->where('a.provider_id', '=', $provider);
+            })
+            ->where('sp.provider_id', $provider)
+            ->groupBy('sp.id', 'sp.name', 'sp.sort_order', 'sp.is_active')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get([
+                'sp.id',
+                'sp.name',
+                'sp.sort_order',
+                'sp.is_active',
+                DB::raw('COUNT(a.id) as doctors_count'),
+            ]);
+
+        return response()->json([
+            'data' => $rows->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'is_active' => (bool) ((array) $row)['is_active'],
+                'doctors_count' => (int) ((array) $row)['doctors_count'],
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * Renaming a speciality, switching it off, or moving it in the list.
+     *
+     * A switched-off speciality disappears from the lists a new doctor is filed from, and
+     * keeps the doctors already under it: the row is the record of a decision, not a
+     * label a toggle may erase.
+     */
+    public function updateSpecialty(Request $request, string $provider, string $specialty): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'min:2', 'max:120'],
+            'is_active' => ['sometimes', 'boolean'],
+            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+        ]);
+
+        $exists = DB::table('specialties')
+            ->where('provider_id', $provider)
+            ->where('id', $specialty)
+            ->exists();
+
+        if (! $exists) {
+            return response()->json(['reason' => 'specialty_not_found'], 404);
+        }
+
+        if (isset($data['name'])) {
+            $name = trim((string) $data['name']);
+            $taken = DB::table('specialties')
+                ->where('provider_id', $provider)
+                ->where('id', '<>', $specialty)
+                ->where('name', $name)
+                ->exists();
+
+            if ($taken) {
+                return response()->json(['reason' => 'specialty_exists', 'message' => 'هذا التخصص موجود بالفعل.'], 422);
+            }
+
+            $data['name'] = $name;
+        }
+
+        if ($data === []) {
+            return response()->json(['reason' => 'nothing_to_change'], 422);
+        }
+
+        $before = (array) DB::table('specialties')->where('id', $specialty)->first(['name', 'is_active', 'sort_order']);
+
+        DB::table('specialties')->where('provider_id', $provider)->where('id', $specialty)->update($data + ['updated_at' => now()]);
+
+        $after = (array) DB::table('specialties')->where('id', $specialty)->first(['name', 'is_active', 'sort_order']);
+
+        $this->audit($request, $provider, 'specialty.updated', 'specialty', $specialty, $before, $after);
+
+        return response()->json(['specialty_id' => $specialty, 'updated' => true]);
+    }
+
+    /**
+     * Removing a speciality from the clinic's list.
+     *
+     * Only when nobody is filed under it: a doctor whose speciality row vanished would be
+     * a doctor the patient app cannot place, so the answer names the count and leaves the
+     * row. A speciality that is merely out of use is switched off, not deleted.
+     */
+    public function destroySpecialty(Request $request, string $provider, string $specialty): JsonResponse
+    {
+        $exists = DB::table('specialties')
+            ->where('provider_id', $provider)
+            ->where('id', $specialty)
+            ->exists();
+
+        if (! $exists) {
+            return response()->json(['reason' => 'specialty_not_found'], 404);
+        }
+
+        $inUse = DB::table('doctor_affiliations')
+            ->where('provider_id', $provider)
+            ->where('specialty_id', $specialty)
+            ->count();
+
+        if ($inUse > 0) {
+            return response()->json([
+                'reason' => 'specialty_in_use',
+                'doctors_count' => $inUse,
+                'message' => 'هذا التخصص مسجّل على '.$inUse.' طبيب. انقلهم إلى تخصص آخر أو أوقف التخصص بدلًا من حذفه.',
+            ], 422);
+        }
+
+        DB::table('specialties')->where('provider_id', $provider)->where('id', $specialty)->delete();
+
+        $this->audit($request, $provider, 'specialty.deleted', 'specialty', $specialty, [], []);
+
+        return response()->json(['specialty_id' => $specialty, 'deleted' => true]);
+    }
+
     public function indexCategories(string $provider): JsonResponse
     {
         $categories = DB::table('service_categories as c')

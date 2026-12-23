@@ -64,6 +64,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   doctors: Stethoscope,
   schedule: CalendarDays,
   services: Sparkles,
+  specialties: Stethoscope,
   finance: Wallet,
   reports: ChartNoAxesCombined,
   team: UsersRound,
@@ -77,7 +78,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
 // fold on a laptop screen.
 const GROUPS: Record<string, { label: string; keys: ScreenKey[] }> = {
   daily: { label: "العمل اليومي", keys: ["dashboard", "calls", "desk", "appointments", "patients"] },
-  clinic: { label: "العيادة", keys: ["records", "doctors", "schedule", "services"] },
+  clinic: { label: "العيادة", keys: ["records", "doctors", "schedule", "services", "specialties"] },
   admin: { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
 };
 

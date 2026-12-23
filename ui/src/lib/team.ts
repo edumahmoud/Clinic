@@ -68,3 +68,17 @@ export const setMemberStatus = async (
   membershipId: string,
   status: "suspend" | "activate",
 ): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}/${status}`, "POST");
+
+/**
+ * A new temporary password for one member.
+ *
+ * The server writes the hash, marks the account as owing a change at first sign-in, and
+ * answers the plain password once: the screen shows it to the manager who asked, and
+ * nothing ever stores or re-reads it. A manager cannot see an existing password, because
+ * no route answers one.
+ */
+export const resetMemberPassword = async (
+  providerId: string,
+  membershipId: string,
+): Promise<{ temporary_password?: string }> =>
+  send(`providers/${providerId}/members/${membershipId}/reset-password`, "POST");

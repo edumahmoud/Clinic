@@ -610,9 +610,12 @@ export default function DoctorsPage() {
             {/* The centre's own list of specialities, reachable without adding a doctor
                 first: a centre that has none yet prepares them here, and the doctors it
                 adds afterwards are filed under them. */}
-            <button type="button" onClick={() => setSpecialtyOpen(true)} className="btn btn-ghost btn-sm">
+            <Link href="/app/specialties" className="btn btn-ghost btn-sm">
               <Stethoscope size={14} />
               التخصصات
+            </Link>
+            <button type="button" onClick={() => setSpecialtyOpen(true)} className="btn btn-ghost btn-sm">
+              إضافة تخصص سريعة
             </button>
             <Link href="/app/services" className="btn btn-ghost btn-sm">
               <Plus size={14} />
@@ -719,6 +722,11 @@ export default function DoctorsPage() {
         subtitle="قائمة المركز الخاصة. الطبيب يُسجَّل تحت واحد منها، ويظهر اسمها بجانبه في تطبيق المرضى."
         footer={
           <>
+            {/* The whole list has its own screen: renaming, switching off and removing a
+                name are not things this one field can do. */}
+            <Link href="/app/specialties" className="btn btn-soft btn-sm me-auto">
+              إدارة القائمة كاملة
+            </Link>
             <button type="button" onClick={() => setSpecialtyOpen(false)} className="btn btn-soft btn-sm">
               إلغاء
             </button>

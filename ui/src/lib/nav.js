@@ -17,6 +17,7 @@ export const NAV_ITEMS = [
   { key: "doctors", label: "الأطباء", href: "/app/doctors", group: "clinical" },
   { key: "schedule", label: "الجدول الأسبوعي", href: "/app/schedule", group: "clinical" },
   { key: "services", label: "الخدمات والأسعار", href: "/app/services", group: "clinical" },
+  { key: "specialties", label: "التخصصات", href: "/app/specialties", group: "clinical" },
   { key: "finance", label: "المالية والتحصيل", href: "/app/finance", group: "admin" },
   { key: "reports", label: "التقارير", href: "/app/reports", group: "admin" },
   { key: "team", label: "الموظفين", href: "/app/team", group: "admin" },
@@ -84,6 +85,10 @@ export function canScreen(profile, screen) {
       return supervisor || canCapability(profile, "clinical") || canCapability(profile, "operations");
     case "schedule":
       return supervisor || canCapability(profile, "clinical") || canCapability(profile, "operations");
+    case "specialties":
+      // The list the doctor form reads: the same people who may write the catalogue
+      // maintain it, because a doctor cannot be filed under a name nobody keeps.
+      return supervisor || canCapability(profile, "staff") || canCapability(profile, "clinical");
     case "services":
       return (
         supervisor ||

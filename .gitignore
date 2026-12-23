@@ -10,6 +10,9 @@
 .env
 .env.backup
 .env.production
+
+# A device build file names one laptop's LAN address; the example is committed.
+mobile/env/device.json
 .phpactor.json
 .phpunit.result.cache
 Homestead.json

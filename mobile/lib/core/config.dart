@@ -3,16 +3,35 @@
 /// The base URL is a build-time value so one binary can talk to a local API, a
 /// staging host or production without a code change:
 /// `flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1`
+/// or, for a file of values, `--dart-define-from-file=env/dev.json`.
 ///
-/// The default is the Android emulator's alias for the host machine, which is
-/// where `php artisan serve` runs during development.
+/// With no value given, a debug or profile build points at the Android
+/// emulator's alias for the host machine, which is where `php artisan serve`
+/// runs during development. `localhost` is the phone itself, never this laptop,
+/// so it is not used here. A release build with no value points at production,
+/// which is what the release CI builds.
 class AppConfig {
   const AppConfig._();
 
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _apiBaseOverride = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://clinic-azure-eta.vercel.app/api/v1',
+    defaultValue: '',
   );
+
+  /// The host machine as seen from the Android emulator. 10.0.2.2 is the one
+  /// address the emulator routes to the laptop; localhost is the phone itself.
+  static const String _emulatorBase = 'http://10.0.2.2:8000/api/v1';
+
+  /// What a release build answers when no value is passed.
+  static const String _productionBase =
+      'https://clinic-azure-eta.vercel.app/api/v1';
+
+  /// True in an AOT release build; false for `flutter run` and `flutter test`.
+  static const bool _isRelease = bool.fromEnvironment('dart.vm.product');
+
+  static const String apiBaseUrl = _apiBaseOverride != ''
+      ? _apiBaseOverride
+      : (_isRelease ? _productionBase : _emulatorBase);
 
   /// Where the web client lives. A staff account is sent there from the phone;
   /// the value is a build-time setting like the API base.

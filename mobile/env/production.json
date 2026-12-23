@@ -1,0 +1,4 @@
+{
+  "API_BASE_URL": "https://clinic-azure-eta.vercel.app/api/v1",
+  "WEB_APP_URL": "https://clinic-web-alpha.vercel.app"
+}

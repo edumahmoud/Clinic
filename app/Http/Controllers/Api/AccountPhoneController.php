@@ -75,7 +75,7 @@ final class AccountPhoneController extends Controller
         } catch (PatientLoginRefused $refused) {
             return response()->json([
                 'reason' => $refused->reason,
-                'message' => CodeRefusal::covers($refused->reason),
+                'message' => CodeRefusal::message($refused->reason),
                 'retry_after' => $refused->retryAfter,
             ], $refused->status);
         }

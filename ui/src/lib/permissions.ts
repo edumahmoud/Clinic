@@ -42,6 +42,7 @@ export type ScreenKey =
   | "doctors"
   | "schedule"
   | "services"
+  | "specialties"
   | "finance"
   | "reports"
   | "team"
@@ -84,7 +85,7 @@ export const visibleNav = (profile: RoleProfile): NavItem[] => visibleNavRule(pr
 export function isReadOnlyScreen(profile: RoleProfile, screen: ScreenKey): boolean {
   if (profile.roles.includes("provider_supervisor")) return false;
   if (profile.roles.includes("accountant")) return screen === "finance" || screen === "reports";
-  if (profile.roles.includes("doctor")) return screen === "services";
+  if (profile.roles.includes("doctor")) return screen === "services" || screen === "specialties";
   if (profile.roles.includes("booking_employee")) {
     return screen === "services" || screen === "doctors" || screen === "schedule";
   }

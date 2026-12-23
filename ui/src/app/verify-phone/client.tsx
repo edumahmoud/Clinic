@@ -74,22 +74,28 @@ export default function VerifyPhoneClient() {
     }
 
     const body = (await answer.json().catch(() => ({}))) as {
-      message?: string;
+      message?: unknown;
       reason?: string;
       sent?: boolean;
       demo_code?: string;
       errors?: Record<string, string[]>;
     };
 
-    if (!answer.ok) {
+    // A deployment with no message provider answers 502 and still hands back the code it
+    // wrote, so the flow can be walked without a WhatsApp message. That code is the
+    // answer, not a failure: the screen moves to its own step and shows it.
+    const demo = typeof body.demo_code === "string" ? body.demo_code : null;
+
+    if (!answer.ok && demo === null) {
       const first = body.errors === undefined ? undefined : Object.values(body.errors)[0]?.[0];
-      setFailure(first ?? body.message ?? "لم يُرسل الرمز. راجع الرقم وحاول مرة أخرى.");
+      const said = typeof body.message === "string" && body.message.trim() !== "" ? body.message : null;
+      setFailure(first ?? said ?? "لم يُرسل الرمز. راجع الرقم وحاول مرة أخرى.");
       setBusy(false);
 
       return;
     }
 
-    setDemoCode(typeof body.demo_code === "string" ? body.demo_code : null);
+    setDemoCode(demo);
     setStep("code");
     setBusy(false);
   };

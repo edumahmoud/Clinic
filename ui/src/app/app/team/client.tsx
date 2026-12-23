@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail, Phone, UserMinus, UserPlus, Users } from "lucide-react";
+import { Copy, KeyRound, Mail, Phone, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -10,7 +10,7 @@ import { useTeam, type Member } from "@/lib/reports";
 import { normalisePhone } from "@/lib/phone";
 import { proxied } from "@/lib/url";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
-import { addMember, CAPABILITIES, setMemberStatus, updateMember, type Capability } from "@/lib/team";
+import { addMember, CAPABILITIES, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 
 const ROLE_LABEL: Record<string, string> = {
   provider_supervisor: "مدير المركز",
@@ -142,6 +142,12 @@ export default function TeamPage() {
   const [editGrants, setEditGrants] = useState<Capability[]>([]);
   const [roleFilter, setRoleFilter] = useState("all");
 
+  // A temporary password the API answers once. It is shown until the panel is closed and
+  // never fetched again: the route hashes on write and has no read that returns it.
+  const [resetResult, setResetResult] = useState<{ name: string; password: string } | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const needle = query.trim();
   const shown = members.filter((member) => {
     if (roleFilter !== "all" && member.post !== roleFilter) return false;
@@ -252,6 +258,30 @@ export default function TeamPage() {
       toast("لم تُحفظ", "رفض الخادم التعديل.", "warning");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const resetPassword = async (member: Member) => {
+    if (providerId === null) return;
+
+    setResetBusy(true);
+    try {
+      const answer = await resetMemberPassword(providerId, member.membershipId);
+      const password = answer.temporary_password;
+
+      if (typeof password !== "string" || password === "") {
+        toast("لم تتغيّر كلمة المرور", "لم يرسل الخادم كلمة مرور مؤقتة. حاول مرة أخرى.", "warning");
+
+        return;
+      }
+
+      setCopied(false);
+      setResetResult({ name: member.name, password });
+      toast("أُعيد تعيين كلمة المرور", `${member.name} سيغيّرها عند أول دخول.`, "success");
+    } catch (error) {
+      toast("لم تتغيّر كلمة المرور", refusalMessage(error) ?? "رفض الخادم إعادة التعيين.", "warning");
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -597,21 +627,34 @@ export default function TeamPage() {
         subtitle="الوظيفة والصلاحيات. لا تُمنح صلاحية أوسع من صلاحياتك أنت."
         footer={
           <>
-            {editing === null ? null : (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  const member = editing;
-                  setEditing(null);
-                  void toggleStatus(member);
-                }}
-                className="btn btn-soft btn-sm me-auto"
-              >
-                <UserMinus size={12} />
-                {editing.status === "active" ? "إيقاف العضو" : "إعادة التفعيل"}
-              </button>
-            )}
+            <div className="me-auto flex flex-wrap items-center gap-2">
+              {editing === null ? null : (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy || resetBusy}
+                    onClick={() => void resetPassword(editing)}
+                    className="btn btn-soft btn-sm"
+                  >
+                    <KeyRound size={12} />
+                    {resetBusy ? "جارٍ التعيين…" : "إعادة تعيين كلمة المرور"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const member = editing;
+                      setEditing(null);
+                      void toggleStatus(member);
+                    }}
+                    className="btn btn-soft btn-sm"
+                  >
+                    <UserMinus size={12} />
+                    {editing.status === "active" ? "إيقاف العضو" : "إعادة التفعيل"}
+                  </button>
+                </>
+              )}
+            </div>
             <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
@@ -671,6 +714,46 @@ export default function TeamPage() {
               ))}
             </div>
           </div>
+        </div>
+      </Modal>
+
+      {/* The one time the temporary password is readable: the manager who asked for it
+          copies it and hands it over. The server keeps only its hash, and the account is
+          held on its first sign-in until the person replaces it. */}
+      <Modal
+        open={resetResult !== null}
+        onClose={() => setResetResult(null)}
+        title="كلمة مرور مؤقتة"
+        subtitle="اعرضها على العضو الآن. لن يستطيع أحد عرضها مرة أخرى، وسيُطلب منه تغييرها عند أول دخول."
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (resetResult === null) return;
+                void navigator.clipboard?.writeText(resetResult.password).then(() => setCopied(true)).catch(() => undefined);
+              }}
+              className="btn btn-soft btn-sm"
+            >
+              <Copy size={12} />
+              {copied ? "نُسخت" : "انسخ"}
+            </button>
+            <button type="button" onClick={() => setResetResult(null)} className="btn btn-primary btn-sm">
+              تم
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <p className="text-[13px] text-[#5c6a64]">
+            كلمة المرور المؤقتة لـ <span className="font-bold text-[#0b2321]">{resetResult?.name}</span>:
+          </p>
+          <p dir="ltr" className="select-all rounded-xl border border-[#e6ebe6] bg-[#f7faf7] px-4 py-3 text-center font-mono text-[16px] font-bold tracking-wide text-[#0b2321]">
+            {resetResult?.password}
+          </p>
+          <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+            لا تحفظها في رسالة أو ملف. الحساب يطلب كلمة جديدة عند أول تسجيل دخول.
+          </p>
         </div>
       </Modal>
     </div>
