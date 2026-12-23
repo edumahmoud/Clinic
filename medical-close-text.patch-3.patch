@@ -1,0 +1,459 @@
+diff --git a/database/migrations/2026_12_23_000078_create_prescriptions.php b/database/migrations/2026_12_23_000078_create_prescriptions.php
+new file mode 100644
+index 0000000..ab4d87c
+--- /dev/null
++++ b/database/migrations/2026_12_23_000078_create_prescriptions.php
+@@ -0,0 +1,95 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The prescription of one visit: the روشتة the doctor hands the patient.
++ *
++ * A prescription is clinical writing, so it follows the medical record's rules: the
++ * visit's doctor owns it, it hangs off the appointment through the composite foreign
++ * key so it can never point at another tenant's visit, and there is one prescription
++ * per appointment. Its items are the lines a pharmacy reads: the medication, the dose,
++ * the frequency, the duration, and anything the doctor adds.
++ *
++ * The rows are not append-only the way a note is: a prescription the doctor cannot
++ * adjust before the patient leaves is a prescription they will not write here. The
++ * visit's doctor may replace the item lines while the visit is theirs; who changed
++ * what stays visible through `updated_at` and the writer recorded on the row.
++ *
++ * Lock risk: new table. Forward fix: additive only.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('prescriptions', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('appointment_id', 36);
++            $table->char('patient_id', 36);
++            $table->char('doctor_profile_id', 36);
++            $table->char('written_by_user_id', 36)->nullable();
++            $table->string('notes', 500)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++            $table->dateTime('updated_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'id'], 'prescriptions_provider_id_id_unique');
++            // One prescription per visit: the pharmacy reads the روشتة of the visit,
++            // not a folder of them.
++            $table->unique(['provider_id', 'appointment_id'], 'prescriptions_appointment_unique');
++            $table->index(['provider_id', 'patient_id'], 'prescriptions_patient_index');
++
++            $table->foreign(['provider_id', 'appointment_id'], 'prescriptions_appointment_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('appointments')
++                ->restrictOnDelete();
++            $table->foreign('patient_id', 'prescriptions_patient_foreign')
++                ->references('id')
++                ->on('patients')
++                ->restrictOnDelete();
++            $table->foreign('doctor_profile_id', 'prescriptions_doctor_foreign')
++                ->references('id')
++                ->on('doctor_profiles')
++                ->restrictOnDelete();
++        });
++
++        Schema::create('prescription_items', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('prescription_id', 36);
++            $table->string('medication', 200);
++            $table->string('dose', 100)->nullable();
++            $table->string('frequency', 100)->nullable();
++            $table->string('duration', 100)->nullable();
++            $table->string('instructions', 300)->nullable();
++            $table->unsignedSmallInteger('sort')->default(0);
++            $table->dateTime('created_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'id'], 'prescription_items_provider_id_id_unique');
++            $table->index(['provider_id', 'prescription_id'], 'prescription_items_prescription_index');
++
++            // A line reaches its prescription through the provider too: an item can
++            // never be attached to another tenant's prescription.
++            $table->foreign(['provider_id', 'prescription_id'], 'prescription_items_prescription_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('prescriptions')
++                ->cascadeOnDelete();
++        });
++
++        DB::statement(
++            "ALTER TABLE `prescription_items` ADD CONSTRAINT `prescription_items_medication_chk`
++             CHECK (coalesce(trim(`medication`), '') <> '')"
++        );
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('prescription_items');
++        Schema::dropIfExists('prescriptions');
++    }
++};
+diff --git a/database/migrations/2026_12_23_000079_create_visit_measurements.php b/database/migrations/2026_12_23_000079_create_visit_measurements.php
+new file mode 100644
+index 0000000..bb729b7
+--- /dev/null
++++ b/database/migrations/2026_12_23_000079_create_visit_measurements.php
+@@ -0,0 +1,100 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The measurements a visit takes of the patient: pressure, weight, sugar, and the
++ * like. Qiat (قياسات) are the numbers behind a diagnosis, so they are written by the
++ * visit's doctor and read by the visit's people, and they stay exactly as taken: a
++ * measurement is corrected by taking another one, never by rewriting the first.
++ *
++ * The row hangs off the appointment through the composite foreign key, so a
++ * measurement can never attach itself to another tenant's visit.
++ *
++ * Lock risk: new table. Forward fix: additive only.
++ */
++return new class extends Migration
++{
++    private const TYPES = [
++        'blood_pressure',
++        'weight',
++        'height',
++        'temperature',
++        'pulse',
++        'respiration_rate',
++        'oxygen_saturation',
++        'blood_glucose',
++        'bmi',
++        'head_circumference',
++    ];
++
++    public function up(): void
++    {
++        Schema::create('visit_measurements', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('appointment_id', 36);
++            $table->char('patient_id', 36);
++            $table->char('recorded_by_user_id', 36)->nullable();
++            $table->string('type', 30);
++            // Pressure is "120/80" — text, not a number. The rest carry a value and
++            // its unit; both are optional because a kind of measurement uses one or
++            // the other, and the check below refuses a row that carries neither.
++            $table->string('value_text', 50)->nullable();
++            $table->decimal('value_numeric', 10, 3)->nullable();
++            $table->string('unit', 20)->nullable();
++            $table->string('notes', 500)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'id'], 'visit_measurements_provider_id_id_unique');
++            $table->index(['provider_id', 'appointment_id'], 'visit_measurements_appointment_index');
++            $table->index(['provider_id', 'patient_id'], 'visit_measurements_patient_index');
++
++            $table->foreign(['provider_id', 'appointment_id'], 'visit_measurements_appointment_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('appointments')
++                ->restrictOnDelete();
++            $table->foreign('patient_id', 'visit_measurements_patient_foreign')
++                ->references('id')
++                ->on('patients')
++                ->restrictOnDelete();
++        });
++
++        DB::statement(
++            "ALTER TABLE `visit_measurements` ADD CONSTRAINT `visit_measurements_type_chk`
++             CHECK (`type` IN ('".implode("', '", self::TYPES)."'))"
++        );
++
++        DB::statement(
++            "ALTER TABLE `visit_measurements` ADD CONSTRAINT `visit_measurements_value_chk`
++             CHECK (
++                coalesce(trim(`value_text`), '') <> ''
++                OR `value_numeric` IS NOT NULL
++             )"
++        );
++
++        // A measurement is what was taken: taking it back is writing history, and a
++        // chart that can be quietly rewritten is not a chart anyone trusts.
++        foreach (['update', 'delete'] as $operation) {
++            DB::statement(
++                "create trigger visit_measurements_no_{$operation} before {$operation} on visit_measurements
++                 for each row signal sqlstate '45000'
++                 set message_text = 'visit_measurements is append-only'"
++            );
++        }
++    }
++
++    public function down(): void
++    {
++        foreach (['update', 'delete'] as $operation) {
++            DB::statement("drop trigger if exists visit_measurements_no_{$operation}");
++        }
++
++        Schema::dropIfExists('visit_measurements');
++    }
++};
+diff --git a/docker/Dockerfile b/docker/Dockerfile
+index d6a7aaa..e5d29dd 100644
+--- a/docker/Dockerfile
++++ b/docker/Dockerfile
+@@ -23,4 +23,4 @@ ENV APP_ENV=production \
+ 
+ EXPOSE 8000
+ 
+-CMD ["sh", "-c", "php artisan migrate --force; php artisan serve --host=0.0.0.0 --port=${PORT:-8000}"]
++CMD ["sh", "docker/start.sh"]
+diff --git a/docker/start.sh b/docker/start.sh
+index b0fe05d..7963731 100755
+--- a/docker/start.sh
++++ b/docker/start.sh
+@@ -1,7 +1,16 @@
+ #!/bin/sh
+-# Boot the container: cache the configuration, bring the schema up to date, serve.
+-set -e
++set -eu
+ 
+ php artisan config:cache
+-php artisan migrate --force
+-php artisan serve --host 0.0.0.0 --port "${PORT:-8080}"
++
++# Production migrations are an explicit, separately approved operation.
++# Render deploys this service automatically from main, so a normal application
++# restart must never apply a pending database migration by surprise.
++if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
++    echo "RUN_MIGRATIONS=true: applying approved database migrations."
++    php artisan migrate --force
++else
++    echo "Skipping automatic migrations. Apply them manually after backup and approval."
++fi
++
++exec php artisan serve --host 0.0.0.0 --port "${PORT:-8080}"
+diff --git a/docs/execution/API_CONTRACT.md b/docs/execution/API_CONTRACT.md
+index 2310d2a..27e1a31 100644
+--- a/docs/execution/API_CONTRACT.md
++++ b/docs/execution/API_CONTRACT.md
+@@ -604,6 +604,101 @@ ### GET `/me/appointments/{appointment}/medical-record`
+ 
+ ---
+ 
++## 8a. The prescription and the measurements of one visit
++
++Two more clinical entries a visit leaves behind, under the same rules as the note:
++the visit's doctor writes them, the patient on the visit reads them, and no capability
++grants anyone else either side. Writes carry the G-05 gate like the note's write does;
++reads are not clinical entry.
++
++### The prescription (الروشتة)
++
++One prescription per appointment. A write when one exists is refused; the visit's
++doctor adjusts the existing one instead, and an adjustment replaces the item lines in
++one transaction.
++
++### POST `/providers/{provider}/appointments/{appointment}/prescription`
++
++The appointment's doctor.
++
++```json
++{"notes": "Take after meals.", "items": [{"medication": "Amoxicillin 500mg", "dose": "1 capsule", "frequency": "every 8 hours", "duration": "7 days", "instructions": "with water"}]}
++```
++
++**201** `{"id": "…", "appointment_id": "…", "patient_id": "…", "doctor_profile_id": "…", "notes": "…", "items": [{"id": "…", "medication": "…", "dose": "…", "frequency": "…", "duration": "…", "instructions": "…", "sort": 0}], "created_at": "…", "updated_at": "…"}`
++
++| Code | `reason` |
++| --- | --- |
++| 403 | `not_the_appointment_doctor` |
++| 409 | `prescription_exists` — one prescription per appointment |
++| 404 | `appointment_not_found` |
++| 422 | `prescription_items_required` — at least one item with a medication |
++
++### PUT `/providers/{provider}/appointments/{appointment}/prescription`
++
++The appointment's doctor. Same body; the items replace the prescription's lines.
++
++**200** the prescription · **403** `not_the_appointment_doctor` · **404**
++`appointment_not_found`, `prescription_not_found` · **422** `prescription_items_required`.
++
++### GET `/providers/{provider}/appointments/{appointment}/prescription`
++
++The visit's doctor, or the patient on the visit. **200**
++`{"exists": true, "prescription": { … }}` — or `{"exists": false, "prescription": null}`
++when the visit has no روشتة yet. **403** `not_your_record` · **404**
++`appointment_not_found`.
++
++### GET `/me/appointments/{appointment}/prescription`
++
++The patient on the appointment, asking the same policy from the other seat. **200**
++the same exists/prescription object · **403** `not_your_record` · **404**
++`appointment_not_found`.
++
++### The measurements (القياسات)
++
++Append-only numbers a visit takes: pressure, weight, sugar and the rest. A
++measurement carries `type` and one of `value_text` (pressure is `120/80`) or
++`value_numeric`; `unit` and `notes` are optional. Nothing updates or deletes a row —
++a corrected picture is another measurement.
++
++### POST `/providers/{provider}/appointments/{appointment}/measurements`
++
++The appointment's doctor.
++
++```json
++{"type": "blood_pressure", "value_text": "120/80", "unit": "mmHg"}
++```
++
++`type` is one of `blood_pressure`, `weight`, `height`, `temperature`, `pulse`,
++`respiration_rate`, `oxygen_saturation`, `blood_glucose`, `bmi`,
++`head_circumference`.
++
++**201** `{"id": "…", "appointment_id": "…", "type": "blood_pressure", "value_text": "120/80", "value_numeric": null, "unit": "mmHg", "notes": null, "recorded_by": "…", "created_at": "…"}`
++
++| Code | `reason` |
++| --- | --- |
++| 403 | `not_the_appointment_doctor` |
++| 404 | `appointment_not_found` |
++| 422 | `measurement_type_invalid`, `measurement_value_required` (neither value carried), `measurement_value_invalid` (a `value_numeric` that is not a number) |
++
++### GET `/providers/{provider}/appointments/{appointment}/measurements`
++
++The visit's doctor, or the patient on the visit. **200** `{"data": [ … ]}` oldest
++first · **403** `not_your_record` · **404** `appointment_not_found`.
++
++### GET `/me/appointments/{appointment}/measurements`
++
++The patient on the appointment. **200** `{"data": [ … ]}` · **403** `not_your_record`
++· **404** `appointment_not_found`.
++
++### In the medical file
++
++`GET /me/medical-file` and `GET /providers/{provider}/patients/{patient}/medical-file`
++carry each visit's `prescription` (null when none) and `measurements` (oldest first)
++inside the visit object, so one read draws the whole file.
++
++---
++
+ ## 9. The signed-in user's inbox
+ 
+ Notifications are written by the outbox dispatcher from events recorded in the same
+diff --git a/docs/execution/GLM_AUTONOMY_AND_PREAUTHORIZATION.md b/docs/execution/GLM_AUTONOMY_AND_PREAUTHORIZATION.md
+new file mode 100644
+index 0000000..01fd429
+--- /dev/null
++++ b/docs/execution/GLM_AUTONOMY_AND_PREAUTHORIZATION.md
+@@ -0,0 +1,48 @@
++# GLM Autonomy and Pre-Authorization
++
++This policy records the project owner's standing authorization for GLM to carry out routine engineering work that is within the explicitly assigned Clinic repository task.
++
++## Standing authorization
++
++For work within the current task and its stated acceptance criteria, GLM may proceed without asking the owner to approve each ordinary step, including:
++
++- Read and inspect repository files, history, branches, diffs, issues, pull requests, and CI results.
++- Create, edit, move, and remove task-related source, test, documentation, and configuration files when the change is necessary and scoped.
++- Run formatters, linters, static analysis, unit/integration tests, builds, and local validation commands.
++- Fix failures caused by its own changes and repeat validation.
++- Create task branches and commits; push task-related branches and, when the task explicitly directs integration to `main`, push reviewed, validated commits to `main`.
++- Open, update, and merge pull requests when they are part of the explicitly assigned delivery path and all merge gates below are satisfied.
++- Answer routine implementation questions using the approved project decisions and documented requirements without repeatedly interrupting the owner.
++
++This is standing authorization for the task scope, not a blanket authorization for unrelated work.
++
++## Required safeguards
++
++Before pushing to `main` or merging:
++
++1. Inspect the complete diff and confirm every changed file belongs to the task.
++2. Preserve unrelated local and remote work. Never use destructive cleanup to make the tree appear clean.
++3. Do not use force-push, hard reset, history rewriting, or overwrite another contributor's work.
++4. Run the applicable full test, analysis, and build checks; report any failure honestly. Do not hide failures by weakening, deleting, skipping, or broadly regenerating tests.
++5. Keep secrets, credentials, private keys, personal data, local environment files, and production data out of commits and logs.
++6. Confirm the target branch and verify the pushed commit on GitHub after the push.
++7. Keep commits focused and provide a concise report with commit links, changed areas, checks run, and known limitations.
++
++## Actions still requiring explicit owner approval
++
++This standing authorization does **not** authorize GLM to:
++
++- Change an approved product, business, clinical, privacy, security, tenancy, payment, or data-retention decision.
++- Run destructive or irreversible production database operations, migrations that risk data loss, or modify/delete production data.
++- Deploy to production, change production infrastructure/DNS/secrets/billing, or trigger a paid service outside the assigned task.
++- Publish, disclose, or transmit secrets, private user/medical data, or confidential project information.
++- Disable security controls, weaken authorization, bypass required reviews, or falsify test/build results.
++- Perform work outside the assigned Clinic task or make broad unrelated refactors.
++
++If an action falls into one of these categories, GLM must stop before that action, explain the exact risk and proposed change, and request approval. If GitHub, an IDE, or another platform independently displays an approval prompt, this document cannot bypass that platform control; the user must approve it there.
++
++## Questions and progress updates
++
++Do not ask the owner to approve routine commands or ordinary implementation decisions already covered by this policy and the repository's approved decisions. Make a reasonable, reversible engineering choice, document it, and continue. Ask only when a required product decision is genuinely unresolved, the work would cross the safeguards above, or a blocker cannot be resolved safely.
++
++At completion, report what changed, what was tested, exact results, commit/push status, and anything not completed. Do not claim work is complete merely because a command was started.
+diff --git a/docs/execution/PHASE_10_MEDICAL_RECORD.md b/docs/execution/PHASE_10_MEDICAL_RECORD.md
+index b88181d..d2af8c2 100644
+--- a/docs/execution/PHASE_10_MEDICAL_RECORD.md
++++ b/docs/execution/PHASE_10_MEDICAL_RECORD.md
+@@ -33,3 +33,25 @@ ## Required tests
+ - Signed links expire; direct storage paths are never public.
+ - Search/list endpoints return no medical fields to non-clinical roles.
+ 
++
++## Prescriptions and measurements (23 December 2026)
++
++The owner's task of 23 December 2026 names two more clinical entries the visit
++leaves behind, built under the same rules as the note:
++
++- **Prescriptions (الروشتة)** — `prescriptions` and `prescription_items`. One روشتة
++  per appointment, anchored by the composite foreign key, so a prescription can never
++  point at another tenant's visit. The visit's doctor writes it (G-05 gate) and
++  adjusts its lines in one transaction; a second prescription per visit is refused.
++  The patient reads it on their own visit, and the medical file carries each visit's
++  prescription inside the visit object.
++- **Measurements (القياسات)** — `visit_measurements`. Append-only rows: a measurement
++  carries `type` (blood_pressure, weight, height, temperature, pulse,
++  respiration_rate, oxygen_saturation, blood_glucose, bmi, head_circumference) and one
++  of `value_text` (pressure is "120/80") or `value_numeric`; the CHECK constraint
++  refuses a row that carries neither. Written only by the visit's doctor, read by the
++  visit's people, and protected by UPDATE/DELETE triggers the way the note is: a
++  corrected picture is another measurement, never a rewritten one.
++
++Contract: `API_CONTRACT.md` §8a. Tests: `tests/Feature/PrescriptionApiTest.php` and
++`tests/Feature/VisitMeasurementApiTest.php`.
+diff --git a/mobile/lib/app.dart b/mobile/lib/app.dart
+index 57701ba..3bc618d 100644
+--- a/mobile/lib/app.dart
++++ b/mobile/lib/app.dart
+@@ -9,7 +9,6 @@ import 'features/appointments/data/notifications_repository.dart';
+ import 'features/auth/data/auth_repository.dart';
+ import 'features/auth/data/session_controller.dart';
+ import 'features/auth/ui/password_sign_in_page.dart';
+-import 'features/auth/ui/sign_in_page.dart';
+ import 'features/marketplace/data/marketplace_repository.dart';
+ import 'features/roles/data/membership_repository.dart';
+ import 'features/roles/ui/role_gate.dart';
+diff --git a/mobile/lib/features/auth/ui/verification_code_page.dart b/mobile/lib/features/auth/ui/verification_code_page.dart
+index ced9034..e2aca04 100644
+--- a/mobile/lib/features/auth/ui/verification_code_page.dart
++++ b/mobile/lib/features/auth/ui/verification_code_page.dart
+@@ -48,10 +48,6 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
+   bool _busy = false;
+   String? _error;
+ 
+-  /// The code the server returned outside production. Kept out of the screen
+-  /// on purpose: it is only here so a test can read it, never a patient.
+-  String? _devCode;
+-
+   /// The challenge the screen is working from. Null while the first code is
+   /// still being asked for.
+   CodeChallenge? _challenge;

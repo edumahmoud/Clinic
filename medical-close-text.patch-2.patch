@@ -1,0 +1,351 @@
+diff --git a/app/Medical/Prescriptions.php b/app/Medical/Prescriptions.php
+new file mode 100644
+index 0000000..e8dca61
+--- /dev/null
++++ b/app/Medical/Prescriptions.php
+@@ -0,0 +1,345 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Medical;
++
++use App\Authorization\ClinicalAccess;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++
++/**
++ * The prescription of one visit: the روشتة the doctor hands the patient.
++ *
++ * A prescription is clinical writing, so it is the visit's doctor's alone — the same
++ * rule the note and the orders follow, asked of the one policy so no screen or
++ * endpoint answers it differently. There is one prescription per appointment: writing
++ * a second is refused, and adjusting the one that exists replaces its lines while the
++ * writer and the time are recorded on the row.
++ *
++ * The patient reads their own prescription from their own visit; the visit's doctor
++ * reads it back; nobody else does, however many capabilities they hold.
++ */
++final class Prescriptions
++{
++    /**
++     * A line of the روشتة: the medication, and how to take it.
++     *
++     * @return array<string, mixed>
++     */
++    public function write(string $providerId, string $appointmentId, string $actorId, array $attributes): array
++    {
++        $appointment = $this->appointment($providerId, $appointmentId);
++
++        $this->assertAuthor($providerId, $appointmentId, $actorId);
++
++        $exists = DB::table('prescriptions')
++            ->where('provider_id', $providerId)
++            ->where('appointment_id', $appointmentId)
++            ->exists();
++
++        if ($exists) {
++            throw new MedicalRefused('prescription_exists', 409);
++        }
++
++        $now = now();
++
++        $id = DB::transaction(function () use ($providerId, $appointment, $actorId, $attributes, $now): string {
++            $id = (string) Str::uuid();
++
++            DB::table('prescriptions')->insert([
++                'id' => $id,
++                'provider_id' => $providerId,
++                'appointment_id' => (string) $appointment['id'],
++                'patient_id' => (string) $appointment['patient_id'],
++                'doctor_profile_id' => (string) $appointment['doctor_profile_id'],
++                'written_by_user_id' => $actorId,
++                'notes' => $this->clean($attributes['notes'] ?? null, 500),
++                'created_at' => $now,
++                'updated_at' => $now,
++            ]);
++
++            $this->insertItems($providerId, $id, $attributes['items'] ?? []);
++
++            return $id;
++        });
++
++        return $this->present($this->row($providerId, $id));
++    }
++
++    /**
++     * Replace the prescription's lines and its note. The visit's doctor, and only
++     * theirs — a prescription belongs to the visit, and the visit belongs to its
++     * doctor.
++     *
++     * @param  array{notes?: string|null, items?: array<int, array<string, mixed>>}  $attributes
++     * @return array<string, mixed>
++     */
++    public function update(string $providerId, string $appointmentId, string $actorId, array $attributes): array
++    {
++        $this->appointment($providerId, $appointmentId);
++
++        $this->assertAuthor($providerId, $appointmentId, $actorId);
++
++        $items = $attributes['items'] ?? [];
++
++        if ($items === [] && ($attributes['notes'] ?? null) === null) {
++            throw new MedicalRefused('prescription_items_required', 422);
++        }
++
++        $now = now();
++
++        DB::transaction(function () use ($providerId, $appointmentId, $actorId, $attributes, $items, $now): void {
++            $prescription = DB::table('prescriptions')
++                ->where('provider_id', $providerId)
++                ->where('appointment_id', $appointmentId)
++                ->lockForUpdate()
++                ->first();
++
++            if ($prescription === null) {
++                throw new MedicalRefused('prescription_not_found', 404);
++            }
++
++            $values = ['updated_at' => $now, 'written_by_user_id' => $actorId];
++
++            if (array_key_exists('notes', $attributes)) {
++                $values['notes'] = $this->clean($attributes['notes'], 500);
++            }
++
++            DB::table('prescriptions')
++                ->where('provider_id', $providerId)
++                ->where('appointment_id', $appointmentId)
++                ->update($values);
++
++            if ($items !== []) {
++                DB::table('prescription_items')
++                    ->where('provider_id', $providerId)
++                    ->where('prescription_id', (string) $prescription->id)
++                    ->delete();
++
++                $this->insertItems($providerId, (string) $prescription->id, $items);
++            }
++        });
++
++        $prescription = DB::table('prescriptions')
++            ->where('provider_id', $providerId)
++            ->where('appointment_id', $appointmentId)
++            ->first();
++
++        return $this->present($this->row($providerId, (string) $prescription->id));
++    }
++
++    /**
++     * The visit's prescription, for the clinic's screens.
++     *
++     * @return array<string, mixed>
++     */
++    public function forStaff(string $providerId, string $appointmentId, string $actorId): array
++    {
++        $this->appointment($providerId, $appointmentId);
++
++        if (! app(ClinicalAccess::class)->mayRead($providerId, $appointmentId, $actorId)) {
++            throw new MedicalRefused('not_your_record', 403);
++        }
++
++        return $this->find($providerId, $appointmentId);
++    }
++
++    /**
++     * The patient's own prescription on their own visit.
++     *
++     * @return array<string, mixed>
++     */
++    public function forPatient(string $appointmentId, string $actorId): array
++    {
++        $appointment = DB::table('appointments')->where('id', $appointmentId)->first();
++
++        if ($appointment === null) {
++            throw new MedicalRefused('appointment_not_found', 404);
++        }
++
++        /** @var array<string, mixed> $row */
++        $row = (array) $appointment;
++
++        // The patient's own app asks the same policy the clinic asks.
++        if (! app(ClinicalAccess::class)->mayRead((string) $row['provider_id'], $appointmentId, $actorId)) {
++            throw new MedicalRefused('not_your_record', 403);
++        }
++
++        return $this->find((string) $row['provider_id'], $appointmentId);
++    }
++
++    /**
++     * The prescription of one visit, or the answer that says there is none yet. A
++     * missing prescription is a state, not an error: the visit simply has no روشتة.
++     *
++     * @return array<string, mixed>
++     */
++    public function find(string $providerId, string $appointmentId): array
++    {
++        $prescription = DB::table('prescriptions')
++            ->where('provider_id', $providerId)
++            ->where('appointment_id', $appointmentId)
++            ->first();
++
++        if ($prescription === null) {
++            return ['exists' => false, 'prescription' => null];
++        }
++
++        return [
++            'exists' => true,
++            'prescription' => $this->present($this->row($providerId, (string) $prescription->id)),
++        ];
++    }
++
++    /**
++     * Every prescription of one patient, newest first, with the visit's time.
++     *
++     * @return array<int, array<string, mixed>>
++     */
++    public function historyForPatient(string $patientId): array
++    {
++        return DB::table('prescriptions as p')
++            ->join('appointments as a', function ($join): void {
++                $join->on('a.provider_id', '=', 'p.provider_id')
++                    ->on('a.id', '=', 'p.appointment_id');
++            })
++            ->where('p.patient_id', $patientId)
++            ->orderByDesc('a.starts_at')
++            ->get()
++            ->map(fn (object $row): array => $this->present((array) $row))
++            ->all();
++    }
++
++    /**
++     * @param  array<int, array<string, mixed>>  $items
++     */
++    private function insertItems(string $providerId, string $prescriptionId, array $items): void
++    {
++        $rows = [];
++
++        foreach (array_values($items) as $index => $item) {
++            $medication = trim((string) ($item['medication'] ?? ''));
++
++            if ($medication === '') {
++                throw new MedicalRefused('prescription_medication_required', 422);
++            }
++
++            $rows[] = [
++                'id' => (string) Str::uuid(),
++                'provider_id' => $providerId,
++                'prescription_id' => $prescriptionId,
++                'medication' => mb_substr($medication, 0, 200),
++                'dose' => $this->clean($item['dose'] ?? null, 100),
++                'frequency' => $this->clean($item['frequency'] ?? null, 100),
++                'duration' => $this->clean($item['duration'] ?? null, 100),
++                'instructions' => $this->clean($item['instructions'] ?? null, 300),
++                'sort' => $index,
++                'created_at' => now(),
++            ];
++        }
++
++        if ($rows === []) {
++            throw new MedicalRefused('prescription_items_required', 422);
++        }
++
++        DB::table('prescription_items')->insert($rows);
++    }
++
++    private function clean(mixed $value, int $limit): ?string
++    {
++        if (! is_string($value)) {
++            return null;
++        }
++
++        $trimmed = trim($value);
++
++        if ($trimmed === '') {
++            return null;
++        }
++
++        return mb_substr($trimmed, 0, $limit);
++    }
++
++    /**
++     * @return array<string, mixed>
++     */
++    private function row(string $providerId, string $id): array
++    {
++        $row = DB::table('prescriptions')
++            ->where('provider_id', $providerId)
++            ->where('id', $id)
++            ->first();
++
++        if ($row === null) {
++            throw new MedicalRefused('prescription_not_found', 404);
++        }
++
++        /** @var array<string, mixed> $data */
++        $data = (array) $row;
++
++        return $data;
++    }
++
++    private function assertAuthor(string $providerId, string $appointmentId, string $actorId): void
++    {
++        // Writing the روشتة is the visit's doctor's, and only theirs.
++        if (! app(ClinicalAccess::class)->mayWrite($providerId, $appointmentId, $actorId)) {
++            throw new MedicalRefused('not_the_appointment_doctor', 403);
++        }
++    }
++
++    /**
++     * @param  array<string, mixed>  $row
++     * @return array<string, mixed>
++     */
++    private function present(array $row): array
++    {
++        $items = DB::table('prescription_items')
++            ->where('provider_id', (string) $row['provider_id'])
++            ->where('prescription_id', (string) $row['id'])
++            ->orderBy('sort')
++            ->get()
++            ->map(static fn (object $item): array => [
++                'id' => (string) $item->id,
++                'medication' => (string) $item->medication,
++                'dose' => $item->dose,
++                'frequency' => $item->frequency,
++                'duration' => $item->duration,
++                'instructions' => $item->instructions,
++                'sort' => (int) $item->sort,
++            ])
++            ->all();
++
++        return [
++            'id' => (string) $row['id'],
++            'appointment_id' => (string) $row['appointment_id'],
++            'patient_id' => (string) $row['patient_id'],
++            'doctor_profile_id' => (string) $row['doctor_profile_id'],
++            'notes' => $row['notes'],
++            'items' => $items,
++            'created_at' => $row['created_at'],
++            'updated_at' => $row['updated_at'],
++        ];
++    }
++
++    /**
++     * @return array<string, mixed>
++     */
++    private function appointment(string $providerId, string $appointmentId): array
++    {
++        $row = DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('id', $appointmentId)
++            ->first();
++
++        if ($row === null) {
++            throw new MedicalRefused('appointment_not_found', 404);
++        }
++
++        /** @var array<string, mixed> $data */
++        $data = (array) $row;
++
++        return $data;
++    }
++}

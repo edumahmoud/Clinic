@@ -1,0 +1,348 @@
+diff --git a/.gitignore b/.gitignore
+index d8199f3..2851ac1 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -10,6 +10,9 @@
+ .env
+ .env.backup
+ .env.production
++# The UI's deployed build carries its own: it names the public API URL, which is
++# a public address and no secret, and the rewrite bakes it at build time.
++!ui/.env.production
+ .phpactor.json
+ .phpunit.result.cache
+ Homestead.json
+diff --git a/DEPLOYMENT.md b/DEPLOYMENT.md
+index 79816ea..da442dc 100644
+--- a/DEPLOYMENT.md
++++ b/DEPLOYMENT.md
+@@ -1,9 +1,49 @@
+ # Deployment
+ 
+-Vercel builds this repository with the PHP runtime in `vercel.json`. The Framework
+-Preset has to stay **Other**: a `Container` preset builds the image instead, and a
+-Hobby account cannot push to the container registry. The image itself lives in
+-`docker/Dockerfile`, never in the root, because a root Dockerfile makes Vercel pick the
+-container path over `vercel.json`.
++## Vercel
+ 
+-Behind the platform proxy, set `TRUSTED_PROXIES` (Vercel's addresses are not fixed, so `*`).
++- Vercel serves the Laravel API through the PHP runtime and routes in `vercel.json`.
++- Keep the Vercel Framework Preset set to **Other** so the project uses `vercel.json`.
++- Vercel does not apply Laravel migrations as part of this configuration. Database migrations must be run separately through the approved database procedure below.
++- Behind the platform proxy, set `TRUSTED_PROXIES` to the platform's documented proxy range. Do not assume proxy addresses are fixed.
++
++## Render
++
++- `render.yaml` deploys the `main` branch automatically and builds the repository-root `Dockerfile`.
++- The root `Dockerfile` starts the service through `docker/start.sh`. The alternate `docker/Dockerfile` also delegates to the same script.
++- A normal Render deploy must **not** apply database migrations. `docker/start.sh` runs `php artisan migrate --force` only when `RUN_MIGRATIONS=true` is explicitly set. The default is false.
++- Do not set `RUN_MIGRATIONS=true` in the Render Blueprint. Use a controlled, approved migration operation instead.
++
++## Production migration procedure
++
++A merge that adds migrations is not approval to apply them. Before a production migration:
++
++1. Review every new migration's `up()` and `down()`, affected tables, constraints, indexes, triggers, lock behavior, and expected runtime.
++2. Confirm the target production database and current migration status with `php artisan migrate:status`.
++3. Take a full MySQL backup immediately before the change. Use a secure shell or database console; never put credentials or backup files in Git.
++   ```bash
++   mysqldump --host="$DB_HOST" --port="${DB_PORT:-3306}" --user="$DB_USERNAME" --password \
++     --single-transaction --routines --triggers --events \
++     --default-character-set=utf8mb4 "$DB_DATABASE" > clinic-before-migrations.sql
++   ```
++4. Verify the backup is non-empty and perform a restore rehearsal into an isolated database. Record the backup location and timestamp.
++5. Obtain explicit owner approval, then run the reviewed migrations from a controlled Render Shell or database runner:
++   ```bash
++   php artisan migrate:status
++   php artisan migrate --force
++   php artisan migrate:status
++   ```
++6. Verify the application health endpoint `/up`, authentication, booking, patient-file access rules, and runtime logs.
++
++## Rollback
++
++- First roll back the application deployment to the last known-good commit so the running code no longer expects the new schema.
++- Review each migration's `down()` before running it. Only use `php artisan migrate:rollback --step=N --force` when the rollback is known to be safe and no new data would be lost.
++- If a migration is destructive, has already accepted writes, or cannot be safely reversed, restore the verified pre-migration backup to a separate database and switch the application only after validation. Do not improvise a rollback against production.
++- Keep the backup until the new deployment and data integrity checks have passed.
++
++## Secrets and configuration
++
++- Keep `APP_KEY`, database passwords, Firebase service-account credentials, and other private keys in the hosting provider's secret environment settings only.
++- Never commit service-account JSON files or private signing keys.
++- Public mobile Firebase client configuration is not a substitute for the server-side Firebase service-account credentials.
+diff --git a/README.md b/README.md
+index 16527e4..9ea9de4 100644
+--- a/README.md
++++ b/README.md
+@@ -122,6 +122,7 @@ ## Documentation
+ - [API Contract](docs/execution/API_CONTRACT.md) — every route, its guard and its errors.
+ - [Decisions](docs/execution/DECISIONS.md) — the choices made while building, with reasons.
+ - [GLM Final Review](docs/execution/GLM_FINAL_REVIEW.md) — the ordered review list and the open questions.
++- [GLM Autonomy and Pre-Authorization](docs/execution/GLM_AUTONOMY_AND_PREAUTHORIZATION.md) — standing task-scoped authorization and safety boundaries.
+ - [Open Gates](docs/execution/OPEN_GATES.md) — what still needs an owner decision.
+ - Phase notes: `docs/execution/PHASE_1..PHASE_13`.
+ 
+diff --git a/app/Http/Controllers/Api/PrescriptionController.php b/app/Http/Controllers/Api/PrescriptionController.php
+new file mode 100644
+index 0000000..8a050cd
+--- /dev/null
++++ b/app/Http/Controllers/Api/PrescriptionController.php
+@@ -0,0 +1,101 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Http\Controllers\Api;
++
++use App\Http\Controllers\Controller;
++use App\Medical\MedicalRefused;
++use App\Medical\Prescriptions;
++use App\Models\User;
++use Illuminate\Http\JsonResponse;
++use Illuminate\Http\Request;
++
++/**
++ * The prescription of one visit, for the clinic and for the patient.
++ *
++ * The service owns who may write and who may read; this controller only turns the
++ * request into a call and the refusal into the status the client already understands.
++ */
++final class PrescriptionController extends Controller
++{
++    public function __construct(private readonly Prescriptions $prescriptions) {}
++
++    public function show(Request $request, string $provider, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        return $this->attempt(fn (): JsonResponse => response()->json(
++            $this->prescriptions->forStaff($provider, $appointment, $actor),
++        ));
++    }
++
++    public function store(Request $request, string $provider, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        $data = $this->validated($request);
++
++        return $this->attempt(fn (): JsonResponse => response()->json(
++            $this->prescriptions->write($provider, $appointment, $actor, $data),
++            201,
++        ));
++    }
++
++    public function update(Request $request, string $provider, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        $data = $this->validated($request);
++
++        return $this->attempt(fn (): JsonResponse => response()->json(
++            $this->prescriptions->update($provider, $appointment, $actor, $data),
++        ));
++    }
++
++    public function forPatient(Request $request, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        return $this->attempt(fn (): JsonResponse => response()->json(
++            $this->prescriptions->forPatient($appointment, $actor),
++        ));
++    }
++
++    /**
++     * @return array<string, mixed>
++     */
++    private function validated(Request $request): array
++    {
++        /** @var array<string, mixed> $data */
++        $data = $request->validate([
++            'notes' => ['nullable', 'string', 'max:500'],
++            'items' => ['required', 'array', 'min:1', 'max:30'],
++            'items.*.medication' => ['required', 'string', 'max:200'],
++            'items.*.dose' => ['nullable', 'string', 'max:100'],
++            'items.*.frequency' => ['nullable', 'string', 'max:100'],
++            'items.*.duration' => ['nullable', 'string', 'max:100'],
++            'items.*.instructions' => ['nullable', 'string', 'max:300'],
++        ]);
++
++        return $data;
++    }
++
++    private function user(Request $request): string
++    {
++        $user = $request->user();
++
++        abort_unless($user instanceof User, 401);
++
++        return (string) $user->id;
++    }
++
++    private function attempt(callable $work): JsonResponse
++    {
++        try {
++            return $work();
++        } catch (MedicalRefused $refused) {
++            return response()->json(['reason' => $refused->reason], $refused->status);
++        }
++    }
++}
+diff --git a/app/Http/Controllers/Api/VisitMeasurementController.php b/app/Http/Controllers/Api/VisitMeasurementController.php
+new file mode 100644
+index 0000000..51f68ae
+--- /dev/null
++++ b/app/Http/Controllers/Api/VisitMeasurementController.php
+@@ -0,0 +1,77 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Http\Controllers\Api;
++
++use App\Http\Controllers\Controller;
++use App\Medical\MedicalRefused;
++use App\Medical\VisitMeasurements;
++use App\Models\User;
++use Illuminate\Http\JsonResponse;
++use Illuminate\Http\Request;
++
++/**
++ * The measurements a visit takes, for the clinic and for the patient.
++ *
++ * The service owns who may write and who may read; this controller only turns the
++ * request into a call and the refusal into the status the client already understands.
++ */
++final class VisitMeasurementController extends Controller
++{
++    public function __construct(private readonly VisitMeasurements $measurements) {}
++
++    public function index(Request $request, string $provider, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        return $this->attempt(fn (): JsonResponse => response()->json([
++            'data' => $this->measurements->forStaff($provider, $appointment, $actor),
++        ]));
++    }
++
++    public function store(Request $request, string $provider, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        $data = $request->validate([
++            'type' => ['required', 'string', 'max:30'],
++            'value_text' => ['nullable', 'string', 'max:50'],
++            'value_numeric' => ['nullable', 'numeric'],
++            'unit' => ['nullable', 'string', 'max:20'],
++            'notes' => ['nullable', 'string', 'max:500'],
++        ]);
++
++        return $this->attempt(fn (): JsonResponse => response()->json(
++            $this->measurements->add($provider, $appointment, $actor, $data),
++            201,
++        ));
++    }
++
++    public function forPatient(Request $request, string $appointment): JsonResponse
++    {
++        $actor = $this->user($request);
++
++        return $this->attempt(fn (): JsonResponse => response()->json([
++            'data' => $this->measurements->forPatient($appointment, $actor),
++        ]));
++    }
++
++    private function user(Request $request): string
++    {
++        $user = $request->user();
++
++        abort_unless($user instanceof User, 401);
++
++        return (string) $user->id;
++    }
++
++    private function attempt(callable $work): JsonResponse
++    {
++        try {
++            return $work();
++        } catch (MedicalRefused $refused) {
++            return response()->json(['reason' => $refused->reason], $refused->status);
++        }
++    }
++}
+diff --git a/app/Medical/PatientMedicalFile.php b/app/Medical/PatientMedicalFile.php
+index ecf6c6f..90b2910 100644
+--- a/app/Medical/PatientMedicalFile.php
++++ b/app/Medical/PatientMedicalFile.php
+@@ -10,7 +10,11 @@
+ 
+ final class PatientMedicalFile
+ {
+-    public function __construct(private readonly MedicalRecordAttachments $attachments) {}
++    public function __construct(
++        private readonly MedicalRecordAttachments $attachments,
++        private readonly Prescriptions $prescriptions,
++        private readonly VisitMeasurements $measurements,
++    ) {}
+ 
+     /** @return array<string, mixed> */
+     public function show(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): array
+@@ -107,11 +111,54 @@ public function show(?string $providerId, string $patientId, string $actorId, ?s
+                         'created_at' => $row->record_created_at,
+                         'attachments' => $attachmentsByRecord[(string) $row->record_id] ?? [],
+                     ])->values()->all(),
++                    // The visit's روشتة, or null when the doctor wrote none: a visit
++                    // without a prescription is a state, not a hole.
++                    'prescription' => $this->prescriptionFor($first),
++                    // The numbers the visit took of the patient, oldest first.
++                    'measurements' => $this->measurementsFor($first),
+                 ];
+             })->values()->all(),
+         ];
+     }
+ 
++    /** @return array<string, mixed>|null */
++    private function prescriptionFor(object $visit): ?array
++    {
++        $found = $this->prescriptions->find(
++            (string) $visit->source_provider_id,
++            (string) $visit->appointment_id,
++        );
++
++        /** @var array<string, mixed>|null $prescription */
++        $prescription = $found['prescription'];
++
++        return $prescription;
++    }
++
++    /** @return array<int, array<string, mixed>> */
++    private function measurementsFor(object $visit): array
++    {
++        return DB::table('visit_measurements')
++            ->where('provider_id', (string) $visit->source_provider_id)
++            ->where('appointment_id', (string) $visit->appointment_id)
++            ->orderBy('created_at')
++            ->orderBy('id')
++            ->get()
++            ->map(static fn (object $measurement): array => [
++                'id' => (string) $measurement->id,
++                'type' => (string) $measurement->type,
++                'value_text' => $measurement->value_text,
++                'value_numeric' => $measurement->value_numeric === null
++                    ? null
++                    : (float) $measurement->value_numeric,
++                'unit' => $measurement->unit,
++                'notes' => $measurement->notes,
++                'created_at' => (string) $measurement->created_at,
++            ])
++            ->values()
++            ->all();
++    }
++
+     /** @return array<string, mixed> */
+     public function showForOwner(string $actorId): array
+     {
