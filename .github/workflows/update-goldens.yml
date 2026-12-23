@@ -1,0 +1,67 @@
+name: update-goldens
+
+# Regenerating the golden images needs Flutter, and not every machine that changes a
+# colour has it. This runs the same `flutter test --update-goldens` a developer would run
+# locally, on the branch you name, and commits the result to that branch - so a colour or
+# copy change can be reviewed as "these images moved" instead of failing on a diff nobody
+# can reproduce.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to refresh the goldens on'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    name: Refresh the golden images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - name: Checkout the branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          pub-cache-key: clinic-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Re-render the goldens
+        working-directory: mobile
+        run: flutter test --update-goldens
+
+      - name: Commit what moved
+        run: |
+          set -euo pipefail
+          git config user.name "ClinicFlow goldens"
+          git config user.email "goldens@clinicflow.local"
+          git add -A mobile/test/goldens
+          if git diff --cached --quiet; then
+            echo "No golden changed."
+            exit 0
+          fi
+          changed=$(git diff --cached --name-only | wc -l)
+          git commit -m "goldens: re-rendered (${changed} images)"
+          git push origin "HEAD:${{ inputs.branch }}"
+          echo "Committed ${changed} re-rendered images to ${{ inputs.branch }}."
