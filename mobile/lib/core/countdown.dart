@@ -43,5 +43,10 @@ String _pair(String unit, int n) {
   if (n == 2) {
     return 'countdown.${unit}Two';
   }
+  // Three to ten take the plural, eleven and up the singular: «بعد ٣ أيام»,
+  // and «بعد ٢٠ يوم», which is the sentence Arabic actually says.
+  if (n >= 11) {
+    return 'countdown.${unit}sMany';
+  }
   return 'countdown.${unit}s';
 }
