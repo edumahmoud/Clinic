@@ -39,3 +39,17 @@ test("an address already drawn through the proxy is left alone", () => {
   assert.equal(proxied("/api/proxy/auth/me/photo?v=abc"), "/api/proxy/auth/me/photo?v=abc");
   assert.equal(proxied(proxied("/api/v1/providers/p1/logo?v=1")), proxied("/api/v1/providers/p1/logo?v=1"));
 });
+
+test("a path without the api prefix still goes through the proxy once", () => {
+  // The platform deployment rewrites /api/v1 to /v1, so a route rendered there comes back
+  // as `/v1/auth/me/photo`. The proxy adds /api/v1 itself, so the /v1 had to go: an
+  // uploaded profile picture was stored in exactly this shape and drew as a broken image.
+  assert.equal(proxied("/v1/auth/me/photo?v=14f0cba738cb"), "/api/proxy/auth/me/photo?v=14f0cba738cb");
+  assert.equal(proxied("/v1/doctors/d1/photo"), "/api/proxy/doctors/d1/photo");
+  assert.equal(
+    proxied("https://clinic-azure-eta.vercel.app/v1/auth/me/photo?v=abc"),
+    "/api/proxy/auth/me/photo?v=abc",
+  );
+  // A path that only looks like a prefix keeps its segment.
+  assert.equal(proxied("/v1beta/thing"), "/api/proxy/v1beta/thing");
+});
