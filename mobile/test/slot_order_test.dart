@@ -1,3 +1,4 @@
+import 'package:clinicflow/core/format.dart';
 import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:flutter/material.dart';
@@ -120,4 +121,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(gridMinutes(tester), before);
   });
+
+  testWidgets('a day the patient is already booked on is not offered', (
+    tester,
+  ) async {
+    final harness = Harness(
+      backend: FakeBackend()..bookedOnFirstOfferedDay = true,
+    );
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(
+        SlotPickerPage(
+          offering: offering(),
+          providerName: 'عيادة سمايل',
+          serviceName: 'Dental checkup',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // One visit a day is the clinic's rule, and the API refuses a second one.
+    // So the day they already have a visit on is not on the row at all, and
+    // the screen says why instead of going quiet about the missing day.
+    expect(
+      find.text(formatDayMonth(DateTime(2027, 3, 10), 'ar')),
+      findsNothing,
+    );
+    expect(
+      find.text(formatDayMonth(DateTime(2027, 3, 12), 'ar')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('اليوم الذي لديك فيه موعد غير معروض هنا.'),
+      findsOneWidget,
+    );
+  });
+
 }
