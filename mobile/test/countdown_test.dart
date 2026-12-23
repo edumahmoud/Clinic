@@ -47,7 +47,9 @@ void main() {
     const Locale eg = Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG');
     expect(_label(DateTime(2027, 3, 1, 7), now, locale: eg), 'النهاردة');
     expect(_label(DateTime(2027, 2, 28, 12), now, locale: eg), 'امبارح');
-    expect(_label(DateTime(2027, 3, 1, 9, 20), now, locale: eg), 'بعد ٢٠ دقايق');
+    // Twenty is past ten, so the colloquial set takes the singular too.
+    expect(_label(DateTime(2027, 3, 1, 9, 20), now, locale: eg), 'بعد ٢٠ دقيقة');
+    expect(_label(DateTime(2027, 3, 1, 9, 5), now, locale: eg), 'بعد ٥ دقايق');
   });
 
   test('English', () {
