@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/clock.dart';
+import '../../../core/countdown.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
@@ -26,6 +28,11 @@ class AppointmentCard extends StatelessWidget {
     final appointment = view.appointment;
     final title =
         view.doctorName ?? view.serviceName ?? l10n.t('appointments.details');
+    // How long until the visit, when there is a visit still to come: a
+    // booking that was called off or has already happened says nothing.
+    final countdown = appointment.isLive
+        ? countdownLabel(appointment.startsAt, appNow(), l10n)
+        : null;
 
     return Material(
       color: Colors.transparent,
@@ -106,6 +113,27 @@ class AppointmentCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (countdown != null) ...<Widget>[
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        countdown,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
                   // A booking the centre voided has no amount on it at all:
                   // a price the patient does not owe is worse than no price.
                   if (!appointment.nothingDue)
