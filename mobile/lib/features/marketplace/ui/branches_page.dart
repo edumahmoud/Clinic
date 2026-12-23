@@ -57,7 +57,7 @@ class BranchesPage extends StatefulWidget {
 }
 
 class _BranchesPageState extends State<BranchesPage> {
-  final MapController _map = MapController();
+  final MapController _controller = MapController();
 
   bool _loading = true;
   Object? _error;
@@ -72,7 +72,7 @@ class _BranchesPageState extends State<BranchesPage> {
 
   @override
   void dispose() {
-    _map.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -176,7 +176,7 @@ class _BranchesPageState extends State<BranchesPage> {
     setState(() => _chosen = index);
     final LatLng? point = placed[index].point;
     if (point != null) {
-      _map.move(point, _map.camera.zoom);
+      _controller.move(point, _controller.camera.zoom);
     }
   }
 
@@ -228,7 +228,7 @@ class _BranchesPageState extends State<BranchesPage> {
         placed.isEmpty ? const LatLng(30.0444, 31.2357) : placed.first.point!;
 
     return FlutterMap(
-      mapController: _map,
+      mapController: _controller,
       options: MapOptions(
         initialCenter: centre,
         initialZoom: placed.length <= 1 ? 14 : 12,
