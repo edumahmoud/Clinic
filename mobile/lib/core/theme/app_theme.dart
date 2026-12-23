@@ -9,11 +9,11 @@ class AppColors {
   // for what you read. The palette's coral is 3.3:1 against white, under AA, so
   // the button colour is its darker step at 4.9:1; the palette's own coral
   // stays for accents.
-  // The centre's teal is what the app is known by: primary actions, the active
-  // state, the brand. The coral that used to carry those is now an accent, kept
-  // for the few places where it still means something.
-  static const Color primary = Color(0xFF1F7A6B);
-  static const Color primaryDark = Color(0xFF155E52);
+  // The centre's coral carries the app again: primary actions, the active
+  // state, the brand. The teal stays as the accent it was before, used in a few
+  // places only.
+  static const Color primary = Color(0xFFC9452F);
+  static const Color primaryDark = Color(0xFFA83824);
   static const Color primarySoft = Color(0xFFE6F6F3);
   static const Color coral = Color(0xFFE25845);
   static const Color coralLight = Color(0xFFF18357);
