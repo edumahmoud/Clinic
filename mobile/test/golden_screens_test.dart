@@ -1148,6 +1148,71 @@ void main() {
   });
 
   // The wheel, held halfway between two cards: the frame that shows the turn.
+  // One swipe, six frames: the row at 0, 20, 40, 60, 80 and 100 percent of a
+  // card, so the motion can be read as motion instead of guessed from a still.
+  testWidgets('golden: the doctors row across one swipe', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
+    await _settle(tester);
+
+    final Finder row = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable &&
+          (widget.axisDirection == AxisDirection.left ||
+              widget.axisDirection == AxisDirection.right),
+    );
+    // The step is the card and the gap the row uses: 172 + 40.
+    const double step = 212;
+    for (int frame = 0; frame < 6; frame++) {
+      final double at = step * frame / 5;
+      tester.state<ScrollableState>(row.first).position.jumpTo(at);
+      await _settle(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/7${frame + 1}_wheel_swipe_$frame.png'),
+      );
+    }
+
+    // Let go almost exactly between two cards - the worst case for a wheel
+    // that could stop there: the frame it was released on, the frame it is
+    // gliding through, and the frame it landed on. Half a step, a hair past
+    // it, so the direction is the patient's and not a coin toss.
+    tester.state<ScrollableState>(row.first).position.jumpTo(step * 0.52);
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/77_wheel_before_snap.png'),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/78_wheel_mid_snap.png'),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/79_wheel_after_snap.png'),
+    );
+  });
+
   testWidgets('golden: the doctors row held at half a card', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,

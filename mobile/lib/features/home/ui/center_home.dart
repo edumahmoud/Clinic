@@ -646,10 +646,16 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
 
   static const Duration _settleTime = Duration(milliseconds: 260);
 
-  /// How far a side card turns away from the viewer: about 15 degrees at a
+  /// How far a side card sits below the middle one, in pixels at a whole card
+  /// away: the row follows a rim, not a straight line. It grows with the square
+  /// of the distance, so the first neighbour steps down and the next steps down
+  /// further.
+  static const double _arc = 16;
+
+  /// How far a side card turns away from the viewer: about 16 degrees at a
   /// whole card away. The depth is what makes it read as a turn; the angle is
   /// kept modest so the photo and the name stay square enough to read.
-  static const double _maxTurn = 0.27;
+  static const double _maxTurn = 0.28;
 
   @override
   void initState() {
@@ -681,10 +687,16 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
     return (cardMiddle - middle) / _step;
   }
 
+  /// True while the row is gliding to a card, so the settle that follows the
+  /// glide cannot start a second one.
+  bool _settling = false;
+
   /// The finger lifted: the row carries on to the nearest card and stops with
-  /// it centred, easing out rather than cutting.
+  /// it centred, easing out rather than cutting. It picks a card from wherever
+  /// the row is, including the exact middle of two, so a slow release never
+  /// leaves the row between cards.
   Future<void> _settle() async {
-    if (!_controller.hasClients) {
+    if (!_controller.hasClients || _settling) {
       return;
     }
     final int index = (_offset / _step).round().clamp(0, widget.doctors.length - 1);
@@ -695,7 +707,16 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
     if ((target - _controller.offset).abs() < 0.5) {
       return;
     }
-    await _controller.animateTo(target, duration: _settleTime, curve: Curves.easeOutCubic);
+    _settling = true;
+    try {
+      await _controller.animateTo(
+        target,
+        duration: _settleTime,
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      _settling = false;
+    }
   }
 
   @override
@@ -721,10 +742,22 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
         }
         return false;
       },
-      child: SingleChildScrollView(
+      child: ShaderMask(
+        // A card leaving the row dissolves instead of being cut by a straight
+        // line at the edge of the screen.
+        shaderCallback: (Rect bounds) => const LinearGradient(
+          colors: <Color>[Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+          stops: <double>[0, 0.06, 0.94, 1],
+        ).createShader(bounds),
+        blendMode: BlendMode.dstIn,
+        child: SingleChildScrollView(
         controller: _controller,
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
+        // No momentum is carried past the finger: a fling stops where it was
+        // let go and the row glides to the nearest card from there, so the row
+        // is never left between two cards and never sails past the one the
+        // patient meant.
+        physics: const _SnapPhysics(parent: BouncingScrollPhysics()),
         // A turned card is taller than an unturned one at its near edge, and a
         // scroll view clips to its own box: the row keeps the room for that,
         // and never clips, so no edge of a card is ever cut off.
@@ -744,31 +777,52 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                     }
                     final double signed = _distance(i, width);
                     final double d = signed.abs().clamp(0.0, 1.0);
-                    // The card turns away from the viewer as it moves to the
-                    // side: a shallow turn on its vertical axis, with a little
-                    // perspective, so the row reads as a wheel and not as a
-                    // flat line. The middle card is square-on.
                     // The edge that faces the middle of the row is the near
                     // edge, and the edge away from it recedes: the row is seen
                     // from outside the circle, not from inside a bowl.
                     final double turn =
                         -signed.clamp(-1.0, 1.0) * _maxTurn * direction;
-                    return Opacity(
-                      opacity: 1 - 0.22 * d,
-                      child: Transform(
-                        alignment: Alignment.center,
-                          // The depth is what makes a turn read as a turn. At
-                          // a token value the card only narrows; this puts the
-                          // eye about 250px from a 172px card, so its far edge
+                    // The rim: a card further from the middle sits lower, and
+                    // the drop grows faster than the distance does, which is
+                    // what bends the row into an arc instead of a line.
+                    final double drop = _arc * d * d;
+                    // The middle card is in front: it carries a shadow, and the
+                    // cards either side step back far enough to read as behind
+                    // it rather than beside it.
+                    final bool centred = d < 0.25;
+                    return Transform.translate(
+                      offset: Offset(0, drop),
+                      child: Opacity(
+                        opacity: 1 - 0.20 * d,
+                        child: Transform(
+                          alignment: Alignment.center,
+                          // The depth is what makes a turn read as a turn. At a
+                          // token value the card only narrows; this puts the eye
+                          // about 170px from a 172px card, so its far edge
                           // genuinely recedes.
                           transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.004)
-                          ..rotateY(turn),
-                        child: Transform.scale(
-                          scale: 1 - 0.08 * d,
-                          child: _DoctorChip(
-                            doctor: widget.doctors[i],
-                            onTap: () => widget.onOpen(widget.doctors[i]),
+                            ..setEntry(3, 2, 0.006)
+                            ..rotateY(turn),
+                          child: Transform.scale(
+                            scale: 1 - 0.13 * d,
+                            child: Container(
+                              decoration: centred
+                                  ? const BoxDecoration(
+                                      boxShadow: <BoxShadow>[
+                                        BoxShadow(
+                                          color: Color(0x1F000000),
+                                          blurRadius: 16,
+                                          offset: Offset(0, 6),
+                                        ),
+                                      ],
+                                    )
+                                  : null,
+                              child: _DoctorChip(
+                                doctor: widget.doctors[i],
+                                onTap: () =>
+                                    widget.onOpen(widget.doctors[i]),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -779,9 +833,23 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
+}
+
+/// A scroll that carries no momentum: the row stops when the finger leaves it,
+/// and the wheel's own settle takes it the rest of the way to a card.
+class _SnapPhysics extends ScrollPhysics {
+  const _SnapPhysics({super.parent});
+
+  @override
+  _SnapPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SnapPhysics(parent: buildParent(ancestor));
+
+  @override
+  double carriedMomentum(double existingVelocity) => 0;
 }
 
 class _Branch {
