@@ -696,10 +696,13 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double width = constraints.maxWidth;
+        // The gradient is built while the row paints, where the reading
+        // direction is not in scope: it is read here, in the build.
+        final bool rtl = Directionality.of(context) == TextDirection.rtl;
         return ShaderMask(
           shaderCallback: (Rect bounds) => LinearGradient(
-            begin: AlignmentDirectional.centerStart,
-            end: AlignmentDirectional.centerEnd,
+            begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+            end: rtl ? Alignment.centerLeft : Alignment.centerRight,
             colors: const <Color>[
               Color(0x00FFFFFF),
               Color(0xFFFFFFFF),
