@@ -481,26 +481,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 );
               })}
 
-              {/* The platform console is the account's, and an account that runs a centre
-                  as well as the platform had no door to it: the sidebar only ever listed
-                  the centre's screens, so the console was reachable only by typing its
-                  address. */}
-              {account.platform && !isPlatformRole ? (
-                <div>
-                  <p className="mb-1 px-3 text-[9.5px] font-semibold tracking-[.06em] text-[#7f9c94]/80">المنصة</p>
-                  <Link
-                    href="/platform"
-                    className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-semibold transition ${
-                      platform ? "bg-white/[.14] text-white" : "text-[#a9c4bd] hover:bg-white/[.05] hover:text-white"
-                    }`}
-                  >
-                    <span className={`grid size-7 place-items-center rounded-lg transition ${platform ? "bg-white/[.14] text-white" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
-                      <LayoutDashboard size={17} strokeWidth={2} />
-                    </span>
-                    <span className="flex-1">لوحة المنصة</span>
-                  </Link>
-                </div>
-              ) : null}
             </div>
           )}
         </nav>

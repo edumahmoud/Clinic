@@ -1,5 +1,7 @@
 "use client";
 
+import { redirect } from "next/navigation";
+
 import { useSession } from "@/components/session";
 import { Shell } from "@/components/shell";
 import { ForbiddenScreen } from "@/components/forbidden";
@@ -14,7 +16,14 @@ import { ForbiddenScreen } from "@/components/forbidden";
  * API behind it answered them.
  */
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
-  const { account, mounted } = useSession();
+  const { account, memberships, mounted } = useSession();
+
+  // The centre is the platform's owner, and the console is not part of the centre app:
+  // an account that works in a centre is sent back to it rather than shown a door to
+  // other people's centres.
+  if (mounted && memberships.length > 0) {
+    redirect("/app");
+  }
 
   if (mounted && !account.platform) {
     return (
