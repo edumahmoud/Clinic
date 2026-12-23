@@ -208,8 +208,14 @@ class Offering {
         _nestedText(json, 'branch', 'phone'),
     branchOpeningHours: json['branch_opening_hours'] as String?,
     branchHours: _nestedHours(json),
-    branchLat: double.tryParse('${json['branch_lat'] ?? ''}'),
-    branchLng: double.tryParse('${json['branch_lng'] ?? ''}'),
+    // The pin travels inside the offering's own `branch` object; a flat
+    // `branch_lat` is what an older API sent, and is still read if it comes.
+    branchLat:
+        double.tryParse('${json['branch_lat'] ?? ''}') ??
+        _nestedNumber(json, 'branch', 'latitude'),
+    branchLng:
+        double.tryParse('${json['branch_lng'] ?? ''}') ??
+        _nestedNumber(json, 'branch', 'longitude'),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -349,6 +355,19 @@ String? _nestedText(Map<String, dynamic> json, String object, String key) {
     return value.trim();
   }
   return null;
+}
+
+/// A number inside a nested object, as `branch.latitude` is.
+double? _nestedNumber(Map<String, dynamic> json, String object, String key) {
+  final Object? nested = json[object];
+  if (nested is! Map) {
+    return null;
+  }
+  final Object? value = nested[key];
+  if (value is num) {
+    return value.toDouble();
+  }
+  return double.tryParse('${value ?? ''}');
 }
 
 /// The doctor's picture inside the nested `doctor` object.

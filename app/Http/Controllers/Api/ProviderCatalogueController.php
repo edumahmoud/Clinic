@@ -46,6 +46,10 @@ final class ProviderCatalogueController extends Controller
             'status' => ['nullable', 'in:active,suspended,closed'],
             // The branch the centre is known by. At most one, which the write enforces.
             'is_primary' => ['sometimes', 'boolean'],
+            // The branch's pin on the map: both or neither, which the table's own
+            // CHECK also enforces. The web console is the only place that sets it.
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
@@ -71,6 +75,10 @@ final class ProviderCatalogueController extends Controller
             'timezone' => ['sometimes', 'string', 'max:64'],
             'status' => ['sometimes', 'in:active,suspended,closed'],
             'is_primary' => ['sometimes', 'boolean'],
+            // The branch's pin on the map: both or neither, which the table's own
+            // CHECK also enforces. The web console is the only place that sets it.
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         return $this->attempt(function () use ($request, $provider, $branch, $data): JsonResponse {
@@ -264,7 +272,7 @@ final class ProviderCatalogueController extends Controller
     }
 
     /** The branch fields an audit entry keeps. */
-    private const BRANCH_COLUMNS = ['code', 'name', 'address_line', 'city', 'country_code', 'timezone', 'status'];
+    private const BRANCH_COLUMNS = ['code', 'name', 'address_line', 'city', 'country_code', 'timezone', 'status', 'latitude', 'longitude'];
 
     /** The service fields an audit entry keeps. */
     private const SERVICE_COLUMNS = ['service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status'];
