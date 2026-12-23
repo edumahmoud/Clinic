@@ -63,8 +63,8 @@ class _AccountPageState extends State<AccountPage> {
       locale: Localizations.localeOf(context).languageCode,
     );
     try {
-      final medical.PatientProfile profile = await repository.profile();
-      if (mounted) {
+      final medical.PatientProfile? profile = await repository.profile();
+      if (mounted && profile != null) {
         setState(() => _health = profile);
       }
     } catch (_) {
