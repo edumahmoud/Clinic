@@ -105,6 +105,19 @@ class FakeBackend {
 
   Map<String, dynamic> profilePatient() => patient;
 
+  /// What `GET /me/medical-file` answers with under `profile`. The fields are
+  /// the API's own names, so a test that wants a file with nothing recorded
+  /// sets this to null.
+  Map<String, dynamic>? medicalProfile = <String, dynamic>{
+    'blood_group': 'O+',
+    'chronic_conditions': <String>['ضغط مرتفع'],
+    'allergies': <String>['البنسلين', 'المكسرات'],
+    'current_medications': <String>['كونكور 5 مجم'],
+    'emergency_contact_name': 'سارة رمضان',
+    'emergency_contact_phone': '+201000000000',
+    'emergency_contact_relationship': 'أخت',
+  };
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -672,6 +685,13 @@ class FakeBackend {
       patient['photo_url'] = null;
       user['photo_url'] = null;
       return _json(<String, dynamic>{'photo_url': null});
+    }
+    if (path == '/me/medical-file' && request.method == 'GET') {
+      return _json(<String, dynamic>{
+        'patient': <String, dynamic>{'id': 'p1', 'name': 'Mahmoud Ramadan'},
+        'profile': medicalProfile,
+        'visits': <Map<String, dynamic>>[],
+      });
     }
     if (path == '/patient/profile' && request.method == 'GET') {
       return _json(<String, dynamic>{

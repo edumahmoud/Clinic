@@ -385,6 +385,9 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
         "After your first visit the doctor's diagnosis appears here.",
     "account.title": "My account",
     "account.language": "Language",
+    "health.title": "Health",
+    "health.notRecorded": "Not recorded",
+    "health.open": "Open the file",
     "account.arabic": "العربية",
     "account.english": "English",
     // A language names itself: these three read the same in every set.
@@ -856,6 +859,9 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "record.emptyBody": "بعد أول زيارة ستجد تشخيص الطبيب هنا.",
     "account.title": "حسابي",
     "account.language": "اللغة",
+    "health.title": "الملف الصحي",
+    "health.notRecorded": "غير مسجل",
+    "health.open": "افتح الملف",
     "account.arabic": "العربية",
     "account.english": "English",
     // A language names itself: these three read the same in every set.
@@ -1326,6 +1332,9 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "record.emptyBody": "بعد أول زيارة هتلاقي تشخيص الطبيب هنا.",
     "account.title": "حسابي",
     "account.language": "اللغة",
+    "health.title": "الملف الصحي",
+    "health.notRecorded": "مش متسجل",
+    "health.open": "افتح الملف",
     "account.arabic": "العربية",
     "account.english": "English",
     // A language names itself: these three read the same in every set.

@@ -13,6 +13,9 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../auth/ui/phone_verify.dart';
 import '../../appointments/ui/my_plan_page.dart';
+// The medical file has its own PatientProfile; the account screen already
+// imports the account one from the auth models, so this comes in named.
+import '../../medical_file/data/patient_file_repository.dart' as medical;
 import '../../medical_file/ui/patient_file_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
@@ -35,6 +38,40 @@ class _AccountPageState extends State<AccountPage> {
   /// down the page. When there is not enough content to finish the move, the
   /// header simply stays as it is: a still picture beats one that never lands.
   bool _canCollapse = false;
+
+  /// The health summary: the same four fields the medical file shows, read from
+  /// the same repository, so a value recorded later appears here without a
+  /// second entry. Null until it has been read.
+  medical.PatientProfile? _health;
+  bool _healthAsked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHealth());
+  }
+
+  Future<void> _loadHealth() async {
+    if (_healthAsked || !mounted) {
+      return;
+    }
+    _healthAsked = true;
+    final scope = AppScope.of(context);
+    final repository = medical.PatientFileRepository(
+      appointments: scope.appointments,
+      marketplace: scope.marketplace,
+      locale: Localizations.localeOf(context).languageCode,
+    );
+    try {
+      final medical.PatientProfile? profile = await repository.profile();
+      if (mounted && profile != null) {
+        setState(() => _health = profile);
+      }
+    } catch (_) {
+      // A summary that will not load shows as not recorded; the medical file
+      // itself still says what went wrong when it is opened.
+    }
+  }
 
   @override
   void dispose() {
@@ -235,7 +272,15 @@ class _AccountPageState extends State<AccountPage> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.xl),
+                    _HealthBlock(
+                      profile: _health,
+                      onOpen: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PatientFilePage(),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.xl),
                     Text(
                       l10n.t('account.language'),
@@ -715,6 +760,103 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
 /// The language choice as one segmented row: the chosen language is filled in
 /// coral, the others sit behind an outline. It stays on one line when the words
 /// fit and wraps when they do not, and it follows the page's direction.
+/// The health summary: blood type and the three lists a dentist asks about.
+///
+/// A field with nothing recorded is shown as «غير مسجل» rather than hidden, so
+/// the patient can see what is still missing. Tapping anywhere on it opens the
+/// medical file, which is where the visits and the notes live.
+class _HealthBlock extends StatelessWidget {
+  const _HealthBlock({required this.profile, required this.onOpen});
+
+  final medical.PatientProfile? profile;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final medical.PatientProfile? p = profile;
+    final String nothing = l10n.t('health.notRecorded');
+
+    String text(String? value) {
+      final String trimmed = (value ?? '').trim();
+      return trimmed.isEmpty ? nothing : trimmed;
+    }
+
+    String list(List<String> values) =>
+        values.isEmpty ? nothing : values.join('، ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                l10n.t('health.title'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onOpen,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(l10n.t('health.open')),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: <Widget>[
+                _InfoRow(
+                  icon: Icons.bloodtype_outlined,
+                  label: l10n.t('medicalFile.bloodType'),
+                  value: text(p?.bloodType),
+                ),
+                _InfoRow(
+                  icon: Icons.warning_amber_outlined,
+                  label: l10n.t('medicalFile.allergies'),
+                  value: list(p?.allergies ?? const <String>[]),
+                ),
+                _InfoRow(
+                  icon: Icons.medication_outlined,
+                  label: l10n.t('medicalFile.medications'),
+                  value: list(p?.medications ?? const <String>[]),
+                ),
+                _InfoRow(
+                  icon: Icons.favorite_border,
+                  label: l10n.t('medicalFile.chronic'),
+                  value: list(p?.chronicConditions ?? const <String>[]),
+                  last: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _LanguagePills extends StatelessWidget {
   const _LanguagePills({required this.options});
 
