@@ -1166,6 +1166,25 @@ void main() {
         matchesGoldenFile('goldens/7${frame + 1}_wheel_swipe_$frame.png'),
       );
     }
+
+    // Let go a little past the middle of two cards: the frame it was released
+    // on, the frame it is gliding through, and the frame it landed on.
+    tester.state<ScrollableState>(row.first).position.jumpTo(step * 0.9);
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/77_wheel_before_snap.png'),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/78_wheel_mid_snap.png'),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/79_wheel_after_snap.png'),
+    );
   });
 
   testWidgets('golden: the doctors row held at half a card', (tester) async {
