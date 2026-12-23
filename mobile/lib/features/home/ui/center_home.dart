@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
@@ -914,21 +915,14 @@ class _BranchCard extends StatelessWidget {
             ],
             if (branch.lat != null && branch.lng != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
-              // The pin goes to the clipboard, so it can be pasted into any maps
-              // app. Opening one directly needs a plugin the app does not carry.
+              // The phone's own maps app opens on the branch. The clipboard
+              // version left the patient to paste a link somewhere themselves.
               TextButton.icon(
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.maybeOf(context);
-                  await Clipboard.setData(
-                    ClipboardData(
-                      text:
-                          'https://maps.google.com/?q=${branch.lat},${branch.lng}',
-                    ),
-                  );
-                  messenger?.showSnackBar(
-                    SnackBar(content: Text(l10n.t('home.directionsCopied'))),
-                  );
-                },
+                onPressed: () => openDirections(
+                  branch.lat!,
+                  branch.lng!,
+                  label: branch.name,
+                ),
                 icon: const Icon(Icons.directions_outlined, size: 18),
                 label: Text(l10n.t('home.directions')),
                 style: TextButton.styleFrom(
