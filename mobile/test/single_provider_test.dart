@@ -146,6 +146,17 @@ void main() {
     );
     await settle(tester);
 
+    // Under the health summary, which the page carries above it now.
+    await tester.scrollUntilVisible(
+      find.text('السجل الطبي'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('السجل الطبي'), findsOneWidget);
   });
 

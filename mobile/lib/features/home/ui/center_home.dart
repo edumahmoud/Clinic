@@ -680,8 +680,9 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     final double screenWidth = MediaQuery.sizeOf(context).width;
     // Free in the horizontal direction only: the row is the screen's width
     // while its height still comes from the cards themselves.
-    return UnconstrainedBox(
-      constrainedAxis: Axis.vertical,
+    return OverflowBox(
+      minWidth: screenWidth,
+      maxWidth: screenWidth,
       alignment: AlignmentDirectional.center,
       child: SizedBox(
         width: screenWidth,
