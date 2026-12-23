@@ -46,8 +46,12 @@ void main() {
   });
 
   test('forty doctors: the end stops at the last card', () {
-    final (int first, int last) =
-        doctorsWheelWindow(offset: 6000, viewportWidth: 390, count: 40);
+    const double step = 172 + 40;
+    final (int first, int last) = doctorsWheelWindow(
+      offset: 39 * step,
+      viewportWidth: 390,
+      count: 40,
+    );
     expect(first, greaterThanOrEqualTo(0));
     expect(last, 39);
     expect(last - first + 1, lessThanOrEqualTo(6));
