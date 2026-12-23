@@ -652,10 +652,10 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   /// further.
   static const double _arc = 16;
 
-  /// How far a side card turns away from the viewer: about 23 degrees at a
+  /// How far a side card turns away from the viewer: about 16 degrees at a
   /// whole card away. The depth is what makes it read as a turn; the angle is
   /// kept modest so the photo and the name stay square enough to read.
-  static const double _maxTurn = 0.40;
+  static const double _maxTurn = 0.28;
 
   @override
   void initState() {
