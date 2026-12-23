@@ -206,10 +206,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
 
-    for (const [name, value] of Object.entries(brandVariables(branding.colour, branding.secondary))) {
+    // The centre's second colour is not passed in: the console carries one brand colour
+    // and a neutral chrome, so a second colour cannot arrive and paint the interface
+    // somewhere the design never intended. Anything that needs a tint is derived from
+    // the brand itself.
+    for (const [name, value] of Object.entries(brandVariables(branding.colour, null))) {
       root.style.setProperty(name, value);
     }
-  }, [branding.colour, branding.secondary]);
+  }, [branding.colour]);
 
   // The tab's own mark is the centre's: its initial on its colour, drawn as an SVG icon
   // the browser reads, so the icon follows the setting like everything else.
