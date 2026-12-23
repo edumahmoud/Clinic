@@ -638,17 +638,17 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   /// halfway through a swipe, and still leaves a good third of the next card
   /// showing at the edge of the screen.
   static const double _cardWidth = 172;
-  static const double _gap = 20;
+  static const double _gap = 40;
 
   final ScrollController _controller = ScrollController();
   double _offset = 0;
 
   static const Duration _settleTime = Duration(milliseconds: 260);
 
-  /// How far a side card turns away from the viewer: about 30 degrees at a
-  /// whole card away. Enough that the turn reads as a turning circle, shallow
-  /// enough that the photo and the name are still readable on the side cards.
-  static const double _maxTurn = 0.52;
+  /// How far a side card turns away from the viewer: about 19 degrees at a
+  /// whole card away. The depth is what makes it read as a turn; the angle is
+  /// kept modest so the photo and the name stay square enough to read.
+  static const double _maxTurn = 0.33;
 
   @override
   void initState() {
@@ -724,7 +724,11 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
         controller: _controller,
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: edge),
+        // A turned card is taller than an unturned one at its near edge, and a
+        // scroll view clips to its own box: the row keeps the room for that,
+        // and never clips, so no edge of a card is ever cut off.
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.symmetric(horizontal: edge, vertical: 10),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
