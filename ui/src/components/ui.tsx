@@ -10,35 +10,44 @@ export function PageHeader({
   title,
   subtitle,
   actions,
-  eyebrow,
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** Kept in the signature because screens pass it; a second label above the title
+   *  says nothing the sidebar has not already said. */
   eyebrow?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        {eyebrow ? <p className="section-label mb-1.5">{eyebrow}</p> : null}
-        <h1 className="text-[26px] font-bold leading-[1.25] tracking-[-0.01em] text-[#0b2321] sm:text-[30px]">
-          {title}
-        </h1>
-        {subtitle ? <p className="mt-1.5 max-w-[64ch] text-[14px] leading-6 text-[#66736d]">{subtitle}</p> : null}
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-[17px] font-semibold leading-6 text-[var(--ink)]">{title}</h1>
+        {subtitle ? <p className="mt-0.5 max-w-[80ch] text-[12.5px] leading-5 text-[var(--muted)]">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2.5">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
 
-export function StatusBadge({ status, dot = true }: { status: AppointmentStatus; dot?: boolean }) {
-  // One colour for every status. A row carries two colours at most - one for what the
-  // appointment is, one for what may be done to it - and the word says which status it is.
+const STATUS_TONE: Partial<Record<AppointmentStatus, "green" | "amber" | "coral" | "sky" | "gray">> = {
+  confirmed: "green",
+  checked_in: "sky",
+  in_progress: "sky",
+  completed: "gray",
+  pending_approval: "amber",
+  awaiting_payment: "amber",
+  needs_reschedule: "amber",
+  no_show: "coral",
+  cancelled: "coral",
+};
+
+export function StatusBadge({ status, dot = false }: { status: AppointmentStatus; dot?: boolean }) {
+  // The word carries the meaning and the tint only reinforces it: a row that shouts in
+  // colour for every state has nothing left to shout with when one goes wrong.
   return (
-    <span className="badge badge-gray">
-      {dot ? <span className="size-1.5 rounded-full bg-current opacity-70" /> : null}
+    <ToneBadge tone={STATUS_TONE[status] ?? "gray"} dot={dot}>
       {STATUS_LABEL[status]}
-    </span>
+    </ToneBadge>
   );
 }
 
