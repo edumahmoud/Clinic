@@ -129,9 +129,11 @@ jobs:
         run: |
           set -euo pipefail
           expected="$(python3 -c "import json;d=json.load(open('mobile/android/app/google-services.json'));print(d['client'][0]['client_info']['mobilesdk_app_id'])")"
-          file="$(find mobile/build -path '*google-services*' -name 'values.xml' | head -1)"
+          # Where the plugin writes it differs between Flutter versions, so find the
+          # generated resource by what it contains rather than by its path.
+          file="$(grep -rl 'google_app_id' --include=values.xml mobile 2>/dev/null | head -1)"
           if [ -z "${file}" ]; then
-            echo "::error::No generated google-services values.xml: the Firebase plugin did not run."
+            echo "::error::No generated google-services values.xml with google_app_id: the Firebase plugin did not run."
             exit 1
           fi
           baked="$(grep -o '1:[0-9]*:android:[0-9a-f]*' "${file}" | head -1)"
