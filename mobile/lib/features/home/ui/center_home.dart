@@ -621,10 +621,14 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
 
   static const Duration _settleTime = Duration(milliseconds: 260);
 
-  /// How far a side card turns away from the viewer: about 17 degrees at a
-  /// whole card away. Enough to read as a wheel, shallow enough to keep the
-  /// photo and the name readable.
-  static const double _maxTurn = 0.30;
+  /// How far a side card turns away from the viewer: about 30 degrees at a
+  /// whole card away. Enough that the turn reads as a turning circle, shallow
+  /// enough that the photo and the name are still readable on the side cards.
+  static const double _maxTurn = 0.52;
+
+  /// How far a side card slides in under its neighbour, so more of it shows at
+  /// the edge of the screen than the page's own spacing would leave.
+  static const double _peek = 14;
 
   @override
   void initState() {
@@ -711,16 +715,24 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                         signed.clamp(-1.0, 1.0) * _maxTurn * direction;
                     return Opacity(
                       opacity: 1 - 0.22 * d,
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
-                          ..rotateY(turn),
-                        child: Transform.scale(
-                          scale: 1 - 0.06 * d,
-                          child: _DoctorChip(
-                            doctor: widget.doctors[i],
-                            onTap: () => widget.onOpen(widget.doctors[i]),
+                      child: Transform.translate(
+                        // Toward the middle, so the card at the edge is less
+                        // cut off by the screen and more of it is on show.
+                        offset: Offset(
+                          -direction * signed.clamp(-1.0, 1.0) * _peek,
+                          0,
+                        ),
+                        child: Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0012)
+                            ..rotateY(turn),
+                          child: Transform.scale(
+                            scale: 1 - 0.06 * d,
+                            child: _DoctorChip(
+                              doctor: widget.doctors[i],
+                              onTap: () => widget.onOpen(widget.doctors[i]),
+                            ),
                           ),
                         ),
                       ),
