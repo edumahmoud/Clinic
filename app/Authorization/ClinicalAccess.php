@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Authorization;
 
+use App\Medical\MedicalRefused;
+use App\Support\FeatureGate;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,15 +27,110 @@ use Illuminate\Support\Facades\DB;
 final class ClinicalAccess
 {
     /** The patient on the visit, or the doctor the visit belongs to. Nobody else. */
-    public function mayRead(string $providerId, string $appointmentId, string $actorUserId): bool
-    {
-        return $this->isOnTheVisit($providerId, $appointmentId, $actorUserId);
+    public function mayRead(
+        string $providerId,
+        string $appointmentId,
+        string $actorUserId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): bool {
+        if ($this->isOnTheVisit($providerId, $appointmentId, $actorUserId)) {
+            return true;
+        }
+
+        if ($purpose === null || $purpose === '') {
+            return false;
+        }
+
+        $patientId = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->value('patient_id');
+
+        return is_string($patientId)
+            && $this->mayReadPatientFile($consentProviderId ?? $providerId, $patientId, $actorUserId, $purpose);
     }
 
     /** The visit's doctor, and only the visit's doctor: the patient reads, never writes. */
     public function mayWrite(string $providerId, string $appointmentId, string $actorUserId): bool
     {
         return $this->isTheVisitsDoctor($providerId, $appointmentId, $actorUserId);
+    }
+
+    /**
+     * Read a patient's longitudinal file. A patient reads their own file; a doctor
+     * must have a real appointment relationship with this patient in this provider.
+     * An operational provider-patient link alone is not clinical consent.
+     */
+    public function mayReadPatientFile(?string $providerId, string $patientId, string $actorUserId, ?string $purpose = null): bool
+    {
+        if ($actorUserId === '' || $patientId === '') {
+            return false;
+        }
+
+        $patientUserId = DB::table('patients')
+            ->where('id', $patientId)
+            ->value('user_id');
+
+        if ($patientUserId !== null && (string) $patientUserId === $actorUserId) {
+            return true;
+        }
+
+        if ($providerId === null || $providerId === '') {
+            return false;
+        }
+
+        $isTreatingDoctor = DB::table('appointments as a')
+            ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.patient_id', $patientId)
+            ->where('d.user_id', $actorUserId)
+            ->whereNotIn('a.status', ['cancelled', 'no_show', 'rescheduled'])
+            ->exists();
+
+        if ($isTreatingDoctor) {
+            return true;
+        }
+
+        if ($purpose === null || $purpose === '') {
+            return false;
+        }
+
+        if (! FeatureGate::enabled('G-03')) {
+            throw new MedicalRefused('record_sharing_disabled', 503);
+        }
+
+        return $this->hasActiveCrossProviderConsent($providerId, $patientId, $actorUserId, $purpose);
+    }
+
+    /**
+     * Consent is exact to the patient, receiving provider, doctor and stated purpose.
+     */
+    public function hasActiveCrossProviderConsent(
+        string $providerId,
+        string $patientId,
+        string $actorUserId,
+        string $purpose,
+    ): bool {
+        if ($providerId === '' || $patientId === '' || $actorUserId === '' || trim($purpose) === '') {
+            return false;
+        }
+
+        return DB::table('patient_medical_file_consents as c')
+            ->join('doctor_profiles as d', 'd.id', '=', 'c.doctor_profile_id')
+            ->join('doctor_affiliations as a', function ($join): void {
+                $join->on('a.doctor_profile_id', '=', 'd.id')
+                    ->on('a.provider_id', '=', 'c.provider_id');
+            })
+            ->where('c.patient_id', $patientId)
+            ->where('c.provider_id', $providerId)
+            ->where('c.doctor_user_id', $actorUserId)
+            ->where('d.user_id', $actorUserId)
+            ->where('c.purpose', $purpose)
+            ->whereNull('c.revoked_at')
+            ->where('a.status', 'active')
+            ->where('a.verification_status', 'verified')
+            ->exists();
     }
 
     /** The doctor of a plan, for the paths that hold a plan rather than a visit. */

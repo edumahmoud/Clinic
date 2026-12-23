@@ -42,8 +42,10 @@ final class MedicalRecordAttachments
 
         $record = $this->record($providerId, $recordId);
 
-        if ($this->author($record) !== $actorId
-            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)) {
+        if (
+            $this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
+        ) {
             throw new MedicalRefused('not_the_record_author', 403);
         }
 
@@ -84,16 +86,16 @@ final class MedicalRecordAttachments
             'created_at' => now(),
         ]);
 
-        return $this->present($providerId, $recordId, $this->row($providerId, $id));
+        return $this->present($providerId, $recordId, $this->row($providerId, $id), $actorId);
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function list(string $providerId, string $recordId, string $actorId): array
+    public function list(string $providerId, string $recordId, string $actorId, ?string $purpose = null, ?string $consentProviderId = null): array
     {
         $record = $this->record($providerId, $recordId);
-        $role = $this->assertMayRead($providerId, $record, $actorId);
+        $role = $this->assertMayRead($providerId, $record, $actorId, null, $purpose, $consentProviderId);
 
         $rows = DB::table('medical_record_attachments')
             ->where('provider_id', $providerId)
@@ -118,7 +120,7 @@ final class MedicalRecordAttachments
         }
 
         return $rows
-            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row))
+            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row, $actorId, $purpose, $consentProviderId))
             ->all();
     }
 
@@ -126,25 +128,42 @@ final class MedicalRecordAttachments
      * A short-lived link to the bytes. Minting it proves the caller may read the
      * record; using it needs nothing but the signature, which is why it is short.
      */
-    public function link(string $providerId, string $recordId, string $attachmentId, string $actorId): string
+    public function link(string $providerId, string $recordId, string $attachmentId, string $actorId, ?string $purpose = null, ?string $consentProviderId = null): string
     {
         $record = $this->record($providerId, $recordId);
-        $role = $this->assertMayRead($providerId, $record, $actorId, $attachmentId);
+        $role = $this->assertMayRead($providerId, $record, $actorId, $attachmentId, $purpose, $consentProviderId);
         $this->row($providerId, $attachmentId, $recordId);
 
         $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
 
-        return $this->signedUrl($providerId, $recordId, $attachmentId);
+        return $this->signedUrl($providerId, $recordId, $attachmentId, $actorId, $purpose, $consentProviderId);
     }
 
     /**
      * @return array{path: string, disk: string, filename: string, mime_type: string}
      */
-    public function download(string $providerId, string $recordId, string $attachmentId): array
-    {
-        // No actor on purpose: the caller holds a signed, short-lived link, and the
-        // signature is the authorisation. Nothing else is reachable this way.
-        $this->record($providerId, $recordId);
+    public function download(
+        string $providerId,
+        string $recordId,
+        string $attachmentId,
+        string $actorId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): array {
+        // The signature protects the link parameters; the live access check makes
+        // revocation effective immediately, even for a link minted before revocation.
+        $record = $this->record($providerId, $recordId);
+        $role = $this->readerRole($actorId);
+        if (! app(ClinicalAccess::class)->mayRead(
+            $providerId,
+            (string) $record['appointment_id'],
+            $actorId,
+            $purpose,
+            $consentProviderId,
+        )) {
+            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied');
+            throw new MedicalRefused('not_allowed_to_read_record', 403);
+        }
 
         $row = $this->row($providerId, $attachmentId, $recordId);
         $path = (string) $row['path'];
@@ -152,6 +171,8 @@ final class MedicalRecordAttachments
         if (! Storage::disk((string) $row['disk'])->exists($path)) {
             throw new MedicalRefused('attachment_missing', 404);
         }
+
+        $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
 
         return [
             'path' => $path,
@@ -165,8 +186,10 @@ final class MedicalRecordAttachments
     {
         $record = $this->record($providerId, $recordId);
 
-        if ($this->author($record) !== $actorId
-            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)) {
+        if (
+            $this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
+        ) {
             throw new MedicalRefused('not_the_record_author', 403);
         }
 
@@ -187,8 +210,14 @@ final class MedicalRecordAttachments
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function present(string $providerId, string $recordId, array $row): array
-    {
+    private function present(
+        string $providerId,
+        string $recordId,
+        array $row,
+        string $actorId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): array {
         return [
             'id' => (string) $row['id'],
             'filename' => (string) $row['filename'],
@@ -197,11 +226,16 @@ final class MedicalRecordAttachments
             'checksum_sha256' => (string) $row['checksum_sha256'],
             'uploaded_by_user_id' => (string) $row['uploaded_by_user_id'],
             'created_at' => (string) $row['created_at'],
-            // Signed here rather than through link(): the caller has already proved they
-            // may read this record, and re-proving it once per row is an N+1 on the
-            // attachment list. link() stays for the single-link route, where the proof
-            // has not happened yet.
-            'download_url' => $this->signedUrl($providerId, $recordId, (string) $row['id']),
+            // The signed link carries the reader and consent scope so revocation can
+            // be rechecked at download time without trusting a stale permission.
+            'download_url' => $this->signedUrl(
+                $providerId,
+                $recordId,
+                (string) $row['id'],
+                $actorId,
+                $purpose,
+                $consentProviderId,
+            ),
         ];
     }
 
@@ -236,13 +270,102 @@ final class MedicalRecordAttachments
         }
     }
 
-    private function signedUrl(string $providerId, string $recordId, string $attachmentId): string
-    {
+    private function signedUrl(
+        string $providerId,
+        string $recordId,
+        string $attachmentId,
+        string $actorId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): string {
+        $parameters = [
+            'provider' => ProviderSlug::of($providerId),
+            'record' => $recordId,
+            'attachment' => $attachmentId,
+            'actor_user_id' => $actorId,
+        ];
+        if ($purpose !== null) {
+            $parameters['purpose'] = $purpose;
+        }
+        if ($consentProviderId !== null) {
+            $parameters['consent_provider_id'] = $consentProviderId;
+        }
+
         return URL::temporarySignedRoute(
             'medical-records.attachments.download',
             now()->addMinutes(self::LINK_MINUTES),
-            ['provider' => ProviderSlug::of($providerId), 'record' => $recordId, 'attachment' => $attachmentId],
+            $parameters,
         );
+    }
+
+    /**
+     * One batched read for the doctor's longitudinal file, avoiding one request/query per visit.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listForPatientFile(
+        string $receivingProviderId,
+        string $patientId,
+        string $actorId,
+        ?string $purpose = null,
+    ): array {
+        $access = app(ClinicalAccess::class);
+        if (! $access->mayReadPatientFile($receivingProviderId, $patientId, $actorId, $purpose)) {
+            throw new MedicalRefused('not_allowed_to_read_record', 403);
+        }
+
+        $crossProviderConsent = $purpose !== null
+            && $access->hasActiveCrossProviderConsent($receivingProviderId, $patientId, $actorId, $purpose);
+        $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $actorId)->value('id');
+
+        $rows = DB::table('medical_record_attachments as attachment')
+            ->join('medical_records as record', function ($join): void {
+                $join->on('record.provider_id', '=', 'attachment.provider_id')
+                    ->on('record.id', '=', 'attachment.medical_record_id');
+            })
+            ->join('appointments as appointment', function ($join): void {
+                $join->on('appointment.provider_id', '=', 'record.provider_id')
+                    ->on('appointment.id', '=', 'record.appointment_id');
+            })
+            ->where('appointment.patient_id', $patientId)
+            ->whereNull('attachment.deleted_at')
+            ->when(! $crossProviderConsent, function ($query) use ($receivingProviderId, $doctorProfileId): void {
+                $query->where('appointment.provider_id', $receivingProviderId);
+                if (is_string($doctorProfileId)) {
+                    $query->where('appointment.doctor_profile_id', $doctorProfileId);
+                }
+            })
+            ->orderBy('attachment.created_at')
+            ->get([
+                'attachment.*',
+                'record.id as record_id',
+                'record.provider_id as source_provider_id',
+                'record.appointment_id',
+                'record.doctor_profile_id',
+            ]);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $presented = [];
+        $auditRows = [];
+        foreach ($rows as $row) {
+            $sourceProviderId = (string) $row->source_provider_id;
+            $recordId = (string) $row->record_id;
+            $record = [
+                'appointment_id' => (string) $row->appointment_id,
+                'doctor_profile_id' => (string) $row->doctor_profile_id,
+            ];
+            $attachment = $this->present($sourceProviderId, $recordId, (array) $row, $actorId, $purpose, $receivingProviderId);
+            $attachment['record_id'] = $recordId;
+            $presented[] = $attachment;
+            $auditRows[] = $this->readRow($sourceProviderId, $record, $actorId, 'doctor', (string) $row->id);
+        }
+
+        DB::table('medical_record_access_log')->insert($auditRows);
+
+        return $presented;
     }
 
     /**
@@ -323,15 +446,17 @@ final class MedicalRecordAttachments
      *
      * @param  array<string, mixed>  $record
      */
-    private function assertMayRead(string $providerId, array $record, string $actorId, ?string $attachmentId = null): string
+    private function assertMayRead(string $providerId, array $record, string $actorId, ?string $attachmentId = null, ?string $purpose = null, ?string $consentProviderId = null): string
     {
         // The record's own policy: the visit's doctor, or its patient. A capability
         // never opens a clinical document, so there is no staff role to return.
-        if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId)) {
+        $role = $this->readerRole($actorId);
+        if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId, $purpose, $consentProviderId)) {
+            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied');
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
-        return $this->author($record) === $actorId ? 'doctor' : 'patient';
+        return $role;
     }
 
     /**
@@ -342,19 +467,46 @@ final class MedicalRecordAttachments
      *
      * @param  array<string, mixed>  $record
      */
-    private function logRead(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): void
-    {
+    private function logRead(
+        string $providerId,
+        array $record,
+        string $actorId,
+        string $role,
+        ?string $attachmentId,
+        string $result = 'allowed',
+    ): void {
         DB::table('medical_record_access_log')->insert(
-            $this->readRow($providerId, $record, $actorId, $role, $attachmentId)
+            $this->readRow($providerId, $record, $actorId, $role, $attachmentId, $result)
         );
+    }
+
+    private function readerRole(string $actorId): string
+    {
+        if (DB::table('doctor_profiles')->where('user_id', $actorId)->exists()) {
+            return 'doctor';
+        }
+        if (DB::table('patients')->where('user_id', $actorId)->exists()) {
+            return 'patient';
+        }
+        if (DB::table('provider_memberships')->where('user_id', $actorId)->exists()) {
+            return 'staff';
+        }
+
+        return 'platform';
     }
 
     /**
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
      */
-    private function readRow(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): array
-    {
+    private function readRow(
+        string $providerId,
+        array $record,
+        string $actorId,
+        string $role,
+        ?string $attachmentId,
+        string $result = 'allowed',
+    ): array {
         return [
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
@@ -362,6 +514,7 @@ final class MedicalRecordAttachments
             'attachment_id' => $attachmentId,
             'actor_user_id' => $actorId,
             'actor_role' => $role,
+            'result' => $result,
             'occurred_at' => now(),
         ];
     }

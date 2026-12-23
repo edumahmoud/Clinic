@@ -277,6 +277,82 @@ availability: `Y-m-d` in the branch calendar, at most 62 days.
 **404** when it is not the caller's. A patient can read this and nothing else about
 money: recording a payment is staff-only.
 
+### Patient longitudinal medical file
+
+The patient's own medical portal is the Flutter mobile app; there is no patient web
+portal. Clinical content is readable only by the patient who owns the file and a
+doctor with a current treating appointment relationship. Reception, booking employees,
+supervisors, clinic administrators and platform administrators are denied even if they
+hold operational or administrative capabilities.
+
+#### GET `/me/medical-file`
+
+Returns the patient's fixed medical profile and longitudinal visit history across
+providers.
+
+```json
+{
+  "patient": {"id": "…", "name": "…"},
+  "profile": {
+    "blood_group": "O+",
+    "chronic_conditions": ["…"],
+    "allergies": ["…"],
+    "current_medications": ["…"],
+    "emergency_contact_name": "…",
+    "emergency_contact_phone": "+201000000000",
+    "emergency_contact_relationship": "…"
+  },
+  "visits": [{
+    "appointment_id": "…",
+    "starts_at": "2027-06-01 09:00:00",
+    "status": "completed",
+    "doctor_profile_id": "…",
+    "doctor_name": "…",
+    "records": [{
+      "id": "…",
+      "diagnosis": "…",
+      "notes": "…",
+      "corrects_record_id": null,
+      "created_at": "2027-06-01 09:30:00"
+    }]
+  }]
+}
+```
+
+`profile` is `null` until the patient saves medical details. `visits` is ordered
+newest first. The patient sees all their own visits; a doctor-scoped request below
+contains only that doctor's visits within the provider.
+
+#### PUT `/me/medical-file/profile`
+
+Patient-owned update. Omitted fields are preserved; submitted arrays replace their
+respective list.
+
+```json
+{
+  "blood_group": "O+",
+  "chronic_conditions": ["…"],
+  "allergies": ["…"],
+  "current_medications": ["…"],
+  "emergency_contact_name": "…",
+  "emergency_contact_phone": "+201000000000",
+  "emergency_contact_relationship": "…"
+}
+```
+
+**200** `{"saved": true}` · **403** when the patient does not own the profile ·
+**422** for invalid blood group, list values or contact fields.
+
+#### GET `/providers/{provider}/patients/{patient}/medical-file`
+
+Doctor-only view. The doctor must have a current treating appointment relationship
+with this patient at this provider. It returns the same profile and only the visits
+belonging to that doctor in this provider. Cross-provider access remains denied until
+a separate patient-granted consent and revocation workflow is implemented.
+
+Every successful read and profile update appends an access-audit event. The access
+log is append-only and contains metadata only, never medical content.
+
 ---
 
 ## 6. Provider operations (member only)

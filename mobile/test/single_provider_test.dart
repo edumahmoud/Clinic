@@ -132,7 +132,7 @@ void main() {
     expect(find.textContaining('ج.م'), findsNothing);
   });
 
-  testWidgets('the medical record sits inside the account in a centre build', (
+  testWidgets('the medical file sits inside the account in a centre build', (
     tester,
   ) async {
     AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
@@ -149,7 +149,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('السجل الطبي'), findsOneWidget);
+    expect(find.text('الملف الطبي الكامل'), findsOneWidget);
   });
 
   testWidgets('without a provider id the marketplace is unchanged', (

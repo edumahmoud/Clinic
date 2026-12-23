@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -316,6 +317,9 @@ function AppointmentDrawer({
   const [failure, setFailure] = useState<string | null>(null);
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState("");
+  // The drawer itself needs the role: the medical-file link is the doctor's alone, and
+  // the parent page's role does not reach inside this component.
+  const { profile } = useSession();
 
   // The sheet belongs to the window: inside a wrapper it would anchor to the wrapper, so
   // it is rendered into the document body. While it is open the page behind it stays put
@@ -500,6 +504,15 @@ function AppointmentDrawer({
             الحالة والملف الطبي منفصلان: موظف الاستقبال يرى بيانات الحضور والدفع فقط، ولا يصل إلى التشخيص أو
             الملاحظات السريرية.
           </div>
+
+          {profile?.id === "doctor" ? (
+            <Link
+              href={`/app/patients/${appointment.patientId}/medical-file`}
+              className="btn btn-ghost w-full"
+            >
+              فتح الملف الطبي الممتد للمريض
+            </Link>
+          ) : null}
         </div>
 
         <div className="shrink-0 space-y-2 border-t border-[#eef2ee] px-4 py-4">

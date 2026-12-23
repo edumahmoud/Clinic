@@ -30,6 +30,8 @@ use App\Http\Controllers\Api\NotificationPreferenceController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PatientAuthController;
+use App\Http\Controllers\Api\PatientMedicalFileConsentController;
+use App\Http\Controllers\Api\PatientMedicalFileController;
 use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
@@ -430,8 +432,6 @@ Route::prefix('v1')->group(function (): void {
 
             // Attachments: the author uploads and deletes, readers read, and the bytes
             // leave through a signed link that expires in minutes.
-            Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
-                ->name('medical-records.attachments.index');
             Route::post('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'store'])
                 ->name('medical-records.attachments.store');
             Route::delete('providers/{provider}/medical-records/{record}/attachments/{attachment}', [MedicalRecordAttachmentController::class, 'destroy'])
@@ -511,6 +511,9 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations,booking')
                 ->name('providers.patients.index');
 
+            // Clinical file: unlike the operational patient list, this route is
+            // authorized only by the patient/doctor care relationship in ClinicalAccess.
+
             // A walk-in the centre has never seen: the desk registers the record, then
             // books the visit on it. The record carries no login, so the patient can
             // claim it later from the app; the staff member is the recorded actor.
@@ -585,6 +588,16 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.availability');
         });
 
+        // These clinical read routes deliberately sit outside provider.access:
+        // a patient owns their file, and a doctor from another provider may read only
+        // after the purpose-scoped consent check in ClinicalAccess.
+        Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
+            ->middleware(ResolveCentreSlug::class)
+            ->name('medical-records.attachments.index');
+        Route::get('providers/{provider}/patients/{patient}/medical-file', [PatientMedicalFileController::class, 'showForProvider'])
+            ->middleware(ResolveCentreSlug::class)
+            ->name('providers.patients.medical-file');
+
         // Where the caller works: the memberships, roles and capabilities the web
         // needs to open the right dashboard.
         Route::get('me/memberships', [MeMembershipController::class, 'index'])->name('me.memberships.index');
@@ -655,6 +668,22 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
+        // The patient-owned longitudinal medical file across all providers.
+        Route::get('me/medical-file', [PatientMedicalFileController::class, 'showForPatient'])
+            ->name('me.medical-file');
+        Route::put('me/medical-file/profile', [PatientMedicalFileController::class, 'updateForPatient'])
+            ->name('me.medical-file.profile.update');
+        Route::get('me/medical-file/consents', [PatientMedicalFileConsentController::class, 'index'])
+            ->name('me.medical-file.consents.index');
+        Route::post('me/medical-file/consents/preview', [PatientMedicalFileConsentController::class, 'preview'])
+            ->middleware('throttle:30,1')
+            ->name('me.medical-file.consents.preview');
+        Route::post('me/medical-file/consents', [PatientMedicalFileConsentController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('me.medical-file.consents.store');
+        Route::delete('me/medical-file/consents/{consent}', [PatientMedicalFileConsentController::class, 'destroy'])
+            ->name('me.medical-file.consents.destroy');
+
         // The plan the doctor wrote for this patient: the items, the visits booked
         // against them, and what each one costs and still owes. Read-only.
         Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])

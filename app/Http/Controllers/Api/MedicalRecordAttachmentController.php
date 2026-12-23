@@ -30,8 +30,19 @@ final class MedicalRecordAttachmentController extends Controller
 
     public function index(Request $request, string $provider, string $record): JsonResponse
     {
+        $data = $request->validate([
+            'purpose' => ['sometimes', 'string', 'min:1', 'max:120'],
+            'consent_provider_id' => ['sometimes', 'uuid'],
+        ]);
+
         return $this->attempt(fn (): JsonResponse => response()->json([
-            'data' => $this->attachments->list($provider, $record, $this->user($request)),
+            'data' => $this->attachments->list(
+                $provider,
+                $record,
+                $this->user($request),
+                $data['purpose'] ?? null,
+                $data['consent_provider_id'] ?? null,
+            ),
         ]));
     }
 
@@ -87,10 +98,24 @@ final class MedicalRecordAttachmentController extends Controller
     /**
      * Reached only with a valid signature: the `signed` middleware has already run.
      */
-    public function download(string $provider, string $record, string $attachment): StreamedResponse|JsonResponse
+    public function download(Request $request, string $provider, string $record, string $attachment): StreamedResponse|JsonResponse
     {
-        return $this->attempt(function () use ($provider, $record, $attachment): StreamedResponse {
-            $file = $this->attachments->download($provider, $record, $attachment);
+        $actorId = $request->query('actor_user_id');
+        if (! is_string($actorId) || $actorId === '') {
+            return response()->json(['reason' => 'signed_reader_missing'], 403);
+        }
+        $purpose = $request->query('purpose');
+        $consentProviderId = $request->query('consent_provider_id');
+
+        return $this->attempt(function () use ($provider, $record, $attachment, $actorId, $purpose, $consentProviderId): StreamedResponse {
+            $file = $this->attachments->download(
+                $provider,
+                $record,
+                $attachment,
+                $actorId,
+                is_string($purpose) && $purpose !== '' ? $purpose : null,
+                is_string($consentProviderId) && $consentProviderId !== '' ? $consentProviderId : null,
+            );
             $disk = Storage::disk($file['disk']);
 
             return response()->streamDownload(function () use ($disk, $file): void {

@@ -43,9 +43,9 @@ The four operational roles requested for the first app experience are Platform A
 | Payment reconciliation | Platform finance/support scope, no card secrets | Assigned provider finance scope | No | Limited status visibility | Own payment status |
 | Provider financial reports | Platform aggregate/contractual scope | Assigned provider | Own permitted earnings view | No | Own receipts |
 | Patient demographic profile | No general browsing; minimum support case | Minimum operational data | Care scope | Minimum booking/contact data | Own/dependent |
-| Clinical record read | No default; break-glass not platform admin shortcut | No by default; separately granted clinical role | Care | No | Own/dependent policy |
-| Clinical record create/amend/sign | No | No unless separately credentialed clinical actor | Care + clinical capability | No | No; patient-submitted documents separately labeled |
-| Clinical export/share | No default | No default | Care + explicit capability and audit | No | Own record subject to policy |
+| Clinical record read | No | No | Only the doctor with an active treating relationship and valid patient consent where records originate elsewhere | No | Own record |
+| Clinical record create/amend/sign | No | No | Treating doctor only, within the doctor's own care relationship | No | No; patient-submitted documents separately labeled |
+| Clinical export/share | No | No | Treating doctor only, explicit consent and audit | No | Own record subject to policy |
 | Consent/grant management | Platform policy config only | No blanket grant authority | Request/access according to policy | No | Own/dependent within authority |
 | Clinical break-glass | No routine platform bypass | Only if clinically credentialed and approved | Eligible clinician only | No | No |
 | Security audit logs | Platform security scope, minimized | Own provider operational audit | Own relevant audit subset | No | Access history view if product/legal policy supports |
@@ -69,6 +69,7 @@ Every provider-scoped request must verify:
 - Provider membership does not imply clinical access.
 - Booking employee does not inherit doctor or medical-record permissions.
 - Provider Supervisor does not inherit doctor privileges merely by managing a clinic.
+- Only the patient and an authorized treating doctor may read the longitudinal medical file; supervisors, clinic administrators, platform administrators, and booking employees are denied, without an operational or break-glass override.
 - Platform Admin cannot read clinical content through generic admin endpoints.
 - A user may hold multiple identities/assignments; the active context must be explicit and server-validated.
 - No user can grant themselves roles, memberships, clinical scope, or guardian authority.
