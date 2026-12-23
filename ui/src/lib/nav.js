@@ -70,9 +70,9 @@ export function canScreen(profile, screen) {
     // Booking for a patient is the one grant that is not a role: the desk's role and
     // the phone line's role are the same role, so the screen follows the capability.
     case "book":
-      return profile.capabilities.includes("booking");
+      return supervisor || canCapability(profile, "booking");
     case "calls":
-      return CALL_VIEW_CAPABILITIES.some((one) => profile.capabilities.includes(one));
+      return supervisor || CALL_VIEW_CAPABILITIES.some((one) => profile.capabilities.includes(one));
     case "desk":
       return supervisor || canCapability(profile, "operations");
     case "appointments":

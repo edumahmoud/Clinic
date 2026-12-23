@@ -14,6 +14,10 @@ declare(strict_types=1);
 return [
     'flush_token' => env('DELIVERIES_FLUSH_TOKEN'),
 
+    // The token the schedule door asks for. It runs every command `routes/console.php`
+    // schedules, so it is the same kind of secret as the flush token: unset shuts it.
+    'schedule_token' => env('SCHEDULE_RUN_TOKEN'),
+
     'flush_batch' => (int) env('DELIVERIES_FLUSH_BATCH', 20),
 
     'pending_after_seconds' => (int) env('DELIVERIES_PENDING_AFTER_SECONDS', 10),

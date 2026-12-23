@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\Internal\OutboxDispatchController;
+use App\Http\Controllers\Api\Internal\ScheduleRunController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
@@ -70,6 +71,11 @@ Route::prefix('v1')->group(function (): void {
     // calls this every minute with the shared token. No session, no bearer of a user.
     Route::match(['get', 'post'], 'internal/deliveries/flush', DeliveryFlushController::class)
         ->name('internal.deliveries.flush');
+
+    // The scheduler itself, for a host that runs no cron: a clock outside the platform
+    // calls this and `schedule:run` fires the five commands, the hold sweep among them.
+    Route::match(['get', 'post'], 'internal/schedule/run', ScheduleRunController::class)
+        ->name('internal.schedule.run');
 
     // The same door for committed events: this deployment runs no scheduler, so without
     // it a written event waits for a sweep that never comes and the person never sees

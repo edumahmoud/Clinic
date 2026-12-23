@@ -69,7 +69,19 @@ class AppConfig {
 
   /// The app's own name. A centre's name is data from the API; it is never
   /// taken from the build, so a build can never print a name nobody typed.
-  static String get brandName => 'إتقان';
+  // The name the app calls itself before a centre answers. A centre's own name is data
+  // from the API and is used wherever it has arrived; this is only the fallback, and it
+  // must not name any one centre, or every build prints the same clinic's name.
+  static String get brandName => _brandName.isEmpty ? 'ClinicFlow' : _brandName;
+
+  static String _brandName = '';
+
+  /// Called once the API has said which centre this build belongs to.
+  static void useBrandName(String name) {
+    final clean = name.trim();
+
+    if (clean.isNotEmpty) _brandName = clean;
+  }
 
   static String? _centerIdOverride;
   static String? _centerIconOverride;
@@ -86,7 +98,9 @@ class AppConfig {
   /// before it answers, so they get a longer line than a list request does.
   // Sending a code makes the API hand a message to the provider before it
   // answers; delivery takes a minute, so the request waits longer than it.
-  static const Duration authTimeout = Duration(seconds: 120);
+  // The API function is capped at 60 s on the host; waiting twice that only turns a
+  // server timeout into a phone that looks frozen.
+  static const Duration authTimeout = Duration(seconds: 45);
 
   /// The window the availability screen asks for in one call. The API refuses
   /// more than 62 days, so 14 is comfortably inside it.

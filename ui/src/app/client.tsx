@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { proxied } from "@/lib/url";
 import { useSession } from "@/components/session";
 import { BrandMark } from "@/components/door";
+import { brandVariables } from "@/lib/palette";
 import { PHONE_KEY } from "@/lib/onboarding-key";
 import { signInFailure } from "@/lib/sign-in-message";
 
@@ -34,11 +35,18 @@ export default function LoginPage() {
 
     void fetch("/api/proxy/branding", { cache: "no-store" })
       .then((answer) => (answer.ok ? answer.json() : {}))
-      .then((body: { logo_url?: string | null; name_ar?: string | null }) => {
+      .then((body: { logo_url?: string | null; name_ar?: string | null; color?: string | null; secondary_color?: string | null }) => {
         if (!live) return;
 
         setLogo(typeof body.logo_url === "string" && body.logo_url !== "" ? proxied(body.logo_url) : null);
         setCentreName(typeof body.name_ar === "string" ? body.name_ar : null);
+
+        // The door wears the centre's colours like every other screen: without this the
+        // sign-in button was the deployment's default purple while the same centre's own
+        // page (/c/{code}) drew it in the centre's colour.
+        for (const [name, value] of Object.entries(brandVariables(body.color, body.secondary_color))) {
+          document.documentElement.style.setProperty(name, value);
+        }
       })
       .catch(() => undefined);
 

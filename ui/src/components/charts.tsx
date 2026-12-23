@@ -61,7 +61,7 @@ export function RevenueAreaChart({
           tick={{ fill: "#8b9690", fontSize: 11.5 }}
           axisLine={false}
           tickLine={false}
-          tickFormatter={(value: number) => `${value / 1000}k`}
+          tickFormatter={(value: number) => (value >= 1000 ? `${Math.round(value / 1000)}k` : `${Math.round(value)}`)}
           width={46}
         />
         <Tooltip

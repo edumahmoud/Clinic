@@ -56,8 +56,36 @@ final class Availability
         'completed',
     ];
 
-    /** Reservation states that hold a slot. */
+    /**
+     * Reservation states that hold a slot.
+     *
+     * A hold only holds while its deadline is ahead: an expired hold is a reservation
+     * nobody is standing behind, and the sweep is what moves it out of these states. The
+     * sweep runs on the scheduler, and a deployment whose scheduler never runs must not
+     * hand a slot to a patient who abandoned checkout for ever - so every query below
+     * reads the deadline as well as the state.
+     */
     private const BLOCKING_RESERVATIONS = ['active_hold', 'active_approval_request', 'confirmed'];
+
+    /**
+     * Restrict a reservations query to the ones that still hold their slot.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $query
+     */
+    private function onlyLiveReservations($query): void
+    {
+        $now = CarbonImmutable::now('UTC')->toDateTimeString();
+
+        $query->where(function ($live) use ($now): void {
+            $live->where('state', 'confirmed')
+                ->orWhere(function ($waiting) use ($now): void {
+                    $waiting->whereIn('state', ['active_hold', 'active_approval_request'])
+                        ->where(function ($deadline) use ($now): void {
+                            $deadline->whereNull('expires_at')->orWhere('expires_at', '>', $now);
+                        });
+                });
+        });
+    }
 
     /**
      * The slots that can still be booked: what the booking path will accept.
@@ -132,9 +160,10 @@ final class Availability
             ->map(static fn (mixed $id): string => (string) $id)
             ->all());
 
-        $held = array_flip(DB::table('appointment_reservations')
-            ->whereIn('slot_id', $slotIds)
-            ->whereIn('state', self::BLOCKING_RESERVATIONS)
+        $heldQuery = DB::table('appointment_reservations')->whereIn('slot_id', $slotIds);
+        $this->onlyLiveReservations($heldQuery);
+
+        $held = array_flip($heldQuery
             ->pluck('slot_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all());
@@ -469,7 +498,19 @@ final class Availability
                         $sub->select(DB::raw('1'))
                             ->from('appointment_reservations as reservations')
                             ->whereColumn('reservations.slot_id', 'slots.id')
-                            ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
+                            ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed'])
+                            ->where(function ($deadline): void {
+                                // A confirmed booking has no deadline; a hold does, and an
+                                // expired one has stopped holding anything.
+                                $deadline->where('reservations.state', 'confirmed')
+                                    ->orWhere(function ($waiting): void {
+                                        $waiting->whereIn('reservations.state', ['active_hold', 'active_approval_request'])
+                                            ->where(function ($expiry): void {
+                                                $expiry->whereNull('reservations.expires_at')
+                                                    ->orWhere('reservations.expires_at', '>', CarbonImmutable::now('UTC')->toDateTimeString());
+                                            });
+                                    });
+                            });
                     });
             })
             ->orderBy('slots.starts_at')

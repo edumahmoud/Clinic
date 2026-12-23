@@ -38,6 +38,11 @@ final class ProviderOnboarding
 
             DB::table('providers')->insert([
                 'id' => $providerId,
+                // The short code printed on a card and said over the phone: the first
+                // eight characters of the id, lower case, the same shape the backfill
+                // migration wrote. A centre created after that migration would otherwise
+                // have no public address at all.
+                'public_code' => strtolower(substr(str_replace('-', '', $providerId), 0, 8)),
                 'provider_type' => $attributes['provider_type'],
                 'legal_name' => $attributes['legal_name'],
                 'display_name' => $attributes['display_name'],
