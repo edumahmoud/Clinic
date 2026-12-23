@@ -678,12 +678,10 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     // a card slides under the white instead of being cut by a hard line, so the
     // margin reaches the glass and the cards pass beneath it.
     final double screenWidth = MediaQuery.sizeOf(context).width;
-    return OverflowBox(
-      maxWidth: double.infinity,
-      // The row takes its own height: without this the box would ask it to be
-      // as tall as the unbounded space the sliver offers, which is no height at
-      // all and leaves the page below it unreachable.
-      fit: OverflowBoxFit.deferToChild,
+    // Free in the horizontal direction only: the row is the screen's width
+    // while its height still comes from the cards themselves.
+    return UnconstrainedBox(
+      constrainedAxis: Axis.vertical,
       alignment: AlignmentDirectional.center,
       child: SizedBox(
         width: screenWidth,
