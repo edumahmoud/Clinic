@@ -172,7 +172,7 @@ function NavRow({
       aria-current={active ? "page" : undefined}
       className={`flex h-8 items-center gap-2.5 rounded-[6px] px-2 text-[12.5px] transition-colors ${
         active
-          ? "bg-white/[.13] font-semibold text-white"
+          ? "bg-white/[.10] font-semibold text-white shadow-[inset_-2px_0_0_var(--brand)]"
           : "font-medium text-[#a9c4bd] hover:bg-white/[.07] hover:text-white"
       }`}
     >

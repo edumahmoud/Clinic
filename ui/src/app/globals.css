@@ -15,10 +15,10 @@
   --color-ink: #121a18;
   --color-muted: #5f6b66;
   --color-line: #e3e7e4;
-  --color-brand: #0e5e57;
-  --color-secondary: #8a4dbe;
-  --color-brand-dark: #0a4640;
-  --color-brand-soft: #eef6f3;
+  --color-brand: #c9452f;
+  --color-secondary: #0e5e57;
+  --color-brand-dark: #a63a27;
+  --color-brand-soft: #fbf0ed;
   --color-mint: #c9eee4;
   --color-coral: #c0503c;
   --color-amber: #a4700f;
@@ -34,17 +34,17 @@
   --muted: #5f6b66;
   --line: #e3e7e4;
   --line-strong: #cfd6d1;
-  --brand: #0e5e57;
-  --secondary: #8a4dbe;
-  --secondary-soft: #f2edf9;
+  --brand: #c9452f;
+  --secondary: #0e5e57;
+  --secondary-soft: #eef6f3;
   --secondary-on: #ffffff;
-  --brand-dark: #0a4640;
-  --brand-deep: #082a27;
-  --brand-soft: #eef6f3;
-  --brand-tint: #f6fbf9;
+  --brand-dark: #a63a27;
+  --brand-deep: #1b1d1c;
+  --brand-soft: #fbf0ed;
+  --brand-tint: #fdf7f5;
   --brand-on: #ffffff;
-  --brand-ring: rgba(14, 94, 87, 0.16);
-  --brand-light: #6fb3a8;
+  --brand-ring: rgba(201, 69, 47, 0.18);
+  --brand-light: #e08a75;
 
   /* The steps, named once. */
   --space-1: 4px;
@@ -368,9 +368,11 @@ body {
   background-size: 22px 22px;
 }
 
-/* The sidebar is the centre's colour, flat: a wall, not a gradient poster. */
+/* The chrome is neutral and the brand is the accent. A wall painted the centre's colour
+   makes every screen shout the same word; the colour belongs on what the person can act
+   on, not on the frame around it. */
 .sidebar-bg {
-  background: var(--brand-deep);
+  background: #1b1d1c;
 }
 
 .chip-secondary {
