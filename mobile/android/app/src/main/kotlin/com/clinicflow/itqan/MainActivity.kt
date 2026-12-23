@@ -1,4 +1,4 @@
-package com.clinicflow.clinicflow
+package com.clinicflow.itqan
 
 import io.flutter.embedding.android.FlutterActivity
 

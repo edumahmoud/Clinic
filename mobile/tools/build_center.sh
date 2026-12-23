@@ -4,7 +4,7 @@
 #   tools/build_center.sh \
 #     --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
 #     --icon centers/nour/icon.png \
-#     --package com.clinicflow.nour
+#     --package com.clinicflow.itqan
 #
 # The centre's name is not a build input: the app reads it from the platform,
 # so renaming a centre there renames it in every phone.
@@ -46,7 +46,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$PROVIDER" ]] || { echo "--provider is required (the centre's provider id)" >&2; exit 2; }
-[[ -n "$PACKAGE" ]] || { echo "--package is required (e.g. com.clinicflow.nour)" >&2; exit 2; }
+[[ -n "$PACKAGE" ]] || { echo "--package is required (e.g. com.clinicflow.itqan)" >&2; exit 2; }
 if [[ -n "$ICON" && ! -f "$ICON" ]]; then
   echo "icon not found: $ICON" >&2
   exit 2

@@ -43,7 +43,7 @@ class AppConfig {
 
   static String get packageId => const String.fromEnvironment(
     'APP_PACKAGE_ID',
-    defaultValue: 'com.clinicflow.clinicflow',
+    defaultValue: 'com.clinicflow.itqan',
   );
 
   static bool get isSingleProvider => centerProviderId.trim().isNotEmpty;

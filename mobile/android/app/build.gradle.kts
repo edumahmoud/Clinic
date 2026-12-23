@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.clinicflow.clinicflow"
+    namespace = "com.clinicflow.itqan"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
         // A centre's build carries its own id (passed by tools/build_center.sh),
         // so two centres can sit side by side on one phone.
         applicationId = (project.findProperty("appPackageId") as String?)
-            ?: "com.clinicflow.clinicflow"
+            ?: "com.clinicflow.itqan"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // 23 rather than Flutter's default 24, so the app installs on the older
