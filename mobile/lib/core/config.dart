@@ -69,19 +69,7 @@ class AppConfig {
 
   /// The app's own name. A centre's name is data from the API; it is never
   /// taken from the build, so a build can never print a name nobody typed.
-  // The name the app calls itself before a centre answers. A centre's own name is data
-  // from the API and is used wherever it has arrived; this is only the fallback, and it
-  // must not name any one centre, or every build prints the same clinic's name.
-  static String get brandName => _brandName.isEmpty ? 'ClinicFlow' : _brandName;
-
-  static String _brandName = '';
-
-  /// Called once the API has said which centre this build belongs to.
-  static void useBrandName(String name) {
-    final clean = name.trim();
-
-    if (clean.isNotEmpty) _brandName = clean;
-  }
+  static String get brandName => 'إتقان';
 
   static String? _centerIdOverride;
   static String? _centerIconOverride;
