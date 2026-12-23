@@ -1650,6 +1650,79 @@ void main() {
       matchesGoldenFile('goldens/15_card_en.png'),
     );
   });
+
+  // The countdown, in the three moments it reads differently: a week off, the
+  // same day a few hours out, and a time that has just gone by.
+  testWidgets('golden: a booking card counts the days', (tester) async {
+    final harness = await harnessFor(tester);
+    await _countdownCard(
+      tester,
+      harness,
+      now: DateTime(2027, 3, 1, 9),
+      startsAt: DateTime(2027, 3, 10, 8),
+      file: 'goldens/49_countdown_days_ar.png',
+    );
+  });
+
+  testWidgets('golden: a booking card counts the hours', (tester) async {
+    final harness = await harnessFor(tester);
+    await _countdownCard(
+      tester,
+      harness,
+      now: DateTime(2027, 3, 10, 5),
+      startsAt: DateTime(2027, 3, 10, 10),
+      file: 'goldens/50_countdown_hours_ar.png',
+    );
+  });
+
+  testWidgets('golden: a booking card on the day', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar-EG');
+    await _countdownCard(
+      tester,
+      harness,
+      now: DateTime(2027, 3, 10, 11),
+      startsAt: DateTime(2027, 3, 10, 10),
+      file: 'goldens/51_countdown_today_ar.png',
+    );
+  });
+}
+
+/// One booked card, photographed at a chosen moment.
+Future<void> _countdownCard(
+  WidgetTester tester,
+  Harness harness, {
+  required DateTime now,
+  required DateTime startsAt,
+  required String file,
+}) async {
+  final DateTime Function() previous = appNow;
+  appNow = () => now;
+  addTearDown(() => appNow = previous);
+
+  final Map<String, dynamic> row = FakeBackend().appointment();
+  row['starts_at'] = startsAt.toUtc().toIso8601String();
+  row['status'] = 'confirmed';
+
+  await tester.pumpWidget(
+    harness.screen(
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: AppointmentCard(
+            view: AppointmentView(
+              appointment: Appointment.fromJson(row),
+              providerName: 'مركز إتقان لطب الأسنان',
+              doctorName: 'د. رانيا محمود',
+              branchName: 'فرع مدينة نصر',
+              serviceName: 'كشف وفحص',
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await _settle(tester);
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile(file));
 }
 
 Offering _offering() => Offering.fromJson(<String, dynamic>{
