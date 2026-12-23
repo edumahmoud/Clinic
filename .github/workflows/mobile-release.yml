@@ -1,0 +1,119 @@
+name: mobile-release
+
+# An installable build of the phone app, handed over as a download.
+#
+# The APK is built exactly as `ci.yml` builds it - same SDK, same JDK, same
+# `flutter build apk --release` - and then published as a GitHub Release asset, so
+# the file has a plain link that needs no sign-in to download and no artifact
+# retention to expire after a fortnight.
+#
+# Signing: the release build type in `mobile/android/app/build.gradle.kts` is signed
+# with the Android debug keystore, and this workflow keeps that keystore in a cache
+# so every build here is signed by the same key. Install it on a phone that has an
+# older build signed by a different key and Android refuses with "app not installed";
+# uninstall the old one first. Nothing here is a Play Store upload signature.
+#
+# Config: a release build with no --dart-define points at production
+# (https://clinic-azure-eta.vercel.app/api/v1), so no secret and no build setting is
+# needed. Pass one through the input to point it elsewhere.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'API base URL the app should talk to (leave empty for production)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build the release APK and publish it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Africa/Cairo
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: mobile/android/**/*.gradle*
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          pub-cache-key: clinic-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+
+      # One key for every build from this workflow: a debug keystore generated fresh on
+      # each runner would change the signature between builds, and a phone would then
+      # refuse the next one over the last.
+      - name: Keep one signing key across builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: mobile
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "${API_BASE_URL}" ]; then
+            flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}"
+          else
+            flutter build apk --release
+          fi
+
+      - name: Name the file after the build
+        id: apk
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          target="clinicflow-${version}-build-${GITHUB_RUN_NUMBER}.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk "dist-${target}"
+          mv "dist-${target}" "${target}"
+          bytes=$(stat -c %s "${target}")
+          echo "path=${target}" >> "$GITHUB_OUTPUT"
+          echo "bytes=${bytes}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Built ${target} (${bytes} bytes)"
+
+      - name: Publish the release
+        env:
+          APK: ${{ steps.apk.outputs.path }}
+          BYTES: ${{ steps.apk.outputs.bytes }}
+          VERSION: ${{ steps.apk.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="mobile-${GITHUB_RUN_NUMBER}"
+          gh release create "${tag}" "${APK}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "تطبيق العيادة ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "نسخة قابلة للتثبيت على الهاتف مباشرة.
+
+- الملف: \`${APK}\` (${BYTES} بايت)
+- الموقّع: مفتاح التطوير (debug)، وهو نفس المفتاح في كل بناء من هذا المسار. إن كان على الهاتف نسخة موقّعة بمفتاح مختلف، أزل القديمة قبل التثبيت.
+- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1
+- البناء من: ${GITHUB_SHA}"
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${APK}"
