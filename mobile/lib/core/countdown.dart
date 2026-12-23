@@ -1,4 +1,3 @@
-import 'format.dart';
 import 'i18n/l10n.dart';
 
 /// How long until [when], in the shortest words a card can carry.
