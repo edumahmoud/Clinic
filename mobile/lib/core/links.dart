@@ -25,3 +25,20 @@ Future<bool> openExternal(String url) async {
     return false;
   }
 }
+
+/// Hands a place to the phone's own maps app.
+///
+/// The app does not put a link on the clipboard and hope: it asks the phone for
+/// the map it has. `geo:` is the address Android's maps apps answer, and the
+/// web map is the fallback for a phone with no map app at all. Nothing here
+/// needs a key or an account.
+Future<bool> openDirections(double latitude, double longitude, {String? label}) async {
+  final String point = '$latitude,$longitude';
+  final String named = label == null || label.trim().isEmpty
+      ? point
+      : '$point(${Uri.encodeComponent(label.trim())})';
+  if (await openExternal('geo:$named?q=$point')) {
+    return true;
+  }
+  return openExternal('https://www.google.com/maps/dir/?api=1&destination=$point');
+}
