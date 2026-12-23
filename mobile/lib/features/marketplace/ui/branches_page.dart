@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -32,6 +34,9 @@ class _Pin {
   /// is still a branch, and is listed under the map rather than drawn on it.
   final LatLng? point;
 }
+
+/// True inside `flutter test`, where there is no network to fetch a tile from.
+final bool _underTest = Platform.environment['FLUTTER_TEST'] == 'true';
 
 /// Where the centre works: its branches on a map.
 ///
@@ -217,13 +222,17 @@ class _BranchesPageState extends State<BranchesPage> {
         onTap: (_, __) {},
       ),
       children: <Widget>[
-        TileLayer(
-          // OpenStreetMap's own tiles. No key, no account, and the app's name
-          // on the request, which their policy asks for.
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.clinicflow.itqan',
-          maxNativeZoom: 19,
-        ),
+        // The tiles are fetched over the network, and a widget test has no
+        // network: under `flutter test` the map lays out and draws its pins
+        // without asking for a single tile.
+        if (!_underTest)
+          TileLayer(
+            // OpenStreetMap's own tiles. No key, no account, and the app's name
+            // on the request, which their policy asks for.
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.clinicflow.itqan',
+            maxNativeZoom: 19,
+          ),
         if (placed.isNotEmpty)
           MarkerLayer(
             markers: <Marker>[
