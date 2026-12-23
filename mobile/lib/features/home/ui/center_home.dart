@@ -646,11 +646,9 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
 
   static const Duration _settleTime = Duration(milliseconds: 260);
 
-  /// How far a side card sits below the middle one, in pixels at a whole card
-  /// away: the row follows a rim, not a straight line. It grows with the square
-  /// of the distance, so the first neighbour steps down and the next steps down
-  /// further.
-  static const double _arc = 16;
+  /// No vertical drop: the wheel turns on the horizontal axis, it does not
+  /// dip. A side card sits on the same line as the middle one; what separates
+  /// them is the turn and the size step, and nothing else.
 
   /// How far a side card turns away from the viewer: about 16 degrees at a
   /// whole card away. The depth is what makes it read as a turn; the angle is
@@ -682,8 +680,13 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   /// card away, negative on the side the row has already passed. It drives the
   /// size, the strength and the angle of that card.
   double _distance(int index, double width) {
-    final double middle = _offset + (width - _cardWidth) / 2;
-    final double cardMiddle = index * _step + _cardWidth / 2;
+    // The row carries half the leftover width as padding on each side, so the
+    // first card starts that far in: a card's place is measured from the same
+    // edge the scroll counts from, or the card the eye sees as centred is not
+    // the one the turn and the scale treat as centred.
+    final double edge = (width - _cardWidth) / 2;
+    final double middle = _offset + width / 2;
+    final double cardMiddle = edge + index * _step + _cardWidth / 2;
     return (cardMiddle - middle) / _step;
   }
 
@@ -782,46 +785,38 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                     // from outside the circle, not from inside a bowl.
                     final double turn =
                         -signed.clamp(-1.0, 1.0) * _maxTurn * direction;
-                    // The rim: a card further from the middle sits lower, and
-                    // the drop grows faster than the distance does, which is
-                    // what bends the row into an arc instead of a line.
-                    final double drop = _arc * d * d;
                     // The middle card is in front: it carries a shadow, and the
                     // cards either side step back far enough to read as behind
                     // it rather than beside it.
                     final bool centred = d < 0.25;
-                    return Transform.translate(
-                      offset: Offset(0, drop),
-                      child: Opacity(
-                        opacity: 1 - 0.20 * d,
-                        child: Transform(
-                          alignment: Alignment.center,
-                          // The depth is what makes a turn read as a turn. At a
-                          // token value the card only narrows; this puts the eye
-                          // about 170px from a 172px card, so its far edge
-                          // genuinely recedes.
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.006)
-                            ..rotateY(turn),
-                          child: Transform.scale(
-                            scale: 1 - 0.13 * d,
-                            child: Container(
-                              decoration: centred
-                                  ? const BoxDecoration(
-                                      boxShadow: <BoxShadow>[
-                                        BoxShadow(
-                                          color: Color(0x1F000000),
-                                          blurRadius: 16,
-                                          offset: Offset(0, 6),
-                                        ),
-                                      ],
-                                    )
-                                  : null,
-                              child: _DoctorChip(
-                                doctor: widget.doctors[i],
-                                onTap: () =>
-                                    widget.onOpen(widget.doctors[i]),
-                              ),
+                    return Opacity(
+                      opacity: 1 - 0.20 * d,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        // The depth is what makes a turn read as a turn. At a
+                        // token value the card only narrows; this puts the eye
+                        // about 170px from a 172px card, so its far edge
+                        // genuinely recedes.
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.006)
+                          ..rotateY(turn),
+                        child: Transform.scale(
+                          scale: 1 - 0.13 * d,
+                          child: Container(
+                            decoration: centred
+                                ? const BoxDecoration(
+                                    boxShadow: <BoxShadow>[
+                                      BoxShadow(
+                                        color: Color(0x1F000000),
+                                        blurRadius: 16,
+                                        offset: Offset(0, 6),
+                                      ),
+                                    ],
+                                  )
+                                : null,
+                            child: _DoctorChip(
+                              doctor: widget.doctors[i],
+                              onTap: () => widget.onOpen(widget.doctors[i]),
                             ),
                           ),
                         ),
