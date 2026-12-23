@@ -89,6 +89,7 @@ class Offering {
     required this.bookingMode,
     required this.durationMinutes,
     required this.priceMinor,
+    this.priceKnown = true,
     required this.currency,
     required this.collectionPolicy,
     this.category,
@@ -115,6 +116,13 @@ class Offering {
   final String bookingMode;
   final int durationMinutes;
   final int priceMinor;
+
+  /// Whether the centre has set a price for this offering yet. A price that is
+  /// not set arrives as null, and null is not zero: zero is a service given
+  /// away, and a price set later is a service the patient has not been charged
+  /// for yet. The app used to read both as "free".
+  final bool priceKnown;
+
   final String currency;
   final String collectionPolicy;
   final String? doctorName;
@@ -157,6 +165,7 @@ class Offering {
     bookingMode: (json['booking_mode'] as String?) ?? '',
     durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
     priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
+    priceKnown: json['price_minor'] != null,
     currency: (json['currency'] as String?) ?? '',
     collectionPolicy: (json['collection_policy'] as String?) ?? '',
     doctorName:

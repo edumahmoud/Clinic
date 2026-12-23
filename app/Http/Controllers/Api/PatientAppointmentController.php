@@ -188,7 +188,10 @@ final class PatientAppointmentController extends Controller
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'duration_minutes' => (int) $row['duration_minutes'],
-            'price_minor' => (int) $row['price_minor'],
+            // A price the centre has not set is null, and null is not zero: casting it
+            // made an unpriced service look free, and an obligation of zero made it
+            // look paid. The screen says "set later" and nothing is charged.
+            'price_minor' => $row['price_minor'] === null ? null : (int) $row['price_minor'],
             'currency' => (string) $row['currency'],
             // What the visit was for, as it was called when it was booked: a rename in
             // the catalogue must not rewrite a card the patient already has.

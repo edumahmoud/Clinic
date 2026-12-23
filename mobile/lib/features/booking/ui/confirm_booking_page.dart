@@ -159,7 +159,9 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                   ),
                   _Row(
                     label: l10n.t('appointments.price'),
-                    value: widget.offering.priceMinor == 0
+                    value: !widget.offering.priceKnown
+                        ? l10n.t('booking.priceLater')
+                        : widget.offering.priceMinor == 0
                         ? l10n.t('booking.free')
                         : formatMoney(
                             widget.offering.priceMinor,

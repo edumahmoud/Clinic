@@ -163,7 +163,7 @@ final class TreatmentPlanController extends Controller
                 'service_name' => (string) ($row['service_ar'] ?? $row['service_en'] ?? ''),
                 'service_name_en' => (string) ($row['service_en'] ?? ''),
                 'tooth_area' => $row['tooth_area'] === null ? null : (string) $row['tooth_area'],
-                'price_minor' => (int) $row['price_minor'],
+                'price_minor' => $row['price_minor'] === null ? null : (int) $row['price_minor'],
                 'currency' => (string) $row['currency'],
                 'sessions' => (int) $row['sessions'],
                 'status' => (string) $row['status'],

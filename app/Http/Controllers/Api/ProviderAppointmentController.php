@@ -728,7 +728,7 @@ final class ProviderAppointmentController extends Controller
             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
             'category_id' => ($row['category_id'] ?? null) === null ? null : (string) $row['category_id'],
             'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
-            'price_minor' => (int) $row['price_minor'],
+            'price_minor' => $row['price_minor'] === null ? null : (int) $row['price_minor'],
             'currency' => (string) $row['currency'],
             'duration_minutes' => (int) $row['duration_minutes'],
             // G-06: the visit does not start until this says the money is in.
