@@ -14,6 +14,9 @@ import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../../marketplace/ui/branch_page.dart';
 
+/// True inside `flutter test`, where there is no network to fetch a tile from.
+final bool _underTest = Platform.environment['FLUTTER_TEST'] == 'true';
+
 /// One branch, as the offerings describe it: a name, where it is, and the pin
 /// the centre placed on it in the console.
 class _Pin {
@@ -35,15 +38,14 @@ class _Pin {
   final LatLng? point;
 }
 
-/// True inside `flutter test`, where there is no network to fetch a tile from.
-final bool _underTest = Platform.environment['FLUTTER_TEST'] == 'true';
-
-/// Where the centre works: its branches on a map.
+/// Where the centre works: its branches on a map the patient can move.
 ///
 /// The pins come from the offerings the app already has - each one carries its
 /// branch with the address, the phone and the week - so the screen needs no
 /// route of its own and no key: OpenStreetMap tiles, the app's own name on the
-/// requests, and the credit line the tiles require.
+/// requests, and the credit line the tiles require. The map is live: it pans,
+/// zooms and answers a tap on a pin. The branches are listed in a sheet under
+/// it, because a centre with several branches needs a list as much as a map.
 class BranchesPage extends StatefulWidget {
   const BranchesPage({this.providerId, super.key});
 
@@ -55,6 +57,8 @@ class BranchesPage extends StatefulWidget {
 }
 
 class _BranchesPageState extends State<BranchesPage> {
+  final MapController _map = MapController();
+
   bool _loading = true;
   Object? _error;
   List<_Pin> _pins = const <_Pin>[];
@@ -64,6 +68,12 @@ class _BranchesPageState extends State<BranchesPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -81,10 +91,11 @@ class _BranchesPageState extends State<BranchesPage> {
       if (!mounted) {
         return;
       }
+      final List<_Pin> pins = _pinsOf(answer.value);
       setState(() {
-        _pins = _pinsOf(answer.value);
+        _pins = pins;
         _loading = false;
-        _chosen = _pins.indexWhere((_Pin pin) => pin.point != null);
+        _chosen = pins.indexWhere((_Pin pin) => pin.point != null);
         if (_chosen < 0) {
           _chosen = 0;
         }
@@ -129,23 +140,16 @@ class _BranchesPageState extends State<BranchesPage> {
     return byName.values.toList(growable: false);
   }
 
-  /// The phone's own maps app, and the web map when there is none: the
-  /// coordinates travel in the link, so neither needs a key or an account.
+  List<_Pin> get _placed =>
+      _pins.where((_Pin pin) => pin.point != null).toList(growable: false);
+
+  /// The phone's own maps app, and the web map when there is none.
   Future<void> _openDirections(_Pin pin) async {
     final LatLng? point = pin.point;
     if (point == null) {
       return;
     }
-    final String coordinates = '${point.latitude},${point.longitude}';
-    final bool handed = await openExternal(
-      'geo:$coordinates?q=$coordinates(${Uri.encodeComponent(pin.name)})',
-    );
-    if (handed) {
-      return;
-    }
-    await openExternal(
-      'https://www.google.com/maps/dir/?api=1&destination=$coordinates',
-    );
+    await openDirections(point.latitude, point.longitude, label: pin.name);
   }
 
   void _openBranch(_Pin pin) {
@@ -157,17 +161,29 @@ class _BranchesPageState extends State<BranchesPage> {
           address: pin.address,
           phone: pin.phone,
           week: pin.week,
+          latitude: pin.point?.latitude,
+          longitude: pin.point?.longitude,
         ),
       ),
     );
   }
 
+  void _choose(int index) {
+    final List<_Pin> placed = _placed;
+    if (index < 0 || index >= placed.length) {
+      return;
+    }
+    setState(() => _chosen = index);
+    final LatLng? point = placed[index].point;
+    if (point != null) {
+      _map.move(point, _map.camera.zoom);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final L10n l10n = L10n.of(context);
-    final List<_Pin> placed = _pins
-        .where((_Pin pin) => pin.point != null)
-        .toList(growable: false);
+    final List<_Pin> placed = _placed;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.t('branches.title'))),
@@ -185,19 +201,14 @@ class _BranchesPageState extends State<BranchesPage> {
                       )
                     : Stack(
                         children: <Widget>[
-                          _map(l10n, placed),
-                          if (placed.isEmpty)
-                            Positioned(
-                              top: AppSpacing.md,
-                              left: AppSpacing.lg,
-                              right: AppSpacing.lg,
-                              child: _note(l10n.t('branches.noPin')),
-                            ),
-                          Positioned(
-                            left: AppSpacing.lg,
-                            right: AppSpacing.lg,
-                            bottom: AppSpacing.lg,
-                            child: _card(l10n, placed.isEmpty ? _pins : placed),
+                          _map(placed),
+                          DraggableScrollableSheet(
+                            initialChildSize: placed.isEmpty ? 0.6 : 0.34,
+                            minChildSize: 0.18,
+                            maxChildSize: 0.8,
+                            builder:
+                                (BuildContext context, ScrollController scroll) =>
+                                    _sheet(l10n, scroll, placed),
                           ),
                         ],
                       ),
@@ -205,20 +216,32 @@ class _BranchesPageState extends State<BranchesPage> {
     );
   }
 
-  Widget _map(L10n l10n, List<_Pin> placed) {
-    final _Pin? chosen = _selected(placed);
-    // With no pin anywhere the map opens on Cairo and the note above the card
-    // says why nothing is drawn on it.
-    final LatLng centre = chosen?.point ??
-        (placed.isEmpty ? const LatLng(30.0444, 31.2357) : placed.first.point!);
+  Widget _map(List<_Pin> placed) {
+    // Every pin in the frame, not just the first: a centre with three branches
+    // opens on the shape they make, and the patient zooms in from there.
+    final LatLngBounds? bounds = placed.isEmpty
+        ? null
+        : LatLngBounds.fromPoints(
+            placed.map((_Pin pin) => pin.point!).toList(growable: false),
+          );
+    final LatLng centre =
+        placed.isEmpty ? const LatLng(30.0444, 31.2357) : placed.first.point!;
+
     return FlutterMap(
+      mapController: _map,
       options: MapOptions(
         initialCenter: centre,
-        initialZoom: placed.isEmpty ? 6 : 14,
-        // A sideways drag belongs to the shell, which turns the tab: the map
-        // answers a pinch and a double tap, and leaves the swipe to the bar.
+        initialZoom: placed.length <= 1 ? 14 : 12,
+        initialCameraFit: bounds == null
+            ? null
+            : CameraFit.bounds(
+                bounds: bounds,
+                padding: const EdgeInsets.all(56),
+                maxZoom: 15,
+              ),
+        // The map is the screen: it pans, pinches, turns and answers a tap.
         interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.pinchZoom | InteractiveFlag.doubleTapZoom,
+          flags: InteractiveFlag.all,
         ),
         onTap: (_, __) {},
       ),
@@ -237,21 +260,17 @@ class _BranchesPageState extends State<BranchesPage> {
         if (placed.isNotEmpty)
           MarkerLayer(
             markers: <Marker>[
-              for (final _Pin pin in placed)
+              for (int i = 0; i < placed.length; i++)
                 Marker(
-                  point: pin.point!,
-                  width: 44,
-                  height: 44,
+                  point: placed[i].point!,
+                  width: 48,
+                  height: 48,
                   child: GestureDetector(
-                    onTap: () => setState(
-                      () => _chosen = placed.indexOf(pin),
-                    ),
+                    onTap: () => _choose(i),
                     child: Icon(
                       Icons.location_on_rounded,
-                      size: 40,
-                      color: identical(pin, chosen)
-                          ? AppColors.primary
-                          : AppColors.coral,
+                      size: 44,
+                      color: i == _chosen ? AppColors.primary : AppColors.coral,
                     ),
                   ),
                 ),
@@ -267,83 +286,118 @@ class _BranchesPageState extends State<BranchesPage> {
     );
   }
 
-  _Pin? _selected(List<_Pin> placed) {
-    if (placed.isEmpty) {
-      return null;
-    }
-    if (_chosen < 0 || _chosen >= placed.length) {
-      return placed.first;
-    }
-    return placed[_chosen];
-  }
-
-  Widget _note(String text) => Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(fontSize: 12, color: AppColors.muted),
-        ),
-      );
-
-  Widget _card(L10n l10n, List<_Pin> shown) {
-    final _Pin? pin = _selected(shown);
-    if (pin == null) {
-      return const SizedBox.shrink();
-    }
+  Widget _sheet(L10n l10n, ScrollController scroll, List<_Pin> placed) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 18,
+            offset: Offset(0, -4),
+          ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            pin.name,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.text,
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
-          if ((pin.address ?? '').isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              pin.address!,
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          const SizedBox(height: AppSpacing.sm),
+          if (placed.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Text(
+                l10n.t('branches.noPin'),
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
             ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _openBranch(pin),
-                  child: Text(l10n.t('branches.details')),
-                ),
+          Expanded(
+            child: ListView.separated(
+              controller: scroll,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.lg,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: pin.point == null
-                      ? null
-                      : () => _openDirections(pin),
-                  icon: const Icon(Icons.directions_rounded, size: 18),
-                  label: Text(l10n.t('branches.directions')),
-                ),
-              ),
-            ],
+              itemCount: placed.length,
+              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (BuildContext context, int index) {
+                final _Pin pin = placed[index];
+                final bool chosen = index == _chosen;
+                return Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(
+                      color: chosen ? AppColors.primary : AppColors.border,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      GestureDetector(
+                        onTap: () => _choose(index),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              pin.name,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.text,
+                              ),
+                            ),
+                            if ((pin.address ?? '').isNotEmpty) ...<Widget>[
+                              const SizedBox(height: 3),
+                              Text(
+                                pin.address!,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _openBranch(pin),
+                              child: Text(l10n.t('branches.details')),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => _openDirections(pin),
+                              icon: const Icon(
+                                Icons.directions_rounded,
+                                size: 18,
+                              ),
+                              label: Text(l10n.t('branches.directions')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
