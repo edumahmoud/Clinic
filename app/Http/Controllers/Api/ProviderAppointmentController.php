@@ -367,6 +367,7 @@ final class ProviderAppointmentController extends Controller
         $search = $request->query('q');
         $confirmation = $request->query('confirmation_state');
         $owner = $request->query('confirmation_owner');
+        $patient = $request->query('patient_id');
 
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
@@ -443,7 +444,13 @@ final class ProviderAppointmentController extends Controller
         // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
         // left joins on the same provider's own rows; the money columns are not read
         // here, so this cannot disagree with the ledger.
+        // One patient's visits at this centre: the patient screen reads the same rows the
+        // desk works, so its history cannot disagree with the day list.
         $query = $this->visitQuery($provider)
+            ->when(
+                is_string($patient) && Str::isUuid($patient),
+                static fn (Builder $query): Builder => $query->where('a.patient_id', $patient)
+            )
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))

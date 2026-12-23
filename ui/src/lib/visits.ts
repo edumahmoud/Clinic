@@ -530,6 +530,146 @@ export interface PatientRow {
   visits: number;
 }
 
+/** One visit row on the patient's own page, as the centre recorded it. */
+export interface PatientVisit {
+  id: string;
+  startsAt: string;
+  status: AppointmentStatus;
+  reference: string;
+  doctorName: string;
+  serviceName: string;
+  branchName: string;
+  timezone: string;
+}
+
+export interface PatientPage {
+  id: string;
+  name: string;
+  phone: string;
+  dateOfBirth: string | null;
+  since: string | null;
+  stats: {
+    visits: number;
+    completed: number;
+    noShows: number;
+    lastVisitAt: string | null;
+    nextVisitAt: string | null;
+  };
+  medicalFileAllowed: boolean;
+  visits: PatientVisit[];
+}
+
+/**
+ * One patient of this centre, with the visits it gave them.
+ *
+ * The API answers the operational record only. The medical file is a separate door with
+ * its own rule, and the page is told whether that door opens to this reader - never the
+ * clinical content itself.
+ */
+export function useProviderPatient(
+  providerId: string | null,
+  patientId: string,
+): { patient: PatientPage | null; state: LoadState; error: string; reload: () => void } {
+  const [patient, setPatient] = useState<PatientPage | null>(null);
+  const [state, setState] = useState<LoadState>("idle");
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "" || patientId === "") {
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const answer = await fetch(
+          `/api/proxy/providers/${encodeURIComponent(providerId)}/patients/${encodeURIComponent(patientId)}`,
+          { cache: "no-store" },
+        );
+        const body = (await answer.json().catch(() => ({}))) as {
+          patient?: { id: string; name: string; phone: string | null; date_of_birth: string | null; since: string | null };
+          stats?: {
+            visits?: number;
+            completed?: number;
+            no_shows?: number;
+            last_visit_at?: string | null;
+            next_visit_at?: string | null;
+          };
+          medical_file_allowed?: boolean;
+          visits?: {
+            id: string;
+            starts_at: string;
+            status: string;
+            booking_reference: string | null;
+            doctor_name: string | null;
+            service_name: string | null;
+            branch_name: string | null;
+            branch_timezone: string | null;
+          }[];
+          reason?: string;
+        };
+
+        if (!live) return;
+
+        if (!answer.ok || body.patient === undefined) {
+          setPatient(null);
+          setError(answer.status === 403 ? "forbidden" : answer.status === 404 ? "missing" : "failed");
+          setState("error");
+
+          return;
+        }
+
+        setPatient({
+          id: body.patient.id,
+          name: body.patient.name,
+          phone: body.patient.phone ?? "",
+          dateOfBirth: body.patient.date_of_birth,
+          since: body.patient.since,
+          stats: {
+            visits: body.stats?.visits ?? 0,
+            completed: body.stats?.completed ?? 0,
+            noShows: body.stats?.no_shows ?? 0,
+            lastVisitAt: body.stats?.last_visit_at ?? null,
+            nextVisitAt: body.stats?.next_visit_at ?? null,
+          },
+          medicalFileAllowed: body.medical_file_allowed === true,
+          visits: (body.visits ?? []).map((visit) => ({
+            id: visit.id,
+            startsAt: visit.starts_at,
+            status: statusOf(visit.status),
+            reference: visit.booking_reference ?? "",
+            doctorName: visit.doctor_name ?? "",
+            serviceName: visit.service_name ?? "",
+            branchName: visit.branch_name ?? "",
+            timezone: visit.branch_timezone ?? FALLBACK_TIMEZONE,
+          })),
+        });
+        setError("");
+        setState("ready");
+      } catch {
+        if (!live) return;
+
+        setPatient(null);
+        setError("failed");
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, patientId, tick]);
+
+  return { patient, state, error, reload };
+}
+
 /**
  * The centre's patients, searched on the server.
  *

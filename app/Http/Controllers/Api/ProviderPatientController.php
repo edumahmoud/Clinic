@@ -94,6 +94,144 @@ final class ProviderPatientController extends Controller
     }
 
     /**
+     * One patient of this centre: who they are, what they have had here, and what is
+     * next.
+     *
+     * The answer is operational: a name, a number and the visits the centre already
+     * holds. Clinical content is not here - the medical file is its own route with its
+     * own rule - and the only hint about it is whether this caller may open it.
+     */
+    public function show(Request $request, string $provider, string $patient): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $access = new ProviderAccess((string) $user->id);
+        $branch = $request->query('branch_id');
+        $supervisor = $access->hasRole($provider, 'provider_supervisor');
+        $clinical = $access->hasCapability($provider, 'clinical');
+
+        abort_unless(
+            $supervisor
+            || $clinical
+            || $access->hasCapability($provider, 'operations')
+            || $access->hasCapability($provider, 'booking'),
+            403,
+            'patient_read_forbidden',
+        );
+
+        // A grant that names one branch reads one branch: naming another branch is
+        // refused rather than answered with rows the member cannot work.
+        if (is_string($branch) && Str::isUuid($branch)) {
+            abort_unless(
+                $supervisor
+                || $clinical
+                || $access->hasCapability($provider, 'operations', $branch)
+                || $access->hasCapability($provider, 'booking', $branch),
+                403,
+                'branch_scope_forbidden',
+            );
+        }
+
+        // The patient belongs to this centre only through a visit or an explicit link.
+        $related = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('patient_id', $patient)
+            ->exists()
+            || DB::table('provider_patient_links')
+                ->where('provider_id', $provider)
+                ->where('patient_id', $patient)
+                ->exists();
+
+        if (! $related) {
+            // A patient of another centre is not found, not forbidden: this answer must
+            // not confirm that an id belongs to a person the caller may not see.
+            return response()->json(['reason' => 'patient_not_found'], 404);
+        }
+
+        $row = DB::table('patients as pt')
+            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
+            ->where('pt.id', $patient)
+            ->first([
+                'pt.id',
+                'pt.display_name',
+                'pt.date_of_birth',
+                'pt.created_at',
+                DB::raw('COALESCE(pt.phone, pu.phone) as phone'),
+            ]);
+
+        if ($row === null) {
+            return response()->json(['reason' => 'patient_not_found'], 404);
+        }
+
+        /** @var array<string, mixed> $identity */
+        $identity = (array) $row;
+
+        $visits = DB::table('appointments as a')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.patient_id', $patient)
+            ->orderByDesc('a.starts_at')
+            ->limit(50)
+            ->get([
+                'a.id',
+                'a.starts_at',
+                'a.status',
+                'a.booking_reference',
+                'du.name as doctor_name',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+                'b.name as branch_name',
+                'b.timezone as branch_timezone',
+            ]);
+
+        $upcoming = $visits->first(static fn (object $visit): bool => in_array((string) $visit->status, ['confirmed', 'checked_in', 'in_progress', 'pending_approval', 'awaiting_payment'], true)
+            && strtotime((string) $visit->starts_at) >= now()->getTimestamp());
+
+        $medicalFileAllowed = false;
+
+        try {
+            $medicalFileAllowed = app(\App\Authorization\ClinicalAccess::class)
+                ->mayReadPatientFile($provider, $patient, (string) $user->id);
+        } catch (Throwable) {
+            // A refused read is a false hint, never an error on an operational screen.
+            $medicalFileAllowed = false;
+        }
+
+        return response()->json([
+            'patient' => [
+                'id' => (string) $identity['id'],
+                'name' => (string) $identity['display_name'],
+                'phone' => $identity['phone'] === null ? null : (string) $identity['phone'],
+                'date_of_birth' => $identity['date_of_birth'] === null ? null : (string) $identity['date_of_birth'],
+                'since' => $identity['created_at'] === null ? null : (string) $identity['created_at'],
+            ],
+            'stats' => [
+                'visits' => $visits->count(),
+                'completed' => $visits->filter(static fn (object $visit): bool => (string) $visit->status === 'completed')->count(),
+                'no_shows' => $visits->filter(static fn (object $visit): bool => (string) $visit->status === 'no_show')->count(),
+                'last_visit_at' => $visits->first() === null ? null : (string) $visits->first()->starts_at,
+                'next_visit_at' => $upcoming === null ? null : (string) $upcoming->starts_at,
+            ],
+            'medical_file_allowed' => $medicalFileAllowed,
+            'visits' => $visits->map(static fn (object $visit): array => [
+                'id' => (string) $visit->id,
+                'starts_at' => (string) $visit->starts_at,
+                'status' => (string) $visit->status,
+                'booking_reference' => $visit->booking_reference === null ? null : (string) $visit->booking_reference,
+                'doctor_name' => $visit->doctor_name,
+                'service_name' => $visit->service_name_ar ?? $visit->service_name_en,
+                'branch_name' => $visit->branch_name,
+                'branch_timezone' => $visit->branch_timezone,
+            ])->values()->all(),
+        ]);
+    }
+
+    /**
      * The desk says it verified the person behind a number this clinic has never seen.
      *
      * The phone is the only thing the client sends back: the patient's identity is

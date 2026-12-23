@@ -511,6 +511,13 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations,booking')
                 ->name('providers.patients.index');
 
+            // One patient's own page: the identity the desk already holds and the
+            // visits this centre gave them. Not clinical content; the file stays
+            // behind its own rule.
+            Route::get('providers/{provider}/patients/{patient}', [ProviderPatientController::class, 'show'])
+                ->middleware('provider.capability:operations,booking,clinical')
+                ->name('providers.patients.show');
+
             // Clinical file: unlike the operational patient list, this route is
             // authorized only by the patient/doctor care relationship in ClinicalAccess.
 

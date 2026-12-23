@@ -206,36 +206,36 @@ export default function AppointmentsPage() {
               {filtered.map((item) => {
                 return (
                   <tr key={item.id} className="cursor-pointer" onClick={() => setSelected(item)}>
-                    <td>
-                      <span className="font-mono text-[11.5px] font-semibold text-[var(--brand)]">{item.ref}</span>
+                    <td className="whitespace-nowrap">
+                      <span className="font-mono text-[11px] font-semibold text-[var(--brand)]">{item.ref}</span>
                     </td>
                     <td>
                       <div className="flex items-center gap-2.5">
                         <Avatar name={item.patientName} size={32} />
-                        <div>
-                          <p className="text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
+                        <div className="min-w-0">
+                          <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
                           <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
                             <Phone size={10} /> <span dir="ltr">{item.patientPhone}</span>
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td>
-                      <p className="text-[12.5px] font-semibold text-[#26332e]">{item.serviceName}</p>
+                    <td className="max-w-[190px]">
+                      <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{item.serviceName}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
-                        <Stethoscope size={10} /> {item.doctorName}
+                        <Stethoscope size={10} /> <span className="truncate">{item.doctorName}</span>
                       </p>
                     </td>
-                    <td>
+                    <td className="whitespace-nowrap">
                       <p className="text-[12.5px] font-semibold text-[#26332e]">{time12(item.time)}</p>
                       <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
                         {end12(item.time, item.duration)} · {item.duration} د
                       </p>
                     </td>
-                    <td>
+                    <td className="whitespace-nowrap">
                       <StatusBadge status={item.status} />
                     </td>
-                    <td>
+                    <td className="whitespace-nowrap">
                       <p className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</p>
                       {item.dueMinor === null ? (
                         <p className="mt-0.5 text-[10.5px] text-[#8b9690]">يُحدد لاحقاً</p>
@@ -505,10 +505,15 @@ function AppointmentDrawer({
             الملاحظات السريرية.
           </div>
 
+          {/* The patient's operational page is open to whoever works visits; the
+              clinical file is its own door, and only the doctor's role is offered it. */}
+          <Link href={`/app/patients/${appointment.patientId}`} className="btn btn-ghost w-full">
+            ملف المريض والزيارات
+          </Link>
           {profile?.id === "doctor" ? (
             <Link
               href={`/app/patients/${appointment.patientId}/medical-file`}
-              className="btn btn-ghost w-full"
+              className="btn btn-primary w-full"
             >
               فتح الملف الطبي الممتد للمريض
             </Link>

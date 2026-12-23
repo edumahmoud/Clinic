@@ -9,8 +9,18 @@ import type { NextConfig } from "next";
  */
 const apiBase = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
 
+// The dev server is reached through a preview host while the app is built: Next.js
+// blocks its own dev assets from another origin unless that origin is named, and a
+// blocked asset is a screen that never leaves its loading state. Only the hosts an
+// environment names are allowed; a production build has none.
+const devOrigins = (process.env.DEV_ORIGIN ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: devOrigins.length === 0 ? undefined : devOrigins,
   cacheComponents: true,
   devIndicators: false,
   partialPrefetching: true,

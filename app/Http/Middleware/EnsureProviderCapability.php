@@ -23,14 +23,21 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnsureProviderCapability
 {
-    public function handle(Request $request, Closure $next, string $capability): Response
+    public function handle(Request $request, Closure $next, string ...$capabilities): Response
     {
         $providerId = $request->route('provider');
 
         abort_unless(is_string($providerId) && $providerId !== '', 404);
 
         $branchId = $this->branchId($request);
-        $wanted = array_values(array_filter(array_map('trim', explode(',', $capability)), static fn (string $one): bool => $one !== ''));
+        // Route middleware arguments are comma-separated in the route and arrive here
+        // as separate arguments. Reading only the first one silently ignored the rest:
+        // `operations,booking` then meant operations alone, and a phone-line member was
+        // refused a list the route had opened to them.
+        $wanted = array_values(array_filter(
+            array_map('trim', $capabilities),
+            static fn (string $one): bool => $one !== '',
+        ));
 
         foreach ($wanted as $one) {
             if (Gate::allows('provider_capability', [$providerId, $one, $branchId])) {

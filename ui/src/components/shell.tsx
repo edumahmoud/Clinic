@@ -72,11 +72,13 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   account: UserRound,
 };
 
+// The sidebar carries the work. Notifications and the account have their own doors in
+// the header, on every screen, and repeating them here pushed the admin group below the
+// fold on a laptop screen.
 const GROUPS: Record<string, { label: string; keys: ScreenKey[] }> = {
   daily: { label: "العمل اليومي", keys: ["dashboard", "calls", "desk", "appointments", "patients"] },
   clinic: { label: "العيادة", keys: ["records", "doctors", "schedule", "services"] },
   admin: { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
-  personal: { label: "الحساب", keys: ["notifications", "account"] },
 };
 
 const PLATFORM_NAV = [
@@ -395,26 +397,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
           // The centre says who it is at the top of the sidebar: its mark, its name and
           // the line it wrote about itself, centred as one block. The header is a toolbar
           // and carries none of it.
-          <div className="mb-4 flex flex-col items-center gap-2 border-b border-white/10 pb-4 text-center">
-          {branding.logoUrl === null ? (
-            <span className="grid size-12 place-items-center rounded-2xl bg-white/[.12] text-[15px] font-bold text-white">
-              {centreMark(branding.name) || "م"}
-            </span>
-          ) : (
-            <img
-              src={branding.logoUrl ?? ""}
-              alt={branding.name ?? ""}
-              className="size-12 rounded-2xl bg-white object-contain p-1"
-            />
-          )}
-          {branding.slogan === null ? null : (
-            <p className="max-w-[22ch] text-[10.5px] leading-4 text-[#9dbcb5]">{branding.slogan}</p>
-          )}
-        </div>
-
+          <div className="mb-3 flex shrink-0 flex-col items-center gap-1.5 border-b border-white/10 pb-3 text-center">
+            {branding.logoUrl === null ? (
+              <span className="grid size-11 place-items-center rounded-2xl bg-white/[.12] text-[15px] font-bold text-white">
+                {centreMark(branding.name) || "م"}
+              </span>
+            ) : (
+              <img
+                src={branding.logoUrl ?? ""}
+                alt={branding.name ?? ""}
+                className="size-11 rounded-2xl bg-white object-contain p-1"
+              />
+            )}
+            {branding.name === null ? null : (
+              <p className="max-w-[22ch] text-[13.5px] font-bold leading-5 text-white">{branding.name}</p>
+            )}
+            {branding.slogan === null ? null : (
+              <p className="max-w-[24ch] text-[10px] leading-4 text-[#9dbcb5]">{branding.slogan}</p>
+            )}
+          </div>
         )}
 
-        <nav className="mt-1 flex-1">
+        <nav className="hide-scrollbar mt-1 min-h-0 flex-1 overflow-y-auto">
           {isPlatformRole ? (
             <div className="space-y-1">
               {PLATFORM_NAV.map((item) => {
@@ -437,13 +441,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
               })}
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-3.5">
               {Object.entries(GROUPS).map(([group, config]) => {
                 const items = nav.filter((item: NavItem) => config.keys.includes(item.key));
                 if (items.length === 0) return null;
                 return (
                   <div key={group}>
-                    <p className="mb-1.5 px-3 text-[10px] font-semibold tracking-[.06em] text-[#7f9c94]/80">{config.label}</p>
+                    <p className="mb-1 px-3 text-[9.5px] font-semibold tracking-[.06em] text-[#7f9c94]/80">{config.label}</p>
                     <div className="space-y-0.5">
                       {items.map((item) => {
                         const Icon = NAV_ICONS[item.key];
@@ -454,11 +458,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                           <Link
                             key={item.key}
                             href={item.href}
-                            className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-semibold transition ${
+                            className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-semibold transition ${
                               active ? "bg-white/[.14] text-white" : "text-[#a9c4bd] hover:bg-white/[.05] hover:text-white"
                             }`}
                           >
-                            <span className={`grid size-8 place-items-center rounded-lg transition ${active ? "bg-white/[.14] text-white" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
+                            <span className={`grid size-7 place-items-center rounded-lg transition ${active ? "bg-white/[.14] text-white" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
                               <Icon size={17} strokeWidth={2} />
                             </span>
                             <span className="flex-1">{navLabel(item, profile)}</span>
@@ -479,7 +483,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        <div className="mt-4 border-t border-white/10 pt-4">
+        <div className="mt-3 shrink-0 border-t border-white/10 pt-3">
           {/* Who is signed in, and the door to their own account. There is no preview of
               another role: the account holds the roles it holds. */}
           <Link

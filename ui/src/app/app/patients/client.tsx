@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, Phone, Users } from "lucide-react";
+import { ChevronLeft, Download, Phone, Users } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Avatar, ListToolbar, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -38,7 +39,7 @@ export default function PatientsPage() {
       <PageHeader
         eyebrow="المرضى"
         title="سجل المرضى"
-        subtitle="من زار هذا المركز، وكم زيارة له فيه — والسجل الطبي يُفتح من شاشة الزيارة لمن يملك صلاحية clinical."
+        subtitle="من زار هذا المركز، وكم زيارة له فيه. افتح ملف المريض لترى زياراته وبياناته، والملف الطبي لمن يملك صلاحية clinical."
         actions={
           <button type="button" onClick={exportCsv} className="btn btn-ghost" disabled={patients.length === 0}>
             <Download size={16} /> تصدير
@@ -71,7 +72,11 @@ export default function PatientsPage() {
 
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {patients.map((patient) => (
-            <div key={patient.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
+            <Link
+              key={patient.id}
+              href={`/app/patients/${patient.id}`}
+              className="group rounded-2xl border border-[#e6ebe6] bg-white p-3.5 transition hover:border-[#bcd3c8] hover:shadow-[0_18px_32px_-26px_rgba(11,35,33,.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+            >
               <div className="flex items-start gap-3">
                 <Avatar name={patient.name} color="var(--brand)" size={42} />
                 <div className="min-w-0 flex-1">
@@ -84,7 +89,13 @@ export default function PatientsPage() {
                   ) : null}
                 </div>
               </div>
-            </div>
+              <div className="mt-3 flex items-center justify-between border-t border-[#f1f4f1] pt-2">
+                <span className="text-[10.5px] font-semibold text-[#8b9690]">ملف المريض</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand)] transition group-hover:gap-2">
+                  عرض <ChevronLeft size={13} />
+                </span>
+              </div>
+            </Link>
           ))}
         </div>
 
