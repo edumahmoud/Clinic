@@ -1187,10 +1187,7 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
   /// A whole page per card: the card keeps the width it has on its own, and
   /// the gap between two cards comes from the page's inset, not from making
   /// the card smaller.
-  // A wheel, not a page: the card in the middle sits whole, the two beside it show
-  // only their edges, and the turn is continuous - the fraction keeps a neighbour
-  // visible at rest, and the physics always settle on a card instead of between two.
-  final PageController _pages = PageController(viewportFraction: 0.86);
+  final PageController _pages = PageController();
   int _page = 0;
 
   @override
@@ -1245,7 +1242,6 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                       _page.toDouble();
                   return PageView.builder(
                     controller: _pages,
-                    physics: const PageScrollPhysics(parent: BouncingScrollPhysics()),
                     itemCount: widget.views.length,
                     onPageChanged: (int page) => setState(() => _page = page),
                     itemBuilder: (BuildContext context, int index) {
