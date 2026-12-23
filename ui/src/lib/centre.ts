@@ -202,6 +202,8 @@ interface ApiCatalogue {
     phone?: string | null;
     timezone: string;
     status: string;
+    latitude?: number | null;
+    longitude?: number | null;
   }[];
 }
 
@@ -589,6 +591,8 @@ export function useCentre(providerId: string | null): {
       phone?: string | null;
       status?: string | null;
       is_primary?: boolean;
+      latitude?: number | null;
+      longitude?: number | null;
     }[];
   }>(providerId === null ? null : `providers/${providerId}/branches`);
 
@@ -617,6 +621,8 @@ export function useCentre(providerId: string | null): {
               phone: row.phone ?? null,
               status: row.status ?? "active",
               isPrimary: row.is_primary === true,
+              latitude: typeof row.latitude === "number" ? row.latitude : null,
+              longitude: typeof row.longitude === "number" ? row.longitude : null,
             })),
           },
     state,
