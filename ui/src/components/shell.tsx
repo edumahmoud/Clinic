@@ -69,7 +69,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
  */
 const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "يوم العمل", keys: ["dashboard", "desk", "appointments", "book", "calls"] },
-  { label: "المرضى", keys: ["patients", "records"] },
+  { label: "المرضى والملفات", keys: ["patients", "records"] },
   { label: "العيادة", keys: ["doctors", "specialties", "services", "schedule"] },
   { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
 ];
@@ -356,7 +356,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     ) : (
       <div className="grid gap-4">
         {GROUPS.map((group) => {
-          const items = nav.filter((item: NavItem) => group.keys.includes(item.key));
+          // The order inside an area is the order of the day, so it comes from the
+          // group's own list rather than from the order the nav catalogue happens to
+          // declare its items in.
+          const items = group.keys
+            .map((key) => nav.find((item: NavItem) => item.key === key))
+            .filter((item): item is NavItem => item !== undefined);
 
           if (items.length === 0) return null;
 
