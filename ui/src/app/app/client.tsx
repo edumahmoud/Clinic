@@ -263,37 +263,35 @@ export default function DashboardPage() {
       ) : null}
 
       {firstRun !== null ? (
-        <section className="mb-4 panel p-4 sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15.5px] font-bold text-[#0b2321]">جهّز مركزك</h2>
-            <span className="text-[11.5px] font-semibold text-[#8b9690]">
-              {firstRun.done} من {firstRun.steps.length}
-            </span>
-          </div>
-          <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        // One line of steps, not four cards: the checklist is a reminder of what is
+        // missing, and it should cost the day's work one row, not the top of the screen.
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-[var(--line)] bg-white px-3 py-2">
+          <span className="text-[12px] font-semibold text-[var(--ink)]">جهّز مركزك</span>
+          <span className="text-[11px] text-[var(--muted)]">
+            {firstRun.done} من {firstRun.steps.length}
+          </span>
+          <span className="h-4 w-px bg-[var(--line)]" />
+          <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {firstRun.steps.map((step, index) => (
-              <li
-                key={step.key}
-                className={`rounded-xl border px-3 py-2.5 ${
-                  step.done ? "border-[#dfe9e2] bg-[#f6faf7]" : step.current ? "border-[var(--brand)] bg-[var(--brand-soft)]" : "border-[#e6ebe6] bg-white"
-                }`}
-              >
-                <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#1d2b27]">
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[10.5px] font-bold ${step.done ? "bg-[var(--brand)] text-[var(--brand-on)]" : "bg-[#eef2ee] text-[#5c6a64]"}`}>
-                    {step.done ? <Check size={11} strokeWidth={3} /> : index + 1}
-                  </span>
-                  {step.title}
-                </p>
-                <p className="mt-1 text-[11px] leading-4 text-[#77837d]">{step.hint}</p>
-                {step.done ? null : (
-                  <Link href={step.href} className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--brand)] hover:underline">
-                    {step.action} <ChevronLeft size={12} />
+              <li key={step.key} className="flex items-center gap-1.5">
+                <span
+                  className={`grid size-4 place-items-center rounded-full text-[9.5px] font-bold ${
+                    step.done ? "bg-[var(--brand)] text-[var(--brand-on)]" : "border border-[var(--line-strong)] text-[var(--muted)]"
+                  }`}
+                >
+                  {step.done ? <Check size={10} strokeWidth={3} /> : index + 1}
+                </span>
+                {step.done ? (
+                  <span className="text-[11.5px] text-[var(--muted)]">{step.title}</span>
+                ) : (
+                  <Link href={step.href} className="text-[11.5px] font-semibold text-[var(--brand)] hover:underline">
+                    {step.title}
                   </Link>
                 )}
               </li>
             ))}
           </ol>
-        </section>
+        </div>
       ) : null}
 
       {/* The day's figures, on one line: a label, the number, and nothing else. A card
