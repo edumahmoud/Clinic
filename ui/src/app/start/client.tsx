@@ -84,8 +84,18 @@ export default function StartClient() {
     }
 
     // The membership this created is what the app opens with, so the session is read
-    // again before the dashboard draws itself.
-    await reload().catch(() => undefined);
+    // again before the dashboard draws itself. If the read does not come back with a
+    // centre, the setup is not declared finished: the screen says so instead of sending
+    // the person to a dashboard that would walk them straight back into the wizard.
+    const rows = await reload().catch(() => []);
+
+    if (rows.length === 0) {
+      setFailure("أُنشئ المركز، لكن الجلسة لم تتحدّث بعد. أعد تحميل الصفحة لتفتح المركز.");
+      setBusy(false);
+
+      return;
+    }
+
     router.replace("/app");
   };
 

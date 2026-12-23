@@ -25,12 +25,12 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 
 | Screen | Route | State | Endpoints |
 | --- | --- | --- | --- |
-| First run | `/` → `/setup` | **wired** | `GET /api/v1/setup/status` decides: with no account in the database the root sends the person to the screen that makes the first one, and every install after that opens on sign-in. `POST /api/v1/setup/admin` (through `POST /api/session/onboarding`) creates that account, and the flow continues to `/start` for the centre |
+| First run | `/` → `/setup` | **wired** | `GET /api/v1/setup/status` decides: with no account in the database the root sends the person to the screen that makes the first one, and every install after that opens on sign-in. `POST /api/v1/setup/admin` (through `POST /api/session/onboarding`) creates that account, and the flow continues to `/start` for the centre. `/setup` itself is guarded on the server (`ui/src/proxy.ts`): once the deployment is set up, the page is never sent - a stranger gets `/`, a signed-in account gets its own home |
 | Sign in | `/` | **wired** | `POST /api/v1/auth/login` (through `POST /api/session`), then `GET /api/v1/auth/me` and `GET /api/v1/me/memberships`. An account that owes its first steps is sent to `/onboarding` instead of being refused |
 | First sign-in: the number | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/phone` (when a session exists), then `POST /api/v1/auth/onboarding/code`. A code that did not leave the server (`error: code_not_sent`, 502) is shown as a failure, never as "sent" |
 | First sign-in: the code | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/verify`; its token is kept in the `clinic_onboarding` cookie by `POST /api/session/onboarding` |
 | First sign-in: the password | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/password` (the onboarding token is the bearer), then the working token replaces it in `clinic_session` |
-| Create the centre | `/start` | **wired** | `POST /api/v1/providers` (the account becomes its supervisor), then `POST /api/v1/providers/{id}/logo` when a logo was chosen |
+| Create the centre | `/start` | **wired** | `POST /api/v1/providers` (the account becomes its supervisor), then `POST /api/v1/providers/{id}/logo` when a logo was chosen. The screen only finishes after the session reads back the new centre: a membership that does not appear is shown as a failure, never as a finished setup. `/start` is guarded on the server: no session gets `/`, an account that already works in a centre gets `/app` |
 | Home | `/app` | **wired** | `GET /api/v1/providers/{provider}/appointments` (today, in the branch's own timezone), `GET .../reports/appointments` and `.../reports/revenue` (last seven days), and the staff transitions `POST .../appointments/{appointment}/check-in`, `/start`, `/complete`. Two panels stay demo and carry a "تجريبي" tag: the activity feed and the team's presence strip |
 | Desk | `/app/desk` | **wired** | the same `GET /api/v1/providers/{provider}/appointments` list, narrowed to the desk's branch; arriving a patient and starting or finishing a visit call `POST .../appointments/{appointment}/check-in`, `/start`, `/complete`. Printing the day's list is the browser's own print, not a claim that a sheet was produced. Collection stops at what is owed and sends the desk to finance |
 | Appointments | `/app/appointments` | **wired** | `GET /api/v1/providers/{provider}/appointments` for the day, with the branch filter the screen applies itself and the doctor scope the API applies. The drawer moves a visit through `check-in`, `start`, `complete` and `no-show` (the last one needs its reason, which the API enforces), and the export is a CSV built from the rows on screen. The state-history timeline is gone rather than invented: the API writes that history and does not expose it yet |
@@ -206,6 +206,31 @@ Two doors, and only one of them closes:
   needs a patient to be able to make their own account from their phone whatever the
   deployment holds. It makes a patient and nothing else - it creates no membership - and a
   `role` of anything but `patient` is refused with 422 rather than quietly ignored.
+
+### The wizard doors are closed before the page is drawn
+
+Hiding a finished wizard in the browser is not a rule: a bookmark, a reload or a link still
+opens it. Both first-run screens are therefore guarded in `ui/src/proxy.ts`, which runs on
+the server before the page is sent. It asks the API the same questions the screens ask and
+redirects instead of drawing a step that has nothing left to do:
+
+| Request | Deployment | Account | Answer |
+| --- | --- | --- | --- |
+| `/setup` | no account exists | anyone | the setup screen |
+| `/setup` | set up | signed out | `302` to `/` |
+| `/setup` | set up | signed in, works in a centre | `302` to `/app` |
+| `/setup` | set up | signed in, no centre | `302` to `/start` |
+| `/setup` | set up | signed in, platform grant, no centre | `302` to `/platform` |
+| `/start` | any | signed out | `302` to `/` |
+| `/start` | any | works in a centre | `302` to `/app` |
+| `/start` | any | signed in, no centre | the centre form |
+
+The rule is written once, in `ui/src/lib/first-run.js`, and the screens and the guard read
+the same function. The deployment's state is the database's (`users` rows), never local
+storage: the last step writes the provider, the membership and the supervisor grant in one
+transaction (`ProviderOnboarding`), and a failed write leaves nothing behind. `npm test`
+covers the decision table above. The API's own door stays shut whatever the browser does:
+`POST setup/admin` answers `403 setup_complete` from the moment an account exists.
 
 ## Controls removed, not left dead
 
