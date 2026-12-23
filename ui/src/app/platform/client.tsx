@@ -37,12 +37,15 @@ const NEXT_STATUS: { value: string; label: string }[] = [
  * has a route behind it.
  */
 export default function PlatformOverview() {
-  const { profile } = useSession();
+  const { mounted } = useSession();
   const { toast } = useToast();
   const { providers, state, reload } = usePlatformProviders();
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (!profile) return null;
+  // The console is the account's own screen, so it waits for the session rather than for
+  // a centre role: a platform administrator who belongs to no centre has no role profile
+  // and used to get a blank page.
+  if (!mounted) return null;
 
   const active = providers.filter((item) => item.status === "active").length;
   const pending = providers.filter((item) => item.status === "pending").length;
