@@ -687,10 +687,16 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
     return (cardMiddle - middle) / _step;
   }
 
+  /// True while the row is gliding to a card, so the settle that follows the
+  /// glide cannot start a second one.
+  bool _settling = false;
+
   /// The finger lifted: the row carries on to the nearest card and stops with
-  /// it centred, easing out rather than cutting.
+  /// it centred, easing out rather than cutting. It picks a card from wherever
+  /// the row is, including the exact middle of two, so a slow release never
+  /// leaves the row between cards.
   Future<void> _settle() async {
-    if (!_controller.hasClients) {
+    if (!_controller.hasClients || _settling) {
       return;
     }
     final int index = (_offset / _step).round().clamp(0, widget.doctors.length - 1);
@@ -701,7 +707,16 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
     if ((target - _controller.offset).abs() < 0.5) {
       return;
     }
-    await _controller.animateTo(target, duration: _settleTime, curve: Curves.easeOutCubic);
+    _settling = true;
+    try {
+      await _controller.animateTo(
+        target,
+        duration: _settleTime,
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      _settling = false;
+    }
   }
 
   @override
@@ -738,7 +753,11 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
         child: SingleChildScrollView(
         controller: _controller,
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
+        // No momentum is carried past the finger: a fling stops where it was
+        // let go and the row glides to the nearest card from there, so the row
+        // is never left between two cards and never sails past the one the
+        // patient meant.
+        physics: const _SnapPhysics(parent: BouncingScrollPhysics()),
         // A turned card is taller than an unturned one at its near edge, and a
         // scroll view clips to its own box: the row keeps the room for that,
         // and never clips, so no edge of a card is ever cut off.
@@ -818,6 +837,19 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
       ),
     );
   }
+}
+
+/// A scroll that carries no momentum: the row stops when the finger leaves it,
+/// and the wheel's own settle takes it the rest of the way to a card.
+class _SnapPhysics extends ScrollPhysics {
+  const _SnapPhysics({super.parent});
+
+  @override
+  _SnapPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SnapPhysics(parent: buildParent(ancestor));
+
+  @override
+  double carriedMomentum(double existingVelocity) => 0;
 }
 
 class _Branch {
