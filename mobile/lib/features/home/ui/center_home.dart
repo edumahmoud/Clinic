@@ -718,20 +718,19 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                     return Opacity(
                       opacity: 1 - 0.22 * d,
                       child: Transform(
-                          alignment: Alignment.center,
+                        alignment: Alignment.center,
                           // The depth is what makes a turn read as a turn. At
                           // a token value the card only narrows; this puts the
                           // eye about 250px from a 172px card, so its far edge
                           // genuinely recedes.
                           transform: Matrix4.identity()
                             ..setEntry(3, 2, 0.004)
-                            ..rotateY(turn),
-                          child: Transform.scale(
-                            scale: 1 - 0.08 * d,
-                            child: _DoctorChip(
-                              doctor: widget.doctors[i],
-                              onTap: () => widget.onOpen(widget.doctors[i]),
-                            ),
+                          ..rotateY(turn),
+                        child: Transform.scale(
+                          scale: 1 - 0.08 * d,
+                          child: _DoctorChip(
+                            doctor: widget.doctors[i],
+                            onTap: () => widget.onOpen(widget.doctors[i]),
                           ),
                         ),
                       ),
