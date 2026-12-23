@@ -645,6 +645,9 @@ export interface BranchRow {
   phone: string | null;
   status: string;
   isPrimary: boolean;
+  /** The pin, or null until the centre places the branch on the map. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 /* ── the audit trail, which is the only real activity feed ─────────────────── */
