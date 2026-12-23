@@ -32,6 +32,9 @@ interface BranchDraft {
   city: string;
   isPrimary: boolean;
   status: string;
+  /** The pin, as the two boxes hold it: text, so an empty box is no pin. */
+  latitude: string;
+  longitude: string;
 }
 
 const emptyDraft = (): BranchDraft => ({
@@ -43,6 +46,8 @@ const emptyDraft = (): BranchDraft => ({
   city: "",
   isPrimary: false,
   status: "active",
+  latitude: "",
+  longitude: "",
 });
 
 /**
@@ -208,6 +213,9 @@ export default function SettingsPage() {
       city: draft.city.trim() === "" ? null : draft.city.trim(),
       is_primary: draft.isPrimary,
       status: draft.status,
+      // The map pin. An empty box clears it, so a branch is never left half-placed.
+      latitude: draft.latitude.trim() === "" ? null : Number(draft.latitude),
+      longitude: draft.longitude.trim() === "" ? null : Number(draft.longitude),
     };
 
     setBranchBusy(true);
@@ -466,6 +474,8 @@ export default function SettingsPage() {
                           city: branch.city ?? "",
                           isPrimary: branch.isPrimary,
                           status: branch.status,
+                          latitude: branch.latitude === null || branch.latitude === undefined ? "" : String(branch.latitude),
+                          longitude: branch.longitude === null || branch.longitude === undefined ? "" : String(branch.longitude),
                         })
                       }
                       className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#26332e] hover:bg-[#f6f9f6]"
@@ -548,6 +558,35 @@ export default function SettingsPage() {
                 placeholder="١٢ شارع ٩، المعادي"
               />
             </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط العرض (Latitude)</span>
+                <input
+                  value={draft.latitude}
+                  onChange={(event) => setDraft({ ...draft, latitude: event.target.value })}
+                  className="input text-start"
+                  dir="ltr"
+                  inputMode="decimal"
+                  placeholder="30.0444"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط الطول (Longitude)</span>
+                <input
+                  value={draft.longitude}
+                  onChange={(event) => setDraft({ ...draft, longitude: event.target.value })}
+                  className="input text-start"
+                  dir="ltr"
+                  inputMode="decimal"
+                  placeholder="31.2357"
+                />
+              </label>
+            </div>
+            <p className="text-[11px] leading-5 text-[#9aa59f]">
+              مكان الفرع على الخريطة، وهو ما يظهر للمريض في التطبيق. انسخ الرقمين من خرائط جوجل: اضغط على الموقع
+              بالزر الأيمن واختر الإحداثيات، فيظهر خط العرض أولًا ثم خط الطول. اتركهما فارغين إن لم تكن متأكدًا،
+              ولا يُرسم للفرع دبوس حتى تصحّحه.
+            </p>
             <label className="block">
               <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">هاتف الفرع</span>
               <input
