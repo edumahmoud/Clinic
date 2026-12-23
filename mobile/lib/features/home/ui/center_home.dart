@@ -621,6 +621,11 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
 
   static const Duration _settleTime = Duration(milliseconds: 260);
 
+  /// How far a side card turns away from the viewer: about 17 degrees at a
+  /// whole card away. Enough to read as a wheel, shallow enough to keep the
+  /// photo and the name readable.
+  static const double _maxTurn = 0.30;
+
   @override
   void initState() {
     super.initState();
@@ -643,11 +648,12 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   double get _step => _cardWidth + _gap;
 
   /// How far a card sits from the middle, in card widths: 0 centred, 1 a whole
-  /// card away. It drives the size and the strength of that card.
+  /// card away, negative on the side the row has already passed. It drives the
+  /// size, the strength and the angle of that card.
   double _distance(int index, double width) {
     final double middle = _offset + (width - _cardWidth) / 2;
     final double cardMiddle = index * _step + _cardWidth / 2;
-    return ((cardMiddle - middle) / _step).abs().clamp(0.0, 1.0);
+    return (cardMiddle - middle) / _step;
   }
 
   /// The finger lifted: the row carries on to the nearest card and stops with
@@ -671,6 +677,10 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   Widget build(BuildContext context) {
     final double width = MediaQuery.sizeOf(context).width;
     final double edge = (width - _cardWidth) / 2;
+    // Which way the row runs: the card that is coming in sits on the other
+    // side in Arabic, and it must turn away from the viewer there too.
+    final double direction =
+        Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         if (notification is ScrollEndNotification) {
@@ -691,14 +701,27 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                 if (i > 0) const SizedBox(width: _gap),
                 Builder(
                   builder: (BuildContext context) {
-                    final double d = _distance(i, width);
+                    final double signed = _distance(i, width);
+                    final double d = signed.abs().clamp(0.0, 1.0);
+                    // The card turns away from the viewer as it moves to the
+                    // side: a shallow turn on its vertical axis, with a little
+                    // perspective, so the row reads as a wheel and not as a
+                    // flat line. The middle card is square-on.
+                    final double turn =
+                        signed.clamp(-1.0, 1.0) * _maxTurn * direction;
                     return Opacity(
                       opacity: 1 - 0.22 * d,
-                      child: Transform.scale(
-                        scale: 1 - 0.06 * d,
-                        child: _DoctorChip(
-                          doctor: widget.doctors[i],
-                          onTap: () => widget.onOpen(widget.doctors[i]),
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(turn),
+                        child: Transform.scale(
+                          scale: 1 - 0.06 * d,
+                          child: _DoctorChip(
+                            doctor: widget.doctors[i],
+                            onTap: () => widget.onOpen(widget.doctors[i]),
+                          ),
                         ),
                       ),
                     );
