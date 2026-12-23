@@ -13,7 +13,9 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../auth/ui/phone_verify.dart';
 import '../../appointments/ui/my_plan_page.dart';
-import '../../medical_file/data/patient_file_repository.dart';
+// The medical file has its own PatientProfile; the account screen already
+// imports the account one from the auth models, so this comes in named.
+import '../../medical_file/data/patient_file_repository.dart' as medical;
 import '../../medical_file/ui/patient_file_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
@@ -40,7 +42,7 @@ class _AccountPageState extends State<AccountPage> {
   /// The health summary: the same four fields the medical file shows, read from
   /// the same repository, so a value recorded later appears here without a
   /// second entry. Null until it has been read.
-  PatientProfile? _health;
+  medical.PatientProfile? _health;
   bool _healthAsked = false;
 
   @override
@@ -55,13 +57,13 @@ class _AccountPageState extends State<AccountPage> {
     }
     _healthAsked = true;
     final scope = AppScope.of(context);
-    final repository = PatientFileRepository(
+    final repository = medical.PatientFileRepository(
       appointments: scope.appointments,
       marketplace: scope.marketplace,
       locale: Localizations.localeOf(context).languageCode,
     );
     try {
-      final PatientProfile profile = await repository.profile();
+      final medical.PatientProfile profile = await repository.profile();
       if (mounted) {
         setState(() => _health = profile);
       }
@@ -766,13 +768,13 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
 class _HealthBlock extends StatelessWidget {
   const _HealthBlock({required this.profile, required this.onOpen});
 
-  final PatientProfile? profile;
+  final medical.PatientProfile? profile;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final PatientProfile? p = profile;
+    final medical.PatientProfile? p = profile;
     final String nothing = l10n.t('health.notRecorded');
 
     String text(String? value) {
