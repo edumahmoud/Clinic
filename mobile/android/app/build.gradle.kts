@@ -43,6 +43,22 @@ android {
             enableV1Signing = true
             enableV2Signing = true
         }
+
+        // The release keystore, when the build is given one: the runner writes it to a
+        // temporary file and passes its path and passwords as Gradle properties. Without
+        // them the release build type stays on the debug key, which is fine for a check
+        // build but never updates an install signed with the real key.
+        val keyStorePath = (project.findProperty("releaseKeyStorePath") as String?)
+        if (keyStorePath != null && keyStorePath.isNotBlank()) {
+            create("release") {
+                storeFile = file(keyStorePath)
+                storePassword = project.findProperty("releaseKeyStorePassword") as String?
+                keyAlias = project.findProperty("releaseKeyAlias") as String?
+                keyPassword = project.findProperty("releaseKeyPassword") as String?
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
     }
 
     // Native libs are stored compressed inside the APK so the file stays small
@@ -55,9 +71,9 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // The centre's own key when the build was given one, otherwise the debug key
+            // so `flutter run --release` still works on a machine that has no keystore.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // R8 shrinking is off on purpose: this build box has one CPU and R8 alone
             // outruns the build window, so the review APK ships unshrunk.
             isMinifyEnabled = false
