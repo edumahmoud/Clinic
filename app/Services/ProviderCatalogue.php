@@ -432,7 +432,19 @@ final class ProviderCatalogue
                     $query->select(DB::raw('1'))
                         ->from('appointment_reservations as reservations')
                         ->whereColumn('reservations.slot_id', 'appointment_slots.id')
-                        ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
+                        ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed'])
+                        // A hold whose deadline has passed is not a reservation any
+                        // more; only the sweep has yet to say so.
+                        ->where(function ($deadline): void {
+                            $deadline->where('reservations.state', 'confirmed')
+                                ->orWhere(function ($waiting): void {
+                                    $waiting->whereIn('reservations.state', ['active_hold', 'active_approval_request'])
+                                        ->where(function ($expiry): void {
+                                            $expiry->whereNull('reservations.expires_at')
+                                                ->orWhere('reservations.expires_at', '>', $now);
+                                        });
+                                });
+                        });
                 })
                 ->update(['status' => 'cancelled', 'updated_at' => $now]);
 

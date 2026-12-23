@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_scope.dart';
+import 'core/config.dart';
 import 'core/i18n/l10n.dart';
 import 'core/theme/app_theme.dart';
 import 'features/appointments/data/appointments_repository.dart';
@@ -52,7 +53,7 @@ class ClinicFlowApp extends StatelessWidget {
           notifications: notifications,
           memberships: memberships,
           child: MaterialApp(
-            title: 'إتقان',
+            title: AppConfig.brandName,
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
             locale: locale.locale,
