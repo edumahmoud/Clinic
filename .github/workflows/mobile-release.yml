@@ -69,6 +69,36 @@ jobs:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
 
+      # The centre's own key, so the build updates the app already on his phone instead
+      # of installing beside it. The four secrets are required: a published artifact
+      # signed by anything else cannot update an install signed by this key, so the run
+      # stops here rather than handing over a build that will not install.
+      - name: Check the signing secrets are present
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "${KEYSTORE_BASE64}" ] || missing="${missing} KEYSTORE_BASE64"
+          [ -n "${KEYSTORE_PASSWORD}" ] || missing="${missing} KEYSTORE_PASSWORD"
+          [ -n "${KEY_ALIAS}" ] || missing="${missing} KEY_ALIAS"
+          [ -n "${KEY_PASSWORD}" ] || missing="${missing} KEY_PASSWORD"
+          if [ -n "${missing}" ]; then
+            echo "::error::Missing repository secrets:${missing}. The published APK must be signed with the centre's keystore; add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Write the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "${KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.jks"
+          test -s "${RUNNER_TEMP}/release.jks"
+
       - name: Install Flutter dependencies
         working-directory: mobile
         run: flutter pub get
@@ -77,12 +107,19 @@ jobs:
         working-directory: mobile
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          signing=(-PreleaseKeyStorePath="${RUNNER_TEMP}/release.jks"
+                   -PreleaseKeyStorePassword="${KEYSTORE_PASSWORD}"
+                   -PreleaseKeyAlias="${KEY_ALIAS}"
+                   -PreleaseKeyPassword="${KEY_PASSWORD}")
           if [ -n "${API_BASE_URL}" ]; then
-            flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}"
+            flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}" "${signing[@]}"
           else
-            flutter build apk --release
+            flutter build apk --release "${signing[@]}"
           fi
 
       - name: Name the file after the build
