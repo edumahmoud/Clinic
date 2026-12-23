@@ -338,35 +338,19 @@ class _CenterHomeState extends State<CenterHome> {
                         // The row takes the height of its tallest card instead of a
                         // number: the card is its picture plus its own two lines, and
                         // a fixed height left an empty band under the shorter names.
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                for (
-                                  int i = 0;
-                                  i < doctors.length;
-                                  i++
-                                ) ...<Widget>[
-                                  if (i > 0)
-                                    const SizedBox(width: AppSpacing.sm),
-                                  _DoctorChip(
-                                    doctor: doctors[i],
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => DoctorPage(
-                                          doctor: doctors[i],
-                                          providerName: provider.displayName,
-                                          catalogue: catalogue!,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
+                        _DoctorsWheel(
+                          doctors: doctors,
+                          onOpen: (CenterDoctor doctor) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DoctorPage(
+                                  doctor: doctor,
+                                  providerName: provider.displayName,
+                                  catalogue: catalogue!,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                     ],
                     if (specialties.isNotEmpty ||
@@ -605,6 +589,126 @@ class _DoctorChip extends StatelessWidget {
       cardColor: doctor.cardColor,
       width: 172,
       onTap: onTap,
+    );
+  }
+}
+
+
+/// The doctors, as a wheel: one card in the middle, the next ones showing a
+/// slice of their edge, and every swipe settling with a card dead centre.
+///
+/// The card itself does not change - same width, same height, same face. What
+/// moves is the arrangement: the card nearest the middle is full size and full
+/// strength, the ones either side step back a little and fade a little, and the
+/// row stops where a card is centred instead of wherever the finger left it.
+class _DoctorsWheel extends StatefulWidget {
+  const _DoctorsWheel({required this.doctors, required this.onOpen});
+
+  final List<CenterDoctor> doctors;
+  final ValueChanged<CenterDoctor> onOpen;
+
+  @override
+  State<_DoctorsWheel> createState() => _DoctorsWheelState();
+}
+
+class _DoctorsWheelState extends State<_DoctorsWheel> {
+  /// The card's own width, and the air between two cards.
+  static const double _cardWidth = 172;
+  static const double _gap = AppSpacing.sm;
+
+  final ScrollController _controller = ScrollController();
+  double _offset = 0;
+
+  static const Duration _settleTime = Duration(milliseconds: 260);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onScroll);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (mounted) {
+      setState(() => _offset = _controller.offset);
+    }
+  }
+
+  double get _step => _cardWidth + _gap;
+
+  /// How far a card sits from the middle, in card widths: 0 centred, 1 a whole
+  /// card away. It drives the size and the strength of that card.
+  double _distance(int index, double width) {
+    final double middle = _offset + (width - _cardWidth) / 2;
+    final double cardMiddle = index * _step + _cardWidth / 2;
+    return ((cardMiddle - middle) / _step).abs().clamp(0.0, 1.0);
+  }
+
+  /// The finger lifted: the row carries on to the nearest card and stops with
+  /// it centred, easing out rather than cutting.
+  Future<void> _settle() async {
+    if (!_controller.hasClients) {
+      return;
+    }
+    final int index = (_offset / _step).round().clamp(0, widget.doctors.length - 1);
+    final double target = (index * _step).clamp(
+      0.0,
+      _controller.position.maxScrollExtent,
+    );
+    if ((target - _controller.offset).abs() < 0.5) {
+      return;
+    }
+    await _controller.animateTo(target, duration: _settleTime, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double width = MediaQuery.sizeOf(context).width;
+    final double edge = (width - _cardWidth) / 2;
+    return NotificationListener<ScrollNotification>(
+      onNotification: (ScrollNotification notification) {
+        if (notification is ScrollEndNotification) {
+          _settle();
+        }
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: edge),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: _gap),
+                Builder(
+                  builder: (BuildContext context) {
+                    final double d = _distance(i, width);
+                    return Opacity(
+                      opacity: 1 - 0.22 * d,
+                      child: Transform.scale(
+                        scale: 1 - 0.06 * d,
+                        child: _DoctorChip(
+                          doctor: widget.doctors[i],
+                          onTap: () => widget.onOpen(widget.doctors[i]),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
