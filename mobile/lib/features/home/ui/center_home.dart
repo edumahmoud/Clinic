@@ -680,6 +680,10 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     final double screenWidth = MediaQuery.sizeOf(context).width;
     return OverflowBox(
       maxWidth: double.infinity,
+      // The row takes its own height: without this the box would ask it to be
+      // as tall as the unbounded space the sliver offers, which is no height at
+      // all and leaves the page below it unreachable.
+      fit: OverflowBoxFit.deferToChild,
       alignment: AlignmentDirectional.center,
       child: SizedBox(
         width: screenWidth,
