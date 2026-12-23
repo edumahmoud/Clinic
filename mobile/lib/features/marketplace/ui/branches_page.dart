@@ -202,9 +202,10 @@ class _BranchesPageState extends State<BranchesPage> {
 
   Widget _map(L10n l10n, List<_Pin> placed) {
     final _Pin? chosen = _selected(placed);
+    // With no pin anywhere the map opens on Cairo and the note above the card
+    // says why nothing is drawn on it.
     final LatLng centre = chosen?.point ??
-        placed.first.point ??
-        const LatLng(30.0444, 31.2357);
+        (placed.isEmpty ? const LatLng(30.0444, 31.2357) : placed.first.point!);
     return FlutterMap(
       options: MapOptions(
         initialCenter: centre,
