@@ -1513,7 +1513,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.tap(find.byWidgetPredicate((Widget w) => w is FilledButton && w.child is Text && (w.child as Text).data!.startsWith('تأكيد الحجز')));
     await _settle(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -260));
     await _settle(tester);
