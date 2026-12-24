@@ -22,7 +22,7 @@ import { counted, dueLabel, money, time12, VISIT_COUNT } from "@/lib/format";
  */
 export default function FinancePage() {
   const { providerId, profile, branchId } = useSession();
-  const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId);
+  const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId, branchId);
   const { visits, state: visitsState, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [recording, setRecording] = useState<Visit | null>(null);
 
@@ -133,6 +133,12 @@ export default function FinancePage() {
               </li>
             ))}
           </ul>
+        )}
+
+        {undetermined === 0 ? null : (
+          <p className="mt-2 text-[12px] text-[#6b7772]">
+            و{counted(undetermined, VISIT_COUNT)} بلا مبلغ محدد بعد.
+          </p>
         )}
 
         <p className="mt-3 text-[11.5px] leading-5 text-[#6b7772]">
