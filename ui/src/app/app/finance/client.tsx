@@ -49,7 +49,7 @@ export default function FinancePage() {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">مالية اليوم</h1>
           <span className="text-[12px] tabular-nums text-[#6b7772]">
-            {visitsState === "loading" ? "جارٍ التحميل" : counted(owed.length, VISIT_COUNT)}
+            {visitsState === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
           </span>
         </div>
       </header>
@@ -69,10 +69,6 @@ export default function FinancePage() {
           {
             label: "الصافي",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.net, 0), rows[0]?.currency),
-          },
-          {
-            label: "مستحق على زيارات اليوم",
-            value: visitsState === "loading" ? "…" : money(owedTotal),
           },
         ]}
       />
@@ -103,7 +99,7 @@ export default function FinancePage() {
               ? ledgerForbidden
                 ? "الأرقام تُعرض لمن يملك صلاحية التقارير"
                 : "تعذّر تحميل دفتر الحسابات"
-              : counted(owed.length, VISIT_COUNT)}
+              : `${counted(owed.length, VISIT_COUNT)} · ${money(owedTotal)}`}
           </span>
         </h2>
 
