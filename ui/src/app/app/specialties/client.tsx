@@ -2,7 +2,7 @@
 
 import { Pencil, Plus, Stethoscope, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { send } from "@/lib/centre";
@@ -185,22 +185,13 @@ export default function SpecialtiesPage() {
         subtitle="القائمة التي يُفهرَس تحتها أطباء المركز، ويقرأها المريض بجانب اسم الطبيب. توقيف تخصص يخفيه من الاختيار ويُبقي أطباءه، والحذف لا يمر إلا إذا لم يكن تحته أحد."
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <div className="panel p-4">
-          <p className="text-[11.5px] font-semibold text-[#77837d]">كل التخصصات</p>
-          <p className="mt-1 text-[23px] font-bold leading-none text-[#0b2321]">{rows.length}</p>
-        </div>
-        <div className="panel p-4">
-          <p className="text-[11.5px] font-semibold text-[#77837d]">المفعّلة</p>
-          <p className="mt-1 text-[23px] font-bold leading-none text-[#0b2321]">{active}</p>
-        </div>
-        <div className="panel p-4">
-          <p className="text-[11.5px] font-semibold text-[#77837d]">أطباء مصنّفون</p>
-          <p className="mt-1 text-[23px] font-bold leading-none text-[#0b2321]">
-            {rows.reduce((sum, row) => sum + row.doctorsCount, 0)}
-          </p>
-        </div>
-      </div>
+      <Figures
+        items={[
+          { label: "كل التخصصات", value: rows.length },
+          { label: "المفعّلة", value: active },
+          { label: "أطباء مصنّفون", value: rows.reduce((sum, row) => sum + row.doctorsCount, 0) },
+        ]}
+      />
 
       {canWrite ? (
         <form onSubmit={(event) => void add(event)} className="panel mb-4 flex flex-wrap items-end gap-3 p-4">

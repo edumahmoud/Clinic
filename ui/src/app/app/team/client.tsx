@@ -2,7 +2,7 @@
 
 import { Copy, KeyRound, Mail, Phone, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
-import { Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Figures, Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useMarketCatalogue } from "@/lib/centre";
@@ -319,20 +319,12 @@ export default function TeamPage() {
         }
       />
 
-      <div className="mb-4 panel flex items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-          <Users size={19} />
-        </span>
-        <div>
-          <p className="text-[23px] font-bold leading-none text-[#0b2321]">{members.length}</p>
-          <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">عضو في المركز</p>
-        </div>
-        {state === "error" ? (
-          <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">
-            {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق"}
-          </span>
-        ) : null}
-      </div>
+      <Figures items={[{ label: "أعضاء المركز", value: members.length }]} />
+      {state === "error" ? (
+        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
+          {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق."}
+        </p>
+      ) : null}
 
       <ListToolbar
         search={

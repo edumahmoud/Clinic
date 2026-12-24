@@ -3,7 +3,7 @@
 import { Pencil, CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Figures, Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
@@ -629,20 +629,12 @@ export default function DoctorsPage() {
         }
       />
 
-      <div className="mb-4 panel flex flex-wrap items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-          <Stethoscope size={19} />
-        </span>
-        <div>
-          <p className="text-[23px] font-bold leading-none text-[#0b2321]">{rows.length}</p>
-          <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">طبيب في المركز</p>
-        </div>
-        {state === "error" ? (
-          <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">
-            {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء"}
-          </span>
-        ) : null}
-      </div>
+      <Figures items={[{ label: "أطباء المركز", value: rows.length }]} />
+      {state === "error" ? (
+        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
+          {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء."}
+        </p>
+      ) : null}
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الطبيب أو تخصصه…" />}>
