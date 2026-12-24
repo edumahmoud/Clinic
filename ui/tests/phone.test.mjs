@@ -49,3 +49,19 @@ test("what cannot be read says how to write it, without asking for a country cod
   assert.doesNotMatch(short.error, /كود الدولة|\+20/);
   assert.doesNotMatch(letters.error, /كود الدولة|\+20/);
 });
+
+test("a phone typed the way people type it is searched as the record stores it", async () => {
+  const { patientSearchQuery } = await import("../src/lib/phone.js");
+
+  assert.equal(patientSearchQuery("0101 234 5678"), "01012345678");
+  assert.equal(patientSearchQuery("+20 101 234 5678"), "01012345678");
+  assert.equal(patientSearchQuery("201012345678"), "01012345678");
+  assert.equal(patientSearchQuery("  01012345678 "), "01012345678");
+});
+
+test("a name is searched exactly as written", async () => {
+  const { patientSearchQuery } = await import("../src/lib/phone.js");
+
+  assert.equal(patientSearchQuery("فاطمة علي"), "فاطمة علي");
+  assert.equal(patientSearchQuery("Ahmed"), "Ahmed");
+});

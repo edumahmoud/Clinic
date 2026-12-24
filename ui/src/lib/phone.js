@@ -110,3 +110,33 @@ export function whatsappLink(raw, text) {
 
   return said === '' ? `https://wa.me/${digits}` : `https://wa.me/${digits}?text=${encodeURIComponent(said)}`;
 }
+
+/**
+ * What to send to the patient search for what was typed.
+ *
+ * The API matches the query as a substring of the name or of a stored number, so a name is
+ * passed through untouched. A number typed the way people type it - `0101 234 5678`,
+ * `+20 101 234 5678` - is reduced to the local digits the record holds, or the full number
+ * would match nothing while looking perfectly correct on screen.
+ *
+ * @param {string} raw what the desk typed
+ * @returns {string} the query to send
+ */
+export function patientSearchQuery(raw) {
+  const typed = String(raw ?? '').trim();
+
+  // Anything with a letter in it is a name, and a name is searched as written.
+  if (/\p{L}/u.test(typed)) return typed;
+
+  const digits = typed.replace(/[^\d+]/g, '');
+
+  if (digits === '') return typed;
+
+  const local = digits.startsWith('+20')
+    ? `0${digits.slice(3)}`
+    : digits.startsWith('20') && digits.length > 10
+      ? `0${digits.slice(2)}`
+      : digits;
+
+  return local;
+}

@@ -10,6 +10,7 @@ import { price, time12 } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
 import { refusalMessage } from "@/lib/validation";
 import { useProviderPatients } from "@/lib/visits";
+import { patientSearchQuery } from "@/lib/phone";
 
 const dayOffset = (days: number): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(
@@ -133,7 +134,10 @@ export default function BookPage() {
   const [addBusy, setAddBusy] = useState(false);
   const [addFailure, setAddFailure] = useState<string | null>(null);
   const [addNotice, setAddNotice] = useState<string | null>(null);
-  const { patients, state: patientsState } = useProviderPatients(providerId, patientQuery);
+  // A patient appears only when the desk has asked for them by name or by number: the
+  // list starts empty, so a centre with a thousand patients never opens on a thousand rows.
+  const asked = patientQuery.trim() !== "";
+  const { patients, state: patientsState } = useProviderPatients(providerId, patientSearchQuery(patientQuery), true);
   const [patient, setPatient] = useState<{ id: string; name: string; phone: string | null } | null>(null);
 
   const [branchId, setBranchId] = useState<string | null>(null);
@@ -164,11 +168,8 @@ export default function BookPage() {
     setOfferingId(row.id);
   }, [offerings, offeringId]);
 
-  // A search answers what was typed; an empty box offers the last few the desk used.
-  const patientChoices = useMemo(
-    () => (patientQuery.trim() === "" ? patients.slice(0, 5) : patients.slice(0, 20)),
-    [patients, patientQuery],
-  );
+  // A search answers what was typed, and nothing is offered before that.
+  const patientChoices = useMemo(() => (asked ? patients.slice(0, 20) : []), [patients, asked]);
 
   const addPatient = async (): Promise<void> => {
     if (providerId === null) return;
@@ -416,11 +417,11 @@ export default function BookPage() {
                     placeholder="اسم أو رقم هاتف…"
                     className="w-full"
                   />
-                  {/* Before anything is typed the list is a handful of the people this
-                      desk reached for last, not the whole directory: a centre with
-                      hundreds of patients must not open on hundreds of rows. */}
+                  {/* Nothing is listed before the desk asks: the box is the way in, and
+                      the line under it says what to type rather than leaving an empty
+                      panel that reads as broken. */}
                   <p className="mt-2 text-[12px] text-[#5c6a64]">
-                    {patientQuery.trim() === "" ? "أحدث المرضى" : "النتائج"}
+                    {asked ? "النتائج" : "اكتب اسم المريض أو رقم هاتفه كاملًا لعرضه."}
                   </p>
                   <div className="relative mt-1">
                     <div className="max-h-[210px] space-y-1 overflow-y-auto">
@@ -445,7 +446,7 @@ export default function BookPage() {
                         <ChevronLeft size={14} className="shrink-0 text-[#5c6a64]" />
                       </button>
                     ))}
-                    {patientsState === "ready" && patientChoices.length === 0 && !adding ? (
+                    {asked && patientsState === "ready" && patientChoices.length === 0 && !adding ? (
                       <div className="border-b border-[#f2f5f2] px-1 py-3">
                         <p className="text-[14px] text-[#26332e]">لا يوجد مريض بهذا الاسم أو الرقم.</p>
                         <button

@@ -837,6 +837,9 @@ export function useProviderPatient(
 export function useProviderPatients(
   providerId: string | null,
   query: string,
+  /** Wait for a query before asking at all: a screen that must not open on the whole
+   *  directory passes true, and no request is made until something is typed. */
+  requireQuery = false,
 ): { patients: PatientRow[]; total: number; state: LoadState } {
   const [patients, setPatients] = useState<PatientRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -844,6 +847,14 @@ export function useProviderPatients(
 
   useEffect(() => {
     if (providerId === null || providerId === "") {
+      setState("idle");
+
+      return;
+    }
+
+    if (requireQuery && query.trim() === "") {
+      setPatients([]);
+      setTotal(0);
       setState("idle");
 
       return;
@@ -887,7 +898,7 @@ export function useProviderPatients(
       live = false;
       window.clearTimeout(timer);
     };
-  }, [providerId, query]);
+  }, [providerId, query, requireQuery]);
 
   return { patients, total, state };
 }
