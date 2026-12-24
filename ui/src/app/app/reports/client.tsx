@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarRange, Download, TrendingUp, Users } from "lucide-react";
-import { SCREEN_NAMES } from "@/lib/permissions";
 import { useState } from "react";
 import { Figures } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -64,7 +63,7 @@ export default function ReportsPage() {
           numbers that answer the question sit under the title as facts, not as badges. */}
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">{SCREEN_NAMES.reports}</h1>
+          <h1 className="text-[20px] font-semibold text-[#101815]">التقارير</h1>
           <span className="text-[12px] tabular-nums text-[#6b7772]">
             {state === "loading" ? "جارٍ التحميل" : state === "error" || !hasStatus ? "—" : counted(total, APPOINTMENT_COUNT)}
           </span>
@@ -129,23 +128,19 @@ export default function ReportsPage() {
 
         <section className="xl:col-span-5">
           <h2 className="mb-2 text-[15px] font-semibold text-[#101815]">المعدلات</h2>
-          <div className="border-b border-[#eef1ef] py-2">
-            <div className="flex items-baseline justify-between gap-3 text-[12px]">
-              <span className="text-[#3a4642]">نسبة عدم الحضور</span>
-              <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.noShowRate)}</span>
-            </div>
-            <div className="mt-1 h-[3px] w-full bg-[#eef1ef]">
+          <div className="flex items-center gap-3 border-b border-[#eef1ef] py-2 text-[12px]">
+            <span className="w-[130px] shrink-0 text-[#3a4642]">نسبة عدم الحضور</span>
+            <div className="h-[3px] w-[120px] shrink-0 bg-[#eef1ef]">
               <div className="h-[3px] bg-[#101815]" style={{ width: `${rateWidth(data.rates?.noShowRate)}%` }} />
             </div>
+            <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.noShowRate)}</span>
           </div>
-          <div className="border-b border-[#eef1ef] py-2">
-            <div className="flex items-baseline justify-between gap-3 text-[12px]">
-              <span className="text-[#3a4642]">نسبة الإلغاء</span>
-              <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.cancellationRate)}</span>
-            </div>
-            <div className="mt-1 h-[3px] w-full bg-[#eef1ef]">
+          <div className="flex items-center gap-3 border-b border-[#eef1ef] py-2 text-[12px]">
+            <span className="w-[130px] shrink-0 text-[#3a4642]">نسبة الإلغاء</span>
+            <div className="h-[3px] w-[120px] shrink-0 bg-[#eef1ef]">
               <div className="h-[3px] bg-[#101815]" style={{ width: `${rateWidth(data.rates?.cancellationRate)}%` }} />
             </div>
+            <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.cancellationRate)}</span>
           </div>
 
           <p className="mt-4 mb-1 text-[11px] font-semibold text-[#6b7772]">المال في النطاق</p>
@@ -156,7 +151,12 @@ export default function ReportsPage() {
               <div key={row.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#f4f6f4] py-1.5 text-[12px]">
                 <span className="text-[#101815]">{row.currency}</span>
                 <span className="tabular-nums text-[#6b7772]">
-                  محصّل {money(row.collected)} · صافي {money(row.net)}
+                  {[
+                    row.hasCollected ? `محصّل ${money(row.collected)}` : null,
+                    row.hasNet ? `صافي ${money(row.net)}` : null,
+                  ]
+                    .filter((part) => part !== null)
+                    .join(" · ") || "—"}
                 </span>
               </div>
             ))
