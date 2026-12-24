@@ -14,6 +14,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
 use App\Payments\ObligationService;
+use App\Scheduling\OpeningHours;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -703,6 +705,48 @@ final class ProviderAppointmentController extends Controller
      * @param  array{doctor_profile_id: string|null}  $actor
      * @return array<string, mixed>
      */
+    /** The hours each branch keeps, read once per request. */
+    private array $openingWeeks = [];
+
+    /** The branch's own clock, read once per request. */
+    private array $branchClocks = [];
+
+    /**
+     * Whether this visit now sits outside the clinic's hours.
+     *
+     * Hours can change after a booking exists, and the visit is not the clinic's to
+     * cancel: the desk sees the marker and decides - keep it, or call the patient and
+     * move it. A week with no hours written down never flags anything.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function outsideHours(array $row): bool
+    {
+        $branchId = (string) ($row['branch_id'] ?? '');
+
+        if ($branchId === '') {
+            return false;
+        }
+
+        $week = $this->openingWeeks[$branchId] ??= OpeningHours::forBranch(
+            (string) ($row['provider_id'] ?? ''),
+            $branchId,
+        );
+
+        if ($week === []) {
+            return false;
+        }
+
+        $timezone = $this->branchClocks[$branchId] ??= (string) (DB::table('branches')
+            ->where('id', $branchId)
+            ->value('timezone') ?? 'Africa/Cairo');
+
+        $starts = CarbonImmutable::parse((string) $row['starts_at'], 'UTC')->setTimezone($timezone);
+        $ends = CarbonImmutable::parse((string) $row['ends_at'], 'UTC')->setTimezone($timezone);
+
+        return ! OpeningHours::allows($week, $starts, $ends);
+    }
+
     private function present(
         array $row,
         ProviderAccess $access,
