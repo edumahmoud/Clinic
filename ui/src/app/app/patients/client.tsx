@@ -75,7 +75,7 @@ export default function PatientsPage() {
         {state === "error" ? <p className="text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة.</p> : null}
       </div>
 
-      {state !== "loading" && patients.length === 0 ? (
+      {state === "ready" && patients.length === 0 ? (
         <p className="mt-3 border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">
           {query.trim() === "" ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال." : "لا نتائج لهذا البحث."}
         </p>
