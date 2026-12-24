@@ -110,6 +110,10 @@ export function useReports(
   providerId: string | null,
   from: string,
   to: string,
+  // The report endpoints take a branch, and the shell already says which one the reader
+  // is looking at: a strip that ignored it would print the centre's day above one
+  // branch's list without saying so.
+  branchId: string | null = null,
 ): { data: ReportBundle; state: LoadState; forbidden: boolean } {
   const [data, setData] = useState<ReportBundle>({ appointments: null, rates: null, revenue: [] });
   const [state, setState] = useState<LoadState>("idle");
@@ -127,7 +131,7 @@ export function useReports(
 
     void (async () => {
       try {
-        const query = `from=${from}&to=${to}`;
+        const query = `from=${from}&to=${to}${branchId === null || branchId === "" ? "" : `&branch_id=${branchId}`}`;
         const [appointments, rates, revenue] = await Promise.all([
           get<{ totals?: { appointments?: number; by_status?: Record<string, number> }; by_day?: Record<string, number> }>(
             `providers/${providerId}/reports/appointments?${query}`,
@@ -176,20 +180,23 @@ export function useReports(
     return () => {
       live = false;
     };
-  }, [providerId, from, to]);
+  }, [providerId, from, to, branchId]);
 
   return { data, state, forbidden };
 }
 
 /** Today's money, in the currencies the ledger actually holds. */
-export function useLedgerToday(providerId: string | null): { rows: ReportBundle["revenue"]; state: LoadState; forbidden: boolean } {
+export function useLedgerToday(
+  providerId: string | null,
+  branchId: string | null = null,
+): { rows: ReportBundle["revenue"]; state: LoadState; forbidden: boolean } {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const { data, state, forbidden } = useReports(providerId, today, today);
+  const { data, state, forbidden } = useReports(providerId, today, today, branchId);
 
   return { rows: data.revenue, state, forbidden };
 }

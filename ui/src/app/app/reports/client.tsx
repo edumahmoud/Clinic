@@ -26,10 +26,10 @@ const dayOffset = (days: number): string =>
  * exports are built from - so this screen cannot disagree with a file taken from it.
  */
 export default function ReportsPage() {
-  const { providerId } = useSession();
+  const { providerId, branchId } = useSession();
   const [range, setRange] = useState("today");
   const days = RANGES.find((item) => item.id === range)?.days ?? 0;
-  const { data, state, forbidden } = useReports(providerId, dayOffset(days), dayOffset(0));
+  const { data, state, forbidden } = useReports(providerId, dayOffset(days), dayOffset(0), branchId);
 
   const status = data.appointments?.byStatus ?? {};
   const hasStatus = Object.keys(status).length > 0;
