@@ -59,4 +59,9 @@ return [
     'daily_limit_reached' => 'The doctor has reached their limit for that day.',
     'doctor_busy' => 'The doctor is busy at that time.',
     'hours_unavailable' => 'Opening hours cannot be saved right now. Tell support.',
+    'capability_not_held' => 'You cannot grant a capability you do not hold yourself. Ask a manager who holds it.',
+    'membership_exists' => 'That account is already a member of this centre.',
+    'membership_not_found' => 'That membership is not in this centre.',
+    'license_not_doctor' => 'A licence number belongs to a doctor, and the role you picked is not one.',
+    'license_taken' => 'That licence number is already on another doctor.',
 ];
