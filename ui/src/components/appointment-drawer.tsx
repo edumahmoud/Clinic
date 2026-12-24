@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, Check, Clock3, MapPin, Phone, Stethoscope, User2, UserCheck, X } from "lucide-react";
-import { Avatar, StatusBadge } from "@/components/ui";
+import { StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
+import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
 
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
   booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#b8791a" },
@@ -44,6 +45,7 @@ export function AppointmentDrawer({
   const [failure, setFailure] = useState<string | null>(null);
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [calling, setCalling] = useState(false);
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
@@ -88,13 +90,90 @@ export function AppointmentDrawer({
   if (!mounted) return null;
 
   const confirmation = CONFIRMATION[appointment.confirmation];
+  // The call centre's work is not an extra on this sheet: a visit sits محجوز until a
+  // person rings and records what happened, and this is where that happens.
+  const canCall =
+    profile !== null &&
+    (profile.roles.includes("provider_supervisor") || profile.capabilities.includes("booking"));
+
+  const decide = async (what: "claim" | "confirmed" | "not_confirmed" | "cancel"): Promise<void> => {
+    if (providerId === null) return;
+
+    setCalling(true);
+    setFailure(null);
+
+    try {
+      if (what === "claim") await claimCall(providerId, appointment.id);
+      else if (what === "cancel") await cancelBooking(appointment.id, "أُلغي في مكالمة التأكيد");
+      else await confirmBooking(providerId, appointment.id, what);
+
+      onMove();
+    } catch {
+      setFailure("رفض الخادم تسجيل المكالمة. حدّث الصفحة وحاول مرة أخرى.");
+    } finally {
+      setCalling(false);
+    }
+  };
+
   const owner = appointment.claimedByMe ? "أنت" : appointment.hasOwner ? "موظف آخر" : "لم يُسند إلى أحد";
+  // One coral action on the sheet. While the visit is still محجوز and this person can
+  // call, that action is the call decision; the visit's own lifecycle waits its turn.
+  const callFirst = canCall && appointment.confirmation === "booked";
 
   return createPortal(
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="appointment-sheet-title">
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
 
       <aside className="absolute inset-y-0 left-0 flex w-full max-w-[520px] flex-col overflow-hidden bg-white shadow-[0_0_70px_-25px_rgba(11,35,33,.45)]">
+        {canCall && appointment.confirmation === "booked" ? (
+          <section className="shrink-0 border-b border-[#eef2ee] px-5 py-3">
+            <p className="mb-2 text-[13px] font-semibold text-[var(--ink)]">المكالمة</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {appointment.hasOwner ? null : (
+                <button
+                  type="button"
+                  disabled={calling}
+                  onClick={() => void decide("claim")}
+                  className="rounded-[4px] bg-[#c9452f] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
+                >
+                  استلم المكالمة
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={calling}
+                onClick={() => void decide("confirmed")}
+                className={
+                  appointment.hasOwner
+                    ? "rounded-[4px] bg-[#c9452f] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
+                    : "rounded-[4px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7] disabled:opacity-40"
+                }
+              >
+                مؤكد
+              </button>
+              <button
+                type="button"
+                disabled={calling}
+                onClick={() => void decide("not_confirmed")}
+                className="rounded-[4px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7] disabled:opacity-40"
+              >
+                لم يرد
+              </button>
+              <button
+                type="button"
+                disabled={calling}
+                onClick={() => void decide("cancel")}
+                className="rounded-[4px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7] disabled:opacity-40"
+              >
+                إلغاء
+              </button>
+            </div>
+            <p className="mt-1.5 text-[10.5px] text-[#9aa49f]">
+              {appointment.claimedByMe ? "المكالمة في قائمتك" : appointment.hasOwner ? "المكالمة عند موظف آخر" : "لم تُسند إلى أحد"}
+            </p>
+          </section>
+        ) : null}
+
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#eef2ee] px-5 py-4">
           <div className="min-w-0">
             <p className="section-label">تفاصيل الموعد</p>
@@ -115,12 +194,11 @@ export function AppointmentDrawer({
           </button>
         </div>
 
-        <div className="hide-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <div className="rounded-2xl border border-[#eef2ee] p-4">
-            <div className="flex items-center gap-3">
-              <Avatar name={appointment.patientName} size={46} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-bold text-[#0b2321]">
+        <div className="hide-scrollbar min-h-0 flex-1 divide-y divide-[#eef2ee] overflow-y-auto px-5">
+          <div className="py-4">
+            <div>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold text-[var(--ink)]">
                   {appointment.patientName === "" ? "مريض بلا اسم" : appointment.patientName}
                 </p>
                 {appointment.patientPhone === "" ? (
@@ -137,57 +215,54 @@ export function AppointmentDrawer({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="col-span-2 rounded-xl bg-[#f7f9f6] p-2.5">
+            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2">
+              <div className="col-span-2 py-1">
                 <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
                   <CalendarDays size={10} /> اليوم
                 </p>
-                <p className="mt-0.5 text-[12.5px] font-bold text-[#26332e]">{dayLabel(appointment.date, appointment.timezone)}</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">{dayLabel(appointment.date, appointment.timezone)}</p>
               </div>
-              <div className="col-span-2 rounded-xl bg-[#f7f9f6] p-2.5">
+              <div className="col-span-2 py-1">
                 <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
                   <Clock3 size={10} /> الوقت
                 </p>
-                <p className="mt-0.5 text-[12.5px] font-bold text-[#26332e]">
+                <p className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">
                   {time12(appointment.time)} إلى {end12(appointment.time, appointment.duration)}
                 </p>
                 <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{appointment.duration} دقيقة · بتوقيت الفرع</p>
               </div>
-              <div className="rounded-xl bg-[#f7f9f6] p-2.5">
+              <div className="py-1">
                 <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
                   <Stethoscope size={10} /> الخدمة
                 </p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">
+                <p className="mt-0.5 text-[13px] text-[var(--ink)]">
                   {appointment.serviceName === "" ? "غير محددة" : appointment.serviceName}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#f7f9f6] p-2.5">
+              <div className="py-1">
                 <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
                   <User2 size={10} /> الطبيب
                 </p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">
+                <p className="mt-0.5 text-[13px] text-[var(--ink)]">
                   {appointment.doctorName === "" ? "غير محدد" : appointment.doctorName}
                 </p>
               </div>
-              <div className="col-span-2 rounded-xl bg-[#f7f9f6] p-2.5">
+              <div className="col-span-2 py-1">
                 <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
                   <MapPin size={10} /> الفرع
                 </p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">
+                <p className="mt-0.5 text-[13px] text-[var(--ink)]">
                   {appointment.branchName === "" ? "غير محدد" : appointment.branchName}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#eef2ee] p-4">
-            <p className="text-[13px] font-bold text-[#0b2321]">تأكيد المكالمة</p>
+          <div className="py-4">
+            <p className="text-[13px] font-semibold text-[var(--ink)]">تأكيد المكالمة</p>
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="text-[12px] text-[#66736d]">حالة التأكيد</span>
-              <span
-                className="rounded-full px-2.5 py-1 text-[11px] font-bold"
-                style={{ color: confirmation.tone, background: "var(--brand-soft)" }}
-              >
+              <span className="text-[12.5px] font-semibold" style={{ color: confirmation.tone }}>
                 {confirmation.label}
               </span>
             </div>
@@ -198,8 +273,8 @@ export function AppointmentDrawer({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#eef2ee] p-4">
-            <p className="text-[13px] font-bold text-[#0b2321]">المدفوعات</p>
+          <div className="py-4">
+            <p className="text-[13px] font-semibold text-[var(--ink)]">المدفوعات</p>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-[12px] text-[#66736d]">سعر الخدمة</span>
               <span className="text-[15px] font-bold text-[#0b2321]">{money(appointment.amountMinor, appointment.currency)}</span>
@@ -220,13 +295,13 @@ export function AppointmentDrawer({
           </div>
 
           <div>
-            <p className="mb-2 text-[13px] font-bold text-[#0b2321]">سجل الحالة</p>
-            <p className="rounded-xl bg-[#f7f9f6] px-3 py-2 text-[11px] leading-5 text-[#8b9690]">
+            <p className="mb-1 text-[13px] font-semibold text-[var(--ink)]">سجل الحالة</p>
+            <p className="text-[12px] leading-5 text-[var(--muted)]">
               سجل تغيّر الحالة يُكتب في الخادم، ولا يعرضه الـAPI بعد. هذه الشاشة لا تخترع له سطورًا.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#eef2ee] p-4 text-[11.5px] leading-5 text-[#77837d]">
+          <div className="py-4 text-[12px] leading-5 text-[#77837d]">
             <p className="mb-1 font-bold text-[#26332e]">ملاحظة</p>
             الحالة والملف الطبي منفصلان: موظف الاستقبال يرى بيانات الحضور والدفع فقط، ولا يصل إلى التشخيص أو
             الملاحظات السريرية.
@@ -261,17 +336,17 @@ export function AppointmentDrawer({
           ) : (
             <>
               {appointment.status === "confirmed" ? (
-                <button type="button" disabled={busy} onClick={() => void act("check-in")} className="btn btn-primary w-full">
+                <button type="button" disabled={busy} onClick={() => void act("check-in")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <UserCheck size={15} /> تسجيل الحضور
                 </button>
               ) : null}
               {appointment.status === "checked_in" ? (
-                <button type="button" disabled={busy} onClick={() => void act("start")} className="btn btn-primary w-full">
+                <button type="button" disabled={busy} onClick={() => void act("start")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <Stethoscope size={15} /> بدء الزيارة
                 </button>
               ) : null}
               {appointment.status === "in_progress" ? (
-                <button type="button" disabled={busy} onClick={() => void act("complete")} className="btn btn-primary w-full">
+                <button type="button" disabled={busy} onClick={() => void act("complete")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <Check size={15} /> إنهاء الزيارة
                 </button>
               ) : null}
