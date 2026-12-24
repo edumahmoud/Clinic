@@ -322,7 +322,7 @@ export default function DashboardPage() {
 
       {/* main grid */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
-        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-12">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-12 xl:max-w-[900px]">
           <div className="mb-1 flex min-w-0 items-baseline gap-3">
             <h2 className="shrink-0 text-[15px] font-semibold text-[#101815]">
               {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
@@ -347,7 +347,9 @@ export default function DashboardPage() {
                   <span className="w-[54px] shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#101815] sm:w-[72px]">
                     {time12(item.time)}
                   </span>
-                  <div className="min-w-0 flex-1">
+                  {/* The name takes what it needs and no more: with it stretching to the
+                      edge, the verb sat 200px from the state it moves. */}
+                  <div className="min-w-0 flex-1 sm:max-w-[280px]">
                     <p className="truncate text-[13px] text-[#101815]">{patientName}</p>
                     <p className="mt-0.5 truncate text-[12px] text-[#6b7772]">
                       {serviceName} · {doctorName}
@@ -376,7 +378,7 @@ export default function DashboardPage() {
                   </span>
                   <span className="w-[60px] shrink-0 text-end sm:w-[84px]">
                     {isDoctor && showClinical ? (
-                      <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                      <Link href="/app/records" className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4]">
                         السجل
                       </Link>
                     ) : !profile.readOnly && showOps && item.status === "confirmed" ? (
@@ -384,7 +386,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "check-in")}
                         disabled={busyVisit === item.id}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4] disabled:opacity-40"
                       >
                         حضور
                       </button>
@@ -393,7 +395,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "start")}
                         disabled={busyVisit === item.id}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4] disabled:opacity-40"
                       >
                         بدء
                       </button>
@@ -402,7 +404,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "complete")}
                         disabled={busyVisit === item.id}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4] disabled:opacity-40"
                       >
                         إنهاء
                       </button>
@@ -410,14 +412,14 @@ export default function DashboardPage() {
                       // A visit in the clinic is finished by its doctor, in the visit's own
                       // record. The desk's row says where that happens instead of standing
                       // empty beside every state that does offer its next step.
-                      <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                      <Link href="/app/records" className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4]">
                         سجله
                       </Link>
                     ) : canCollect(profile) && due !== null && due > 0 && item.status !== "pending_approval" ? (
                       <button
                         type="button"
                         onClick={() => setCollecting(item)}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+                        className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4]"
                       >
                         تحصيل
                       </button>
@@ -463,7 +465,7 @@ export default function DashboardPage() {
               // the way to the ledger sits beside them.
               <div className="flex flex-wrap items-baseline gap-3 border-t border-[#eef1ef] pt-3">
                 <p className="text-[13px] text-[#3a4642]">لا إيراد مسجّل في آخر ٧ أيام.</p>
-                <Link href="/app/finance" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                <Link href="/app/finance" className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4]">
                   افتح المالية
                 </Link>
               </div>
