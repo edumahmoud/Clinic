@@ -33,6 +33,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class ProviderAppointmentController extends Controller
 {
+    /** @var array<string, string> */
+    private array $ownerNames = [];
+
     public function __construct(private readonly AppointmentLifecycle $lifecycle) {}
 
     public function index(Request $request, string $provider): JsonResponse
@@ -257,6 +260,10 @@ final class ProviderAppointmentController extends Controller
             ->whereNull('confirmation_owner_user_id')
             ->update([
                 'confirmation_owner_user_id' => (string) $user->id,
+                // When the call was taken, so a supervisor can see how long it has been
+                // sitting with somebody and take it over if it has gone stale.
+                'confirmation_updated_at' => $now,
+                'confirmation_updated_by_user_id' => (string) $user->id,
                 'updated_at' => $now,
             ]);
 
@@ -278,6 +285,139 @@ final class ProviderAppointmentController extends Controller
             'appointment_id' => $appointment,
             'confirmation_owner_user_id' => (string) $user->id,
             'confirmation_claimed_by_me' => true,
+            'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
+        ]);
+    }
+
+    /**
+     * Giving a call back.
+     *
+     * The holder hands the visit back to the shared queue, and a manager may hand back
+     * one that somebody else has left sitting - a visit that belongs to nobody and is
+     * hidden from everybody is worse than one nobody has picked up.
+     */
+    public function releaseClaim(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['id', 'branch_id', 'confirmation_owner_user_id', 'booking_reference']);
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+        $owner = $visit['confirmation_owner_user_id'] === null ? null : (string) $visit['confirmation_owner_user_id'];
+
+        abort_if($owner === null, 409, 'not_claimed');
+
+        $access = new ProviderAccess((string) $user->id);
+
+        if ($owner !== (string) $user->id) {
+            abort_unless($access->hasCapability($provider, 'staff'), 403, 'staff_capability_required');
+        }
+
+        $now = now();
+
+        $released = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->where('confirmation_owner_user_id', $owner)
+            ->update([
+                'confirmation_owner_user_id' => null,
+                'confirmation_updated_at' => $now,
+                'confirmation_updated_by_user_id' => (string) $user->id,
+                'updated_at' => $now,
+            ]);
+
+        abort_if($released === 0, 409, 'claim_taken');
+
+        app(AuditLog::class)->record(
+            $provider,
+            (string) $user->id,
+            null,
+            'appointment.confirmation.released',
+            'appointment',
+            $appointment,
+            ['confirmation_owner_user_id' => $owner],
+            ['confirmation_owner_user_id' => null],
+            $visit['branch_id'] === null ? null : (string) $visit['branch_id'],
+        );
+
+        return response()->json([
+            'appointment_id' => $appointment,
+            'confirmation_owner_user_id' => null,
+            'released' => true,
+        ]);
+    }
+
+    /**
+     * Taking a call from the person holding it.
+     *
+     * Explicit, and recorded as a change of hands: the previous holder is named in the
+     * trail, so the record never pretends the visit was never theirs.
+     */
+    public function takeOverClaim(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['id', 'branch_id', 'confirmation_state', 'confirmation_owner_user_id', 'booking_reference']);
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless($access->hasCapability($provider, 'staff'), 403, 'staff_capability_required');
+        abort_unless((string) ($visit['confirmation_state'] ?? 'booked') === 'booked', 409, 'confirmation_already_decided');
+
+        $previous = $visit['confirmation_owner_user_id'] === null ? null : (string) $visit['confirmation_owner_user_id'];
+        $now = now();
+
+        $taken = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->when(
+                $previous === null,
+                static fn ($query) => $query->whereNull('confirmation_owner_user_id'),
+                static fn ($query) => $query->where('confirmation_owner_user_id', $previous),
+            )
+            ->update([
+                'confirmation_owner_user_id' => (string) $user->id,
+                'confirmation_updated_at' => $now,
+                'confirmation_updated_by_user_id' => (string) $user->id,
+                'updated_at' => $now,
+            ]);
+
+        abort_if($taken === 0, 409, 'claim_taken');
+
+        app(AuditLog::class)->record(
+            $provider,
+            (string) $user->id,
+            null,
+            'appointment.confirmation.taken_over',
+            'appointment',
+            $appointment,
+            ['confirmation_owner_user_id' => $previous],
+            ['confirmation_owner_user_id' => (string) $user->id],
+            $visit['branch_id'] === null ? null : (string) $visit['branch_id'],
+        );
+
+        return response()->json([
+            'appointment_id' => $appointment,
+            'confirmation_owner_user_id' => (string) $user->id,
+            'previous_owner_user_id' => $previous,
             'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
         ]);
     }
@@ -339,7 +479,17 @@ final class ProviderAppointmentController extends Controller
             abort(409, 'claim_required');
         }
 
-        abort_unless($owner === (string) $user->id, 403, 'not_your_call');
+        // A call that belongs to a colleague is not silently yours. Only somebody who
+        // can manage the team may act on it, and even then the takeover is its own
+        // explicit act - so the holder is never left believing they still own it.
+        if ($owner !== (string) $user->id && ! $access->hasCapability($provider, 'staff')) {
+            $holder = (string) DB::table('users')->where('id', $owner)->value('name');
+
+            return response()->json([
+                'reason' => 'claimed_by_colleague',
+                'message' => (string) __('app.staff.claimed_by_colleague', ['name' => $holder]),
+            ], 409);
+        }
 
         $from = (string) ($visit['confirmation_state'] ?? 'booked');
         $now = now();
@@ -814,6 +964,27 @@ final class ProviderAppointmentController extends Controller
      * @param  array<string, mixed>  $actor
      * @return array<string, mixed>
      */
+    /**
+     * The holder's name, asked once per person per request.
+     *
+     * The day list carries one row per visit and the same two or three people hold
+     * them all, so the answer is kept rather than asked again for every row.
+     */
+    private function ownerName(mixed $ownerId): ?string
+    {
+        if ($ownerId === null || (string) $ownerId === '') {
+            return null;
+        }
+
+        $id = (string) $ownerId;
+
+        if (! array_key_exists($id, $this->ownerNames)) {
+            $this->ownerNames[$id] = (string) DB::table('users')->where('id', $id)->value('name');
+        }
+
+        return $this->ownerNames[$id];
+    }
+
     private function present(
         array $row,
         ProviderAccess $access,
@@ -852,6 +1023,14 @@ final class ProviderAppointmentController extends Controller
                 : (string) $row['confirmation_owner_user_id'],
             'confirmation_claimed_by_me' => ($row['confirmation_owner_user_id'] ?? null) !== null
                 && (string) $row['confirmation_owner_user_id'] === (string) $viewerId,
+            // Who is holding the call, by name, so a screen can say «محمود، منذ 12 دقيقة»
+            // without joining anything of its own.
+            'confirmation_owner_name' => $this->ownerName($row['confirmation_owner_user_id'] ?? null),
+            // When the holder took it. The screen works out the age; the API does not
+            // bake a duration into an answer that goes stale in a minute.
+            'confirmation_claimed_at' => ($row['confirmation_owner_user_id'] ?? null) === null
+                ? null
+                : (($row['confirmation_updated_at'] ?? null) === null ? null : (string) $row['confirmation_updated_at']),
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'booking_mode' => (string) $row['booking_mode'],

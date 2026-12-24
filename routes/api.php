@@ -408,6 +408,15 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/appointments/{appointment}/claim', [ProviderAppointmentController::class, 'claim'])
                 ->middleware('throttle:30,1')
                 ->name('providers.appointments.claim');
+            // The call belongs to whoever took it, and it can be handed back: by the
+            // holder, or by a manager when the holder has gone home. Taking it from
+            // somebody is its own explicit act, recorded as a change of hands.
+            Route::delete('providers/{provider}/appointments/{appointment}/claim', [ProviderAppointmentController::class, 'releaseClaim'])
+                ->middleware('throttle:30,1')
+                ->name('providers.appointments.claim.release');
+            Route::post('providers/{provider}/appointments/{appointment}/claim/takeover', [ProviderAppointmentController::class, 'takeOverClaim'])
+                ->middleware('throttle:30,1')
+                ->name('providers.appointments.claim.takeover');
             Route::post('providers/{provider}/appointments/{appointment}/confirm-booking', [ProviderAppointmentController::class, 'confirmBooking'])
                 ->middleware('throttle:30,1')
                 ->name('providers.appointments.confirm-booking');

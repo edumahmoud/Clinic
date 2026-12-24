@@ -31,6 +31,7 @@ return [
     'staff' => [
         // Said when a manager hands out a number another account already holds.
         'phone_taken' => 'هذا الرقم مسجل لحساب آخر. تحقق من الرقم، أو استخدم رقمًا غيره.',
+        'claimed_by_colleague' => 'هذه الزيارة مع موظف آخر: :name. اطلب من المدير سحبها منه قبل أن تعمل عليها.',
     ],
     'languages' => [
         'ar' => 'العربية',

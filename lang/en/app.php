@@ -31,6 +31,7 @@ return [
     'staff' => [
         // Said when a manager hands out a number another account already holds.
         'phone_taken' => 'That number already belongs to another account. Check it, or use a different number.',
+        'claimed_by_colleague' => 'This visit belongs to :name. Ask a manager to take it over before you act on it.',
     ],
     'languages' => [
         'ar' => 'العربية',

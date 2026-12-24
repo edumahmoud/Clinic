@@ -331,6 +331,90 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('Africa/Cairo', (string) $row['branch_timezone']);
     }
 
+    public function test_two_employees_cannot_both_take_the_same_call(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        $this->authenticate($first);
+        $this->postJson($base.'/claim')->assertOk();
+
+        $this->authenticate($second);
+        $this->postJson($base.'/claim')->assertStatus(409)->assertJsonPath('reason', 'claim_taken');
+
+        $this->assertSame($first, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+    }
+
+    public function test_a_holder_gives_the_call_back_and_it_returns_to_the_pool(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        $this->authenticate($employee);
+        $this->postJson($base.'/claim')->assertOk();
+
+        $this->deleteJson($base.'/claim')->assertOk()->assertJsonPath('released', true);
+
+        $this->assertNull(DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('entity_id', $context['appointment'])->where('action', 'appointment.confirmation.released')->count(),
+        );
+
+        $next = $this->makeCallCenterEmployee($context);
+        $this->authenticate($next);
+        $this->postJson($base.'/claim')->assertOk();
+        $this->assertSame($next, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+    }
+
+    public function test_a_manager_takes_a_call_over_and_the_record_says_it_changed_hands(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        $this->authenticate($employee);
+        $this->postJson($base.'/claim')->assertOk();
+
+        $manager = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $manager);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'staff');
+        $this->authenticate($manager);
+
+        $this->postJson($base.'/claim/takeover')
+            ->assertOk()
+            ->assertJsonPath('confirmation_owner_user_id', $manager)
+            ->assertJsonPath('previous_owner_user_id', $employee);
+
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('entity_id', $context['appointment'])->where('action', 'appointment.confirmation.taken_over')->count(),
+        );
+    }
+
+    public function test_a_colleagues_call_is_refused_in_a_sentence_that_names_the_holder(): void
+    {
+        $context = $this->context();
+        $holder = $this->makeCallCenterEmployee($context);
+        $other = $this->makeCallCenterEmployee($context);
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        $this->authenticate($holder);
+        $this->postJson($base.'/claim')->assertOk();
+
+        $this->authenticate($other);
+        $refused = $this->postJson($base.'/confirm-booking');
+
+        $refused->assertStatus(409);
+        $refused->assertJsonPath('reason', 'claimed_by_colleague');
+        $this->assertNotSame('', (string) $refused->json('message'));
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+        $this->assertSame($holder, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+    }
+
     public function test_a_staff_reschedule_needs_no_verified_phone(): void
     {
         $context = $this->context();

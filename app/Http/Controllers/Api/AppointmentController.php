@@ -151,6 +151,24 @@ final class AppointmentController extends Controller
             true,
         );
 
+        // A visit another employee has taken is not silently yours to end either - but
+        // the patient on the record may always let their own visit go.
+        $owner = $row['confirmation_owner_user_id'] ?? null;
+        $patientUserId = $this->patientUserId((string) $row['patient_id']);
+
+        if ($owner !== null
+            && (string) $owner !== (string) $user->id
+            && $patientUserId !== (string) $user->id
+            && ! (new ProviderAccess((string) $user->id))->hasCapability((string) $row['provider_id'], 'staff')
+        ) {
+            $holder = (string) DB::table('users')->where('id', (string) $owner)->value('name');
+
+            return response()->json([
+                'reason' => 'claimed_by_colleague',
+                'message' => (string) __('app.staff.claimed_by_colleague', ['name' => $holder]),
+            ], 409);
+        }
+
         $result = $this->bookings->cancel(
             (string) $row['provider_id'],
             $appointment,

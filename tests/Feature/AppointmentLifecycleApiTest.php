@@ -282,6 +282,12 @@ final class AppointmentLifecycleApiTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
         $this->assertSame($operator, (string) DB::table('appointments')->where('id', $visit)->value('confirmation_owner_user_id'));
 
+        // The row carries the holder's name and the moment they took it.
+        $row = $this->getJson($base)->assertOk();
+        $row->assertJsonPath('data.confirmation_owner_user_id', $operator);
+        $row->assertJsonPath('data.confirmation_owner_name', 'Fixture User');
+        $this->assertNotNull($row->json('data.confirmation_claimed_at'));
+
         // 3. That time no longer suits, and the call centre moves it.
         $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-02 10:00:00');
 
@@ -363,7 +369,14 @@ final class AppointmentLifecycleApiTest extends TestCase
     public function test_the_desk_cannot_confirm_a_visit_without_the_booking_grant(): void
     {
         $context = $this->context();
-        $visit = $this->book($context, $context['slot'], $context['patient']);
+
+        // Booked by the patient, so the visit is the call centre's to confirm.
+        $this->actingAsPatient($context);
+        $booked = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'chain-5'])->assertCreated();
+        $visit = (string) $booked->json('appointment_id');
 
         $desk = $this->makeUser();
         $membership = $this->makeMembership($context['provider'], $desk);
