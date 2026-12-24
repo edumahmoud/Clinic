@@ -121,14 +121,24 @@ final class ProviderController extends Controller
             ? $data['hours']
             : ($data['opening_hours'] ?? null);
 
-        // A save that carries the week must not be answered with success when there
-        // is nowhere to put it: the desk would set the clinic's hours, be told they
-        // were saved, and lose them. Refuse the whole save and say why.
+        // A save that carries the week must not be answered with success when there is
+        // nowhere to put it: the desk would set the clinic's hours, be told they were
+        // saved, and lose them. But a screen that was handed the week by this API sends
+        // it back untouched, and that echo must not stop the rest of the form from
+        // saving - the colour it was told to change included.
         if ($weekSent && ! OpeningHours::centreWeekExists()) {
-            abort(response()->json([
-                'message' => 'Opening hours cannot be saved yet: the database has no column for them.',
-                'reason' => 'hours_unavailable',
-            ], 422));
+            // The week this API answers with when nothing is stored: a client echoing it
+            // is not asking for anything, so the save goes through without it.
+            $echoed = $week === null || $week === OpeningHours::normalised(null);
+
+            if (! $echoed) {
+                abort(response()->json([
+                    'message' => 'Opening hours cannot be saved yet: the database has no column for them.',
+                    'reason' => 'hours_unavailable',
+                ], 422));
+            }
+
+            $weekSent = false;
         }
 
         if ($weekSent) {
@@ -223,8 +233,11 @@ final class ProviderController extends Controller
                 // same way - `opening_hours` as one string per day, `hours` with all
                 // seven days named. Without this a settings screen could write the
                 // centre's week and never read it back.
-                'opening_hours' => OpeningHours::legacy($row['opening_hours'] ?? null),
-                'hours' => OpeningHours::normalised($row['opening_hours'] ?? null),
+                // Nothing stored is nothing to say: a screen told "seven days, all
+                // closed" sends that week back on the next save, and a centre that never
+                // set hours would be stored as closed every day.
+                'opening_hours' => self::storedHours($provider) === null ? null : OpeningHours::legacy($row['opening_hours'] ?? null),
+                'hours' => self::storedHours($provider) === null ? null : OpeningHours::normalised($row['opening_hours'] ?? null),
             ],
             'viewer' => ['id' => $user->id],
         ]);
