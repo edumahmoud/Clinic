@@ -26,7 +26,7 @@ function instantIn(value: string, timezone: string): string {
 
   if (Number.isNaN(date.getTime())) return value;
 
-  return new Intl.DateTimeFormat("ar-EG", {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: timezone,
@@ -38,7 +38,7 @@ function dayIn(value: string, timezone: string): string {
 
   if (Number.isNaN(date.getTime())) return value;
 
-  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "full", timeZone: timezone }).format(date);
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "full", timeZone: timezone }).format(date);
 }
 
 function clockIn(value: string, timezone: string): string {
@@ -46,7 +46,7 @@ function clockIn(value: string, timezone: string): string {
 
   if (Number.isNaN(date.getTime())) return value;
 
-  return new Intl.DateTimeFormat("ar-EG", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(date);
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(date);
 }
 
 const TONE: Record<string, "green" | "amber" | "coral" | "sky" | "violet" | "gray"> = {

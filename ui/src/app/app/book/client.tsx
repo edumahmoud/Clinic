@@ -15,7 +15,7 @@ const dayOffset = (days: number): string =>
   );
 
 const dayName = (days: number): string =>
-  new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric" }).format(
+  new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric" }).format(
     new Date(Date.now() + days * 86_400_000),
   );
 
@@ -60,7 +60,7 @@ function Step({
     <div className="grid grid-cols-[78px_1fr] items-start gap-3 border-b border-[#eef2ee] py-3 last:border-b-0">
       <span
         className={`pt-0.5 text-[11.5px] font-semibold ${
-          active === true ? "text-[var(--brand)]" : value !== null ? "text-[#5c6a64]" : "text-[#b3bcb7]"
+          active === true ? "text-[#101815]" : value !== null ? "text-[#5c6a64]" : "text-[#b3bcb7]"
         }`}
       >
         {index}. {label}
@@ -92,7 +92,7 @@ function Step({
 const chip = (chosen: boolean): string =>
   `rounded-[6px] border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
     chosen
-      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+      ? "border-[#101815] bg-[#f2f5f2] text-[#101815]"
       : "border-[#e6ebe6] text-[#5c6a64] hover:bg-[#f7f8f7]"
   }`;
 
@@ -209,7 +209,7 @@ export default function BookPage() {
   const slotText =
     slot === null
       ? null
-      : `${clock(slot.startsAt)} · ${new Intl.DateTimeFormat("ar-EG", {
+      : `${clock(slot.startsAt)} · ${new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
           timeZone: "Africa/Cairo",
           weekday: "long",
           day: "numeric",
@@ -263,6 +263,61 @@ export default function BookPage() {
   return (
     <div className="page-enter">
       <PageHeader eyebrow="الحجز" title="حجز موعد لمريض" />
+
+      {/* The patient is the one choice everything else depends on, so he is read first:
+          in an RTL screen that is the top of the page, not the column the eye reaches last. */}
+            <section className="panel mb-4 p-4 sm:p-5">
+              <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#0b2321]">
+                <UserRound size={15} className="text-[#9aa59f]" />
+                المريض
+                {patient === null ? null : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPatient(null);
+                      setPatientQuery("");
+                    }}
+                    className="ms-auto text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+                  >
+                    تغيير
+                  </button>
+                )}
+              </h2>
+
+              {patient === null ? (
+                <>
+                  <SearchInput value={patientQuery} onChange={setPatientQuery} placeholder="اسم أو رقم هاتف…" className="w-full" />
+                  <div className="mt-2 max-h-[210px] space-y-1 overflow-y-auto">
+                    {patients.map((row) => (
+                      <button
+                        key={row.id}
+                        type="button"
+                        onClick={() => setPatient({ id: row.id, name: row.name, phone: row.phone })}
+                        className="flex w-full items-center gap-2 border-b border-[#f2f5f2] px-1 py-2 text-start last:border-b-0 hover:bg-[#f7f8f7]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{row.name}</p>
+                          <p className="truncate text-[10.5px] text-[#8b9690]" dir="ltr">
+                            {row.phone ?? ""}
+                          </p>
+                        </div>
+                        <ChevronLeft size={14} className="text-[#c9d2cd]" />
+                      </button>
+                    ))}
+                    {patientsState === "ready" && patients.length === 0 ? (
+                      <Empty title="لا مريض بهذا الاسم. المريض الجديد يُسجَّل من مكتب الاستقبال أولًا." />
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <p className="text-[13px] font-semibold text-[#0b2321]">{patient.name}</p>
+                  <p className="text-[11px] text-[#8b9690]" dir="ltr">
+                    {patient.phone ?? ""}
+                  </p>
+                </div>
+              )}
+            </section>
 
       <div className="grid items-start gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-7">
@@ -457,59 +512,6 @@ export default function BookPage() {
 
         <div className="space-y-4 xl:col-span-5">
           <section className="panel p-4 sm:p-5">
-            <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#0b2321]">
-              <UserRound size={15} className="text-[#9aa59f]" />
-              المريض
-              {patient === null ? null : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPatient(null);
-                    setPatientQuery("");
-                  }}
-                  className="ms-auto text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
-                >
-                  تغيير
-                </button>
-              )}
-            </h2>
-
-            {patient === null ? (
-              <>
-                <SearchInput value={patientQuery} onChange={setPatientQuery} placeholder="اسم أو رقم هاتف…" className="w-full" />
-                <div className="mt-2 max-h-[210px] space-y-1 overflow-y-auto">
-                  {patients.map((row) => (
-                    <button
-                      key={row.id}
-                      type="button"
-                      onClick={() => setPatient({ id: row.id, name: row.name, phone: row.phone })}
-                      className="flex w-full items-center gap-2 border-b border-[#f2f5f2] px-1 py-2 text-start last:border-b-0 hover:bg-[#f7f8f7]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{row.name}</p>
-                        <p className="truncate text-[10.5px] text-[#8b9690]" dir="ltr">
-                          {row.phone ?? ""}
-                        </p>
-                      </div>
-                      <ChevronLeft size={14} className="text-[#c9d2cd]" />
-                    </button>
-                  ))}
-                  {patientsState === "ready" && patients.length === 0 ? (
-                    <Empty title="لا مريض بهذا الاسم. المريض الجديد يُسجَّل من مكتب الاستقبال أولًا." />
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <div className="flex items-baseline gap-2">
-                <p className="text-[13px] font-semibold text-[#0b2321]">{patient.name}</p>
-                <p className="text-[11px] text-[#8b9690]" dir="ltr">
-                  {patient.phone ?? ""}
-                </p>
-              </div>
-            )}
-          </section>
-
-          <section className="panel p-4 sm:p-5">
             <h2 className="mb-2 text-[13px] font-semibold text-[#0b2321]">ملخّص الحجز</h2>
             <dl className="text-[12px]">
               {([
@@ -533,7 +535,7 @@ export default function BookPage() {
                 ))}
               <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2ee] pt-2">
                 <dt className="text-[11.5px] text-[#8b9690]">السعر يُثبَّت على الحجز</dt>
-                <dd className="text-[13px] font-bold text-[var(--brand)]">
+                <dd className="text-[13px] font-bold text-[#101815]">
                   {chosen === null ? "—" : price(chosen.priceMinor, chosen.currency)}
                 </dd>
               </div>

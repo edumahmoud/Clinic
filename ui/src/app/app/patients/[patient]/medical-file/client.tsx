@@ -69,7 +69,7 @@ const dateLabel = (value: string): string => {
 
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat("ar-EG", {
+    : new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "Africa/Cairo",
@@ -82,7 +82,7 @@ const dayLabel = (value: string): string => {
 
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat("ar-EG", { dateStyle: "full", timeZone: "Africa/Cairo" }).format(date);
+    : new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "full", timeZone: "Africa/Cairo" }).format(date);
 };
 
 const sizeLabel = (bytes: number): string => {

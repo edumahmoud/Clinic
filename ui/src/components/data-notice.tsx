@@ -46,7 +46,7 @@ export function DataNotice({
           {what} كما كانت آخر مرة نجح فيها التحديث
           {staleSince === null || staleSince === undefined
             ? ""
-            : `، ${new Intl.DateTimeFormat("ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(staleSince))}`}
+            : `، ${new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" }).format(new Date(staleSince))}`}
           . التحديث التالي سيعيد المحاولة.
         </span>
         {onRetry === undefined ? null : (
