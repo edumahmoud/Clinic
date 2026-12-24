@@ -173,9 +173,9 @@ class _Hours extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final Map<String, String>? days = week;
     final String line = (hours ?? '').trim();
     final Map<String, BranchDay>? normalised = days;
+    final Map<String, String>? flat = week;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -196,14 +196,14 @@ class _Hours extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           if (normalised == null || normalised.isEmpty)
-            if (week == null || week!.isEmpty)
+            if (flat == null || flat.isEmpty)
               Text(
                 line.isEmpty ? l10n.t('branch.empty') : line,
                 style: const TextStyle(fontSize: 13, color: AppColors.text),
               )
             else
               for (final String day in _order)
-                if (week!.containsKey(day)) _flatRow(l10n, day, week![day]!)
+                if (flat.containsKey(day)) _flatRow(l10n, day, flat[day]!)
           else
             for (final String day in _order)
               if (normalised.containsKey(day)) _dayRow(l10n, day),
@@ -218,7 +218,7 @@ class _Hours extends StatelessWidget {
   /// break makes two), and not written down at all, which is a dash because
   /// unknown is not the same answer as shut.
   Widget _dayRow(L10n l10n, String day) {
-    final BranchDay? entry = normalised?[day];
+    final BranchDay? entry = days?[day];
 
     if (entry == null || entry.notSaid) {
       return _line(l10n, day, l10n.t('branch.empty'), subtle: true);
