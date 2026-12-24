@@ -303,11 +303,11 @@ export default function ServicesPage() {
             {query.trim() === "" ? "لا خدمات في الكتالوج بعد." : "لا خدمة بهذا الاسم أو الرمز."}
           </p>
         ) : (
-          <div className="mt-4 max-w-[620px]">
+          <div className="mt-4">
             {/* The columns sit next to each other inside a capped column: spread to the
                 edges of a wide window, a row reads as three separate words. And a price
                 list needs its columns named once, or a row of numbers makes him guess. */}
-            <div className="grid grid-cols-[1fr_150px_110px] items-baseline gap-x-3 border-b border-[#e3e7e4] pb-1 text-[11px] font-semibold text-[#6b7772]">
+            <div className="hidden grid-cols-[minmax(0,320px)_150px_110px_1fr] items-baseline gap-x-3 border-b border-[#e3e7e4] pb-1 text-[11px] font-semibold text-[#6b7772] sm:grid">
               <span>الطبيب</span>
               <span>الفرع</span>
               <span className="text-start">السعر</span>
@@ -341,7 +341,7 @@ export default function ServicesPage() {
                   {/* The service is not one of the doctor columns: it has its own two
                       lines, so its duration cannot read as a branch - but its price is
                       still a price, and sits under the heading that names one. */}
-                  <div className="grid grid-cols-[1fr_150px_110px] items-baseline gap-x-3">
+                  <div className="grid grid-cols-[minmax(0,320px)_150px_110px_1fr] items-baseline gap-x-3">
                     <div className="col-span-2 min-w-0">
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <p className="text-[13px] font-semibold text-[#101815]">{service.nameAr}</p>
@@ -378,7 +378,7 @@ export default function ServicesPage() {
                         return (
                           <div
                             key={offering.id}
-                            className="grid min-h-11 grid-cols-[1fr_auto] items-baseline gap-x-3 border-t border-[#f4f6f4] py-1.5 sm:min-h-8 sm:grid-cols-[1fr_150px_110px] sm:py-1"
+                            className="grid min-h-11 grid-cols-[1fr_auto] items-baseline gap-x-3 border-t border-[#f4f6f4] py-1.5 sm:min-h-8 sm:grid-cols-[minmax(0,320px)_150px_110px_1fr] sm:py-1"
                           >
                             {/* The name is the row's own affordance, not a word repeated in
                                 the price column; and it never truncates - two سارةs must
