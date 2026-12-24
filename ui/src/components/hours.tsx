@@ -48,6 +48,26 @@ const backwards = (window: { from: string; to: string }): boolean => {
   return from !== null && to !== null && to <= from;
 };
 
+/**
+ * The first day whose window cannot exist, as its label, or null when the week is sound.
+ *
+ * This is what the save checks. The editor itself never refuses a keystroke: a time is
+ * typed in two boxes, so one of them is always briefly "wrong" while the other is being
+ * changed, and a box that reverts what was typed makes the pair impossible to enter in
+ * the order a person naturally uses.
+ */
+export function weekIssue(week: HoursWeek): string | null {
+  for (const entry of WEEK) {
+    const day = week[entry.key];
+
+    if (day === undefined || day.closed) continue;
+
+    if (day.windows.some((window) => backwards(window))) return entry.label;
+  }
+
+  return null;
+}
+
 export const WEEK: { key: string; label: string }[] = [
   { key: "sat", label: "السبت" },
   { key: "sun", label: "الأحد" },
@@ -192,13 +212,7 @@ export function HoursEditor({
                           at === index ? { ...row, from: cleanClock(event.target.value) } : row,
                         );
 
-                        if (windows.some(backwards)) {
-                          setRefused({ ...refused, [entry.key]: true });
-
-                          return;
-                        }
-
-                        setRefused({ ...refused, [entry.key]: false });
+                        setRefused({ ...refused, [entry.key]: windows.some(backwards) });
                         set(entry.key, { closed: false, windows });
                       }}
                       className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
@@ -217,13 +231,7 @@ export function HoursEditor({
                           at === index ? { ...row, to: cleanClock(event.target.value) } : row,
                         );
 
-                        if (windows.some(backwards)) {
-                          setRefused({ ...refused, [entry.key]: true });
-
-                          return;
-                        }
-
-                        setRefused({ ...refused, [entry.key]: false });
+                        setRefused({ ...refused, [entry.key]: windows.some(backwards) });
                         set(entry.key, { closed: false, windows });
                       }}
                       className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
@@ -248,7 +256,7 @@ export function HoursEditor({
                 </span>
 
                 {refused[entry.key] === true ? (
-                  <span className="text-[12px] font-semibold text-[#101815]">النهاية قبل البداية</span>
+                  <span className="text-[12px] font-semibold text-[#a3432c]">وقت النهاية يجب أن يكون بعد وقت البداية</span>
                 ) : null}
 
                 <span className="ms-auto flex items-center gap-3">

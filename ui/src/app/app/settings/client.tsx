@@ -9,7 +9,7 @@ import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
-import { HoursEditor, HoursRows, type HoursWeek } from "@/components/hours";
+import { HoursEditor, HoursRows, weekIssue, type HoursWeek } from "@/components/hours";
 import { MapPin } from "@/components/map-pin";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -152,6 +152,17 @@ export default function SettingsPage() {
       return;
     }
 
+    // A window that ends before it starts is refused here, with the day named: the editor
+    // keeps what was typed so both boxes can be filled in any order, and this is where the
+    // finished week is judged.
+    const issue = centreHours === null ? null : weekIssue(centreHours);
+
+    if (issue !== null) {
+      toast("لم تُحفظ الساعات", `${issue}: وقت النهاية يجب أن يكون بعد وقت البداية.`, "warning");
+
+      return;
+    }
+
     setBusy(true);
     try {
       await send(`providers/${providerId}`, "PATCH", {
@@ -197,6 +208,15 @@ export default function SettingsPage() {
 
   const saveBranch = async () => {
     if (providerId === null || draft === null) return;
+
+    // The branch's own week is judged the same way as the centre's.
+    const branchIssue = draft.hours === null ? null : weekIssue(draft.hours);
+
+    if (branchIssue !== null) {
+      toast("لم تُحفظ ساعات الفرع", `${branchIssue}: وقت النهاية يجب أن يكون بعد وقت البداية.`, "warning");
+
+      return;
+    }
 
     if (draft.name.trim() === "") {
       toast("اسم الفرع مطلوب", "اكتب اسم الفرع كما يظهر للفريق والمرضى.", "warning");
