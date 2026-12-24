@@ -7,6 +7,7 @@ namespace App\Medical;
 use App\Authorization\ClinicalAccess;
 use App\Support\ProviderSlug;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -118,7 +119,10 @@ final class MedicalRecordAttachments
         $path = $this->pathFor($providerId, $recordId, (string) Str::uuid(), $mimeType);
         $expires = now()->addMinutes(self::UPLOAD_LINK_MINUTES);
 
-        $signed = Storage::disk($this->disk())->temporaryUploadUrl($path, $expires, [
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk($this->disk());
+
+        $signed = $disk->temporaryUploadUrl($path, $expires, [
             'ContentType' => $mimeType,
         ]);
 
