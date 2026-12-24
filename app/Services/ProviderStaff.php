@@ -264,16 +264,8 @@ final class ProviderStaff
         }
 
         // And nobody hands out authority they do not hold: a delegate may pass on only
-        // what they themselves have.
-        if (! $isSupervisor) {
-            $access = new ProviderAccess($actorId);
-
-            foreach ($capabilities as $capability) {
-                if (! $access->hasCapability($providerId, $capability)) {
-                    throw new StaffRefused('capability_not_held', 403);
-                }
-            }
-        }
+        // what they themselves have. The centre's owner is the one exception.
+        $this->assertCapabilitiesHeld($providerId, $actorId, $capabilities);
 
         $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $post, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle, $source): string {
             $userId = $this->resolveOrCreateUser($attributes);
@@ -367,6 +359,7 @@ final class ProviderStaff
             }
 
             $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities ?? []);
+            $this->assertCapabilitiesHeld($providerId, $actorId, $capabilities ?? []);
             $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
 
             if ($role !== null && $role !== 'provider_supervisor') {
@@ -470,6 +463,11 @@ final class ProviderStaff
         if ($post === 'supervisor') {
             throw new StaffRefused('supervisor_holds_every_capability', 422);
         }
+
+        // The job's set is the member's set, written for everyone in it at once, so the
+        // same rule holds here: a delegate hands out only what it holds, and the job is
+        // not a way around that.
+        $this->assertCapabilitiesHeld($providerId, $actorId, $capabilities);
 
         $role = self::POSTS[$post];
 
@@ -1105,6 +1103,41 @@ final class ProviderStaff
 
         if ($others === 0) {
             throw new StaffRefused('last_supervisor', 409);
+        }
+    }
+
+    /**
+     * Nobody hands out authority they do not hold - except the centre's owner.
+     *
+     * The provider-wide supervisor is the root of trust in his own centre: he hires
+     * the doctor who practises, so he has to be able to grant the clinical capability
+     * he does not hold himself. Withholding that one from him while letting him grant
+     * `staff` was inconsistent, and it made a centre unable to staff a doctor with
+     * clinical access at all.
+     *
+     * A delegate - anybody who is not a provider-wide supervisor - still passes on
+     * only what they themselves hold, so a mid-level employee cannot escalate. The
+     * rule is asked on both write paths, the hire and the edit, so neither is a way
+     * around it.
+     *
+     * @param  array<int, string>  $capabilities
+     */
+    private function assertCapabilitiesHeld(string $providerId, string $actorId, array $capabilities): void
+    {
+        if ($capabilities === []) {
+            return;
+        }
+
+        $access = new ProviderAccess($actorId);
+
+        if ($access->hasRole($providerId, 'provider_supervisor')) {
+            return;
+        }
+
+        foreach ($capabilities as $capability) {
+            if (! $access->hasCapability($providerId, $capability)) {
+                throw new StaffRefused('capability_not_held', 403);
+            }
         }
     }
 

@@ -655,6 +655,87 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame(['collection', 'operations'], $held);
     }
 
+    public function test_the_centre_owner_may_grant_the_clinical_capability_he_does_not_hold(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $doctor = $this->membershipWithRole($provider, $this->makeUser(), 'doctor');
+
+        $this->authenticate($supervisor);
+
+        // The owner holds no capability grant at all: the supervisor role is the root of
+        // trust in his own centre, so the clinical grant is his to hand out even though
+        // he runs the desk and never practises.
+        $this->assertSame(0, DB::table('provider_capability_assignments')
+            ->where('provider_id', $provider)
+            ->where('status', 'active')
+            ->count());
+
+        $saved = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$doctor, [
+            'role' => 'doctor',
+            'post' => 'doctor',
+            'capabilities' => ['clinical', 'operations'],
+        ]);
+
+        $saved->assertOk();
+
+        $held = DB::table('provider_capability_assignments')
+            ->where('membership_id', $doctor)
+            ->where('status', 'active')
+            ->pluck('capability')
+            ->all();
+
+        sort($held);
+
+        $this->assertSame(['clinical', 'operations'], $held);
+    }
+
+    public function test_a_delegate_cannot_grant_a_capability_they_do_not_hold(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $delegate = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee', true);
+        $other = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
+
+        $this->authenticate($supervisor);
+
+        // The supervisor hands over people management and the money, and nothing clinical.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$delegate, [
+            'capabilities' => ['staff', 'collection'],
+        ])->assertOk();
+
+        $this->authenticate($delegate);
+
+        $refused = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$other, [
+            'capabilities' => ['clinical'],
+        ]);
+
+        $refused->assertForbidden()->assertJsonPath('reason', 'capability_not_held');
+        $this->assertNotSame('', trim((string) $refused->json('message')));
+
+        // The refused call wrote nothing.
+        $this->assertSame(0, DB::table('provider_capability_assignments')
+            ->where('membership_id', $other)
+            ->where('capability', 'clinical')
+            ->count());
+
+        // The job's set is the same door: rewriting what the doctors may open would hand
+        // every one of them the clinical grant the delegate could not give directly.
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/doctor/capabilities', [
+            'capabilities' => ['clinical'],
+        ])->assertForbidden()->assertJsonPath('reason', 'capability_not_held');
+
+        $this->assertSame(0, DB::table('provider_role_capabilities')
+            ->where('provider_id', $provider)
+            ->where('capability', 'clinical')
+            ->count());
+
+        // What the delegate does hold is theirs to pass on.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$other, [
+            'capabilities' => ['collection'],
+        ])->assertOk();
+    }
+
     private function supervisorFor(string $providerId): string
     {
         return $this->membershipWithRole($providerId, $this->makeUser(), 'provider_supervisor', true);
