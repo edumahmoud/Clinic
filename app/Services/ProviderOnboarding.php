@@ -29,6 +29,21 @@ final class ProviderOnboarding
     /**
      * @param  array{provider_type: string, legal_name: string, display_name: string, name_ar?: string|null, name_en?: string|null, slogan?: string|null, brand_color?: string|null, country_code?: string, default_currency?: string}  $attributes
      */
+    /**
+     * What the centre's own supervisor is granted when the centre is created.
+     *
+     * Provider-wide, because a supervisor is: the same list a post may hold, minus
+     * `clinical`, which is the doctor's and the care relationship's.
+     */
+    private const SUPERVISOR_CAPABILITIES = [
+        'booking',
+        'operations',
+        'finance',
+        'collection',
+        'reports',
+        'staff',
+    ];
+
     public function register(string $userId, array $attributes): string
     {
         return DB::transaction(function () use ($userId, $attributes): string {
@@ -84,6 +99,29 @@ final class ProviderOnboarding
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+
+            // The supervisor runs the centre, so the centre's work is granted here and
+            // not left to somebody remembering to hand it over: without these rows the
+            // owner of a brand-new centre can open the call screen and be refused every
+            // button on it. The clinical file is not in this set - reading a patient's
+            // record is the care relationship's, not the owner's.
+            foreach (self::SUPERVISOR_CAPABILITIES as $capability) {
+                DB::table('provider_capability_assignments')->insert([
+                    'id' => (string) Str::uuid(),
+                    'provider_id' => $providerId,
+                    'membership_id' => $membershipId,
+                    'capability' => $capability,
+                    'source' => 'role_default',
+                    'branch_id' => null,
+                    'status' => 'active',
+                    'starts_at' => $now,
+                    'granted_by_user_id' => $userId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            app(AccessCache::class)->flush();
 
             return $providerId;
         });
