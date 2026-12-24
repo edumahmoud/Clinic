@@ -292,7 +292,7 @@ export default function CallsPage() {
                     </p>
                   </div>
                   <ToneBadge tone="gray">{visit.ref}</ToneBadge>
-                  {receptionView ? <StatusBadge status={visit.status} /> : null}
+                  {receptionView ? <StatusBadge status={visit.status} confirmation={visit.confirmation} /> : null}
                   <ToneBadge tone={CONFIRMATION_TONE[visit.confirmation]} dot>
                     {CONFIRMATION_LABEL[visit.confirmation]}
                   </ToneBadge>
