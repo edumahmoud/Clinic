@@ -13,6 +13,7 @@ use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
 use App\Http\Middleware\FlushPendingDeliveries;
+use App\Http\Middleware\OpportunisticSchedule;
 use App\Http\Middleware\ResolveCentreSlug;
 use App\Http\Middleware\ServerTiming;
 use App\Http\Middleware\SetLocale;
@@ -51,6 +52,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // The outbox is drained by an ordinary request when a message has waited past
         // its grace period; the cron gets the first chance, this is the second.
         $middleware->api(append: [FlushPendingDeliveries::class]);
+
+        // And the schedule itself runs on the console's traffic, after the response:
+        // the external clock fires every few hours, and a hold that expires in between
+        // should not wait for it. Console requests only, one runner at a time.
+        $middleware->api(append: [OpportunisticSchedule::class]);
 
         // Behind a load balancer the request's scheme and client address only arrive in
         // the forwarded headers, and a cookie that is not marked Secure in production is
