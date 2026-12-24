@@ -1,5 +1,6 @@
 "use client";
 
+import { BranchLine } from "@/components/branch-line";
 import { Building2, MapPin, Pencil, Plus, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Empty, Figures, Modal, PageHeader, ToneBadge } from "@/components/ui";
@@ -16,6 +17,50 @@ const STATUS_LABEL: Record<string, string> = {
   closed: "مغلق",
 };
 
+/**
+ * The week, in the order the centre lives it.
+ *
+ * The API keeps opening hours as one string per day, `"09:00-17:00"`, so that is what the
+ * form writes; a day that is closed has no entry. A midday break needs a second range and
+ * the contract does not carry one yet.
+ */
+const DAYS: { key: string; label: string }[] = [
+  { key: "sat", label: "السبت" },
+  { key: "sun", label: "الأحد" },
+  { key: "mon", label: "الاثنين" },
+  { key: "tue", label: "الثلاثاء" },
+  { key: "wed", label: "الأربعاء" },
+  { key: "thu", label: "الخميس" },
+  { key: "fri", label: "الجمعة" },
+];
+
+type Hours = Record<string, { open: string; close: string } | null>;
+
+const defaultHours = (): Hours =>
+  Object.fromEntries(DAYS.map((day) => [day.key, day.key === "fri" ? null : { open: "09:00", close: "17:00" }]));
+
+const hoursOf = (raw: Record<string, string | null>): Hours => {
+  const week: Hours = {};
+
+  for (const day of DAYS) {
+    const value = raw[day.key] ?? null;
+    const match = value === null ? null : /^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/.exec(value);
+
+    week[day.key] = match === null ? null : { open: match[1], close: match[2] };
+  }
+
+  return week;
+};
+
+const hoursBody = (week: Hours): Record<string, string | null> =>
+  Object.fromEntries(
+    DAYS.map((day) => {
+      const value = week[day.key];
+
+      return [day.key, value === null || value === undefined ? null : `${value.open}-${value.close}`];
+    }),
+  );
+
 /** What the add and edit forms hold, in the shape the API takes. */
 interface Draft {
   id: string | null;
@@ -28,6 +73,7 @@ interface Draft {
   isPrimary: boolean;
   latitude: number | null;
   longitude: number | null;
+  hours: Hours;
 }
 
 const blank = (): Draft => ({
@@ -41,6 +87,7 @@ const blank = (): Draft => ({
   isPrimary: false,
   latitude: null,
   longitude: null,
+  hours: defaultHours(),
 });
 
 const draftOf = (branch: BranchRow): Draft => ({
@@ -54,6 +101,7 @@ const draftOf = (branch: BranchRow): Draft => ({
   isPrimary: branch.isPrimary,
   latitude: branch.latitude,
   longitude: branch.longitude,
+  hours: hoursOf(branch.openingHours),
 });
 
 /**
@@ -114,6 +162,7 @@ export default function BranchesPage() {
       // Both or neither: the API and the table's own CHECK refuse half a pin.
       latitude: draft.latitude,
       longitude: draft.longitude,
+      opening_hours: hoursBody(draft.hours),
     };
 
     try {
@@ -152,25 +201,15 @@ export default function BranchesPage() {
   return (
     <div className="page-enter">
       <PageHeader
-        eyebrow="العيادة"
         title="الفروع"
-        subtitle="أماكن المركز التي يراها المريض ويختار بينها عند الحجز، وعنوان كل فرع ودبوسه على الخريطة."
         actions={
           mayWrite ? (
-            <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary btn-sm">
-              <Plus size={14} />
+            <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary">
+              <Plus size={16} />
               إضافة فرع
             </button>
           ) : null
         }
-      />
-
-      <Figures
-        items={[
-          { label: "الفروع", value: branches.length },
-          { label: "النشطة", value: active },
-          { label: "الفرع الرئيسي", value: main?.name ?? "لا رئيسي بعد" },
-        ]}
       />
 
       {state === "loading" ? (
@@ -188,83 +227,27 @@ export default function BranchesPage() {
           }
         />
       ) : (
-        <div className="panel divide-y divide-[#eef2ee] p-1.5">
+        <div className="divide-y divide-[#eef2ee] border-t border-[#e3e7e4]">
           {branches.map((branch) => (
-            <div key={branch.id} className="flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-[#0b2321]">
-                  {branch.name}
-                  {branch.isPrimary ? (
-                    <ToneBadge tone="coral">
-                      <Star size={10} className="me-1 inline" />
-                      الفرع الرئيسي
-                    </ToneBadge>
-                  ) : null}
-                  {branch.status === "active" ? null : (
-                    <ToneBadge tone="gray">{STATUS_LABEL[branch.status] ?? branch.status}</ToneBadge>
-                  )}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#8b9690]">
-                  {branch.city === null ? null : <span>{branch.city}</span>}
-                  {branch.phone === null ? null : (
-                    <span dir="ltr" className="truncate">
-                      {branch.phone}
-                    </span>
-                  )}
-                  {branch.addressLine === null ? null : <span className="truncate">{branch.addressLine}</span>}
-                  {branch.latitude === null ? (
-                    <span className="font-semibold text-[#b8791a]">بلا دبوس على الخريطة</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1" dir="ltr">
-                      <MapPin size={10} />
-                      {branch.latitude.toFixed(4)}, {branch.longitude?.toFixed(4)}
-                    </span>
-                  )}
-                </p>
-              </div>
-
-              {mayWrite ? (
-                <div className="flex shrink-0 flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setDraft(draftOf(branch))}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
-                  >
-                    <Pencil size={12} />
-                    تعديل
-                  </button>
-                  {branch.isPrimary ? null : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void patch(branch, { is_primary: true }, ["صار الفرع الرئيسي", "المركز يُعرف بهذا الفرع الآن."])}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)] disabled:opacity-40"
-                    >
-                      <Star size={12} />
-                      اجعله رئيسيًا
-                    </button>
-                  )}
-                  {/* A word, not a cross: nothing on this screen deletes a branch, and an
-                      X beside the word reads as the one thing that would. */}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void patch(
-                        branch,
-                        { status: branch.status === "active" ? "suspended" : "active" },
-                        branch.status === "active"
-                          ? ["أُوقف الفرع", "يبقى تاريخه ومواعيده، ويختفي من اختيار المريض."]
-                          : ["أُعيد تشغيل الفرع", "يظهر للمريض في الاختيار من جديد."],
-                      )
-                    }
-                    className="inline-flex items-center rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)] disabled:opacity-40"
-                  >
-                    {branch.status === "active" ? "إيقاف" : "تشغيل"}
-                  </button>
-                </div>
-              ) : null}
-            </div>
+            <BranchLine
+              key={branch.id}
+              branch={branch}
+              mayWrite={mayWrite}
+              busy={busy}
+              onEdit={() => setDraft(draftOf(branch))}
+              onMakePrimary={() =>
+                void patch(branch, { is_primary: true }, ["صار الفرع الرئيسي", "المركز يُعرف بهذا الفرع الآن."])
+              }
+              onToggle={() =>
+                void patch(
+                  branch,
+                  { status: branch.status === "active" ? "suspended" : "active" },
+                  branch.status === "active"
+                    ? ["أُوقف الفرع", "يبقى تاريخه ومواعيده، ويختفي من اختيار المريض."]
+                    : ["أُعيد تشغيل الفرع", "يظهر للمريض في الاختيار من جديد."],
+                )
+              }
+            />
           ))}
         </div>
       )}
@@ -342,6 +325,70 @@ export default function BranchesPage() {
                   placeholder="MAADI"
                 />
               </label>
+            </div>
+
+            <div>
+              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">ساعات العمل</span>
+              <div className="divide-y divide-[#f2f5f2] rounded-[6px] border border-[#e6ebe6]">
+                {DAYS.map((day) => {
+                  const value = draft.hours[day.key] ?? null;
+
+                  return (
+                    <div key={day.key} className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
+                      <span className="w-[52px] shrink-0 text-[11.5px] font-semibold text-[#5c6a64]">{day.label}</span>
+                      {value === null ? (
+                        <span className="text-[11.5px] text-[#9aa59f]">مغلق</span>
+                      ) : (
+                        <>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={value.open}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                hours: { ...draft.hours, [day.key]: { open: event.target.value, close: value.close } },
+                              })
+                            }
+                            className="input h-8 w-[104px] text-[11.5px]"
+                          />
+                          <span className="text-[11px] text-[#9aa59f]">إلى</span>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={value.close}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                hours: { ...draft.hours, [day.key]: { open: value.open, close: event.target.value } },
+                              })
+                            }
+                            className="input h-8 w-[104px] text-[11.5px]"
+                          />
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            hours: {
+                              ...draft.hours,
+                              [day.key]: value === null ? { open: "09:00", close: "17:00" } : null,
+                            },
+                          })
+                        }
+                        className="ms-auto text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+                      >
+                        {value === null ? "فتح" : "إغلاق"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <span className="mt-1 block text-[10.5px] text-[#9aa59f]">
+                اليوم المغلق لا يظهر في الحجز. الاستراحة بين الفترتين لا يدعمها الاتصال الحالي.
+              </span>
             </div>
 
             <div>
