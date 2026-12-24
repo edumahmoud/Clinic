@@ -1,11 +1,15 @@
 /**
  * The images and PDFs that hang off one clinical note.
  *
- * The rules are the API's, restated here so a file that would be refused is refused
- * before it travels: the server caps a file at 4 MB (it runs as a serverless function
- * that refuses a body over 4.5 MB before PHP sees it) and takes PDF, JPEG and PNG only.
- * The console says the same thing in the same numbers rather than discovering the limit
- * halfway through an upload.
+ * Bytes do not travel through the API any more: the browser asks for a signed upload,
+ * puts the file straight into the bucket, and then tells the API to record it. That is
+ * what lifts the old 4 MB ceiling - the ceiling was the serverless function refusing a
+ * request body over 4.5 MB, not the centre's rule - to 50 MB.
+ *
+ * The steps are the API's, and so are the numbers: PDF, JPEG and PNG, 50 MB, a signed
+ * URL that lives 15 minutes, and the same author check on the signing step as on the
+ * record step. A file that would be refused is refused here first, in the same words,
+ * rather than discovered halfway up.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -20,7 +24,10 @@ export interface Attachment {
   download_url: string;
 }
 
-export const ATTACHMENT_MAX_BYTES = 4194304;
+export const ATTACHMENT_MAX_BYTES = 52428800;
+/** What a body through the API can still carry, for a deployment without the signed route. */
+const LEGACY_MAX_BYTES = 4194304;
+export const ATTACHMENT_MAX_LABEL = "٥٠ ميجا";
 export const ATTACHMENT_ACCEPT = "application/pdf,image/jpeg,image/png";
 export const ATTACHMENT_TYPES_LABEL = "PDF أو JPG أو PNG";
 
@@ -35,7 +42,7 @@ export function attachmentProblem(file: File): string | null {
   }
 
   if (file.size > ATTACHMENT_MAX_BYTES) {
-    return `«${file.name}» أكبر من ٤ ميجابايت، فلم يُرفع.`;
+    return `«${file.name}» أكبر من ${ATTACHMENT_MAX_LABEL}، فلم يُرفع.`;
   }
 
   return null;
@@ -45,10 +52,17 @@ export function attachmentProblem(file: File): string | null {
 const REFUSALS: Record<string, string> = {
   attachment_required: "لم يصل أي ملف إلى الخادم.",
   unsupported_attachment_type: `الخادم لا يقبل هذا النوع. المقبول: ${ATTACHMENT_TYPES_LABEL}.`,
-  attachment_too_large: "الخادم يرفض أي ملف أكبر من ٤ ميجابايت.",
+  attachment_too_large: `الخادم يرفض أي ملف أكبر من ${ATTACHMENT_MAX_LABEL}.`,
   not_the_record_author: "المرفقات يضيفها كاتب الملاحظة وحده، لا غيرُه.",
   // The API's own reason string for a disk that dies with the instance.
   attachment_storage_not_durable: "التخزين على الخادم غير مهيّأ بعد، فلا تُحفظ الملفات.",
+  // The record step's own refusals: the file reached the bucket but the API would not
+  // own it, or what arrived is not what was signed.
+  attachment_upload_missing: "لم يصل الملف إلى التخزين. أعد المحاولة.",
+  attachment_size_mismatch: "حجم الملف في التخزين لا يطابق ما طُلب رفعه. أعد المحاولة.",
+  attachment_type_mismatch: "نوع الملف في التخزين لا يطابق ما طُلب رفعه. أعد المحاولة.",
+  attachment_path_not_ours: "مسار الملف ليس من مسارات المركز. أعد المحاولة.",
+  attachment_already_recorded: "الملف مسجّل بالفعل على هذه الملاحظة.",
 };
 
 const reasonOf = (body: unknown): string | null => {
@@ -61,25 +75,168 @@ const reasonOf = (body: unknown): string | null => {
 
 export type UploadAnswer = { ok: true; attachment: Attachment } | { ok: false; message: string };
 
+/** What the API signed: where to put the bytes, and how. */
+interface SignedUpload {
+  path: string;
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+}
+
+interface SignedAnswer {
+  upload?: Partial<SignedUpload>;
+  limits?: { max_bytes?: number };
+}
+
 /**
- * One file, with progress.
+ * One file: ask for a signed upload, put the bytes straight into the bucket, then tell
+ * the API to record it.
  *
- * XMLHttpRequest rather than fetch because only XHR reports how much of the body has
- * gone up; a 4 MB file on a clinic's line is long enough that a spinner with no number
- * reads as a hang.
+ * Progress is reported as it happens - signing, then the PUT, then the record - because
+ * a 40 MB file on a clinic's line is long enough that a spinner with no number reads as
+ * a hang. XMLHttpRequest carries the PUT because only XHR reports how much of the body
+ * has gone up.
+ *
+ * A file that never reaches the bucket leaves no row: the record step is what creates
+ * the attachment, so a failed or abandoned PUT records nothing.
  */
-export function uploadAttachment(
+export async function uploadAttachment(
   providerId: string,
   recordId: string,
   file: File,
   onProgress: (percent: number) => void,
 ): Promise<UploadAnswer> {
+  const base = `/api/proxy/providers/${encodeURIComponent(providerId)}/medical-records/${encodeURIComponent(recordId)}/attachments`;
+
+  onProgress(0);
+  const signed = await askToSign(`${base}/sign`, file);
+
+  // A deployment that has not got the signed route yet still takes a small file through
+  // the API itself. Saying so is better than telling the desk the upload is broken.
+  if (signed === "not_signed_yet") {
+    if (file.size > LEGACY_MAX_BYTES) {
+      return {
+        ok: false,
+        message: `«${file.name}» أكبر من ٤ ميجابايت، والرفع المباشر إلى التخزين غير متاح على هذا الخادم بعد.`,
+      };
+    }
+
+    return uploadThroughApi(base, file, onProgress);
+  }
+
+  if (signed.ok === false) return signed;
+
+  onProgress(5);
+  const put = await putBytes(signed.upload, file, (percent) => onProgress(5 + Math.round(percent * 0.9)));
+  if (put !== null) return { ok: false, message: put };
+
+  onProgress(95);
+  return record(base, signed.upload, file, () => onProgress(100));
+}
+
+/** Step one: what the API will accept, and where it wants the bytes. */
+async function askToSign(
+  path: string,
+  file: File,
+): Promise<{ ok: true; upload: SignedUpload } | { ok: false; message: string } | "not_signed_yet"> {
+  const answer = await fetch(path, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename: file.name, mime_type: file.type, byte_size: file.size }),
+  }).catch(() => null);
+
+  // The signed route is newer than this console: a 404 or 405 means this server does not
+  // have it, which is not the file's fault and is not a refusal either.
+  if (answer !== null && (answer.status === 404 || answer.status === 405)) return "not_signed_yet";
+  if (answer === null) return { ok: false, message: `تعذّر رفع «${file.name}»: تعذّر الوصول إلى الخادم.` };
+
+  const body = (await answer.json().catch(() => null)) as SignedAnswer | null;
+
+  if (!answer.ok) {
+    const said = REFUSALS[reasonOf(body) ?? ""];
+    return { ok: false, message: said ?? `تعذّر رفع «${file.name}». حاول مرة أخرى، وإن تكرر فحدّث الصفحة.` };
+  }
+
+  const upload = body?.upload;
+  if (
+    typeof upload?.path !== "string" ||
+    typeof upload.url !== "string" ||
+    typeof upload.method !== "string" ||
+    typeof upload.headers !== "object" ||
+    upload.headers === null
+  ) {
+    return { ok: false, message: `لم يجهّز الخادم مكانًا لـ«${file.name}». حاول مرة أخرى.` };
+  }
+
+  return { ok: true, upload: { path: upload.path, url: upload.url, method: upload.method, headers: upload.headers } };
+}
+
+/** Step two: the bytes go to the bucket, with exactly the headers the API signed. */
+function putBytes(upload: SignedUpload, file: File, onProgress: (percent: number) => void): Promise<string | null> {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open(upload.method, upload.url);
+    request.timeout = 15 * 60 * 1000;
+    for (const [name, value] of Object.entries(upload.headers)) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onerror = () => resolve(`تعذّر رفع «${file.name}» إلى التخزين: انقطع الاتصال.`);
+    request.ontimeout = () => resolve(`تعذّر رفع «${file.name}» إلى التخزين: انتهى وقت الانتظار.`);
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve(null);
+        return;
+      }
+
+      resolve(`تعذّر رفع «${file.name}» إلى التخزين. أعد المحاولة.`);
+    };
+    request.send(file);
+  });
+}
+
+/** Step three: the API records what is now in the bucket, and answers with the row. */
+async function record(
+  base: string,
+  upload: SignedUpload,
+  file: File,
+  done: () => void,
+): Promise<UploadAnswer> {
+  const answer = await fetch(`${base}/record`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: upload.path, filename: file.name, mime_type: file.type, byte_size: file.size }),
+  }).catch(() => null);
+
+  if (answer === null) return { ok: false, message: `رُفع «${file.name}» لكن لم يُسجَّل على الملاحظة. أعد المحاولة.` };
+
+  const body = (await answer.json().catch(() => null)) as { attachment?: Attachment } | null;
+
+  if (!answer.ok) {
+    const said = REFUSALS[reasonOf(body) ?? ""];
+    return {
+      ok: false,
+      message: said ?? `رُفع «${file.name}» لكن لم يُسجَّل على الملاحظة. أعد المحاولة.`,
+    };
+  }
+
+  const attachment = body?.attachment;
+  if (attachment === undefined) return { ok: false, message: `رُفع «${file.name}» لكن الخادم لم يُرجع المرفق.` };
+
+  done();
+  return { ok: true, attachment };
+}
+
+/** The older route: one multipart body through the API, for a server without signing. */
+function uploadThroughApi(base: string, file: File, onProgress: (percent: number) => void): Promise<UploadAnswer> {
   return new Promise((resolve) => {
     const body = new FormData();
     body.append("file", file);
 
     const request = new XMLHttpRequest();
-    request.open("POST", `/api/proxy/providers/${encodeURIComponent(providerId)}/medical-records/${encodeURIComponent(recordId)}/attachments`);
+    request.open("POST", base);
     request.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) onProgress(Math.round((event.loaded / event.total) * 100));
     };
@@ -104,12 +261,8 @@ export function uploadAttachment(
         return;
       }
 
-      const reason = reasonOf(parsed);
-      const said = reason === null ? null : REFUSALS[reason];
-      resolve({
-        ok: false,
-        message: said ?? `تعذّر رفع «${file.name}». حاول مرة أخرى، وإن تكرر فحدّث الصفحة.`,
-      });
+      const said = REFUSALS[reasonOf(parsed) ?? ""];
+      resolve({ ok: false, message: said ?? `تعذّر رفع «${file.name}». حاول مرة أخرى، وإن تكرر فحدّث الصفحة.` });
     };
     request.send(body);
   });
