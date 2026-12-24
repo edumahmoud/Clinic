@@ -18,6 +18,7 @@ class BranchPage extends StatelessWidget {
     this.phone,
     this.hours,
     this.week,
+    this.windows,
     this.latitude,
     this.longitude,
     super.key,
@@ -37,6 +38,10 @@ class BranchPage extends StatelessWidget {
   /// The week as the API sends it: a day code to its hours. A day named with
   /// nothing is closed.
   final Map<String, String>? week;
+
+  /// The same week, a day to the windows it is open: a day with a midday break
+  /// has two, and both are printed.
+  final Map<String, List<String>>? windows;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +77,7 @@ class BranchPage extends StatelessWidget {
               value: phone,
               latin: true,
             ),
-            _Hours(hours: hours, week: week),
+            _Hours(hours: hours, week: week, windows: windows),
             if (latitude != null && longitude != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               FilledButton.icon(
@@ -146,10 +151,11 @@ class _Field extends StatelessWidget {
 
 /// The week as the branch states it, or a dash when the data carries none.
 class _Hours extends StatelessWidget {
-  const _Hours({required this.hours, required this.week});
+  const _Hours({required this.hours, required this.week, this.windows});
 
   final String? hours;
   final Map<String, String>? week;
+  final Map<String, List<String>>? windows;
 
   /// The API's day codes, in the order a week is read here.
   static const List<String> _order = <String>[
@@ -193,37 +199,45 @@ class _Hours extends StatelessWidget {
             )
           else
             for (final String day in _order)
-              if (days.containsKey(day))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          l10n.t('day.$day'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          days[day]!.isEmpty
-                              ? l10n.t('branch.closed')
-                              : days[day]!,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: days[day]!.isEmpty
-                                ? AppColors.subtle
-                                : AppColors.text,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              if (days.containsKey(day)) _dayRow(l10n, day, days[day]!),
+        ],
+      ),
+    );
+  }
+
+  /// One day, with every window it is open.
+  ///
+  /// A day with a midday break has two windows, and the flat string cannot say
+  /// so: it prints the outer hours and hides the break. When the API sends the
+  /// normalised week both are printed; when it does not, the flat string stands
+  /// and the day reads as it always did.
+  Widget _dayRow(L10n l10n, String day, String flat) {
+    final List<String>? both = windows?[day];
+    final String text = both != null && both.isNotEmpty
+        ? both.join(' · ')
+        : flat;
+    final bool closed = text.trim().isEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              l10n.t('day.$day'),
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+          ),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              closed ? l10n.t('branch.closed') : text,
+              style: TextStyle(
+                fontSize: 13,
+                color: closed ? AppColors.subtle : AppColors.text,
+              ),
+            ),
+          ),
         ],
       ),
     );
