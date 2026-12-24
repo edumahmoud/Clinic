@@ -81,6 +81,8 @@ export default function AppointmentsPage() {
   const { profile, branchId, providerId } = useSession();
   const catalogue = useCatalogue(providerId);
   const router = useRouter();
+  const [confirmation, setConfirmation] = useState("all");
+  const [shownDoctors, setShownDoctors] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Visit | null>(null);
@@ -122,9 +124,67 @@ export default function AppointmentsPage() {
         }
       />
 
+      {/* The day, and the question the day does not answer by itself: which of these
+          visits is still waiting for a call. The filter is the call centre's queue read
+          on the same screen, not a second list of its own. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-center gap-1">
+          {[
+            { id: "all", label: "الكل", count: visits.length },
+            { id: "booked", label: "بانتظار مكالمة", count: visits.filter((visit) => visit.confirmation === "booked").length },
+            { id: "confirmed", label: "مؤكد", count: visits.filter((visit) => visit.confirmation === "confirmed").length },
+            { id: "not_confirmed", label: "لم يرد", count: visits.filter((visit) => visit.confirmation === "not_confirmed").length },
+          ].map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => setConfirmation(entry.id)}
+              aria-pressed={confirmation === entry.id}
+              className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
+                confirmation === entry.id
+                  ? "bg-[#c9452f] text-white"
+                  : "text-[#3a4642] hover:bg-[#f2f4f3]"
+              }`}
+            >
+              {entry.label} {entry.count}
+            </button>
+          ))}
+        </div>
+
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          {catalogue.data.doctors.length > 4 ? (
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642]">
+                الأطباء {shownDoctors.length}/{catalogue.data.doctors.length}
+              </summary>
+              <div className="absolute end-0 z-20 mt-1 max-h-[280px] w-[220px] overflow-y-auto rounded-[4px] border border-[#dfe4e1] bg-white p-1.5 shadow-[0_12px_28px_-12px_rgba(16,24,21,.25)]">
+                {catalogue.data.doctors.map((doctor) => (
+                  <label key={doctor.id} className="flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[12px] text-[#1c2521]">
+                    <input
+                      type="checkbox"
+                      checked={shownDoctors.includes(doctor.id)}
+                      onChange={(event) =>
+                        setShownDoctors((current) =>
+                          event.target.checked
+                            ? [...current, doctor.id]
+                            : current.filter((one) => one !== doctor.id),
+                        )
+                      }
+                    />
+                    <span className="truncate">{doctor.name}</span>
+                  </label>
+                ))}
+              </div>
+            </details>
+          ) : null}
+        </div>
+      </div>
+
       <DayGrid
-        doctors={catalogue.data.doctors.map((doctor) => ({ id: doctor.id, name: doctor.name }))}
-        visits={visits}
+        doctors={catalogue.data.doctors
+          .filter((doctor) => shownDoctors.length === 0 || shownDoctors.includes(doctor.id))
+          .map((doctor) => ({ id: doctor.id, name: doctor.name }))}
+        visits={visits.filter((visit) => confirmation === "all" || visit.confirmation === confirmation)}
         timezone="Africa/Cairo"
         now={nowMinutes()}
         onEmpty={(doctorId, minutes) => {
