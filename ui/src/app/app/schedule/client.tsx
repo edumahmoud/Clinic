@@ -233,9 +233,11 @@ export default function SchedulePage() {
         </div>
       )}
 
-      <p className="mt-4 text-[11.5px] leading-5 text-[#77837d]">
-        هذه الشاشة تعرض الأسبوع. تعديله يكتب نفس القواعد التي تُولَّد منها المواعيد.{" "}
-        <Link href="/app/doctors" className="inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline">
+      <p className="mt-4">
+        <Link
+          href="/app/doctors"
+          className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6b7772] hover:text-[#c9452f]"
+        >
           <Pencil size={11} />
           عدّل الأسبوع من شاشة الأطباء
         </Link>
