@@ -93,6 +93,34 @@ final class ProfileController extends Controller
             ],
         ]);
 
+        // A centre can open a record at the counter before the person has an account:
+        // a name and the number they gave, and no login. This is where that record is
+        // claimed - matched on the account's own verified number - so the visits booked
+        // on it appear in the app instead of a second file being made beside it.
+        $claimed = $this->unclaimedRecordFor((string) ($request->user()?->phone ?? ''));
+
+        if ($claimed !== null) {
+            $patientId = (string) $claimed['id'];
+
+            DB::table('patients')->where('id', $patientId)->update([
+                'user_id' => $userId,
+                // The patient's own spelling wins over what the desk typed, and the
+                // date of birth the desk took is kept when they give none.
+                'display_name' => (string) $data['display_name'],
+                'birthdate' => $claimed['birthdate'] ?? ($data['birthdate'] ?? null),
+                'locale' => (string) ($data['locale'] ?? ($claimed['locale'] ?? 'ar')),
+                'updated_at' => now(),
+            ]);
+
+            return response()->json([
+                'patient' => [
+                    'id' => $patientId,
+                    'display_name' => (string) $data['display_name'],
+                    'claimed' => true,
+                ],
+            ]);
+        }
+
         $id = (string) Str::uuid();
         $now = now();
 
@@ -247,5 +275,40 @@ final class ProfileController extends Controller
         abort_unless($user instanceof User, 401);
 
         return $user->id;
+    }
+
+    /**
+     * The record a centre opened for this number before the person had an account.
+     *
+     * The comparison is the last nine digits, because the desk may have written
+     * 01001234567 where the account holds +201001234567. Only a row nobody has claimed
+     * is a candidate: a row that already carries a login is somebody else's.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function unclaimedRecordFor(string $verifiedPhone): ?array
+    {
+        $digits = preg_replace('/\D+/', '', $verifiedPhone) ?? '';
+        $tail = substr($digits, -9);
+
+        if ($tail === '') {
+            return null;
+        }
+
+        $rows = DB::table('patients')
+            ->whereNull('user_id')
+            ->where('phone', 'like', '%'.$tail)
+            ->orderBy('created_at')
+            ->get();
+
+        foreach ($rows as $row) {
+            $rowDigits = preg_replace('/\D+/', '', (string) ($row->phone ?? '')) ?? '';
+
+            if (substr($rowDigits, -9) === $tail) {
+                return (array) $row;
+            }
+        }
+
+        return null;
     }
 }

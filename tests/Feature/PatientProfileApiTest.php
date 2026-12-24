@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -125,6 +126,42 @@ final class PatientProfileApiTest extends TestCase
         $again = $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01112223344', 'code' => $fresh]);
 
         $again->assertOk()->assertJsonPath('patient.id', $session['patient_id']);
+    }
+
+    public function test_a_record_the_centre_opened_is_claimed_at_sign_in(): void
+    {
+        // The desk took the number at the counter, as a person types it.
+        $patientId = (string) Str::uuid();
+        DB::table('patients')->insert([
+            'id' => $patientId,
+            'user_id' => null,
+            'display_name' => 'اسم كتبه الكونتور',
+            'phone' => '01001234567',
+            'locale' => 'ar',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $user = User::query()->create([
+            'name' => 'Patient',
+            'phone' => '+201001234567',
+            'phone_verified_at' => now(),
+            'account_status' => 'active',
+        ]);
+
+        $token = $user->createToken('claim-test')->plainTextToken;
+
+        // Signing in and filling the profile claims that record instead of making a
+        // second file with the same number beside it.
+        $this->withHeaders($this->headers($token))
+            ->postJson('/api/v1/me/patient', ['display_name' => 'محمود', 'phone' => '01001234567'])
+            ->assertOk()
+            ->assertJsonPath('patient.id', $patientId)
+            ->assertJsonPath('patient.claimed', true);
+
+        $this->assertSame((string) $user->id, (string) DB::table('patients')->where('id', $patientId)->value('user_id'));
+        $this->assertSame(1, DB::table('patients')->where('phone', 'like', '%01234567')->count());
     }
 
     public function test_a_phone_another_user_already_has_is_refused(): void
