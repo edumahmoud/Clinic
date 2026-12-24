@@ -148,7 +148,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
 
       <section className="panel mb-4 overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 p-5">
-          <Avatar name={patient.name} size={64} color="var(--brand)" />
+          <Avatar name={patient.name} size={64} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {nextVisit ? <span className="badge badge-green">موعد قادم</span> : <span className="badge badge-gray">لا موعد قادم</span>}

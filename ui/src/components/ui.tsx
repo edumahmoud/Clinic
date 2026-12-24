@@ -99,7 +99,7 @@ export function ToneBadge({
 
 export function Avatar({
   name,
-  color = "var(--brand)",
+  color = "",
   size = 40,
   className = "",
   initials,
@@ -140,9 +140,18 @@ export function Avatar({
     );
   }
 
+  // A face on a list is a person, not a badge: the letters sit on a quiet neutral
+  // tile unless a screen gives the avatar a colour on purpose.
+  const tinted = color !== "";
+  const background = !tinted
+    ? "#eef1ee"
+    : color.startsWith("#")
+      ? `linear-gradient(145deg, ${color}, ${color}cc)`
+      : color;
+
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-full font-bold text-white ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-full ${tinted ? "font-bold text-white" : "font-semibold text-[var(--ink)]"} ${className}`}
       style={{
         width: size,
         height: size,
@@ -150,10 +159,8 @@ export function Avatar({
         // A colour given as a CSS variable cannot take an alpha suffix (`var(--brand)cc`
         // is not a colour, and the whole gradient is dropped with it), so the shade is a
         // real gradient only for a plain hex value.
-        background: color.startsWith("#")
-          ? `linear-gradient(145deg, ${color}, ${color}cc)`
-          : color,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,.22)`,
+        background,
+        boxShadow: tinted ? `inset 0 1px 0 rgba(255,255,255,.22)` : undefined,
       }}
       aria-hidden
     >

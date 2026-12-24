@@ -2,7 +2,7 @@
 
 import { Copy, KeyRound, Mail, Phone, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
-import { Figures, Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useMarketCatalogue } from "@/lib/centre";
@@ -319,7 +319,6 @@ export default function TeamPage() {
         }
       />
 
-      <Figures items={[{ label: "أعضاء المركز", value: members.length }]} />
       {state === "error" ? (
         <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
           {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق."}
@@ -328,11 +327,22 @@ export default function TeamPage() {
 
       <ListToolbar
         search={
+          <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+            الأعضاء
+            <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
+              {state === "loading" ? "جارٍ التحميل…" : `${shown.length} من ${members.length}`}
+            </span>
+          </h2>
           <select
             aria-label="تصفية بالوظيفة"
             value={roleFilter}
             onChange={(event) => setRoleFilter(event.target.value)}
             className="input"
+            style={{ width: 150 }}
           >
             <option value="all">كل الوظائف</option>
             {postsPresent.map((key) => (
@@ -341,9 +351,7 @@ export default function TeamPage() {
               </option>
             ))}
           </select>
-        }
-      >
-        <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
+        </div>
       </ListToolbar>
 
       <div className="panel divide-y divide-[#eef2ee] p-1.5">
