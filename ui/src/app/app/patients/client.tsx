@@ -72,7 +72,7 @@ export default function PatientsPage() {
             <thead>
               <tr>
                 <th>المريض</th>
-                <th>الهاتف</th>
+                <th className="hidden sm:table-cell">الهاتف</th>
                 <th>الزيارات</th>
                 <th aria-label="فتح الملف" />
               </tr>
@@ -86,7 +86,7 @@ export default function PatientsPage() {
                       <span className="truncate text-[12.5px] font-semibold text-[var(--ink)]">{patient.name}</span>
                     </Link>
                   </td>
-                  <td>
+                  <td className="hidden sm:table-cell">
                     {patient.phone === "" ? (
                       <span className="text-[11.5px] text-[var(--muted)]">غير مسجل</span>
                     ) : (
