@@ -837,18 +837,32 @@ final class ProviderAppointmentController extends Controller
             }
         }
 
+        // The price each visit carries, for the ones with no account behind them: a
+        // visit nobody billed still has a price, and saying what it costs is not the same
+        // as saying it is owed.
+        $prices = DB::table('appointments')
+            ->whereIn('id', $appointmentIds)
+            ->pluck('price_minor', 'id')
+            ->toArray();
+
         $money = [];
 
         foreach ($appointmentIds as $appointmentId) {
             $obligation = $latest[$appointmentId] ?? null;
+            $price = $prices[$appointmentId] ?? null;
 
             if ($obligation === null) {
-                // Nothing owed: a zero-price booking, or a row written before
-                // obligations existed. The lifecycle passes these too.
+                // Nobody billed this visit. A zero here read as "nothing left to pay",
+                // which is a claim about money nobody ever asked for - the screen printed
+                // «المتبقي 0» beside «لا حساب مسجل». Null says the amount is not known
+                // because there is no charge, `billed` says no account exists, and the
+                // price travels so the screen can show what the service costs.
                 $money[$appointmentId] = [
                     'obligation_id' => null,
-                    'amount_due_minor' => 0,
-                    'collected' => true,
+                    'amount_due_minor' => null,
+                    'collected' => false,
+                    'billed' => false,
+                    'price_minor' => $price === null ? null : (int) $price,
                 ];
 
                 continue;
@@ -865,6 +879,8 @@ final class ProviderAppointmentController extends Controller
                 'obligation_id' => $id,
                 'amount_due_minor' => $void ? 0 : ($amount === null ? null : max(0, $amount - $paid)),
                 'collected' => $void || ($amount !== null && $paid >= $amount),
+                'billed' => true,
+                'price_minor' => $price === null ? null : (int) $price,
             ];
         }
 
@@ -1023,8 +1039,10 @@ final class ProviderAppointmentController extends Controller
     ): array {
         $visitMoney = $money[(string) $row['id']] ?? [
             'obligation_id' => null,
-            'amount_due_minor' => 0,
-            'collected' => true,
+            'amount_due_minor' => null,
+            'collected' => false,
+            'billed' => false,
+            'price_minor' => $row['price_minor'] === null ? null : (int) $row['price_minor'],
         ];
 
         return [
@@ -1082,6 +1100,9 @@ final class ProviderAppointmentController extends Controller
             // What the desk can address on this row: the charge behind it and what is
             // still owed, so collect knows which obligation it is collecting on.
             'obligation_id' => $visitMoney['obligation_id'],
+            // Null is "no amount to state", never "nothing left": `billed` says whether a
+            // charge exists at all, and the price above says what the visit costs.
+            'billed' => (bool) ($visitMoney['billed'] ?? false),
             'amount_due_minor' => $visitMoney['amount_due_minor'],
             // The client renders actions from this answer, never from a role name.
             'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney, $actor, $canConfirm),
