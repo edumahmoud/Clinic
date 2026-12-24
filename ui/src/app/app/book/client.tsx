@@ -324,11 +324,15 @@ export default function BookPage() {
     setBusy(true);
     try {
       const answer = await bookSlot(slotId, patient.id);
+      // The person reading this is at the desk, not in the API: the reference is what
+      // they can look up later, and a raw status token (`confirmed`) is not a sentence.
+      // A booking that still wants money says so in Arabic instead of showing its state.
+      const waitingForMoney = answer.status === "awaiting_payment";
       toast(
         "تم الحجز",
-        `${patient.name} · ${chosen?.serviceName ?? ""} · ${answer.booking_reference ?? ""}${
-          answer.status === undefined ? "" : ` · ${answer.status}`
-        }`,
+        [patient.name, chosen?.serviceName ?? null, answer.booking_reference ?? null, waitingForMoney ? "بانتظار الدفع" : null]
+          .filter((part) => part !== null && part !== "")
+          .join(" · "),
         "success",
       );
       setSlotId(null);
