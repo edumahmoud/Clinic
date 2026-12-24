@@ -7,6 +7,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
 import '../data/appointment_view.dart';
+import '../data/visit_state.dart';
 
 /// The one appointment card: who, where, when, and what state it is in.
 class AppointmentCard extends StatelessWidget {
@@ -91,7 +92,7 @@ class AppointmentCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  trailing ?? StatusPill(status: appointment.status),
+                  trailing ?? StatusPill(status: visitStateCode(appointment)),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
@@ -206,10 +207,16 @@ class StatusPill extends StatelessWidget {
     if (status.startsWith('cancelled') || status == 'no_show') {
       return (AppColors.dangerSoft, AppColors.danger);
     }
-    if (status == 'completed') {
+    if (status == 'completed' ||
+        status == 'checked_in' ||
+        status == 'in_progress') {
       return (AppColors.surfaceAlt, AppColors.muted);
     }
-    if (status == 'awaiting_payment' || status == 'pending_approval') {
+    // A call that reached nobody is a state to notice, not a warning: the visit
+    // is still the patient's.
+    if (status == 'not_confirmed' ||
+        status == 'awaiting_payment' ||
+        status == 'pending_approval') {
       return (const Color(0xFFFFF7E6), const Color(0xFF8A5A00));
     }
     return (AppColors.primarySoft, AppColors.primary);

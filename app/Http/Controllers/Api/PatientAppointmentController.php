@@ -185,6 +185,10 @@ final class PatientAppointmentController extends Controller
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],
             'status' => (string) $row['status'],
+            // The call centre's own state, which is what the patient reads about a
+            // visit that has not happened yet: booked, confirmed, not_confirmed or
+            // cancelled. The status above is the booking's life inside the clinic.
+            'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'duration_minutes' => (int) $row['duration_minutes'],
