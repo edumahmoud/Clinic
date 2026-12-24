@@ -1,32 +1,31 @@
 "use client";
 
-import { KeyRound, LogOut, Mail, ShieldCheck, User2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar, PageHeader, ToneBadge } from "@/components/ui";
+import { Avatar } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { send, useAccount } from "@/lib/centre";
+import { CAPABILITY_COUNT, counted } from "@/lib/count";
 
 /**
  * The signed-in account.
  *
  * `PATCH auth/me` carries the name, `POST auth/password` the password, and the
  * memberships below are the ones the API returned for this session. The picture has its
- * own route that takes a file; this screen has no upload field, so it shows the picture
- * the account already has instead of offering a control it cannot finish.
+ * own route that takes a file; the file is sent as soon as it is chosen, and the screen
+ * says what the server answered instead of assuming it saved.
  */
 export default function AccountPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { account, state, reload } = useAccount();
-  const { memberships, profile, logout } = useSession();
+  const { memberships, logout } = useSession();
   const [name, setName] = useState("");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState<"name" | "password" | "photo" | null>(null);
-  const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const { reloadAccount } = useSession();
 
@@ -65,6 +64,7 @@ export default function AccountPage() {
       const answer = await fetch("/api/proxy/auth/me/photo", { method: "POST", body: form });
 
       if (!answer.ok) {
+        setPhotoPreview(null);
         toast("لم تُرفع الصورة", "PNG أو JPG أو WebP، حتى ٢ ميجابايت.", "warning");
 
         return;
@@ -73,7 +73,6 @@ export default function AccountPage() {
       toast("تم", "صورتك صارت صورتك في الترويسة.", "success");
       reload();
       await reloadAccount();
-      setPhoto(null);
       setPhotoPreview(null);
     } finally {
       setBusy(null);
@@ -114,90 +113,104 @@ export default function AccountPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="حسابي"
-        title="حسابك"
-        subtitle="اسمك، وكلمة مرورك، والمراكز التي تعمل فيها."
-        actions={
-          <button
-            type="button"
-            onClick={() => {
-              logout();
-              router.replace("/");
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee]"
-          >
-            <LogOut size={15} />
-            تسجيل الخروج
-          </button>
-        }
-      />
+      {/* The account is one column of four bands on one plane: who you are, your name,
+          your password, and where you work. The head carries the one action a person
+          comes here to finish - leaving - and the email beside the title is the fact
+          that says which account this is. */}
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[20px] font-semibold text-[#101815]">حسابي</h1>
+          <span className="text-[12px] text-[#6b7772]" dir="ltr">
+            {account?.email ?? ""}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            logout();
+            router.replace("/");
+          }}
+          className="text-[12.5px] font-semibold text-[var(--ink)] hover:underline"
+        >
+          تسجيل الخروج
+        </button>
+      </header>
 
-      {/* One column, three sections, hairlines between them. The account is a short
-          form: splitting it into two cards put the fields on one side of the screen and
-          the memberships on the other, and left most of both cards empty. */}
-      <div className="max-w-[720px] rounded-[10px] border border-[var(--line)] bg-white">
-        <section className="border-b border-[var(--line)] p-4">
+      <div className="max-w-[720px]">
+        {/* Who the account is. The picture is the only thing here that can be wrong in a
+            way the reader sees, so it shows what the server holds, not what was picked. */}
+        <section className="border-b border-[#e3e7e4] py-3">
           <div className="flex items-center gap-3">
-            {photoPreview !== null || account?.photoUrl ? (
-              <img
-                src={photoPreview ?? (account?.photoUrl ?? "")}
-                alt={account?.name ?? ""}
-                className="size-10 shrink-0 rounded-full object-cover ring-1 ring-[var(--line)]"
-              />
-            ) : (
-              <Avatar name={account?.name ?? "?"} color="var(--brand)" size={40} />
-            )}
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[#e3e7e4]">
+              {photoPreview !== null || account?.photoUrl ? (
+                <img
+                  src={photoPreview ?? (account?.photoUrl ?? "")}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              ) : (
+                <Avatar name={account?.name ?? "?"} color="var(--brand)" size={38} />
+              )}
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-[var(--ink)]">{account?.name ?? "…"}</p>
-              <p className="flex items-center gap-1 text-[11.5px] text-[var(--muted)]">
-                <Mail size={11} />
-                {account?.email ?? ""}
+              <p className="truncate text-[15px] font-semibold text-[var(--ink)]">{account?.name ?? "…"}</p>
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[#6b7772]">
+                {account === null || account.phone === null ? null : (
+                  <>
+                    <span dir="ltr">{account.phone}</span>
+                    <span>·</span>
+                    <span>{account.phoneVerified ? "الرقم مؤكد" : "الرقم غير مؤكد"}</span>
+                  </>
+                )}
               </p>
             </div>
-            {account === null || account.phone === null ? null : (
-              <ToneBadge tone={account.phoneVerified ? "green" : "amber"}>
-                {account.phoneVerified ? "الرقم مؤكد" : "الرقم غير مؤكد"}
-              </ToneBadge>
-            )}
+            <div className="flex shrink-0 items-center gap-3">
+              <label
+                htmlFor="account-photo"
+                className={`cursor-pointer text-[12px] font-semibold text-[var(--ink)] hover:underline ${
+                  busy === "photo" ? "opacity-60" : ""
+                }`}
+              >
+                <input
+                  id="account-photo"
+                  className="hidden"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={busy === "photo"}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+
+                    if (file === null) return;
+
+                    setPhotoPreview(URL.createObjectURL(file));
+                    void uploadPhoto(file);
+                  }}
+                />
+                <span>
+                  {busy === "photo" ? "جارٍ الرفع…" : account?.photoUrl ? "تغيير الصورة" : "أضف صورتك"}
+                </span>
+              </label>
+              {account?.photoUrl ? (
+                <button
+                  type="button"
+                  disabled={busy === "photo"}
+                  onClick={() => void removePhoto()}
+                  className="text-[12px] font-semibold text-[#6b7772] hover:text-[var(--ink)]"
+                >
+                  إزالة
+                </button>
+              ) : null}
+            </div>
           </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <label htmlFor="account-photo" className="btn btn-ghost btn-sm cursor-pointer">
-              <input
-                id="account-photo"
-                className="hidden"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={busy === "photo"}
-                onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null;
-
-                  if (file === null) return;
-
-                  setPhoto(file);
-                  setPhotoPreview(URL.createObjectURL(file));
-                  void uploadPhoto(file);
-                }}
-              />
-              <User2 size={14} />
-              <span>{busy === "photo" ? "جارٍ الرفع…" : account?.photoUrl ? "تغيير الصورة" : "أضف صورتك"}</span>
-            </label>
-            {account?.photoUrl ? (
-              <button type="button" disabled={busy === "photo"} onClick={() => void removePhoto()} className="btn btn-ghost btn-sm text-[#a03c28]">
-                إزالة الصورة
-              </button>
-            ) : null}
-            <span className="text-[11px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
-          </div>
-
+          <p className="mt-2 text-[11px] text-[#8b9690]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
           {state === "error" ? (
-            <p className="mt-2 text-[11.5px] font-semibold text-[#a03c28]">تعذّر تحميل بيانات الحساب.</p>
+            <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات الحساب.</p>
           ) : null}
         </section>
 
-        <section className="border-b border-[var(--line)] p-4">
-          <h2 className="mb-2 text-[12.5px] font-semibold text-[var(--ink)]">الاسم</h2>
+        <section className="border-b border-[#e3e7e4] py-3">
+          <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">الاسم</h2>
+          <p className="mb-2 text-[11.5px] text-[#8b9690]">كما يظهر في الترويسة وفي سجل الزيارات.</p>
           <div className="flex gap-2">
             <input
               value={name}
@@ -205,17 +218,20 @@ export default function AccountPage() {
               className="input flex-1"
               aria-label="الاسم"
             />
-            <button type="button" disabled={busy !== null} onClick={() => void saveName()} className="btn btn-primary btn-sm shrink-0">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void saveName()}
+              className="shrink-0 border border-[#c9d1cc] px-3 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
+            >
               {busy === "name" ? "جارٍ الحفظ…" : "حفظ"}
             </button>
           </div>
         </section>
 
-        <section className="border-b border-[var(--line)] p-4">
-          <h2 className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink)]">
-            <KeyRound size={13} className="text-[var(--muted)]" />
-            كلمة المرور
-          </h2>
+        <section className="border-b border-[#e3e7e4] py-3">
+          <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">كلمة المرور</h2>
+          <p className="mb-2 text-[11.5px] text-[#8b9690]">١٢ حرفًا على الأقل. تُطلب الحالية قبل التغيير.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <input
               value={current}
@@ -236,33 +252,43 @@ export default function AccountPage() {
               aria-label="كلمة المرور الجديدة"
             />
           </div>
-          <button type="button" disabled={busy !== null} onClick={() => void savePassword()} className="btn btn-ghost btn-sm mt-2">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void savePassword()}
+            className="mt-2 border border-[#c9d1cc] px-3 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
+          >
             {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
           </button>
         </section>
 
-        <section className="p-4">
-          <h2 className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink)]">
-            <ShieldCheck size={13} className="text-[var(--muted)]" />
-            عضوياتك
-          </h2>
+        {/* Where this account works, and in what post. The post is the column's question,
+            so it leads: the centre, then the role, then how wide that membership reaches. */}
+        <section className="py-3">
+          <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">عضوياتك</h2>
           {memberships.length === 0 ? (
-            <p className="text-[12px] text-[var(--muted)]">لا مركز مرتبط بهذا الحساب بعد.</p>
+            <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#8b9690]">
+              لا مركز مرتبط بهذا الحساب بعد.
+            </p>
           ) : (
-            <ul className="divide-y divide-[var(--line)]">
+            <ul className="border-t border-[#eef1ef]">
               {memberships.map((membership) => (
-                <li key={membership.membership_id} className="py-2 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[var(--ink)]">{membership.provider_name}</p>
-                    {membership.roles.map((role) => (
-                      <ToneBadge key={role} tone="gray">
-                        {ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role}
-                      </ToneBadge>
-                    ))}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[var(--muted)]">
-                    {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"} · {membership.capabilities.length} صلاحية
+                <li
+                  key={membership.membership_id}
+                  className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[#eef1ef] py-2"
+                >
+                  <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--ink)]">
+                    {membership.provider_name}
+                    <span className="ms-2 text-[12px] font-normal text-[#6b7772]">
+                      {membership.roles
+                        .map((role) => ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role)
+                        .join(" · ")}
+                    </span>
                   </p>
+                  <span className="shrink-0 text-[12px] text-[#8b9690]">
+                    {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"} ·{" "}
+                    {counted(membership.capabilities.length, CAPABILITY_COUNT)}
+                  </span>
                 </li>
               ))}
             </ul>
