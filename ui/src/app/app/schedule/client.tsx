@@ -140,7 +140,7 @@ export default function SchedulePage() {
             doctors={doctor === undefined ? [] : [{ id: doctor.id, name: doctor.name }]}
             days={Array.from({ length: 7 }, (_, index) => {
               const key = shiftDay(weekStart, index);
-              const label = new Intl.DateTimeFormat("ar-EG", { weekday: "short", day: "numeric" }).format(
+              const label = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "short", day: "numeric" }).format(
                 new Date(`${key}T12:00:00Z`),
               );
 
