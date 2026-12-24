@@ -102,6 +102,11 @@ final class BookingConfirmationTest extends TestCase
 
         // The rest of the message still reads in Arabic-Indic, as the approved text does.
         $this->assertMatchesRegularExpression('/[\x{0660}-\x{0669}]/u', $text);
+
+        // And every {placeholder} in the catalogue is filled: the greeting names the
+        // patient, it does not read «أهلاً {name}».
+        $this->assertStringNotContainsString('{', $text);
+        $this->assertStringContainsString('Fixture', $text);
     }
 
     public function test_a_number_from_another_country_keeps_its_international_digits(): void

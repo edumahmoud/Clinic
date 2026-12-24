@@ -165,6 +165,18 @@ final class BookingConfirmation
             __('app.confirmation.arrival'),
         ];
 
+        // The lines carry {placeholders} rather than :attributes, because the same catalogue
+        // is read by the console and filled by name on both sides. Laravel's translator only
+        // fills :attributes, so the filling happens here - without it a patient would be
+        // greeted with the word {name}.
+        $replacements = [];
+
+        foreach ($values as $key => $value) {
+            $replacements['{'.$key.'}'] = $value;
+        }
+
+        $lines = array_map(static fn ($line): string => strtr((string) $line, $replacements), $lines);
+
         // The number is taken out before the digits are translated and put back after:
         // a phone number is copied or dialled, so it stays one token of Western digits
         // inside an Arabic sentence that reads its other numbers in Arabic-Indic.
