@@ -294,7 +294,7 @@ export default function DashboardPage() {
       {/* The day's figures, on one line: a label, the number, and nothing else. A card
           per number turned the screen into a wall of boxes and pushed the visits, which
           are what the desk actually works on, below the fold. */}
-      <div className="mb-4 flex flex-wrap gap-x-10 gap-y-3 border-b border-[#e3e7e4] pb-3">
+      <div className="mb-4 grid grid-cols-2 gap-x-6 gap-y-3 border-b border-[#e3e7e4] pb-3 sm:flex sm:flex-wrap sm:gap-x-10">
         {showVisitStats ? (
           <Figure label={isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"} value={number(scoped.length)} />
         ) : null}
