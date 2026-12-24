@@ -307,7 +307,7 @@ function NoteForm({
         <button
           type="button"
           onClick={onSave}
-          disabled={saving}
+          disabled={saving || (diagnosis.trim() === "" && notes.trim() === "")}
           className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
         >
           {saving ? "جارٍ الحفظ…" : action}
