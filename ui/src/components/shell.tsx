@@ -695,7 +695,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Avatar name={profile.name} color={profile.color} size={26} initials={profile.initials} photoUrl={account.photoUrl} />
                 <span className="hidden text-start leading-tight sm:block">
                   <span className="block max-w-[130px] truncate text-[12px] font-semibold text-[var(--ink)]">{profile.name}</span>
-                  <span className="block text-[12px] text-[var(--muted)]">{ROLE_LABEL[profile.id]}</span>
+                  <span className="block text-[12px] text-[var(--muted)]">{profile.title === "" ? ROLE_LABEL[profile.id] : profile.title}</span>
                 </span>
                 <ChevronDown size={12} className="hidden text-[var(--muted)] sm:block" />
               </button>

@@ -63,7 +63,7 @@ export function BranchLine({
           {branch.isPrimary ? <span className="text-[12px] font-normal text-[var(--muted)]">الفرع الرئيسي</span> : null}
           {active ? null : (
             <span className="text-[12px] font-normal text-[var(--muted)]">
-              {(STATUS_LABEL as Record<string, string>)[branch.status] ?? branch.status}
+              {(STATUS_LABEL as Record<string, string>)[branch.status] ?? "حالة أخرى"}
             </span>
           )}
         </p>

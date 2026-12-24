@@ -1,3 +1,4 @@
+import { POST_LABEL } from "@/lib/permissions";
 "use client";
 
 import { Copy, KeyRound, UserMinus, UserPlus, Users } from "lucide-react";
@@ -27,13 +28,6 @@ const ROLE_LABEL: Record<string, string> = {
  * two rows in the list of permissions, two sets of grants, and two answers to "who is
  * this?" on a member's row.
  */
-const POST_LABEL: Record<string, string> = {
-  supervisor: "مدير المركز",
-  reception: "استقبال",
-  call_center: "كول سنتر",
-  doctor: "طبيب",
-  accountant: "محاسب",
-};
 
 /**
  * The post a member was hired into, always first: it is the column's question and the
@@ -144,7 +138,7 @@ export default function TeamPage() {
         return;
       }
 
-      toast("حُفظت صلاحيات الوظيفة", POST_LABEL[post] ?? post, "success");
+      toast("حُفظت صلاحيات الوظيفة", POST_LABEL[post] ?? ROLE_LABEL[(post ?? "") as keyof typeof ROLE_LABEL] ?? "الوظيفة", "success");
       reload();
     } finally {
       setRolesBusy(false);
@@ -450,7 +444,7 @@ export default function TeamPage() {
             {Object.entries(roleDefaults).map(([post, caps]) => (
               <div key={post} className="input">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[12px] font-bold text-[#26332e]">{POST_LABEL[post] ?? post}</p>
+                  <p className="text-[12px] font-bold text-[#26332e]">{POST_LABEL[post] ?? ROLE_LABEL[post as keyof typeof ROLE_LABEL] ?? "وظيفة أخرى"}</p>
                   <button
                     type="button"
                     disabled={rolesBusy}

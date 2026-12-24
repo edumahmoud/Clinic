@@ -5,11 +5,28 @@ export { profileFor } from "./roles";
 export const ROLE_LABEL: Record<RoleId, string> = {
   provider_supervisor: "مدير المركز",
   doctor: "طبيب",
-  booking_employee: "موظف استقبال",
+  // One permission shape covers both desks, so its word names both: a call-centre
+  // account labelled "receptionist" contradicts the job it was hired into.
+  booking_employee: "استقبال وكول سنتر",
   accountant: "محاسب",
   platform_admin: "مشرف المنصة",
   patient: "مريض",
 };
+
+/** The job a member was hired into, which is not the same thing as its permission shape. */
+export const POST_LABEL: Record<string, string> = {
+  supervisor: "مدير المركز",
+  reception: "استقبال",
+  call_center: "كول سنتر",
+  doctor: "طبيب",
+  accountant: "محاسب",
+};
+
+/** The post's own word when the API sends one, the role's otherwise. */
+export const postLabel = (post: string | null | undefined, role: string): string =>
+  (post !== null && post !== undefined && POST_LABEL[post] !== undefined ? POST_LABEL[post] : undefined) ??
+  (ROLE_LABEL as Record<string, string>)[role] ??
+  "موظف";
 
 export const CAPABILITY_LABEL: Record<Capability, string> = {
   finance: "المالية",

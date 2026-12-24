@@ -3,7 +3,7 @@
 import { proxied } from "@/lib/url";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Capability, RoleId, RoleProfile } from "@/lib/types";
-import { profileFor } from "@/lib/permissions";
+import { profileFor, postLabel } from "@/lib/permissions";
 import { initials } from "@/lib/format";
 import type { CentreBranding } from "@/lib/centre";
 
@@ -296,6 +296,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           // treats the member as not that doctor.
           doctorProfileId:
             (membership as { doctor_profile_id?: string | null } | undefined)?.doctor_profile_id ?? null,
+          // The post the API hired this member into says the job; the role id says what
+          // they may do. When the two disagree the post is the one a person reads.
+          title: postLabel((membership as { post?: string | null } | undefined)?.post, role ?? ""),
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
             ["finance", "collection", "clinical", "staff", "reports", "operations", "booking"].includes(cap),
           ),

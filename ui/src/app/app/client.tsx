@@ -11,7 +11,7 @@ import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff, ROLE_LABEL } from "@/lib/permissions";
-import { actionLabel } from "@/lib/labels";
+import { actionLabel, notificationText } from "@/lib/labels";
 import { currencyLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
@@ -566,15 +566,29 @@ export default function DashboardPage() {
                   </div>
                   );
                 })
-              : inbox.items.slice(0, 4).map((item) => (
-                  <div key={item.id} className="flex items-start gap-2.5">
-                    <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.readAt === null ? "bg-[#c1412c]" : "bg-[#cfd6d2]"}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-semibold text-[#26332e]">{EVENT_LABEL[item.eventType] ?? item.eventType}</p>
-                      <p className="mt-0.5 text-[12px] text-[#5c6a64]">{clock(item.createdAt)}</p>
-                    </div>
-                  </div>
-                ))}
+              : [...inbox.items]
+                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                  .slice(0, 4)
+                  .map((item) => {
+                    // The event's own key never reaches the screen: a type this build has
+                    // no sentence for reads as «إشعار جديد» with a neutral line, and the
+                    // list stays in the order it happened.
+                    const said = notificationText(item.eventType, item.payload);
+
+                    return (
+                      <div key={item.id} className="flex items-start gap-2.5">
+                        <span
+                          title={item.readAt === null ? "غير مقروء" : "مقروء"}
+                          className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.readAt === null ? "bg-[#c1412c]" : "bg-[#cfd6d2]"}`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12px] font-semibold text-[#26332e]">{said.title}</p>
+                          <p className="mt-0.5 text-[12px] leading-5 text-[#5c6a64]">{said.body}</p>
+                          <p className="mt-0.5 text-[12px] text-[#8a958f]">{clock(item.createdAt)}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
             {showAudit && auditLog.state === "ready" && auditLog.entries.length === 0 ? (
               <p className="text-[12px] text-[#5c6a64]">لا نشاط مسجّل بعد.</p>
             ) : null}

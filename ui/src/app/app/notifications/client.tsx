@@ -184,7 +184,7 @@ export default function NotificationsPage() {
                 className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#eef1ef] py-2 sm:grid sm:grid-cols-[170px_104px_104px]"
               >
                 <p className="min-w-0 flex-1 text-[14px] text-[var(--ink)] sm:flex-none sm:truncate">
-                  {CATEGORY_LABEL[category] ?? category}
+                  {CATEGORY_LABEL[category] ?? "إشعارات أخرى"}
                 </p>
                 {["in_app", "push"].map((channel) => {
                   const row = preferences.find(
@@ -227,7 +227,7 @@ export default function NotificationsPage() {
                       </span>
                       <span className="sm:hidden">{CHANNEL_LABEL[channel]}</span>
                       <span className="sr-only">
-                        {`${CATEGORY_LABEL[category] ?? category} · ${CHANNEL_LABEL[channel] ?? channel}`}
+                        {`${CATEGORY_LABEL[category] ?? "إشعارات أخرى"} · ${CHANNEL_LABEL[channel] ?? "قناة أخرى"}`}
                       </span>
                     </label>
                   );

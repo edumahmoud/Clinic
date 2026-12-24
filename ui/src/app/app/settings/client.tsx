@@ -310,7 +310,7 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">بيانات المركز</h1>
           <span className="text-[12px] text-[#5c6a64]">
-            {centre === null ? "—" : (STATUS_LABEL[centre.status] ?? centre.status)}
+            {centre === null ? "—" : (STATUS_LABEL[centre.status] ?? "حالة أخرى")}
           </span>
         </div>
         <button
