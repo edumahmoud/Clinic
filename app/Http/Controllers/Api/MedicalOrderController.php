@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 final class MedicalOrderController extends Controller
 {
     use AnswersRefusals;
+
     public function __construct(private readonly MedicalOrders $orders) {}
 
     public function index(Request $request, string $provider, string $appointment): JsonResponse

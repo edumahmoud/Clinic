@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 final class PrescriptionController extends Controller
 {
     use AnswersRefusals;
+
     public function __construct(private readonly Prescriptions $prescriptions) {}
 
     public function store(PrescriptionRequest $request, string $provider, string $appointment): JsonResponse

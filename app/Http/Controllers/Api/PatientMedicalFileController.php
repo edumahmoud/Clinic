@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 final class PatientMedicalFileController extends Controller
 {
     use AnswersRefusals;
+
     private readonly PatientMedicalFile $files;
 
     public function __construct(PatientMedicalFile $files)

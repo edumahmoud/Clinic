@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 final class OnlinePaymentController extends Controller
 {
     use AnswersRefusals;
+
     public function __construct(private readonly OnlinePayments $payments) {}
 
     public function start(Request $request, string $provider, string $obligation): JsonResponse

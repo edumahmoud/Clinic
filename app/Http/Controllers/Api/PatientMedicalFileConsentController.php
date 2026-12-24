@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 final class PatientMedicalFileConsentController extends Controller
 {
     use AnswersRefusals;
+
     public function __construct(private readonly PatientMedicalFileConsents $consents) {}
 
     public function index(Request $request): JsonResponse

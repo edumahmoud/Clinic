@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 final class MeDoctorDiaryController extends Controller
 {
     use AnswersRefusals;
+
     public function __construct(private readonly ScheduleLeaves $leaves) {}
 
     public function show(Request $request): JsonResponse
