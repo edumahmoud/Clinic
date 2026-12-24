@@ -3,6 +3,7 @@
 import { Check, ChevronLeft, ChevronRight, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { DataNotice } from "@/components/data-notice";
 import { Empty, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { DayGrid } from "@/components/day-grid";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
@@ -75,7 +76,7 @@ export default function CallsPage() {
   // screen can move it, so nothing in the navigation state decides it either.
   const day = receptionView ? today : (pickedDay ?? shiftDay(today, 1));
   const setDay = setPickedDay;
-  const { visits, state, reload } = useDayVisits(providerId, day, branchId, true);
+  const { visits, state, staleSince, reload } = useDayVisits(providerId, day, branchId, true);
 
   // A link can open the screen on one tab (`?tab=mine`), which is how a manager points an
   // employee at his own list.
@@ -166,6 +167,10 @@ export default function CallsPage() {
   return (
     <div className="page-enter">
       <PageHeader title={copy.title} />
+
+      {/* This screen polls while it is open, so it is the one that can go stale under
+          someone's hands: the queue it is reading was true at the time printed below. */}
+      <DataNotice state={state} staleSince={staleSince} onRetry={reload} what="طلبات اليوم" />
 
       {/* The day being worked. Tomorrow is where the list opens, because a booking
           taken today is usually for tomorrow - but the call centre also chases the

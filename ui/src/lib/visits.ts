@@ -52,7 +52,15 @@ export interface Visit {
   obligationId: string | null;
 }
 
-export type LoadState = "idle" | "loading" | "ready" | "error";
+/**
+ * What a screen may say about its data.
+ *
+ * `stale` is the one that matters on a screen the clinic works from: the list on screen
+ * was read once and is no longer being updated, so it is still worth drawing and must
+ * never be mistaken for the day as it is now. `no-provider` is not an empty day either:
+ * there is no centre to ask about yet.
+ */
+export type LoadState = "idle" | "loading" | "ready" | "stale" | "error" | "no-provider";
 
 interface ApiVisit {
   id: string;
@@ -185,12 +193,18 @@ export function useDayVisits(
   visits: Visit[];
   state: LoadState;
   error: string | null;
+  /** When the rows on screen were last read successfully, while `state` is `stale`. */
+  staleSince: string | null;
   reload: () => void;
 } {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [staleSince, setStaleSince] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // Whether the screen is holding rows that were read successfully. A failure with rows
+  // is stale; a failure without them is an error. The two are not the same screen.
+  const have = useRef(false);
   // The last token the server answered with, and the question it answered about. A poll
   // that carries the same token has nothing to say, so nothing is written and nothing is
   // drawn again - and a screen that re-renders for another reason does not fetch the day
@@ -202,16 +216,20 @@ export function useDayVisits(
   useEffect(() => {
     if (providerId === null || providerId === "") {
       setVisits([]);
-      setState("idle");
+      have.current = false;
+      setState("no-provider");
 
       return;
     }
 
     // A new day, a new branch or a reloaded screen is a new question: the token from the
-    // last one says nothing about this one.
+    // last one says nothing about this one, and neither do the rows it drew.
     const key = `${providerId}|${day}|${branchId}|${tick}`;
 
-    if (seen.current.key !== key) seen.current = { key, token: null };
+    if (seen.current.key !== key) {
+      seen.current = { key, token: null };
+      have.current = false;
+    }
 
     let live = true;
     let timer: number | null = null;
@@ -236,8 +254,10 @@ export function useDayVisits(
       if (!live) return;
 
       setVisits(collected.map(mapVisit).filter((visit) => visit.date === day));
+      have.current = true;
       setState("ready");
       setError(null);
+      setStaleSince(null);
     };
 
     /**
@@ -246,7 +266,7 @@ export function useDayVisits(
      * The answer is a token built from the row count, the last write and a checksum of
      * the fields a screen draws, so a poll costs a handful of bytes instead of the day.
      */
-    const probe = async (announce: boolean): Promise<void> => {
+    const probe = async (): Promise<void> => {
       try {
         const body = await get<{ revision?: string }>(`providers/${providerId}/appointments/revision?${range}`);
         const token = typeof body.revision === "string" ? body.revision : "";
@@ -264,12 +284,20 @@ export function useDayVisits(
       } catch (failure) {
         if (!live) return;
 
-        // A poll that failed says nothing about the day: the list that is already on
-        // screen stays, and the next poll tries again.
-        if (announce && seen.current.token === null) {
+        // A failed read is never drawn as an empty day. With rows already on screen the
+        // list stays and is marked stale, with the moment it was last current; with
+        // nothing on screen the screen says the read failed.
+        const message = failure instanceof Error ? failure.message : "unreachable";
+
+        setError(message);
+
+        if (have.current) {
+          setState("stale");
+          setStaleSince((previous) => previous ?? new Date().toISOString());
+        } else {
           setVisits([]);
           setState("error");
-          setError(failure instanceof Error ? failure.message : "unreachable");
+          setStaleSince(null);
         }
       }
     };
@@ -277,7 +305,7 @@ export function useDayVisits(
     const start = (): void => {
       if (timer !== null || !poll) return;
 
-      timer = window.setInterval(() => void probe(false), 3_000);
+      timer = window.setInterval(() => void probe(), 3_000);
     };
 
     const stop = (): void => {
@@ -295,12 +323,12 @@ export function useDayVisits(
       }
 
       // Coming back is a reason to ask once, immediately, before the timer resumes.
-      void probe(false);
+      void probe();
       start();
     };
 
     setState("loading");
-    void probe(true);
+    void probe();
     start();
     document.addEventListener("visibilitychange", onVisibility);
 
@@ -311,7 +339,7 @@ export function useDayVisits(
     };
   }, [providerId, day, branchId, poll, tick]);
 
-  return { visits, state, error, reload };
+  return { visits, state, error, staleSince, reload };
 }
 
 /** Today's visits, for the screens that work the day as it happens. */
@@ -319,6 +347,7 @@ export function useTodayVisits(providerId: string | null, branchId = ""): {
   visits: Visit[];
   state: LoadState;
   error: string | null;
+  staleSince: string | null;
   reload: () => void;
 } {
   return useDayVisits(providerId, todayInBranch(), branchId);
@@ -345,7 +374,7 @@ export function useWeekVisits(
   useEffect(() => {
     if (providerId === null || providerId === "") {
       setVisits([]);
-      setState("idle");
+      setState("no-provider");
 
       return;
     }

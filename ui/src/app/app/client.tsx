@@ -4,6 +4,7 @@ import { Activity, Check, ChevronLeft, Stethoscope, Wallet } from "lucide-react"
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DataNotice } from "@/components/data-notice";
 import { Empty } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { WeekBars } from "@/components/charts";
@@ -94,7 +95,7 @@ export default function DashboardPage() {
   const isBooking = profile?.roles.includes("booking_employee") ?? false;
   const supervisor = profile?.roles.includes("provider_supervisor") ?? false;
 
-  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
   const todayMoney = useTodayRevenue(providerId);
   const weekCounts = useWeekCounts(providerId);
   const weekRevenue = useWeekRevenue(providerId);
@@ -244,14 +245,9 @@ export default function DashboardPage() {
     <div className="page-enter">
       {/* The day opens on its numbers: no greeting, no date line, no strip about where the
           figures come from, and no button left hanging from the row that carried them. */}
-      {visitsState === "error" ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">
-          <span>تعذّر تحميل مواعيد اليوم.</span>
-          <button type="button" onClick={reloadVisits} className="underline">
-            إعادة المحاولة
-          </button>
-        </div>
-      ) : null}
+      {/* The figures below are drawn from the day's list: when that read fails or stops
+          updating, the screen says so rather than drawing zeros with confidence. */}
+      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="مواعيد اليوم" />
 
       {profile.readOnly ? (
         <div className="mb-4 border-s-2 border-[#6b7772] ps-2 text-[12px] font-semibold text-[#3a4642]">

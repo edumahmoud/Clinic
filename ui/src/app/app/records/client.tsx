@@ -2,6 +2,7 @@
 
 import { FileText, FlaskConical, Stethoscope } from "lucide-react";
 import { useState } from "react";
+import { DataNotice } from "@/components/data-notice";
 import { EmptyState, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useMedicalOrders, useMedicalRecord } from "@/lib/centre";
@@ -30,7 +31,7 @@ const ORDER_TONE: Record<string, "sky" | "violet" | "amber"> = {
  */
 export default function RecordsPage() {
   const { providerId, branchId } = useSession();
-  const { visits, state } = useTodayVisits(providerId, branchId);
+  const { visits, state, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [selected, setSelected] = useState<string | null>(null);
 
   const current = selected ?? visits.find((visit) => visit.status === "completed")?.id ?? visits[0]?.id ?? null;
@@ -45,6 +46,8 @@ export default function RecordsPage() {
         title="ملاحظات اليوم"
         subtitle="ملاحظة كل زيارة كما كتبها طبيبها، وما طلبه من تحاليل وأشعة."
       />
+
+      <DataNotice state={state} staleSince={staleSince} onRetry={reload} what="زيارات اليوم" />
 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-4">

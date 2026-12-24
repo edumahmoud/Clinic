@@ -25,6 +25,7 @@ import { AppointmentDrawer } from "@/components/appointment-drawer";
 
 import { canTransition } from "@/lib/permissions";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
+import { DataNotice } from "@/components/data-notice";
 import { transition, useTodayVisits, useWeekVisits, type Visit } from "@/lib/visits";
 import { shiftDay, todayInBranch } from "@/lib/days";
 
@@ -92,7 +93,7 @@ export default function AppointmentsPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Visit | null>(null);
-  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
 
   // The API narrows a doctor to their own visits; the desk's branch is the filter this
   // screen still applies itself.
@@ -129,6 +130,11 @@ export default function AppointmentsPage() {
           </>
         }
       />
+
+      {/* The list is not the day until the read has answered: a failed read, a stale list
+          and "no centre yet" each say so here, above the grid they would otherwise fill
+          with zeros. */}
+      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="زيارات اليوم" />
 
       {/* The day, and the question the day does not answer by itself: which of these
           visits is still waiting for a call. The filter is the call centre's queue read

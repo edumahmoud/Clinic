@@ -2,6 +2,7 @@
 
 import { Landmark, Receipt, TrendingDown, Wallet } from "lucide-react";
 import { useState } from "react";
+import { DataNotice } from "@/components/data-notice";
 import { Figures, Modal, PageHeader } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
@@ -22,7 +23,7 @@ import { dueLabel, money, time12 } from "@/lib/format";
 export default function FinancePage() {
   const { providerId, profile, branchId } = useSession();
   const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId);
-  const { visits, state: visitsState, reload } = useTodayVisits(providerId, branchId);
+  const { visits, state: visitsState, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [recording, setRecording] = useState<Visit | null>(null);
 
   // Money is the finance capability's work on the API, and the screen offers the same
@@ -46,6 +47,8 @@ export default function FinancePage() {
         title="مالية اليوم"
         subtitle="ما دخل الخزينة اليوم وما زال مستحقًا — من دفتر الحسابات ومن استحقاق كل زيارة."
       />
+
+      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reload} what="زيارات اليوم" />
 
       <Figures
         items={[
