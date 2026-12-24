@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Booking\CapacityRelease;
 use App\Scheduling\SlotGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -471,7 +472,7 @@ final class ProviderCatalogue
                     $query->select(DB::raw('1'))
                         ->from('appointment_reservations as reservations')
                         ->whereColumn('reservations.slot_id', 'appointment_slots.id')
-                        ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed'])
+                        ->whereIn('reservations.state', CapacityRelease::BLOCKING_STATES)
                         // A hold whose deadline has passed is not a reservation any
                         // more; only the sweep has yet to say so. Every level of this
                         // nesting carries the same clock down, because a closure does
@@ -481,7 +482,7 @@ final class ProviderCatalogue
                         ->where(function ($deadline) use ($now): void {
                             $deadline->where('reservations.state', 'confirmed')
                                 ->orWhere(function ($waiting) use ($now): void {
-                                    $waiting->whereIn('reservations.state', ['active_hold', 'active_approval_request'])
+                                    $waiting->whereIn('reservations.state', CapacityRelease::HOLDING_STATES)
                                         ->where(function ($expiry) use ($now): void {
                                             $expiry->whereNull('reservations.expires_at')
                                                 ->orWhere('reservations.expires_at', '>', $now);

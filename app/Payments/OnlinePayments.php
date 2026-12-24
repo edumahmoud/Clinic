@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Payments;
 
 use App\Booking\AppointmentHistory;
+use App\Booking\CapacityRelease;
 use App\Payments\Gateway\GatewayEvent;
 use App\Payments\Gateway\PaymentGateway;
 use App\Payments\Gateway\PaymentIntent;
@@ -437,7 +438,7 @@ final class OnlinePayments
         $reservation = DB::table('appointment_reservations')
             ->where('provider_id', $providerId)
             ->where('appointment_id', $appointmentId)
-            ->whereIn('state', ['active_hold', 'active_approval_request'])
+            ->whereIn('state', CapacityRelease::HOLDING_STATES)
             ->lockForUpdate()
             ->first();
 

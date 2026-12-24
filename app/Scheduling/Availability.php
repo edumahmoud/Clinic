@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Scheduling;
 
 use App\Booking\BranchTime;
+use App\Booking\CapacityRelease;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -58,25 +59,13 @@ final class Availability
     ];
 
     /**
-     * Reservation states that hold a slot.
+     * Restrict a reservations query to the ones that still hold their slot.
      *
      * A hold only holds while its deadline is ahead: an expired hold is a reservation
      * nobody is standing behind, and the sweep is what moves it out of these states. The
      * sweep runs on the scheduler, and a deployment whose scheduler never runs must not
-     * hand a slot to a patient who abandoned checkout for ever - so every query below
-     * reads the deadline as well as the state.
-     */
-    /**
-     * The reservation states that still hold a slot while nobody has confirmed them.
-     *
-     * `confirmed` is not one of them: a confirmed reservation is counted by its own
-     * branch of the query, and listing it here as well is how this constant drifted out
-     * of use in the first place. One list, read by the query that decides.
-     */
-    private const HOLDING_RESERVATIONS = ['active_hold', 'active_approval_request'];
-
-    /**
-     * Restrict a reservations query to the ones that still hold their slot.
+     * hand a slot to a patient who abandoned checkout for ever - so the deadline is read
+     * as well as the state. Which states those are is named once, in CapacityRelease.
      *
      * @param  Builder  $query
      */
@@ -87,7 +76,7 @@ final class Availability
         $query->where(function ($live) use ($now): void {
             $live->where('state', 'confirmed')
                 ->orWhere(function ($waiting) use ($now): void {
-                    $waiting->whereIn('state', self::HOLDING_RESERVATIONS)
+                    $waiting->whereIn('state', CapacityRelease::HOLDING_STATES)
                         ->where(function ($deadline) use ($now): void {
                             $deadline->whereNull('expires_at')->orWhere('expires_at', '>', $now);
                         });
@@ -536,13 +525,13 @@ final class Availability
                         $sub->select(DB::raw('1'))
                             ->from('appointment_reservations as reservations')
                             ->whereColumn('reservations.slot_id', 'slots.id')
-                            ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed'])
+                            ->whereIn('reservations.state', CapacityRelease::BLOCKING_STATES)
                             ->where(function ($deadline): void {
                                 // A confirmed booking has no deadline; a hold does, and an
                                 // expired one has stopped holding anything.
                                 $deadline->where('reservations.state', 'confirmed')
                                     ->orWhere(function ($waiting): void {
-                                        $waiting->whereIn('reservations.state', ['active_hold', 'active_approval_request'])
+                                        $waiting->whereIn('reservations.state', CapacityRelease::HOLDING_STATES)
                                             ->where(function ($expiry): void {
                                                 $expiry->whereNull('reservations.expires_at')
                                                     ->orWhere('reservations.expires_at', '>', CarbonImmutable::now('UTC')->toDateTimeString());

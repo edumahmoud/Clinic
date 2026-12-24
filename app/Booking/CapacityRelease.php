@@ -17,7 +17,18 @@ use Illuminate\Support\Facades\DB;
  */
 final class CapacityRelease
 {
-    public const BLOCKING_STATES = ['active_hold', 'active_approval_request', 'confirmed'];
+    /**
+     * The states that hold a slot while nobody has confirmed them.
+     *
+     * A hold has a deadline and an approval request has one too; neither is a booking
+     * yet. Named once here because the booking path, availability and the withdrawal a
+     * schedule save runs all ask the same question, and three copies of a list is how
+     * one of them ends up out of step with the others.
+     */
+    public const HOLDING_STATES = ['active_hold', 'active_approval_request'];
+
+    /** Every state that blocks its slot: the two holds, and a confirmed booking. */
+    public const BLOCKING_STATES = [...self::HOLDING_STATES, 'confirmed'];
 
     /**
      * @param  string  $reservationState  released or expired
