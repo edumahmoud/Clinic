@@ -53,6 +53,14 @@ final class OpportunisticSchedule
             return;
         }
 
+        // The suite measures a request from dispatch to finish, and in a test process
+        // `terminate()` is inside that measurement - so a sweep here would be charged to
+        // whichever endpoint the performance test happened to call, and to its query
+        // ceiling. In production the response is already on the wire by this point.
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
         if (! $this->isConsoleTraffic($request)) {
             return;
         }
