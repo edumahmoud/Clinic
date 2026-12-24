@@ -165,6 +165,21 @@ final class OpeningHours
             ->where('id', $branchId)
             ->value('opening_hours');
 
+        return self::merge($provider, $branch);
+    }
+
+    /**
+     * The week two stored values add up to: the centre's default, with the branch's own
+     * days on top of it. Split out so a caller that already holds both values, as a list
+     * that read its branches in one query does, gets the same answer without asking the
+     * database twice per row.
+     *
+     * @return array<string, list<array{from: string, to: string}>|null>
+     */
+    public static function merge(mixed $centre, mixed $branch): array
+    {
+        $week = self::week($centre);
+
         foreach (self::week($branch) as $day => $windows) {
             $week[$day] = $windows;
         }

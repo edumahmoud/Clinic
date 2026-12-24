@@ -32,8 +32,8 @@ final class EndpointPerformanceTest extends TestCase
         // one statement. It is the price of a code leaving without the patient waiting
         // on the provider, and it is paid by every request rather than by the ones that
         // carry a code.
-        'appointments.list' => 19,
-        'appointments.search' => 15,
+        'appointments.list' => 20,
+        'appointments.search' => 16,
         'appointments.book' => 61,
         'medical_record.read' => 17,
         'attachments.list' => 13,
@@ -47,6 +47,9 @@ final class EndpointPerformanceTest extends TestCase
     // `appointments.list` allows two more queries than it used to: the confirmation
     // grant is asked once per branch on the page (the fixture has two), which is what
     // replaced a lookup per row.
+    //
+    // The two visit-list endpoints allow one more each for the hours marker: the branches
+    // on the page are read once, in one statement, rather than twice per branch.
     /** The budget every endpoint is held to, in milliseconds. */
     private const TIME_BUDGET_MS = 300;
 

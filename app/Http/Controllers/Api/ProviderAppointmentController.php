@@ -80,6 +80,9 @@ final class ProviderAppointmentController extends Controller
             $page->items(),
         ));
 
+        // The hours and clocks of every branch on this page, in one query.
+        $this->warmHours($page->items(), $provider);
+
         // One capability lookup per branch on this page, not one per row.
         $confirmByBranch = [];
 
@@ -718,6 +721,47 @@ final class ProviderAppointmentController extends Controller
      * @var array<string, string>
      */
     private array $branchClocks = [];
+
+    /**
+     * Read the hours and the clock of every branch on this page in one query.
+     *
+     * Without this the marker below asks for the centre's week, the branch's week and
+     * the branch's timezone once per branch, which is a query per branch on a page that
+     * may hold several. The values are the same ones `OpeningHours::forBranch` would
+     * read, so the answer does not change - only the price of asking.
+     *
+     * @param  array<int, object>  $rows
+     */
+    private function warmHours(array $rows, string $providerId): void
+    {
+        $ids = [];
+
+        foreach ($rows as $row) {
+            $branchId = (string) (((array) $row)['branch_id'] ?? '');
+
+            if ($branchId !== '') {
+                $ids[$branchId] = true;
+            }
+        }
+
+        if ($ids === []) {
+            return;
+        }
+
+        $branches = DB::table('branches as b')
+            ->join('providers as p', 'p.id', '=', 'b.provider_id')
+            ->where('b.provider_id', $providerId)
+            ->whereIn('b.id', array_keys($ids))
+            ->get(['b.id', 'b.timezone', 'b.opening_hours', 'p.opening_hours as centre_hours']);
+
+        foreach ($branches as $branch) {
+            $stored = (array) $branch;
+            $id = (string) ($stored['id'] ?? '');
+
+            $this->openingWeeks[$id] = OpeningHours::merge($stored['centre_hours'] ?? null, $stored['opening_hours'] ?? null);
+            $this->branchClocks[$id] = (string) ($stored['timezone'] ?? 'Africa/Cairo');
+        }
+    }
 
     /**
      * Whether this visit now sits outside the clinic's hours.
