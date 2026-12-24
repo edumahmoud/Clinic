@@ -38,6 +38,11 @@ final class Workspace
                 'm.id',
                 'm.provider_id',
                 'm.status',
+                // The post is the member's own label for their job, and the person is the
+                // only one who sees it here: without it a call-centre session falls back to
+                // the role and the header names the wrong desk.
+                'm.post',
+                'm.job_title',
                 'p.display_name as provider_name',
                 'p.status as provider_status',
             ]);
@@ -89,6 +94,8 @@ final class Workspace
                     'provider_status' => (string) $membership->provider_status,
                     'membership_id' => $id,
                     'membership_status' => (string) $membership->status,
+                    'post' => $membership->post === null ? null : (string) $membership->post,
+                    'job_title' => $membership->job_title === null ? null : (string) $membership->job_title,
                     'branch_id' => $branchId,
                     'branch_name' => $branchId === null ? null : ($branchNames[$branchId] ?? null),
                     'provider_wide' => $branchId === null,

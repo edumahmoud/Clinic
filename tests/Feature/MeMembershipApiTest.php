@@ -56,6 +56,27 @@ final class MeMembershipApiTest extends TestCase
         $response->assertJsonPath('data.0.provider_wide', true);
     }
 
+    public function test_the_callers_own_membership_carries_the_post_and_job_title(): void
+    {
+        $provider = $this->makeProvider();
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($provider, $user);
+
+        DB::table('provider_memberships')->where('id', $membership)->update([
+            'post' => 'call_center',
+            'job_title' => 'كول سنتر',
+        ]);
+
+        $this->authenticate($user);
+
+        // The manager's team list already carried these; the member's own session did not,
+        // so the console fell back to the role and read «استقبال وكول سنتر» for a phone line.
+        $this->getJson('/api/v1/me/memberships')
+            ->assertOk()
+            ->assertJsonPath('data.0.post', 'call_center')
+            ->assertJsonPath('data.0.job_title', 'كول سنتر');
+    }
+
     public function test_a_branch_scoped_grant_carries_its_branch(): void
     {
         $provider = $this->makeProvider();
