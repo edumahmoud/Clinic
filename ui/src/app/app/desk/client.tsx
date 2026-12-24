@@ -29,7 +29,8 @@ import { RecordMoney } from "@/components/money";
 import { canCollect } from "@/lib/permissions";
 import { centreMark, money, time12, todayLabel } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
-import { transition, useTodayVisits, type Visit } from "@/lib/visits";
+import { transition, useDayVisits, type Visit } from "@/lib/visits";
+import { todayInBranch } from "@/lib/days";
 
 const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
   { id: "all", label: "الكل" },
@@ -71,7 +72,14 @@ export default function DeskPage() {
   }, []);
   const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
 
-  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+  // The queue is worked from this screen all morning, so it keeps itself current: once a
+  // minute while the tab is visible, and never in the background.
+  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useDayVisits(
+    providerId,
+    todayInBranch(),
+    branchId ?? "",
+    true,
+  );
 
   // The desk works one branch at a time: the API narrows a member's branch-scoped grant
   // to the branch they may act in, and this keeps the list to that branch's day.
@@ -173,6 +181,10 @@ export default function DeskPage() {
           reading a stale queue must be told so before it calls the next patient in. */}
       <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="طابور اليوم" />
 
+      {/* The queue's own numbers are claims about today. With the read failed they are
+          not drawn at all: a zero would be believed, and it would be wrong. */}
+      {visitsState === "error" ? null : (
+        <>
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#6b7772]">
         <span className="tabular-nums">
           <span className="font-semibold text-[#101815]">{counts.waiting}</span> في الانتظار
@@ -280,6 +292,8 @@ export default function DeskPage() {
 
         </div>
       </div>
+        </>
+      )}
 
       {collectVisit ? (
         <RecordMoney
