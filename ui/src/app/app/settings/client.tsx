@@ -3,7 +3,7 @@
 import { BranchLine } from "@/components/branch-line";
 import { ImagePlus, Plus, Save } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Modal, PageHeader } from "@/components/ui";
+import { Modal } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
@@ -274,7 +274,26 @@ export default function SettingsPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader title="بيانات المركز" />
+      {/* The centre's own record: one column of fields, the branches beside it, and the
+          save at the head where the screen's one action belongs - not at the foot of a
+          form the reader has already scrolled past. */}
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[20px] font-semibold text-[#101815]">بيانات المركز</h1>
+          <span className="text-[12px] text-[#6b7772]">
+            {centre === null ? "—" : (STATUS_LABEL[centre.status] ?? centre.status)}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={busy || state === "loading"}
+          onClick={() => void save()}
+          className="btn btn-primary btn-sm"
+        >
+          <Save size={14} />
+          {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
+        </button>
+      </header>
 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-7">
@@ -411,20 +430,6 @@ export default function SettingsPage() {
                 />
               </label>
 
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={busy || state === "loading"}
-                  onClick={() => void save()}
-                  className="btn btn-primary btn-sm"
-                >
-                  <Save size={14} />
-                  {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
-                </button>
-                {centre === null ? null : (
-                  <span className="text-[12px] text-[var(--muted)]">{STATUS_LABEL[centre.status] ?? centre.status}</span>
-                )}
-              </div>
             </div>
           )}
         </section>
@@ -445,7 +450,7 @@ export default function SettingsPage() {
           </div>
 
           {branches.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-[#dfe6e0] px-3 py-6 text-center text-[12px] text-[#8b9690]">
+            <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#6b7772]">
               لا فروع بعد. أضف أول فرع لتبدأ المواعيد.
             </p>
           ) : (

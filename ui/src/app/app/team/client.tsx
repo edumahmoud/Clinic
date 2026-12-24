@@ -34,9 +34,18 @@ const POST_LABEL: Record<string, string> = {
   accountant: "محاسب",
 };
 
-/** What a member is, in one word: the doctor's specialty, or the post they were hired into. */
-const postLabel = (member: Member): string =>
-  member.specialty ?? POST_LABEL[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
+/**
+ * The post a member was hired into, always first: it is the column's question and the
+ * one the filter beside it asks. A doctor's specialty follows it, because a specialty
+ * alone leaves the column holding two different kinds of fact.
+ */
+const postLabel = (member: Member): string => {
+  const post = POST_LABEL[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
+
+  const specialty = member.specialty;
+
+  return specialty === null || specialty === undefined || specialty === "" ? post : `${post} · ${specialty}`;
+};
 
 /** The posts a manager hires for, each with the grants the post usually carries. */
 const POSTS: { key: string; label: string; role: string; preset: string; grants: Capability[] }[] = [
@@ -370,7 +379,7 @@ export default function TeamPage() {
                     {postLabel(member)} · <span dir="ltr">{member.email}</span>
                   </span>
                 </span>
-                <span className="hidden w-[132px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block">{postLabel(member)}</span>
+                <span className="hidden w-[176px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block">{postLabel(member)}</span>
                 <span className="hidden w-[190px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block" dir="ltr">
                   {member.email}
                 </span>
