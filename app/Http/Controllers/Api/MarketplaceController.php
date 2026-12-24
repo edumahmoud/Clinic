@@ -220,13 +220,31 @@ final class MarketplaceController extends Controller
             ->pluck('id')
             ->all();
 
+        // The service's own name, once for the whole page. A row that names only the
+        // service's id leaves the booking form with nothing to print, and the patient
+        // chooses «خدمة» - a generic word where the filling they came for should be.
+        $serviceRows = DB::table('provider_services')
+            ->where('provider_id', $provider)
+            ->get(['id', 'name_ar', 'name_en']);
+
+        $serviceNames = [];
+
+        foreach ($serviceRows as $serviceRow) {
+            /** @var array<string, mixed> $service */
+            $service = (array) $serviceRow;
+            $serviceNames[(string) $service['id']] = [
+                'ar' => $service['name_ar'] === null ? null : (string) $service['name_ar'],
+                'en' => $service['name_en'] === null ? null : (string) $service['name_en'],
+            ];
+        }
+
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
             ->whereIn('provider_service_id', $directServices)
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor): array {
+            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor, $serviceNames): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -240,9 +258,16 @@ final class MarketplaceController extends Controller
                 /** @var array<string, mixed>|null $doctor */
                 $doctor = $doctors[$doctorId] ?? null;
 
+                $names = $serviceNames[$serviceId] ?? ['ar' => null, 'en' => null];
+
                 return [
                     'id' => (string) $offering['id'],
                     'service_id' => (string) $offering['provider_service_id'],
+                    // The three keys the console and the app already read, in the order
+                    // they prefer them: Arabic, then English, then whichever exists.
+                    'service_name_ar' => $names['ar'],
+                    'service_name_en' => $names['en'],
+                    'service_name' => $names['ar'] ?? $names['en'],
                     'kind' => 'direct',
                     'category_id' => $categoryId,
                     'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
