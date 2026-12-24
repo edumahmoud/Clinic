@@ -44,17 +44,14 @@ test("a doctor never sees the team section", () => {
   assert.equal(canScreen(profile(["doctor"], ["clinical"]), "team"), false);
 });
 
-test("the calls queue opens for the phone line with or without the new grant", () => {
-  // Before the API sends `calls`: the phone line is the member who books without taking
-  // arrivals, and the queue must still open for them.
-  const beforeTheGrant = profile(["booking_employee"], ["booking"]);
-  assert.equal(canScreen(beforeTheGrant, "calls"), true);
-  assert.equal(visibleNav(beforeTheGrant).some((one) => one.key === "calls"), true);
+test("the calls queue is the grant and nothing else", () => {
+  // The API sends `calls` to the phone line (confirmed live on /me/memberships), so the
+  // queue follows the grant alone - the bridge that carried an old API is gone.
+  const phone = profile(["booking_employee"], ["booking", "calls"]);
+  assert.equal(canScreen(phone, "calls"), true);
+  assert.equal(visibleNav(phone).some((one) => one.key === "calls"), true);
 
-  // After it lands: the grant decides, and the door still does not get the queue.
-  const withTheGrant = profile(["booking_employee"], ["booking", "calls"]);
-  assert.equal(canScreen(withTheGrant, "calls"), true);
-
-  const door = profile(["booking_employee"], ["booking", "operations", "collection"]);
-  assert.equal(canScreen(door, "calls"), false);
+  // Booking without the grant is not the phone line any more, and the door never is.
+  assert.equal(canScreen(profile(["booking_employee"], ["booking"]), "calls"), false);
+  assert.equal(canScreen(profile(["booking_employee"], ["booking", "operations", "collection"]), "calls"), false);
 });
