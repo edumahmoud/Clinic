@@ -14,6 +14,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
 use App\Payments\ObligationService;
+use App\Scheduling\OpeningHours;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +39,30 @@ final class ProviderAppointmentController extends Controller
     {
         $perPage = min(100, max(1, (int) $request->query('per_page', '25')));
 
+        // `from` and `to` are optional days: one day is the desk's list, a week is the
+        // schedule grid. The range is inclusive and both ends may be sent, but it is
+        // bounded - a list is a day's work, and asking for a year would be asking to
+        // read the whole history in one page.
+        $from = $request->query('from');
+        $to = $request->query('to');
+
+        if (is_string($from) && is_string($to) && $from !== '' && $to !== '') {
+            $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+            $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+
+            if ($start === false || $end === false) {
+                abort(response()->json(['reason' => 'range_invalid'], 422));
+            }
+
+            if ($end < $start) {
+                abort(response()->json(['reason' => 'range_out_of_order'], 422));
+            }
+
+            if ($start->diff($end)->days > 31) {
+                abort(response()->json(['reason' => 'range_too_wide'], 422));
+            }
+        }
+
         // The day list and its revision read exactly the same rows: a fingerprint taken
         // over a wider set would tell a screen to refresh for a change it will never show.
         $page = $this->readableQuery($request, $provider)
@@ -52,6 +79,9 @@ final class ProviderAppointmentController extends Controller
             static fn (object $row): string => (string) $row->id,
             $page->items(),
         ));
+
+        // The hours and clocks of every branch on this page, in one query.
+        $this->warmHours($page->items(), $provider);
 
         // One capability lookup per branch on this page, not one per row.
         $confirmByBranch = [];
@@ -678,6 +708,103 @@ final class ProviderAppointmentController extends Controller
      * @param  array{doctor_profile_id: string|null}  $actor
      * @return array<string, mixed>
      */
+    /**
+     * The hours each branch keeps, read once per request.
+     *
+     * @var array<string, array<string, list<array{from: string, to: string}>|null>>
+     */
+    private array $openingWeeks = [];
+
+    /**
+     * The branch's own clock, read once per request.
+     *
+     * @var array<string, string>
+     */
+    private array $branchClocks = [];
+
+    /**
+     * Read the hours and the clock of every branch on this page in one query.
+     *
+     * Without this the marker below asks for the centre's week, the branch's week and
+     * the branch's timezone once per branch, which is a query per branch on a page that
+     * may hold several. The values are the same ones `OpeningHours::forBranch` would
+     * read, so the answer does not change - only the price of asking.
+     *
+     * @param  array<int, object>  $rows
+     */
+    private function warmHours(array $rows, string $providerId): void
+    {
+        $ids = [];
+
+        foreach ($rows as $row) {
+            $branchId = (string) (((array) $row)['branch_id'] ?? '');
+
+            if ($branchId !== '') {
+                $ids[$branchId] = true;
+            }
+        }
+
+        if ($ids === []) {
+            return;
+        }
+
+        $branches = DB::table('branches as b')
+            ->join('providers as p', 'p.id', '=', 'b.provider_id')
+            ->where('b.provider_id', $providerId)
+            ->whereIn('b.id', array_keys($ids))
+            ->get(['b.id', 'b.timezone', 'b.opening_hours', 'p.opening_hours as centre_hours']);
+
+        foreach ($branches as $branch) {
+            $stored = (array) $branch;
+            $id = (string) ($stored['id'] ?? '');
+
+            $this->openingWeeks[$id] = OpeningHours::merge($stored['centre_hours'] ?? null, $stored['opening_hours'] ?? null);
+            $this->branchClocks[$id] = (string) ($stored['timezone'] ?? 'Africa/Cairo');
+        }
+    }
+
+    /**
+     * Whether this visit now sits outside the clinic's hours.
+     *
+     * Hours can change after a booking exists, and the visit is not the clinic's to
+     * cancel: the desk sees the marker and decides - keep it, or call the patient and
+     * move it. A week with no hours written down never flags anything.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function outsideHours(array $row): bool
+    {
+        $branchId = (string) ($row['branch_id'] ?? '');
+
+        if ($branchId === '') {
+            return false;
+        }
+
+        $week = $this->openingWeeks[$branchId] ??= OpeningHours::forBranch(
+            (string) ($row['provider_id'] ?? ''),
+            $branchId,
+        );
+
+        if ($week === []) {
+            return false;
+        }
+
+        $timezone = $this->branchClocks[$branchId] ??= (string) (DB::table('branches')
+            ->where('id', $branchId)
+            ->value('timezone') ?? 'Africa/Cairo');
+
+        $starts = CarbonImmutable::parse((string) $row['starts_at'], 'UTC')->setTimezone($timezone);
+        $ends = CarbonImmutable::parse((string) $row['ends_at'], 'UTC')->setTimezone($timezone);
+
+        return ! OpeningHours::allows($week, $starts, $ends);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $money
+     * @param  array<string, mixed>  $actor
+     * @return array<string, mixed>
+     */
     private function present(
         array $row,
         ProviderAccess $access,
@@ -702,6 +829,10 @@ final class ProviderAppointmentController extends Controller
             'status' => (string) $row['status'],
             // The confirmation call's own answer: booked until the call centre decides.
             'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
+            // The clinic's hours can move under a booking that already exists. This is
+            // the marker the desk and the call centre work from; it never blocks a read
+            // and never cancels anything.
+            'outside_hours' => $this->outsideHours($row),
             'confirmation_updated_at' => ($row['confirmation_updated_at'] ?? null) === null
                 ? null
                 : (string) $row['confirmation_updated_at'],

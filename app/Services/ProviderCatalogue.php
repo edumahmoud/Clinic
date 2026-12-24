@@ -467,18 +467,22 @@ final class ProviderCatalogue
                 ->where('schedule_version', '<', $version)
                 ->where('status', 'open')
                 ->where('starts_at', '>', $now)
-                ->whereNotExists(function ($query): void {
+                ->whereNotExists(function ($query) use ($now): void {
                     $query->select(DB::raw('1'))
                         ->from('appointment_reservations as reservations')
                         ->whereColumn('reservations.slot_id', 'appointment_slots.id')
                         ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed'])
                         // A hold whose deadline has passed is not a reservation any
-                        // more; only the sweep has yet to say so.
-                        ->where(function ($deadline): void {
+                        // more; only the sweep has yet to say so. Every level of this
+                        // nesting carries the same clock down, because a closure does
+                        // not see its parent's variables unless it asks for them: the
+                        // innermost comparison was being made against nothing, which
+                        // is how a live hold could lose the slot it was standing on.
+                        ->where(function ($deadline) use ($now): void {
                             $deadline->where('reservations.state', 'confirmed')
-                                ->orWhere(function ($waiting): void {
+                                ->orWhere(function ($waiting) use ($now): void {
                                     $waiting->whereIn('reservations.state', ['active_hold', 'active_approval_request'])
-                                        ->where(function ($expiry): void {
+                                        ->where(function ($expiry) use ($now): void {
                                             $expiry->whereNull('reservations.expires_at')
                                                 ->orWhere('reservations.expires_at', '>', $now);
                                         });
