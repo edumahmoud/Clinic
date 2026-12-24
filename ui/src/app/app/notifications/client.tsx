@@ -166,10 +166,11 @@ export default function NotificationsPage() {
             تعذّر تحميل التفضيلات.
           </p>
         ) : (
-          <div className="border-t border-[#eef1ef]">
-            {/* The header and every row share one grid, so the two channel columns line
-                up by construction rather than by two blocks measuring the same 120px. */}
-            <div className="hidden gap-2 border-b border-[#eef1ef] py-1.5 sm:grid sm:grid-cols-[1fr_120px_120px]">
+          <div className="max-w-[400px] border-t border-[#eef1ef]">
+            {/* A table has a measure: stretched across the shell's width the label sat at
+                one edge and its boxes at the other. The header and every row share one
+                grid, so the channel columns line up by construction. */}
+            <div className="hidden gap-2 border-b border-[#eef1ef] py-1.5 sm:grid sm:grid-cols-[170px_104px_104px]">
               <span className="text-[11.5px] text-[#8b9690]">الحدث</span>
               {["in_app", "push"].map((channel) => (
                 <span key={channel} className="text-[11.5px] text-[#8b9690]">
@@ -180,9 +181,9 @@ export default function NotificationsPage() {
             {categories.map((category) => (
               <div
                 key={category}
-                className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#eef1ef] py-2 sm:grid sm:grid-cols-[1fr_120px_120px]"
+                className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#eef1ef] py-2 sm:grid sm:grid-cols-[170px_104px_104px]"
               >
-                <p className="min-w-0 flex-1 text-[13px] text-[var(--ink)] sm:flex-none">
+                <p className="min-w-0 flex-1 text-[13px] text-[var(--ink)] sm:flex-none sm:truncate">
                   {CATEGORY_LABEL[category] ?? category}
                 </p>
                 {["in_app", "push"].map((channel) => {
