@@ -121,10 +121,6 @@ export function DayGrid({
             </p>
           </div>
         ))}
-        <div className={`w-[150px] shrink-0 border-s border-[#e3e7e4] bg-[#fafbfa] px-2.5 py-2 ${week ? "hidden" : ""}`}>
-          <p className="text-[12px] font-semibold text-[#101815]">ملغي ولم يحضر</p>
-          <p className="mt-0.5 text-[11px] text-[#6b7772] tabular-nums">{dropped.length} موعد</p>
-        </div>
       </div>
 
         <div className="relative flex items-stretch">
@@ -203,21 +199,9 @@ export function DayGrid({
                       className="absolute inset-x-1 overflow-hidden border-s-2 border-s-[#101815] px-1.5 py-1 text-start hover:bg-[#f7f8f7]"
                       style={{ top, height: tall }}
                     >
-                      <p className="flex items-center gap-1 text-[11.5px] font-semibold text-[#101815]">
-                        <span
-                          aria-hidden
-                          className="size-1.5 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor:
-                              visit.confirmation === "confirmed"
-                                ? "#1f6f5c"
-                                : visit.confirmation === "not_confirmed"
-                                  ? "#b8791a"
-                                  : "#9aa49f",
-                          }}
-                        />
-                        <span className="truncate">{visit.patientName}</span>
-                      </p>
+                      {/* No dot: every block carried one, so it marked nothing. The
+                          status is written on the block itself, in words. */}
+                      <p className="truncate text-[11.5px] font-semibold text-[#101815]">{visit.patientName}</p>
                       {tall < 40 ? null : (
                         <p className="truncate text-[10.5px] text-[#6b7772]">
                           {time12(visit.time)} · {week ? visit.doctorName : visit.serviceName}
@@ -243,27 +227,35 @@ export function DayGrid({
             />
           ) : null}
 
-          <div
-            className={`w-[150px] shrink-0 border-s border-[#e3e7e4] bg-[#fafbfa] p-1.5 ${week ? "hidden" : ""}`}
-            style={{ minHeight: height }}
-          >
+        </div>
+        </div>
+      </div>
+
+      {/* A cancelled or missed visit has no place in the day's timeline: drawing it in a
+          column of its own put a 10:30 visit at the top of the morning and read like a
+          doctor with a status for a surname. It is a list under the day, where it belongs. */}
+      {week || dropped.length === 0 ? null : (
+        <div className="mt-3 border-t border-[#e3e7e4] pt-2">
+          <p className="mb-1 text-[11.5px] font-semibold text-[#3a4642]">
+            ملغي ولم يحضر <span className="text-[#8b9690] tabular-nums">· {dropped.length}</span>
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
             {dropped.map((visit) => (
               <button
                 key={visit.id}
                 type="button"
                 onClick={() => onVisit(visit)}
-                className="block w-full border-b border-[#eef1ef] px-1.5 py-1.5 text-start last:border-b-0 hover:bg-white"
+                className="text-start text-[11.5px] text-[#3a4642] hover:underline"
               >
-                <p className="truncate text-[11px] text-[#3a4642]">{visit.patientName}</p>
-                <p className="truncate text-[10px] text-[#9aa49f]">
+                {visit.patientName}{" "}
+                <span className="text-[#8b9690] tabular-nums">
                   {time12(visit.time)} · {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
-                </p>
+                </span>
               </button>
             ))}
           </div>
         </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
