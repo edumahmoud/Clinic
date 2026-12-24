@@ -3,7 +3,7 @@
 import { ChevronLeft, Download, Phone, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, ListToolbar, PageHeader, SearchInput } from "@/components/ui";
+import { Avatar, Figures, ListToolbar, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useProviderPatients } from "@/lib/visits";
 
@@ -47,18 +47,15 @@ export default function PatientsPage() {
         }
       />
 
-      <div className="mb-4 panel flex items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-          <Users size={19} />
-        </span>
-        <div>
-          <p className="text-[23px] font-bold leading-none text-[#0b2321]">{total}</p>
-          <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">مريض في هذا المركز</p>
-        </div>
-        {state === "error" ? (
-          <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة</span>
-        ) : null}
-      </div>
+      <Figures
+        items={[
+          { label: "مرضى المركز", value: total },
+          { label: "في القائمة", value: patients.length },
+        ]}
+      />
+      {state === "error" ? (
+        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">تعذّر تحميل القائمة.</p>
+      ) : null}
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم أو رقم هاتف…" />}>
@@ -70,33 +67,42 @@ export default function PatientsPage() {
           </h2>
         </ListToolbar>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {patients.map((patient) => (
-            <Link
-              key={patient.id}
-              href={`/app/patients/${patient.id}`}
-              className="group rounded-2xl border border-[#e6ebe6] bg-white p-3.5 transition hover:border-[#bcd3c8] hover:shadow-[0_18px_32px_-26px_rgba(11,35,33,.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
-            >
-              <div className="flex items-start gap-3">
-                <Avatar name={patient.name} color="var(--brand)" size={42} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{patient.name}</p>
-                  <p className="mt-0.5 text-[11px] text-[#8b9690]">{patient.visits} زيارة في هذا المركز</p>
-                  {patient.phone !== "" ? (
-                    <p className="mt-2 flex items-center gap-2 text-[10.5px] text-[#77837d]">
-                      <Phone size={10} /> <span dir="ltr">{patient.phone}</span>
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-              <div className="mt-3 flex items-center justify-between border-t border-[#f1f4f1] pt-2">
-                <span className="text-[10.5px] font-semibold text-[#8b9690]">ملف المريض</span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand)] transition group-hover:gap-2">
-                  عرض <ChevronLeft size={13} />
-                </span>
-              </div>
-            </Link>
-          ))}
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>المريض</th>
+                <th>الهاتف</th>
+                <th>الزيارات</th>
+                <th aria-label="فتح الملف" />
+              </tr>
+            </thead>
+            <tbody>
+              {patients.map((patient) => (
+                <tr key={patient.id}>
+                  <td>
+                    <Link href={`/app/patients/${patient.id}`} className="flex items-center gap-2.5">
+                      <Avatar name={patient.name} color="var(--brand)" size={28} />
+                      <span className="truncate text-[12.5px] font-semibold text-[var(--ink)]">{patient.name}</span>
+                    </Link>
+                  </td>
+                  <td>
+                    {patient.phone === "" ? (
+                      <span className="text-[11.5px] text-[var(--muted)]">غير مسجل</span>
+                    ) : (
+                      <span dir="ltr" className="text-[12px] text-[#3d4a45]">{patient.phone}</span>
+                    )}
+                  </td>
+                  <td className="text-[12px] text-[#3d4a45]">{patient.visits}</td>
+                  <td className="text-end">
+                    <Link href={`/app/patients/${patient.id}`} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--brand)] hover:underline">
+                      الملف <ChevronLeft size={13} />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
         {patients.length === 0 && state !== "loading" ? (

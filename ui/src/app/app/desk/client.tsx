@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
+import { Avatar, Figures, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { proxied } from "@/lib/url";
 import { branchName, useSession } from "@/components/session";
@@ -150,27 +150,14 @@ export default function DeskPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[
-          { label: "في الانتظار", value: counts.waiting, icon: Clock3, tone: "#6656c9", bg: "#f2effb" },
-          { label: "في العيادة", value: counts.active, icon: Stethoscope, tone: "#dd6a56", bg: "#fcece8" },
-          { label: "مكتمل", value: counts.done, icon: Check, tone: "var(--brand)", bg: "var(--brand-soft)" },
-          { label: "بانتظار الموافقة", value: counts.approvals, icon: CalendarClock, tone: "#c98a24", bg: "#fbf1dd" },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <div key={item.label} className="panel flex items-center gap-3 p-4">
-              <span className="grid size-11 place-items-center rounded-2xl" style={{ background: item.bg, color: item.tone }}>
-                <Icon size={19} />
-              </span>
-              <div>
-                <p className="text-[22px] font-bold leading-none text-[#0b2321]">{item.value}</p>
-                <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">{item.label}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <Figures
+        items={[
+          { label: "في الانتظار", value: counts.waiting },
+          { label: "في العيادة", value: counts.active },
+          { label: "مكتمل", value: counts.done },
+          { label: "بانتظار الموافقة", value: counts.approvals, tone: counts.approvals > 0 ? "amber" : undefined },
+        ]}
+      />
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <section className="panel p-5 xl:col-span-8">
@@ -313,7 +300,7 @@ export default function DeskPage() {
                     </div>
                     {item.status === "checked_in" ? (
                       <div className="mt-2.5 flex gap-1.5">
-                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-primary btn-sm flex-1">
+                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
                           <Stethoscope size={14} /> بدء الزيارة
                         </button>
                         {canCollect(profile) ? (
@@ -367,16 +354,6 @@ export default function DeskPage() {
             </section>
           ) : null}
 
-          <section className="panel p-5">
-            <h2 className="mb-2 text-[16.5px] font-bold text-[#0b2321]">ملاحظة اليوم</h2>
-            <p className="text-[11.5px] leading-5 text-[#77837d]">
-              الفحص قبل بدء الزيارة إلزامي (G-06): لا تبدأ زيارة قبل تحصيل قيمتها. الأزرار متاحة فقط لمن
-              يملك صلاحية العمليات.
-            </p>
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#f0f6f2] px-3 py-2 text-[11px] font-semibold text-[var(--brand)]">
-              <Stethoscope size={13} /> {providerName ?? "المركز"}
-            </div>
-          </section>
         </div>
       </div>
 
