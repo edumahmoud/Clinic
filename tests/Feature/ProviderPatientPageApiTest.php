@@ -57,7 +57,8 @@ final class ProviderPatientPageApiTest extends TestCase
 
         $response->assertJsonPath('stats.visits', 4);
         $response->assertJsonPath('stats.completed', 1);
-        $response->assertJsonPath('stats.next_visit_at', $near);
+        // The column carries microseconds, so the minute is what is held here.
+        $this->assertStringStartsWith($near, (string) $response->json('stats.next_visit_at'));
     }
 
     public function test_reception_with_the_operations_grant_reads_the_page(): void
