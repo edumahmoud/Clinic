@@ -593,6 +593,7 @@ export function useCentre(providerId: string | null): {
       is_primary?: boolean;
       latitude?: number | null;
       longitude?: number | null;
+      opening_hours?: Record<string, string | null> | null;
     }[];
   }>(providerId === null ? null : `providers/${providerId}/branches`);
 
@@ -623,6 +624,12 @@ export function useCentre(providerId: string | null): {
               isPrimary: row.is_primary === true,
               latitude: typeof row.latitude === "number" ? row.latitude : null,
               longitude: typeof row.longitude === "number" ? row.longitude : null,
+              // The API keeps the week as `{sat: "09:00-17:00"}`, and a day nobody wrote
+              // is absent rather than a zero-length range.
+              openingHours:
+                typeof row.opening_hours === "object" && row.opening_hours !== null
+                  ? (row.opening_hours as Record<string, string | null>)
+                  : {},
             })),
           },
     state,
@@ -648,6 +655,8 @@ export interface BranchRow {
   /** The pin, or null until the centre places the branch on the map. */
   latitude: number | null;
   longitude: number | null;
+  /** The week: `sat` → "09:00-17:00", absent when the day is closed. */
+  openingHours: Record<string, string | null>;
 }
 
 /* ── the audit trail, which is the only real activity feed ─────────────────── */
