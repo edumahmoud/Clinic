@@ -14,8 +14,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
 use App\Payments\ObligationService;
-use App\Scheduling\OpeningHours;
-use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;

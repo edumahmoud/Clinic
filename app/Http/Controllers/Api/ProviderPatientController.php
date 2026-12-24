@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ClinicalAccess;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -195,7 +196,7 @@ final class ProviderPatientController extends Controller
         $medicalFileAllowed = false;
 
         try {
-            $medicalFileAllowed = app(\App\Authorization\ClinicalAccess::class)
+            $medicalFileAllowed = app(ClinicalAccess::class)
                 ->mayReadPatientFile($provider, $patient, (string) $user->id);
         } catch (Throwable) {
             // A refused read is a false hint, never an error on an operational screen.

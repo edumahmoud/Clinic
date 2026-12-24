@@ -6,6 +6,7 @@ namespace App\Scheduling;
 
 use App\Booking\BranchTime;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -70,7 +71,7 @@ final class Availability
     /**
      * Restrict a reservations query to the ones that still hold their slot.
      *
-     * @param  \Illuminate\Database\Query\Builder  $query
+     * @param  Builder  $query
      */
     private function onlyLiveReservations($query): void
     {
