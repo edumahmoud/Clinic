@@ -170,7 +170,7 @@ final class BookingConfirmation
         // inside an Arabic sentence that reads its other numbers in Arabic-Indic.
         $marker = "\x00phone\x00";
         $lines = array_map(
-            static fn ($line): string => str_replace((string) ($values['phone'] ?? ''), $marker, (string) $line),
+            static fn ($line): string => str_replace($values['phone'], $marker, (string) $line),
             $lines,
         );
 
@@ -183,7 +183,7 @@ final class BookingConfirmation
             ]);
         }
 
-        return str_replace($marker, (string) ($values['phone'] ?? ''), $text);
+        return str_replace($marker, $values['phone'], $text);
     }
 
     /** The part of the day the clock falls in: morning, afternoon, evening. */
