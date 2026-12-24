@@ -29,7 +29,7 @@ final class UpdateProviderMemberRequest extends FormRequest
             // the call centre share a role and are two jobs.
             'post' => ['sometimes', 'nullable', Rule::in(['supervisor', 'reception', 'call_center', 'doctor', 'accountant'])],
             'capabilities' => ['sometimes', 'array'],
-            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking'])],
+            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking', 'calls'])],
             'name' => ['sometimes', 'string', 'min:2', 'max:255'],
             // The number the employee signs in with, in the same shape the add path
             // takes it. Whether another account already holds it is the service's

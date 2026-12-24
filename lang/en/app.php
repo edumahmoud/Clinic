@@ -100,6 +100,7 @@ return [
         'patient' => 'Patient',
     ],
     'capabilities' => [
+        'calls' => 'Calls',
         'operations' => 'Desk and schedule',
         'finance' => 'Taking money',
         'clinical' => 'Medical record',

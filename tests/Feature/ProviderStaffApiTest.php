@@ -570,8 +570,9 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame('call_center', $call->json('post'));
         $this->assertSame('كول سنتر', $call->json('job_title'));
 
-        // Each holds the grants of the post, not of the role they share.
-        $this->assertSame(['booking'], array_values((array) $call->json('capabilities')));
+        // Each holds the grants of the post, not of the role they share: the phone line
+        // books and takes the calls, the desk books, works the day and collects.
+        $this->assertSame(['booking', 'calls'], array_values((array) $call->json('capabilities')));
         $deskHeld = array_values((array) $desk->json('capabilities'));
         sort($deskHeld);
 
@@ -677,7 +678,7 @@ final class ProviderStaffApiTest extends TestCase
             ->where('membership_id', $member)->where('status', 'active')->pluck('capability')->all();
         sort($held);
 
-        $this->assertSame(['booking'], $held);
+        $this->assertSame(['booking', 'calls'], $held);
 
         // It is the job's set, not this person's own: a later change to the job reaches it.
         $this->assertSame('role_default', (string) DB::table('provider_capability_assignments')

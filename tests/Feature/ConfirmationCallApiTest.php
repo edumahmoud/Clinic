@@ -746,7 +746,30 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
     }
 
-    public function test_a_branch_supervisor_without_the_booking_grant_is_still_refused(): void
+    public function test_the_desk_books_and_collects_but_takes_no_call(): void
+    {
+        $context = $this->context();
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        // The desk holds everything the phone line has except the calls themselves, so a
+        // grant is what keeps the two apart rather than the absence of operations.
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+
+        foreach (['booking', 'operations', 'collection'] as $capability) {
+            $this->makeCapabilityGrant($context['provider'], $membership, $capability);
+        }
+
+        $this->authenticate($desk);
+
+        $this->postJson($base.'/claim')->assertForbidden()->assertJsonPath('reason', 'calls_capability_required');
+        $this->postJson($base.'/confirm-booking')->assertForbidden()->assertJsonPath('reason', 'calls_capability_required');
+
+        $this->assertNull(DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+    }
+
+    public function test_a_branch_supervisor_without_the_calls_grant_is_still_refused(): void
     {
         $context = $this->context();
         $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
@@ -759,8 +782,8 @@ final class ConfirmationCallApiTest extends TestCase
 
         $this->authenticate($delegate);
 
-        $this->postJson($base.'/claim')->assertForbidden()->assertJsonPath('reason', 'booking_capability_required');
-        $this->postJson($base.'/confirm-booking')->assertForbidden()->assertJsonPath('reason', 'booking_capability_required');
+        $this->postJson($base.'/claim')->assertForbidden()->assertJsonPath('reason', 'calls_capability_required');
+        $this->postJson($base.'/confirm-booking')->assertForbidden()->assertJsonPath('reason', 'calls_capability_required');
 
         $this->assertNull(DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
         $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
@@ -774,6 +797,7 @@ final class ConfirmationCallApiTest extends TestCase
         $user = $this->makeUser();
         $membership = $this->makeMembership($context['provider'], $user);
         $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+        $this->makeCapabilityGrant($context['provider'], $membership, 'calls');
 
         return $user;
     }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 return [
     'booking_capability_required' => 'You need the booking grant for this branch. Ask the centre manager to give it to you.',
+    'calls_capability_required' => 'You need the calls grant for this branch. Ask the centre manager to give it to you.',
     'staff_capability_required' => 'This needs the staff-management grant. Ask the centre manager to do it.',
     'claim_required' => 'Take the call first, then record what the patient said.',
     'claim_taken' => 'Another employee took this call before you. Refresh the screen to see its state.',

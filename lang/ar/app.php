@@ -100,6 +100,7 @@ return [
         'patient' => 'المريض',
     ],
     'capabilities' => [
+        'calls' => 'المكالمات',
         'operations' => 'الاستقبال والجدول',
         'finance' => 'التحصيل',
         'clinical' => 'السجل الطبي',

@@ -54,9 +54,9 @@ final class ProviderStaff
         // takes the money. The phone line books and nothing else: it does not check
         // anyone in, and it does not collect.
         'reception' => ['booking', 'operations', 'collection'],
-        'call_center' => ['booking'],
+        'call_center' => ['booking', 'calls'],
         'doctor' => ['clinical'],
-        'accountant' => ['finance', 'reports'],
+        'accountant' => ['finance', 'collection', 'reports'],
     ];
 
     /**
@@ -91,12 +91,16 @@ final class ProviderStaff
         // The desk is the call centre plus the door and the money: booking, operations,
         // collection. Finance - receipts, refunds, setting the amount - is not the desk's.
         'reception' => ['booking', 'operations', 'collection'],
-        'call_center' => ['booking'],
+        // The phone line takes the calls: booking to take a visit, and `calls` for the
+        // queue itself. The desk books and collects but never takes a call, so the two
+        // posts are told apart by a grant one holds and the other does not - not by the
+        // absence of operations.
+        'call_center' => ['booking', 'calls'],
         'doctor' => ['clinical'],
         // The accountant sees the money and takes it; the desk and the clinic itself are
         // not theirs. This is the set a hire takes when nobody names one - the preset the
         // screen sends carries its own list, which is the manager's choice, not this one.
-        'accountant' => ['finance', 'collection'],
+        'accountant' => ['finance', 'collection', 'reports'],
     ];
 
     /** What the centre calls each post, in the order the screen lists them. */

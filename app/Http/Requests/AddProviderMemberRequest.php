@@ -45,7 +45,7 @@ final class AddProviderMemberRequest extends FormRequest
             // preset only saves the manager from ticking four boxes.
             'preset' => ['sometimes', 'nullable', Rule::in(['reception', 'call_center', 'doctor', 'accountant'])],
             'capabilities' => ['sometimes', 'array'],
-            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking'])],
+            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking', 'calls'])],
             'branch_id' => ['nullable', 'uuid'],
             // What the clinic calls the post, for a member of the desk only.
             'job_title' => ['nullable', 'string', 'max:80'],

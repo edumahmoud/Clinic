@@ -94,7 +94,11 @@ final class ProviderAppointmentController extends Controller
             $key = $rowBranch === null ? '' : (string) $rowBranch;
 
             if (! array_key_exists($key, $confirmByBranch)) {
-                $confirmByBranch[$key] = $access->mayActOnBranch($provider, 'booking', $rowBranch === null ? null : (string) $rowBranch);
+                // Whether the row offers the confirmation call is the `calls` grant's, the
+                // same grant the claim and confirm routes ask for: a row that says
+                // `can.confirm` and a button the server then refuses is worse than no
+                // button at all.
+                $confirmByBranch[$key] = $access->mayActOnBranch($provider, 'calls', $rowBranch === null ? null : (string) $rowBranch);
             }
         }
 
@@ -257,12 +261,12 @@ final class ProviderAppointmentController extends Controller
 
         $access = new ProviderAccess((string) $user->id);
 
-        // The call is the `booking` grant's, and the centre's owner is the exception:
+        // The call is the `calls` grant's, and the centre's owner is the exception:
         // the role is provider-wide, so it passes where a grant is asked for. He is the
         // only person who can administer his centre and he cannot grant himself
         // anything, so a capability he happens not to hold must not lock him out of his
         // own operations with no way back.
-        abort_unless($access->mayActOnBranch($provider, 'booking', $branchId), 403, 'booking_capability_required');
+        abort_unless($access->mayActOnBranch($provider, 'calls', $branchId), 403, 'calls_capability_required');
         abort_unless((string) ($visit['confirmation_state'] ?? 'booked') === 'booked', 409, 'confirmation_already_decided');
 
         $now = now();
@@ -465,7 +469,7 @@ final class ProviderAppointmentController extends Controller
         $visit = (array) $row;
         $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
 
-        // The call is the `booking` grant's on the visit's own branch. A provider-wide
+        // The call is the `calls` grant's on the visit's own branch. A provider-wide
         // supervisor passes without the grant: he is the only person who administers his
         // centre and he cannot grant himself anything, so a capability he does not hold
         // must not lock the owner out of his own operations. A delegate still needs the
@@ -473,9 +477,9 @@ final class ProviderAppointmentController extends Controller
         $access = new ProviderAccess((string) $user->id);
 
         abort_unless(
-            $access->mayActOnBranch($provider, 'booking', $branchId),
+            $access->mayActOnBranch($provider, 'calls', $branchId),
             403,
-            'booking_capability_required',
+            'calls_capability_required',
         );
 
         $status = (string) $visit['status'];
