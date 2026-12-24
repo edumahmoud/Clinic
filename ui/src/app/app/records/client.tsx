@@ -1,7 +1,6 @@
 "use client";
 
 import { VISIT_COUNT, counted, visitState } from "@/lib/format";
-import { SCREEN_NAMES } from "@/lib/permissions";
 import { useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
@@ -45,7 +44,7 @@ export default function RecordsPage() {
           plane with rules between rows. Nothing here is a card. */}
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">{SCREEN_NAMES.records}</h1>
+          <h1 className="text-[20px] font-semibold text-[#101815]">السجلات الطبية</h1>
           <span className="text-[12px] tabular-nums text-[#6b7772]">
             {state === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
           </span>
