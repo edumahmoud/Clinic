@@ -17,14 +17,24 @@ import {
 import type { AppointmentStatus } from "@/lib/types";
 import { money } from "@/lib/format";
 
+// The tooltip is part of the system like any other overlay: the same surface, the same
+// hairline, radius 4, and the type step the rest of the console uses. Without a
+// background the chart library paints it pure white, which is the one white left on a
+// warm page and reads as a hole in the panel.
 const tooltipStyle = {
-  borderRadius: 14,
+  background: "var(--surface)",
+  color: "var(--ink)",
+  borderRadius: 4,
   border: "1px solid var(--line)",
-  boxShadow: "0 18px 40px -22px rgba(11,35,33,.4)",
+  boxShadow: "var(--shadow-overlay)",
   fontFamily: "inherit",
-  fontSize: 12.5,
+  fontSize: 12,
+  padding: "6px 8px",
   direction: "rtl" as const,
 };
+
+const tooltipItem = { color: "var(--ink)", fontSize: 12 };
+const tooltipLabel = { color: "var(--muted)", fontWeight: 600, fontSize: 12, marginBottom: 2 };
 
 export function RevenueAreaChart({
   data,
@@ -67,7 +77,8 @@ export function RevenueAreaChart({
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [money(Number(Array.isArray(value) ? value[0] : (value ?? 0)) * 100, currency), "الإيراد"]}
-          labelStyle={{ color: "var(--muted)", fontWeight: 600, marginBottom: 4 }}
+          labelStyle={tooltipLabel}
+          itemStyle={tooltipItem}
           cursor={{ stroke: "var(--line-strong)", strokeDasharray: "3 3" }}
         />
         <Area
@@ -101,7 +112,8 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [`${Array.isArray(value) ? value[0] : (value ?? 0)} موعد`, "المواعيد"]}
-          labelStyle={{ color: "var(--muted)", fontWeight: 600, marginBottom: 4 }}
+          labelStyle={tooltipLabel}
+          itemStyle={tooltipItem}
           cursor={{ fill: "rgba(14,94,87,.04)" }}
         />
         {/* A bar is a fact, not the action: ink, flat, no colour of its own. */}
