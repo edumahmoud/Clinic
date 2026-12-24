@@ -1,11 +1,15 @@
 "use client";
 
 import { CalendarRange, Clock3, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar, EmptyState, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useCatalogue, useDoctorWeek } from "@/lib/centre";
+import { DayGrid } from "@/components/day-grid";
+import { useWeekVisits } from "@/lib/visits";
+import { shiftDay, todayInBranch } from "@/lib/days";
 
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
@@ -18,7 +22,13 @@ const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربع�
  * which is what the API means by leaving it out.
  */
 export default function SchedulePage() {
-  const { providerId } = useSession();
+  const { providerId, branchId } = useSession();
+  const router = useRouter();
+  // Two answers to "what does this doctor's week look like": what is booked, and what the
+  // clinic published. The grid answers the first; the published rules answer the second.
+  const [mode, setMode] = useState<"bookings" | "published">("bookings");
+  const weekStart = todayInBranch();
+  const weekRead = useWeekVisits(providerId, weekStart, branchId ?? "");
   const { data: catalogue, state: catalogueState } = useCatalogue(providerId);
   const [doctorId, setDoctorId] = useState<string | null>(null);
   // The address names a doctor by the number people read, not by the UUID: the number is
@@ -72,11 +82,27 @@ export default function SchedulePage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="الجدول الأسبوعي"
-        title="أسبوع الطبيب"
-        subtitle="الأيام والساعات التي يعمل فيها كل طبيب، من نفس القواعد التي تُولَّد منها المواعيد."
-      />
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <h1 className="text-[20px] font-semibold text-[#101815]">الجدول الأسبوعي</h1>
+        <div className="flex items-center gap-1">
+          {[
+            { id: "bookings" as const, label: "الحجوزات" },
+            { id: "published" as const, label: "الأسبوع المنشور" },
+          ].map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => setMode(entry.id)}
+              aria-pressed={mode === entry.id}
+              className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
+                mode === entry.id ? "bg-[#101815] text-white" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+              }`}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      </header>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {doctors.map((row) => (
@@ -86,8 +112,8 @@ export default function SchedulePage() {
             onClick={() => choose(row.id)}
             className={
               row.id === selected
-                ? "rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white"
-                : "rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                ? "rounded-[4px] bg-[#c9452f] px-2.5 py-1 text-[12px] font-semibold text-white"
+                : "rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7]"
             }
           >
             {row.name}
@@ -108,7 +134,29 @@ export default function SchedulePage() {
         </div>
       ) : null}
 
-      {doctor === undefined ? null : (
+      {mode === "bookings" ? (
+        <div className="mt-4">
+          <DayGrid
+            doctors={doctor === undefined ? [] : [{ id: doctor.id, name: doctor.name }]}
+            days={Array.from({ length: 7 }, (_, index) => {
+              const key = shiftDay(weekStart, index);
+              const label = new Intl.DateTimeFormat("ar-EG", { weekday: "short", day: "numeric" }).format(
+                new Date(`${key}T12:00:00Z`),
+              );
+
+              return { key, label };
+            })}
+            visits={weekRead.visits.filter((visit) => selected === null || visit.doctorId === selected)}
+            timezone="Africa/Cairo"
+            now={-1}
+            onVisit={() => router.push("/app/appointments")}
+          />
+        </div>
+      ) : null}
+
+      {doctor === undefined || mode === "published" ? null : null}
+
+      {doctor === undefined || mode !== "published" ? null : (
         <div className="panel p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <Avatar name={doctor.name} size={40} />
