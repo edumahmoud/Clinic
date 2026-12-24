@@ -26,7 +26,7 @@ import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { canTransition } from "@/lib/permissions";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { DataNotice } from "@/components/data-notice";
-import { transition, useTodayVisits, useWeekVisits, type Visit } from "@/lib/visits";
+import { transition, useDayVisits, useWeekVisits, type Visit } from "@/lib/visits";
 import { shiftDay, todayInBranch } from "@/lib/days";
 
 const exportCsv = (rows: Visit[]): void => {
@@ -93,7 +93,14 @@ export default function AppointmentsPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Visit | null>(null);
-  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+  // The day is worked from this screen all morning, so it keeps itself current: once a
+  // minute while the tab is visible, and never in the background.
+  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useDayVisits(
+    providerId,
+    todayInBranch(),
+    branchId ?? "",
+    true,
+  );
 
   // The API narrows a doctor to their own visits; the desk's branch is the filter this
   // screen still applies itself.
@@ -136,6 +143,11 @@ export default function AppointmentsPage() {
           with zeros. */}
       <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="زيارات اليوم" />
 
+      {/* A failed read is not a day with nothing booked. The counts, the tabs and the
+          grid are the day's own claims, so none of them is drawn until the day is read:
+          the notice above and its retry are the whole screen. */}
+      {visitsState === "error" ? null : (
+        <>
       {/* The day, and the question the day does not answer by itself: which of these
           visits is still waiting for a call. The filter is the call centre's queue read
           on the same screen, not a second list of its own. */}
@@ -242,6 +254,8 @@ export default function AppointmentsPage() {
         }}
         onVisit={(visit) => setSelected(visit)}
       />
+        </>
+      )}
 
       {selected ? (
         <AppointmentDrawer

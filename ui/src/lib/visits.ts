@@ -305,7 +305,9 @@ export function useDayVisits(
     const start = (): void => {
       if (timer !== null || !poll) return;
 
-      timer = window.setInterval(() => void probe(), 3_000);
+      // A minute, not a few seconds: this is the clinic's own server and the manager's own
+      // account, and a queue that is a minute old is a queue, not a lie.
+      timer = window.setInterval(() => void probe(), 60_000);
     };
 
     const stop = (): void => {
@@ -332,10 +334,21 @@ export function useDayVisits(
     start();
     document.addEventListener("visibilitychange", onVisibility);
 
+    // Screens that do not poll still refresh when the person comes back to them: a
+    // console left open all morning must not show the morning's list at noon. Focus is
+    // the browser's own signal, so a screen the desk switched away from and back to asks
+    // once, and one that is not on screen asks nothing.
+    const onFocus = (): void => {
+      if (document.visibilityState === "visible") void probe();
+    };
+
+    window.addEventListener("focus", onFocus);
+
     return () => {
       live = false;
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
     };
   }, [providerId, day, branchId, poll, tick]);
 
