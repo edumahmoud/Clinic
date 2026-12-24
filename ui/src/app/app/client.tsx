@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Empty } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { RevenueAreaChart, WeekBars } from "@/components/charts";
+import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
@@ -76,7 +76,7 @@ const clock = (iso: string): string =>
  *  between it and the next. */
 function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 flex-1 bg-white px-4 py-2.5">
+    <div className="min-w-0">
       <p className="truncate text-[12px] font-normal text-[#6b7772]">{label}</p>
       <p className="mt-0.5 whitespace-nowrap text-[20px] font-semibold leading-7 tabular-nums text-[#101815]">{value}</p>
     </div>
@@ -294,7 +294,7 @@ export default function DashboardPage() {
       {/* The day's figures, on one line: a label, the number, and nothing else. A card
           per number turned the screen into a wall of boxes and pushed the visits, which
           are what the desk actually works on, below the fold. */}
-      <div className="mb-4 grid grid-cols-2 gap-px border-y border-[#e3e7e4] bg-[#e3e7e4] sm:flex sm:flex-wrap">
+      <div className="mb-4 flex flex-wrap gap-x-10 gap-y-3 border-b border-[#e3e7e4] pb-3">
         {showVisitStats ? (
           <Figure label={isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"} value={number(scoped.length)} />
         ) : null}
@@ -350,9 +350,7 @@ export default function DashboardPage() {
                         spare for it, and the row still has to say it. */}
                     <span
                       className={`mt-0.5 block text-[12px] sm:hidden ${
-                        item.status === "in_progress" || item.status === "checked_in"
-                          ? "font-semibold text-[#c9452f]"
-                          : "text-[#6b7772]"
+                        item.status === "in_progress" ? "font-semibold text-[#c9452f]" : "text-[#6b7772]"
                       }`}
                     >
                       {visitState(item.status).label}
@@ -361,9 +359,7 @@ export default function DashboardPage() {
                   {/* The word is the state; only the visit happening now takes the colour. */}
                   <span
                     className={`hidden w-[88px] shrink-0 text-[12px] sm:block ${
-                      item.status === "in_progress" || item.status === "checked_in"
-                        ? "font-semibold text-[#c9452f]"
-                        : "text-[#6b7772]"
+                      item.status === "in_progress" ? "font-semibold text-[#c9452f]" : "text-[#6b7772]"
                     }`}
                   >
                     {visitState(item.status).label}
@@ -374,7 +370,7 @@ export default function DashboardPage() {
                   </span>
                   <span className="w-[60px] shrink-0 text-end sm:w-[84px]">
                     {isDoctor && showClinical ? (
-                      <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]">
+                      <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
                         السجل
                       </Link>
                     ) : !profile.readOnly && showOps && item.status === "confirmed" ? (
@@ -382,7 +378,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "check-in")}
                         disabled={busyVisit === item.id}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f] disabled:opacity-40"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
                       >
                         حضور
                       </button>
@@ -391,7 +387,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "start")}
                         disabled={busyVisit === item.id}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f] disabled:opacity-40"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
                       >
                         بدء
                       </button>
@@ -400,7 +396,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "complete")}
                         disabled={busyVisit === item.id}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f] disabled:opacity-40"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
                       >
                         إنهاء
                       </button>
@@ -408,7 +404,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => setCollecting(item)}
-                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:underline"
                       >
                         تحصيل
                       </button>
@@ -477,26 +473,30 @@ export default function DashboardPage() {
               </div>
               <span className="shrink-0 text-[12px] text-[#6b7772]">آخر 7 أيام</span>
             </div>
-            {revenueSeries.every((amount) => amount === 0) ? (
-              // Seven zeroes is not a chart: it is the absence of one. A flat line at zero
-              // with four gridlines under it says "we drew something" and nothing else.
-              <Empty
-                icon={<Wallet size={14} />}
-                title="لا إيراد مسجّل في آخر ٧ أيام"
-                action={
-                  <Link href="/app/finance" className="btn btn-soft btn-sm">
-                    افتح المالية
-                  </Link>
-                }
-              />
+            {revenueSeries.reduce((sum, amount) => sum + amount, 0) === 0 ? (
+              // Seven zeroes is not a chart: it is the absence of one. Words say it, and
+              // the way to the ledger sits beside them.
+              <div className="flex flex-wrap items-baseline gap-3 border-t border-[#eef1ef] pt-3">
+                <p className="text-[13px] text-[#3a4642]">لا إيراد مسجّل في آخر ٧ أيام.</p>
+                <Link href="/app/finance" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                  افتح المالية
+                </Link>
+              </div>
             ) : (
-              <RevenueAreaChart
-                currency={weekRevenue.currency}
-                data={days.map((day, index) => ({
-                  day: index === days.length - 1 ? "اليوم" : shortDay(day),
-                  amount: revenueSeries[index] ?? 0,
-                }))}
-              />
+              // Seven numbers on rules, not a plot: the week's money is a fact the desk
+              // reads, and a chart of it only ever drew a shape.
+              <div className="border-t border-[#eef1ef]">
+                {days.map((day, index) => (
+                  <div key={day} className="flex items-baseline justify-between border-b border-[#eef1ef] py-2">
+                    <span className="text-[12px] text-[#6b7772]">
+                      {index === days.length - 1 ? "اليوم" : shortDay(day)}
+                    </span>
+                    <span className="text-[13px] tabular-nums text-[#101815]">
+                      {money((revenueSeries[index] ?? 0) * 100, weekRevenue.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         ) : null}
