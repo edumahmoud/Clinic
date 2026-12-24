@@ -325,6 +325,71 @@ export function useTodayVisits(providerId: string | null, branchId = ""): {
 }
 
 /**
+ * A week of visits, in one read.
+ *
+ * The appointments endpoint already answers a range (`from`/`to`), so the week is one
+ * request rather than seven. The rows come back for the whole range; the grid decides
+ * which day each one belongs to, so nothing here filters by date.
+ */
+export function useWeekVisits(
+  providerId: string | null,
+  startDay: string,
+  branchId = "",
+): { visits: Visit[]; state: LoadState; error: string | null; reload: () => void } {
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [state, setState] = useState<LoadState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setVisits([]);
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const collected: ApiVisit[] = [];
+        const range = `from=${startDay}&to=${shiftDay(startDay, 6)}${branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`}`;
+
+        for (let page = 1; page <= 10; page += 1) {
+          const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
+            `providers/${providerId}/appointments?${range}&per_page=100&page=${page}`,
+          );
+          collected.push(...(body.data ?? []));
+
+          if (page >= (body.meta?.last_page ?? 1)) break;
+        }
+
+        if (!live) return;
+
+        setVisits(collected.map(mapVisit));
+        setError(null);
+        setState("ready");
+      } catch {
+        if (!live) return;
+
+        setVisits([]);
+        setError("failed");
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, startDay, branchId, tick]);
+
+  return { visits, state, error, reload };
+}
+
+/**
  * One staff transition on a visit.
  *
  * The action is the state machine's own name (`check-in`, `start`, `complete`,
