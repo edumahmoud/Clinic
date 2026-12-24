@@ -49,6 +49,40 @@ final class RefusalSentencesTest extends TestCase
         }
     }
 
+    public function test_every_clinical_refusal_thrown_has_a_sentence(): void
+    {
+        $arabic = $this->sentences('ar');
+        $english = $this->sentences('en');
+
+        $codes = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path()));
+
+        foreach ($files as $file) {
+            if (! $file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+
+            preg_match_all(
+                "/MedicalRefused\('([a-z_]+)'/",
+                (string) file_get_contents($file->getPathname()),
+                $matches,
+            );
+
+            foreach ((array) $matches[1] as $code) {
+                $codes[$code] = true;
+            }
+        }
+
+        $this->assertNotEmpty($codes, 'no clinical refusal was found to check');
+
+        // A refusal that is thrown but not named here reaches the doctor as a bare code,
+        // so this reads the code itself rather than a list somebody has to remember.
+        foreach (array_keys($codes) as $code) {
+            $this->assertArrayHasKey($code, $arabic, $code.' is thrown but has no Arabic sentence');
+            $this->assertArrayHasKey($code, $english, $code.' is thrown but has no English sentence');
+        }
+    }
+
     public function test_the_codes_the_console_meets_are_all_named(): void
     {
         $arabic = $this->sentences('ar');
