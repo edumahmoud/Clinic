@@ -303,7 +303,14 @@ export default function ServicesPage() {
             {query.trim() === "" ? "لا خدمات في الكتالوج بعد." : "لا خدمة بهذا الاسم أو الرمز."}
           </p>
         ) : (
-          <div className="mt-1">
+          <div className="mt-4">
+            {/* A price list needs its columns named once: a row of numbers with nothing
+                over them makes him guess which is which. */}
+            <div className="grid grid-cols-[1fr_150px_110px] items-baseline gap-x-3 border-b border-[#e3e7e4] pb-1 text-[11px] font-semibold text-[#6b7772]">
+              <span>الطبيب</span>
+              <span>الفرع</span>
+              <span className="text-start">السعر</span>
+            </div>
             {services.map((service) => {
               const offerings = data.offerings.filter((offering) => offering.serviceId === service.id);
 
@@ -315,20 +322,25 @@ export default function ServicesPage() {
                 const values = new Set(offerings.map(pick));
                 return values.size === 1 ? [...values][0] : null;
               };
+              // A price every offering agrees on is a fact about the service, and is
+              // written once beside its name; a doctor's line carries a price only when
+              // that doctor's price is different.
+              const prices = new Set(offerings.map((offering) => `${offering.priceMinor}:${offering.currency}`));
+              const shared = prices.size === 1 && offerings[0] !== undefined ? offerings[0] : null;
               const serviceFacts = [
                 agreed((offering) => `${offering.durationMinutes} دقيقة`),
                 // A mode with no Arabic name prints nothing: a raw English enum in an Arabic
                 // line is worse than the missing fact.
                 agreed((offering) => MODE_LABEL[offering.bookingMode] ?? ""),
                 agreed((offering) => POLICY_LABEL[offering.collectionPolicy] ?? ""),
+                shared === null ? null : priceText(shared.priceMinor, shared.currency),
               ].filter((value): value is string => value !== null && value !== "");
 
               return (
                 <div key={service.id} className="border-b border-[#eef1ef] py-2.5">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <p className="text-[13px] font-semibold text-[#101815]">{service.nameAr}</p>
-                    <p className="text-[12px] text-[#6b7772]">{service.nameEn}</p>
-                    <span className="text-[12px] tabular-nums text-[#8b9690]">{service.code}</span>
+                    <span className="text-[11px] tabular-nums text-[#8b9690]">{service.code}</span>
                     {serviceFacts.length === 0 ? null : (
                       <span className="ms-auto text-[12px] text-[#6b7772]">{serviceFacts.join(" · ")}</span>
                     )}
@@ -358,28 +370,33 @@ export default function ServicesPage() {
                         return (
                           <div
                             key={offering.id}
-                            className="flex min-h-11 flex-wrap items-baseline gap-x-3 border-t border-[#f4f6f4] py-1 sm:min-h-8"
+                            className="grid min-h-11 grid-cols-[1fr_150px_110px] items-baseline gap-x-3 border-t border-[#f4f6f4] py-1 sm:min-h-8"
                           >
-                            <p className="min-w-0 flex-1 truncate text-[12px] text-[#3a4642]">
+                            <p className="min-w-0 truncate text-[12px] text-[#3a4642]">
                               {doctorName(offering.doctorId)}
+                              {own.length === 0 ? null : (
+                                <span className="ms-2 text-[11px] text-[#8b9690]">{own.join(" · ")}</span>
+                              )}
                             </p>
-                            {own.length === 0 ? null : (
-                              <p className="min-w-0 truncate text-[12px] text-[#6b7772]">{own.join(" · ")}</p>
-                            )}
-                            {/* Money is not the action and not a live state, so it is ink. */}
-                            <span className="shrink-0 text-[13px] font-semibold tabular-nums text-[#101815]">
-                              {priceText(offering.priceMinor, offering.currency)}
-                            </span>
-                            {canPrice ? (
-                              <button
-                                type="button"
-                                onClick={() => openPrice(offering, service.nameAr)}
-                                aria-label={`تعديل سعر ${service.nameAr}`}
-                                className="shrink-0 text-[12px] font-semibold text-[#3a4642] hover:underline"
-                              >
-                                السعر
-                              </button>
-                            ) : null}
+                            <p className="min-w-0 truncate text-[12px] text-[#6b7772]">
+                              {offering.branchId === null ? "كل الفروع" : branchName(offering.branchId)}
+                            </p>
+                            <div className="flex items-baseline gap-2">
+                              {/* Money is not the action and not a live state, so it is ink. */}
+                              <span className="text-[13px] font-semibold tabular-nums text-[#101815]">
+                                {shared === null ? priceText(offering.priceMinor, offering.currency) : ""}
+                              </span>
+                              {canPrice ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openPrice(offering, service.nameAr)}
+                                  aria-label={`تعديل سعر ${service.nameAr} عند ${doctorName(offering.doctorId)}`}
+                                  className="text-[11px] font-semibold text-[#3a4642] hover:underline"
+                                >
+                                  تعديل
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
                         );
                       })}
