@@ -84,6 +84,7 @@ export default function SettingsPage() {
   // The centre's week. Null until the read comes back, so a form that never loaded a
   // week can never send one and wipe the hours the clinic set.
   const [centreHours, setCentreHours] = useState<HoursWeek | null>(null);
+  const [stopNote, setStopNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -487,6 +488,32 @@ export default function SettingsPage() {
         width="max-w-[520px]"
         footer={
           <div className="flex items-center justify-end gap-2">
+            {/* Stopping a branch lives with the branch it stops, not in the row where a
+                stray tap could take the clinic's own branch offline. A primary branch
+                answers the attempt with the reason instead of doing it. */}
+            {draft !== null && draft.id !== null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const branch = branches.find((row) => row.id === draft.id);
+
+                  if (branch === undefined) return;
+
+                  if (branch.isPrimary && branch.status === "active") {
+                    setStopNote("الفرع الرئيسي لا يُوقف قبل أن يصبح غيره رئيسيًا. اجعل فرعًا آخر رئيسيًا أولًا.");
+
+                    return;
+                  }
+
+                  setStopNote(null);
+                  void toggleBranch(branch);
+                  setDraft(null);
+                }}
+                className="me-auto text-[12px] font-semibold text-[#6b7772] hover:text-[#a3432c]"
+              >
+                {branches.find((row) => row.id === draft.id)?.status === "active" ? "إيقاف الفرع" : "تشغيل الفرع"}
+              </button>
+            ) : null}
             <button type="button" onClick={() => setDraft(null)} className="btn btn-ghost btn-sm">
               إلغاء
             </button>
@@ -498,6 +525,9 @@ export default function SettingsPage() {
       >
         {draft === null ? null : (
           <div className="space-y-3">
+            {stopNote === null ? null : (
+              <p className="border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">{stopNote}</p>
+            )}
             <label className="block">
               <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم الفرع</span>
               <input
