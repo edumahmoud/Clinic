@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Payments\ObligationService;
 use App\Scheduling\OpeningHours;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,8 +47,8 @@ final class ProviderAppointmentController extends Controller
         $to = $request->query('to');
 
         if (is_string($from) && is_string($to) && $from !== '' && $to !== '') {
-            $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $from);
-            $end = \DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+            $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+            $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
 
             if ($start === false || $end === false) {
                 abort(response()->json(['reason' => 'range_invalid'], 422));
