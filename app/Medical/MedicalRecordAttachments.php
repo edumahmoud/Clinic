@@ -122,21 +122,18 @@ final class MedicalRecordAttachments
         /** @var FilesystemAdapter $disk */
         $disk = Storage::disk($this->disk());
 
+        // The adapter answers with the signed URL and the headers the PUT must carry;
+        // an s3-backed disk always does, and a disk that cannot is refused above.
         $signed = $disk->temporaryUploadUrl($path, $expires, [
             'ContentType' => $mimeType,
         ]);
 
-        $url = is_array($signed) ? (string) ($signed['url'] ?? '') : (string) $signed;
-        $headers = is_array($signed) && is_array($signed['headers'] ?? null)
-            ? $signed['headers']
-            : ['Content-Type' => $mimeType];
-
         return [
             'upload' => [
                 'path' => $path,
-                'url' => $url,
+                'url' => (string) ($signed['url'] ?? ''),
                 'method' => 'PUT',
-                'headers' => $headers,
+                'headers' => $signed['headers'] ?? ['Content-Type' => $mimeType],
                 'expires_at' => $expires->toIso8601String(),
                 'expires_in_seconds' => self::UPLOAD_LINK_MINUTES * 60,
             ],
