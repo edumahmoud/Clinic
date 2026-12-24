@@ -83,7 +83,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           body={
             home === null
               ? `شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية، وصلاحياتك الحالية لا تفتح أي شاشة. اطلب من مدير المركز مراجعة صلاحياتك.`
-              : `شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية. دورك الحالي: ${ROLE_LABEL[profile.id]}.`
+              : `شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية. دورك الحالي: ${profile.title === "" ? ROLE_LABEL[profile.id] : profile.title}.`
           }
           {...(home === null ? {} : { href: home, linkLabel: "العودة" })}
         />
