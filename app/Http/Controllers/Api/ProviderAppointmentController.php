@@ -705,10 +705,18 @@ final class ProviderAppointmentController extends Controller
      * @param  array{doctor_profile_id: string|null}  $actor
      * @return array<string, mixed>
      */
-    /** The hours each branch keeps, read once per request. */
+    /**
+     * The hours each branch keeps, read once per request.
+     *
+     * @var array<string, array<string, list<array{from: string, to: string}>|null>>
+     */
     private array $openingWeeks = [];
 
-    /** The branch's own clock, read once per request. */
+    /**
+     * The branch's own clock, read once per request.
+     *
+     * @var array<string, string>
+     */
     private array $branchClocks = [];
 
     /**

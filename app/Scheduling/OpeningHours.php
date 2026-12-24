@@ -247,7 +247,11 @@ final class OpeningHours
         return ($hour * 60) + $minute;
     }
 
-    /** `09:00-17:00`, or several of them separated by a comma. */
+    /**
+     * `09:00-17:00`, or several of them separated by a comma.
+     *
+     * @return list<array{from: string, to: string}>
+     */
     private static function windowsFromText(string $text): array
     {
         $windows = [];
@@ -272,11 +276,15 @@ final class OpeningHours
         return self::sorted($windows);
     }
 
+    /**
+     * @param  list<array{from: string, to: string}>  $windows
+     * @return list<array{from: string, to: string}>
+     */
     private static function sorted(array $windows): array
     {
         usort($windows, static fn (array $a, array $b): int => self::minutes($a['from']) <=> self::minutes($b['from']));
 
-        return array_values($windows);
+        return $windows;
     }
 
     private static function dayKey(string $day): ?string
