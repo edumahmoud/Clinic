@@ -191,6 +191,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const rows = (body.data ?? []).filter((row) => row.membership_status === "active");
 
     setMemberships(rows);
+    setBranchNames(rows);
     setSignedIn(true);
     void loadBranding(rows[0]?.provider_id ?? null);
     setRoleState((current) => {
@@ -331,6 +332,30 @@ export function useSession(): SessionValue {
   return context;
 }
 
+/**
+ * Branch names, as the memberships gave them.
+ *
+ * A branch the screen knows only by id used to print the id: the desk's title read
+ * «طابور 22222222-2222-…» whenever the day's list had no row to borrow a name from. The
+ * memberships are the one place the names are already known, so they are kept here and
+ * every screen that asks for a branch name gets the name, not the identifier.
+ */
+let BRANCH_NAMES: Record<string, string> = {};
+
+export function setBranchNames(rows: { branch_id: string | null; branch_name: string | null }[]): void {
+  const next: Record<string, string> = {};
+
+  for (const row of rows) {
+    if (typeof row.branch_id === "string" && row.branch_id !== "" && typeof row.branch_name === "string" && row.branch_name !== "") {
+      next[row.branch_id] = row.branch_name;
+    }
+  }
+
+  BRANCH_NAMES = next;
+}
+
 export function branchName(id: string): string {
-  return id === "" ? "كل الفروع" : id;
+  if (id === "") return "كل الفروع";
+
+  return BRANCH_NAMES[id] ?? "الفرع";
 }
