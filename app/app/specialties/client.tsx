@@ -1,6 +1,7 @@
 "use client";
 
 import { Pencil, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { DOCTOR_COUNT, SPECIALTY_COUNT, counted } from "@/lib/format";
 import { SCREEN_NAMES } from "@/lib/permissions";
 import { useCallback, useEffect, useState } from "react";
 import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
@@ -177,141 +178,122 @@ export default function SpecialtiesPage() {
   const needle = query.trim();
   const shown = needle === "" ? rows : rows.filter((row) => row.name.includes(needle));
   const active = rows.filter((row) => row.isActive).length;
+  const paused = rows.length - active;
 
   return (
     <div className="page-enter">
-      <PageHeader
-        title={SCREEN_NAMES.specialties}
-      />
-
-      {rows.length === 0 ? null : (
-        <Figures
-          items={[
-            { label: "كل التخصصات", value: rows.length },
-            { label: "المفعّلة", value: active },
-            { label: "أطباء مصنّفون", value: rows.reduce((sum, row) => sum + row.doctorsCount, 0) },
-          ]}
-        />
-      )}
-
-      {canWrite ? (
-        <form onSubmit={(event) => void add(event)} className="panel mb-4 flex flex-wrap items-end gap-3 p-4">
-          <div className="min-w-[200px] flex-1">
-            <label className="label" htmlFor="specialty-name">
-              تخصص جديد
-            </label>
-            <input
-              id="specialty-name"
-              className="input"
-              placeholder="مثال: تقويم الأسنان"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
+      {/* A short list of names: one column, ruled, with the count beside the title and
+          the one action that adds a name. */}
+      <div className="max-w-[720px]">
+        <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-[20px] font-semibold text-[#101815]">{SCREEN_NAMES.specialties}</h1>
+            <span className="text-[12px] tabular-nums text-[#6b7772]">
+              {state === "loading" ? "جارٍ التحميل" : counted(rows.length, SPECIALTY_COUNT)}
+              {state === "ready" && paused > 0 ? ` · ${paused} موقوف` : ""}
+            </span>
           </div>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            <Plus size={15} />
-            {busy ? "جارٍ الإضافة…" : "أضف التخصص"}
-          </button>
-          {failure === null ? null : (
-            <p className="w-full rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]" role="alert">
-              {failure}
-            </p>
-          )}
-        </form>
-      ) : (
-        <p className="panel mb-4 px-4 py-3 text-[12.5px] text-[#8a6a1f]">
-          عرض فقط: إدارة التخصصات تحتاج صلاحية إدارة الخدمات.
-        </p>
-      )}
+        </header>
 
-      {rows.length === 0 ? null : (
-        <ListToolbar>
-          <SearchInput value={query} onChange={setQuery} placeholder="ابحث باسم التخصص…" />
-        </ListToolbar>
-      )}
-
-      {state === "loading" ? (
-        <p className="panel py-10 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>
-      ) : state === "error" ? (
-        <div className="panel">
-          <EmptyState
-            icon={<Stethoscope size={22} />}
-            title={forbidden ? "هذه القائمة لمدير المركز" : "تعذّر تحميل التخصصات"}
-            body={forbidden ? "صلاحية إدارة الفريق هي التي تفتح هذه الصفحة." : "أعد المحاولة بعد لحظات."}
-            action={
-              <button type="button" onClick={() => void load()} className="btn btn-soft btn-sm">
-                أعد المحاولة
-              </button>
-            }
-          />
-        </div>
-      ) : shown.length === 0 ? (
-        <div className="panel">
-          <EmptyState
-            icon={<Stethoscope size={22} />}
-            title={rows.length === 0 ? "لا تخصصات بعد" : "لا نتائج"}
-            body={
-              rows.length === 0
-                ? "أضف أول تخصص لتتمكن من تصنيف الأطباء تحته، ويظهر للمريض في التطبيق."
-                : "لا تخصص بهذا الاسم. جرّب كلمة أخرى."
-            }
-          />
-        </div>
-      ) : (
-        <div className="panel divide-y divide-[#eef2ee] p-1.5">
-          {shown.map((row) => (
-            <div key={row.id} className="flex flex-wrap items-center gap-3 p-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                <Stethoscope size={16} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[13px] font-bold text-[#0b2321]">
-                  {row.name}
-                  {row.isActive ? null : <ToneBadge tone="amber">موقوف</ToneBadge>}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#8b9690]">
-                  {row.doctorsCount === 0 ? "لا أطباء تحته" : `${row.doctorsCount} طبيب`}
-                </p>
-              </div>
-              {canWrite ? (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void toggle(row)}
-                    className="btn btn-soft btn-sm"
-                    title={row.isActive ? "أوقف التخصص" : "أعد تفعيل التخصص"}
-                  >
-                    {row.isActive ? "أوقف" : "فعّل"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditName(row.name);
-                      setEditFailure(null);
-                      setEditing(row);
-                    }}
-                    className="grid size-8 place-items-center rounded-lg border border-[#e6ebe6] text-[#5c6a64] hover:bg-[var(--brand-soft)]"
-                    aria-label={`تعديل ${row.name}`}
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRemoveFailure(null);
-                      setRemoving(row);
-                    }}
-                    className="grid size-8 place-items-center rounded-lg border border-[#f2d0c8] text-[#a3432c] hover:bg-[#fdf2ee]"
-                    aria-label={`حذف ${row.name}`}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ) : null}
+        {canWrite ? (
+          <form onSubmit={(event) => void add(event)} className="mt-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-[180px] flex-1">
+              <label className="label" htmlFor="specialty-name">
+                تخصص جديد
+              </label>
+              <input
+                id="specialty-name"
+                className="input"
+                placeholder="مثال: تقويم الأسنان"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
             </div>
-          ))}
-        </div>
-      )}
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              <Plus size={14} />
+              {busy ? "جارٍ الإضافة…" : "أضف التخصص"}
+            </button>
+            {failure === null ? null : (
+              <p className="w-full border-s-2 border-[#a3432c] ps-2 text-[12px] text-[#a3432c]" role="alert">
+                {failure}
+              </p>
+            )}
+          </form>
+        ) : (
+          <p className="mt-3 border-s-2 border-[#c9a227] ps-2 text-[12px] text-[#8a6a1f]">
+            عرض فقط: إدارة التخصصات تحتاج صلاحية إدارة الخدمات.
+          </p>
+        )}
+
+        {rows.length === 0 ? null : (
+          <div className="mt-3">
+            <SearchInput value={query} onChange={setQuery} placeholder="ابحث باسم التخصص…" />
+          </div>
+        )}
+
+        {state === "loading" ? (
+          <p className="mt-3 border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">جارٍ التحميل…</p>
+        ) : state === "error" ? (
+          <p className="mt-3 border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">
+            {forbidden ? "هذه القائمة لمدير المركز." : "تعذّر تحميل التخصصات."}
+          </p>
+        ) : shown.length === 0 ? (
+          <p className="mt-3 border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">
+            {rows.length === 0 ? "لا تخصصات بعد." : "لا تخصص بهذا الاسم."}
+          </p>
+        ) : (
+          <div className="mt-1">
+            {shown.map((row) => (
+              <div
+                key={row.id}
+                className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#eef1ef] py-1.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] text-[#101815]">
+                    {row.name}
+                    {row.isActive ? null : <span className="ms-2 text-[11px] text-[#8a6a1f]">موقوف</span>}
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#6b7772]">
+                    {row.doctorsCount === 0 ? "لا أطباء تحته" : counted(row.doctorsCount, DOCTOR_COUNT)}
+                  </p>
+                </div>
+                {canWrite ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void toggle(row)}
+                      className="rounded-[4px] border border-[#dfe4e1] px-2 py-0.5 text-[12px] font-semibold text-[#26332e] transition hover:border-[#101815] hover:bg-[#f4f6f4]"
+                    >
+                      {row.isActive ? "أوقف" : "فعّل"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditName(row.name);
+                        setEditFailure(null);
+                        setEditing(row);
+                      }}
+                      className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+                    >
+                      تعديل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRemoveFailure(null);
+                        setRemoving(row);
+                      }}
+                      className="text-[12px] font-semibold text-[#a3432c] hover:underline"
+                    >
+                      حذف
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <Modal
         open={editing !== null}

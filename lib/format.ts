@@ -222,4 +222,5 @@ export const APPOINTMENT_COUNT = { one: "موعد واحد", two: "موعدان"
 export const PATIENT_COUNT = { one: "مريض واحد", two: "مريضان", few: "مرضى", many: "مريضًا", plain: "مريض" };
 export const VISIT_COUNT = { one: "زيارة واحدة", two: "زيارتان", few: "زيارات", many: "زيارة", plain: "زيارة" };
 export const SERVICE_COUNT = { one: "خدمة واحدة", two: "خدمتان", few: "خدمات", many: "خدمة", plain: "خدمة" };
+export const SPECIALTY_COUNT = { one: "تخصص واحد", two: "تخصصان", few: "تخصصات", many: "تخصصًا", plain: "تخصص" };
 export const BRANCH_COUNT = { one: "فرع واحد", two: "فرعان", few: "فروع", many: "فرعًا", plain: "فرع" };
