@@ -160,3 +160,23 @@ export function paymentTone(state: string): string {
 export function relativeDay(iso: string): string {
   return dayLabel(iso.slice(0, 10));
 }
+
+/**
+ * A count with its noun, in the agreement Arabic actually uses.
+ *
+ * One takes the singular, two the dual without a digit, three to ten the plural, and
+ * eleven and over the singular again. «5 خدمة» is not a count, it is a typo a reader
+ * notices before the number.
+ */
+export function counted(
+  value: number,
+  forms: { one: string; two: string; few: string },
+): string {
+  if (value === 1) return forms.one;
+  if (value === 2) return forms.two;
+  if (value >= 3 && value <= 10) return `${value} ${forms.few}`;
+  return `${value} ${forms.one}`;
+}
+
+export const SERVICE_COUNT = { one: "خدمة واحدة", two: "خدمتان", few: "خدمات" };
+export const BRANCH_COUNT = { one: "فرع واحد", two: "فرعان", few: "فروع" };

@@ -13,6 +13,7 @@ import {
   Hospital,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   PhoneCall,
   Search,
@@ -51,6 +52,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   schedule: CalendarDays,
   services: Sparkles,
   specialties: Stethoscope,
+  branches: MapPin,
   finance: Wallet,
   reports: ChartNoAxesCombined,
   team: UsersRound,
@@ -70,7 +72,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
 const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "يوم العمل", keys: ["dashboard", "desk", "appointments", "book", "calls"] },
   { label: "المرضى والملفات", keys: ["patients", "records"] },
-  { label: "العيادة", keys: ["doctors", "specialties", "services", "schedule"] },
+  { label: "العيادة", keys: ["doctors", "specialties", "services", "schedule", "branches"] },
   { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
 ];
 

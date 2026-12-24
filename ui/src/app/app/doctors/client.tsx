@@ -11,6 +11,7 @@ import { addMember, updateMember } from "@/lib/team";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { proxied } from "@/lib/url";
+import { BRANCH_COUNT, SERVICE_COUNT, counted } from "@/lib/format";
 import {
   readWeek,
   refusalText,
@@ -660,8 +661,9 @@ export default function DoctorsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{doctor.name}</p>
                     <p className="mt-0.5 text-[11.5px] text-[#77837d]">
-                      {doctor.services === 0 ? "لا خدمة مسجّلة" : `${doctor.services} خدمة`}
-                      {doctor.branches > 0 ? ` · ${doctor.branches} فرع` : ""}
+                      {doctor.services === 0 ? "لا خدمة مسجّلة" : counted(doctor.services, SERVICE_COUNT)}
+                      {doctor.branches > 0 ? ` · ${counted(doctor.branches, BRANCH_COUNT)}` : ""}
+                      {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
                     </p>
                   </div>
                   {/* No amount on this card: the price of a visit belongs to the service
@@ -670,9 +672,8 @@ export default function DoctorsPage() {
                       again, and the row above the actions stays one line. */}
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#eef2ee] pt-2.5">
-                  <span className="truncate text-[11px] text-[#8b9690]">
+                  <span className="min-w-0 text-[11px] leading-tight text-[#8b9690]">
                     {doctor.specialty ?? "بلا تخصص مسجّل"}
-                    {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
                   </span>
                   <div className="flex shrink-0 gap-1">
                     <button
