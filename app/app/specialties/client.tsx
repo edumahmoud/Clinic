@@ -184,7 +184,7 @@ export default function SpecialtiesPage() {
     <div className="page-enter">
       {/* A short list of names: one column, ruled, with the count beside the title and
           the one action that adds a name. */}
-      <div className="max-w-[720px]">
+      <div>
         <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-[20px] font-semibold text-[#101815]">{SCREEN_NAMES.specialties}</h1>
@@ -248,7 +248,9 @@ export default function SpecialtiesPage() {
                 key={row.id}
                 className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#eef1ef] py-1.5"
               >
-                <div className="min-w-0 flex-1">
+                {/* The name takes what it needs and the actions sit beside it: a name on
+                    one edge and its verbs on the other reads as two stray lines. */}
+                <div className="min-w-0">
                   <p className="text-[13px] text-[#101815]">
                     {row.name}
                     {row.isActive ? null : <span className="ms-2 text-[11px] text-[#8a6a1f]">موقوف</span>}
