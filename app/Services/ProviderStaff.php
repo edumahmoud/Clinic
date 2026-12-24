@@ -164,7 +164,7 @@ final class ProviderStaff
             ->values()
             ->all();
 
-        $withOffering = $profileIds === [] ? [] : DB::table('offerings')
+        $withOffering = $profileIds === [] ? [] : DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->whereIn('doctor_profile_id', $profileIds)
             ->distinct()
