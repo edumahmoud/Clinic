@@ -72,43 +72,48 @@ export default function NotificationsPage() {
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
-        <section className="panel p-4 sm:p-5 xl:col-span-7">
-          <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">
-            الوارد
-            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
-              {state === "loading" ? "جارٍ التحميل…" : `${unread} غير مقروء من ${items.length}`}
-            </span>
-          </h2>
+      <div className="grid gap-4">
+        {/* The list is the screen: full width, one row per notice, a hairline between
+            them. Two columns of cards left half the page empty and made three notices
+            look like a feed. */}
+        <section className="rounded-[10px] border border-[var(--line)] bg-white">
+          <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2">
+            <h2 className="text-[12.5px] font-semibold text-[var(--ink)]">
+              الوارد
+              <span className="ms-2 text-[11px] font-normal text-[var(--muted)]">
+                {state === "loading" ? "جارٍ التحميل…" : `${unread} غير مقروء من ${items.length}`}
+              </span>
+            </h2>
+          </div>
 
           {items.length === 0 && state === "ready" ? (
             <EmptyState icon={<Bell size={20} />} title="لا إشعارات" body="لم يرسل النظام شيئًا لهذا الحساب بعد." />
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-[var(--line)]">
               {items.map((item) => {
                 const words = notificationText(item.eventType, item.payload);
+                const unreadItem = item.readAt === null;
 
                 return (
-                  <li
-                    key={item.id}
-                    className={
-                      item.readAt === null
-                        ? "rounded-xl border border-[#d7e8e0] bg-[#f4faf7] px-3 py-2.5"
-                        : "rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5"
-                    }
-                  >
-                    <div className="flex items-center gap-2">
-                      <ToneBadge tone={item.readAt === null ? "green" : "gray"} dot={item.readAt === null}>
-                        {words.title}
-                      </ToneBadge>
-                      <span className="ms-auto text-[11px] text-[#8b9690]">{when(item.createdAt)}</span>
+                  <li key={item.id} className="group flex items-start gap-2.5 px-4 py-2.5 hover:bg-[#fafbfa]">
+                    <span
+                      className={`mt-1.5 size-1.5 shrink-0 rounded-full ${unreadItem ? "bg-[var(--brand)]" : "bg-transparent"}`}
+                      aria-hidden
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <p className={`text-[12.5px] ${unreadItem ? "font-semibold text-[var(--ink)]" : "text-[#3d4a45]"}`}>
+                          {words.title}
+                        </p>
+                        <span className="ms-auto shrink-0 text-[11px] text-[var(--muted)]">{when(item.createdAt)}</span>
+                      </div>
+                      <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{words.body}</p>
                     </div>
-                    <p className="mt-1.5 text-[12.5px] leading-5 text-[#4c5b55]">{words.body}</p>
-                    {item.readAt === null ? (
+                    {unreadItem ? (
                       <button
                         type="button"
                         onClick={() => void markRead(item.id)}
-                        className="mt-1.5 text-[11px] font-semibold text-[var(--brand)] hover:underline"
+                        className="shrink-0 self-center text-[11px] font-medium text-[var(--muted)] opacity-0 transition hover:text-[var(--brand)] hover:underline focus-visible:opacity-100 group-hover:opacity-100"
                       >
                         تعليم كمقروء
                       </button>
@@ -120,19 +125,19 @@ export default function NotificationsPage() {
           )}
         </section>
 
-        <section className="panel p-4 sm:p-5 xl:col-span-5">
-          <h2 className="mb-1 text-[16.5px] font-bold text-[#0b2321]">تفضيلات التنبيه</h2>
-          <p className="mb-3 text-[11.5px] leading-5 text-[#8b9690]">
-            لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.
-          </p>
+        <section className="rounded-[10px] border border-[var(--line)] bg-white">
+          <div className="border-b border-[var(--line)] px-4 py-2">
+            <h2 className="text-[12.5px] font-semibold text-[var(--ink)]">تفضيلات التنبيه</h2>
+            <p className="text-[11px] text-[var(--muted)]">لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.</p>
+          </div>
 
           {prefState === "error" ? (
-            <p className="text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل التفضيلات</p>
+            <p className="px-4 py-3 text-[11.5px] font-semibold text-[#a03c28]">تعذّر تحميل التفضيلات.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--line)]">
               {Array.from(new Set(preferences.map((row) => row.category))).map((category) => (
-                <div key={category} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
-                  <p className="mb-1.5 text-[12.5px] font-semibold text-[#26332e]">
+                <div key={category} className="flex flex-wrap items-center gap-2 px-4 py-2">
+                  <p className="min-w-[140px] flex-1 text-[12.5px] font-medium text-[var(--ink)]">
                     {CATEGORY_LABEL[category] ?? category}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -146,8 +151,8 @@ export default function NotificationsPage() {
                           onClick={() => void toggle(row)}
                           className={
                             row.enabled
-                              ? "inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
-                              : "inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#8b9690] disabled:opacity-60"
+                              ? "inline-flex items-center gap-1 rounded-[6px] bg-[var(--brand-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--brand)] disabled:opacity-60"
+                              : "inline-flex items-center gap-1 rounded-[6px] border border-[var(--line)] px-2 py-1 text-[11px] font-medium text-[var(--muted)] disabled:opacity-60"
                           }
                         >
                           {row.enabled ? <Bell size={11} /> : <BellOff size={11} />}

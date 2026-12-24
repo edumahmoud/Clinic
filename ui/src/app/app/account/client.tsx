@@ -133,37 +133,37 @@ export default function AccountPage() {
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
-        <section className="panel p-4 sm:p-5 xl:col-span-7">
-          <div className="mb-4 flex items-center gap-3">
+      {/* One column, three sections, hairlines between them. The account is a short
+          form: splitting it into two cards put the fields on one side of the screen and
+          the memberships on the other, and left most of both cards empty. */}
+      <div className="max-w-[720px] rounded-[10px] border border-[var(--line)] bg-white">
+        <section className="border-b border-[var(--line)] p-4">
+          <div className="flex items-center gap-3">
             {photoPreview !== null || account?.photoUrl ? (
               <img
                 src={photoPreview ?? (account?.photoUrl ?? "")}
                 alt={account?.name ?? ""}
-                className="size-12 shrink-0 rounded-full object-cover ring-1 ring-black/5"
+                className="size-10 shrink-0 rounded-full object-cover ring-1 ring-[var(--line)]"
               />
             ) : (
-              <Avatar name={account?.name ?? "?"} color="var(--brand)" size={48} />
+              <Avatar name={account?.name ?? "?"} color="var(--brand)" size={40} />
             )}
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold text-[#0b2321]">{account?.name ?? "…"}</p>
-              <p className="flex items-center gap-1 text-[11.5px] text-[#77837d]">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold text-[var(--ink)]">{account?.name ?? "…"}</p>
+              <p className="flex items-center gap-1 text-[11.5px] text-[var(--muted)]">
                 <Mail size={11} />
                 {account?.email ?? ""}
               </p>
             </div>
-            {account?.phone === null || account === null ? null : (
+            {account === null || account.phone === null ? null : (
               <ToneBadge tone={account.phoneVerified ? "green" : "amber"}>
                 {account.phoneVerified ? "الرقم مؤكد" : "الرقم غير مؤكد"}
               </ToneBadge>
             )}
           </div>
 
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="account-photo"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
-            >
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label htmlFor="account-photo" className="btn btn-ghost btn-sm cursor-pointer">
               <input
                 id="account-photo"
                 className="hidden"
@@ -184,104 +184,84 @@ export default function AccountPage() {
               <span>{busy === "photo" ? "جارٍ الرفع…" : account?.photoUrl ? "تغيير الصورة" : "أضف صورتك"}</span>
             </label>
             {account?.photoUrl ? (
-              <button
-                type="button"
-                disabled={busy === "photo"}
-                onClick={() => void removePhoto()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee] disabled:opacity-50"
-              >
+              <button type="button" disabled={busy === "photo"} onClick={() => void removePhoto()} className="btn btn-ghost btn-sm text-[#a03c28]">
                 إزالة الصورة
               </button>
             ) : null}
-            <span className="text-[11px] text-[#9aa59f]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+            <span className="text-[11px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
           </div>
 
           {state === "error" ? (
-            <p className="text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات الحساب</p>
-          ) : (
-            <div className="space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الاسم</span>
-                <div className="flex gap-2">
-                  <input
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void saveName()}
-                    className="shrink-0 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-60"
-                  >
-                    حفظ
-                  </button>
-                </div>
-              </label>
-
-              <div className="rounded-xl border border-[#eef2ee] p-3">
-                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#4c5b55]">
-                  <KeyRound size={13} />
-                  تغيير كلمة المرور
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <input
-                    value={current}
-                    onChange={(event) => setCurrent(event.target.value)}
-                    type="password"
-                    placeholder="كلمة المرور الحالية"
-                    dir="ltr"
-                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[var(--brand)]"
-                  />
-                  <input
-                    value={next}
-                    onChange={(event) => setNext(event.target.value)}
-                    type="password"
-                    placeholder="الجديدة (١٢ حرفًا على الأقل)"
-                    dir="ltr"
-                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[var(--brand)]"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void savePassword()}
-                  className="mt-2 rounded-xl border border-[#e6ebe6] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)] disabled:opacity-60"
-                >
-                  {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
-                </button>
-              </div>
-            </div>
-          )}
+            <p className="mt-2 text-[11.5px] font-semibold text-[#a03c28]">تعذّر تحميل بيانات الحساب.</p>
+          ) : null}
         </section>
 
-        <section className="panel p-4 sm:p-5 xl:col-span-5">
-          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-            <User2 size={17} className="text-[#9aa59f]" />
+        <section className="border-b border-[var(--line)] p-4">
+          <h2 className="mb-2 text-[12.5px] font-semibold text-[var(--ink)]">الاسم</h2>
+          <div className="flex gap-2">
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="input flex-1"
+              aria-label="الاسم"
+            />
+            <button type="button" disabled={busy !== null} onClick={() => void saveName()} className="btn btn-primary btn-sm shrink-0">
+              {busy === "name" ? "جارٍ الحفظ…" : "حفظ"}
+            </button>
+          </div>
+        </section>
+
+        <section className="border-b border-[var(--line)] p-4">
+          <h2 className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink)]">
+            <KeyRound size={13} className="text-[var(--muted)]" />
+            كلمة المرور
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              value={current}
+              onChange={(event) => setCurrent(event.target.value)}
+              type="password"
+              placeholder="كلمة المرور الحالية"
+              dir="ltr"
+              className="input"
+              aria-label="كلمة المرور الحالية"
+            />
+            <input
+              value={next}
+              onChange={(event) => setNext(event.target.value)}
+              type="password"
+              placeholder="الجديدة (١٢ حرفًا على الأقل)"
+              dir="ltr"
+              className="input"
+              aria-label="كلمة المرور الجديدة"
+            />
+          </div>
+          <button type="button" disabled={busy !== null} onClick={() => void savePassword()} className="btn btn-ghost btn-sm mt-2">
+            {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
+          </button>
+        </section>
+
+        <section className="p-4">
+          <h2 className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink)]">
+            <ShieldCheck size={13} className="text-[var(--muted)]" />
             عضوياتك
           </h2>
-
           {memberships.length === 0 ? (
-            <p className="text-[12px] text-[#8b9690]">لا مركز مرتبط بهذا الحساب بعد.</p>
+            <p className="text-[12px] text-[var(--muted)]">لا مركز مرتبط بهذا الحساب بعد.</p>
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-[var(--line)]">
               {memberships.map((membership) => (
-                <li key={membership.membership_id} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <p className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-[#26332e]">{membership.provider_name}</p>
-                    {membership.provider_id === profile?.id ? null : null}
-                  </div>
-                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8b9690]">
+                <li key={membership.membership_id} className="py-2 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[var(--ink)]">{membership.provider_name}</p>
                     {membership.roles.map((role) => (
                       <ToneBadge key={role} tone="gray">
                         {ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role}
                       </ToneBadge>
                     ))}
-                    {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"}
-                  </p>
-                  <p className="mt-1 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
-                    <ShieldCheck size={11} />
-                    {membership.capabilities.length} صلاحية
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[var(--muted)]">
+                    {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"} · {membership.capabilities.length} صلاحية
                   </p>
                 </li>
               ))}
