@@ -82,6 +82,11 @@ final class ProviderController extends Controller
             // The line under the name. An empty string is a decision to have none, so it
             // clears the column instead of being ignored.
             'slogan' => ['sometimes', 'nullable', 'string', 'max:160'],
+            // The centre's default hours, which every branch inherits until it sets its
+            // own. A day is a string ("09:00-17:00", "closed") or an object
+            // {open, close, break_start, break_end}; App\Scheduling\OpeningHours is the
+            // one place that reads either, so the shape is not re-decided here.
+            'opening_hours' => ['sometimes', 'nullable', 'array'],
         ]);
 
         $change = [
@@ -103,6 +108,12 @@ final class ProviderController extends Controller
             $slogan = $data['slogan'];
 
             $change['slogan'] = is_string($slogan) && trim($slogan) !== '' ? trim($slogan) : null;
+        }
+
+        if (array_key_exists('opening_hours', $data)) {
+            $change['opening_hours'] = $data['opening_hours'] === null
+                ? null
+                : json_encode($data['opening_hours'], JSON_UNESCAPED_UNICODE);
         }
 
         if (array_key_exists('reminder_hours', $data)) {

@@ -133,6 +133,11 @@ final class SlotGenerator
         $exceptions = $this->exceptions($providerId, $scheduleId);
         $occupancy = $this->occupancy($doctorId);
 
+        // When the clinic is open, which is not the same fact as when the doctor works:
+        // a doctor scheduled until 20:00 in a branch that shuts at 17:00 offers nothing
+        // after five, and a branch shut on Friday offers no Friday at all.
+        $openingWeek = OpeningHours::forBranch($providerId, $branchId);
+
         $rows = [];
         $now = CarbonImmutable::now('UTC');
 
@@ -181,6 +186,16 @@ final class SlotGenerator
                     }
 
                     if ($this->overlaps($start, $end, $exceptions) || $this->overlaps($start, $end, $occupancy)) {
+                        continue;
+                    }
+
+                    // Inside the clinic's hours for that weekday, in the branch's own
+                    // clock. A week the clinic has not written down does not restrict.
+                    if (! OpeningHours::allows(
+                        $openingWeek,
+                        $start->setTimezone($timezone),
+                        $end->setTimezone($timezone),
+                    )) {
                         continue;
                     }
 

@@ -39,7 +39,10 @@ final class ProviderCatalogueController extends Controller
             'address_line' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
             'opening_hours' => ['nullable', 'array'],
-            'opening_hours.*' => ['nullable', 'string', 'max:64'],
+            // A day is a string ("09:00-17:00", "closed") or an object with open, close
+            // and an optional break. Both are accepted so a console that has not been
+            // updated yet keeps working, and both are read by OpeningHours.
+            'opening_hours.*' => ['nullable'],
             'city' => ['nullable', 'string', 'max:120'],
             'country_code' => ['nullable', 'string', 'size:2'],
             'timezone' => ['nullable', 'string', 'max:64'],
@@ -69,7 +72,7 @@ final class ProviderCatalogueController extends Controller
             'address_line' => ['sometimes', 'nullable', 'string', 'max:255'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'opening_hours' => ['sometimes', 'nullable', 'array'],
-            'opening_hours.*' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'opening_hours.*' => ['sometimes', 'nullable'],
             'city' => ['sometimes', 'nullable', 'string', 'max:120'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'timezone' => ['sometimes', 'string', 'max:64'],

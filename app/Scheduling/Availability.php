@@ -150,6 +150,36 @@ final class Availability
             return collect();
         }
 
+        // The clinic's hours are read here as well as at generation: a branch that shut
+        // a day, or closed for a midday break, stops offering those times the moment the
+        // hours are saved, without waiting for the week to be regenerated.
+        $branchId = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->value('branch_id');
+
+        $openingWeek = OpeningHours::forBranch(
+            $providerId,
+            is_string($branchId) ? $branchId : null,
+        );
+
+        if ($openingWeek !== []) {
+            $rows = $rows->filter(static function (object $row) use ($openingWeek, $timezone): bool {
+                /** @var array<string, mixed> $slot */
+                $slot = (array) $row;
+
+                return OpeningHours::allows(
+                    $openingWeek,
+                    CarbonImmutable::parse((string) $slot['starts_at'], 'UTC')->setTimezone($timezone),
+                    CarbonImmutable::parse((string) $slot['ends_at'], 'UTC')->setTimezone($timezone),
+                );
+            })->values();
+
+            if ($rows->isEmpty()) {
+                return collect();
+            }
+        }
+
         /** @var array<int, string> $slotIds */
         $slotIds = $rows->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
 
