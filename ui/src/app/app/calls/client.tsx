@@ -1,8 +1,9 @@
 "use client";
 
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
+import { Empty, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
@@ -235,6 +236,7 @@ export default function CallsPage() {
             <ListChecks size={13} />
             مؤكدة اليوم · {dayLabel(day)}
             <span className="rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]">{visible.length}</span>
+            <span className="text-[10.5px] font-normal text-[#8b9690]">تتحدّث تلقائيًا</span>
           </span>
         ) : null}
         {receptionView ? null : tabs.map((entry) => (
@@ -264,13 +266,21 @@ export default function CallsPage() {
         {state === "error" ? <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة</span> : null}
       </div>
 
-      <div className="panel p-4 sm:p-5">
-        {state === "loading" ? (
-          <p className="py-8 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>
-        ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[#8b9690]">{empty}</p>
-        ) : (
-          <div className="space-y-2">
+      {rows.length === 0 ? (
+        <Empty
+          icon={<PhoneCall size={13} />}
+          title={state === "loading" ? "جارٍ تحميل زيارات اليوم…" : empty}
+          action={
+            receptionView ? null : (
+              <Link href="/app/book" className="text-[12px] font-semibold text-[var(--brand)] hover:underline">
+                احجز موعدًا
+              </Link>
+            )
+          }
+        />
+      ) : (
+      <div className="panel p-3">
+        <div className="space-y-2">
             {rows.map((visit) => (
               <div key={visit.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -353,14 +363,9 @@ export default function CallsPage() {
                 </div>
               </div>
             ))}
-          </div>
-        )}
+        </div>
       </div>
-
-      <p className="mt-4 text-[11.5px] leading-5 text-[var(--muted)]">
-        {receptionView ? <CalendarDays size={12} className="me-1 inline" /> : <PhoneCall size={12} className="me-1 inline" />}
-        {copy.hint}
-      </p>
+      )}
     </div>
   );
 }
