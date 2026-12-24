@@ -1,4 +1,5 @@
 import type { Capability, RoleId, RoleProfile } from "./types";
+import { memberLabel } from "./identity.js";
 // A screen asks for a role's reach, never for the person behind it.
 export { profileFor } from "./roles";
 
@@ -13,20 +14,14 @@ export const ROLE_LABEL: Record<RoleId, string> = {
   patient: "مريض",
 };
 
-/** The job a member was hired into, which is not the same thing as its permission shape. */
-export const POST_LABEL: Record<string, string> = {
-  supervisor: "مدير المركز",
-  reception: "استقبال",
-  call_center: "كول سنتر",
-  doctor: "طبيب",
-  accountant: "محاسب",
-};
+// The post's word lives in a plain module so a test can hold it: the desk and the phone
+// line are two posts under one role, and printing the role names both of them reception.
+export { POST_LABEL } from "./identity.js";
+export type PostLabelMap = Record<string, string>;
 
 /** The post's own word when the API sends one, the role's otherwise. */
 export const postLabel = (post: string | null | undefined, role: string): string =>
-  (post !== null && post !== undefined && POST_LABEL[post] !== undefined ? POST_LABEL[post] : undefined) ??
-  (ROLE_LABEL as Record<string, string>)[role] ??
-  "موظف";
+  memberLabel(post, (ROLE_LABEL as Record<string, string>)[role] ?? "موظف");
 
 export const CAPABILITY_LABEL: Record<Capability, string> = {
   finance: "المالية",
@@ -82,6 +77,7 @@ import {
   CALL_VIEW_CAPABILITIES as CALL_VIEW_CAPABILITIES_RULE,
   canCapability as canCapabilityRule,
   canScreen as canScreenRule,
+  homeFor as homeForRule,
   landingFor as landingForRule,
   visibleNav as visibleNavRule,
 } from "./nav.js";
@@ -104,6 +100,9 @@ export const canScreen = (profile: RoleProfile, screen: ScreenKey): boolean => c
 export const visibleNav = (profile: RoleProfile): NavItem[] => visibleNavRule(profile) as NavItem[];
 
 export const landingFor = (profile: RoleProfile): string => landingForRule(profile) as string;
+
+/** The screen a member works from, or null when their grants open none. */
+export const homeFor = (profile: RoleProfile): string | null => homeForRule(profile) as string | null;
 
 export function isReadOnlyScreen(profile: RoleProfile, screen: ScreenKey): boolean {
   if (profile.roles.includes("provider_supervisor")) return false;

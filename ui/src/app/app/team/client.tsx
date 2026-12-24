@@ -14,6 +14,7 @@ import { InitialsAvatar } from "@/components/initials-avatar";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { addMember, CAPABILITIES, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
+import { POST_LABEL as POST_WORDS, type PostLabelMap } from "@/lib/permissions";
 
 const ROLE_LABEL: Record<string, string> = {
   provider_supervisor: "مدير المركز",
@@ -36,7 +37,7 @@ const ROLE_LABEL: Record<string, string> = {
  * alone leaves the column holding two different kinds of fact.
  */
 const postLabel = (member: Member): string => {
-  const post = POST_LABEL[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
+  const post = (POST_WORDS as PostLabelMap)[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
 
   const specialty = member.specialty;
 
@@ -141,7 +142,7 @@ export default function TeamPage() {
         return;
       }
 
-      toast("حُفظت صلاحيات الوظيفة", POST_LABEL[post] ?? ROLE_LABEL[(post ?? "") as keyof typeof ROLE_LABEL] ?? "الوظيفة", "success");
+      toast("حُفظت صلاحيات الوظيفة", (POST_WORDS as PostLabelMap)[post] ?? ROLE_LABEL[(post ?? "") as keyof typeof ROLE_LABEL] ?? "الوظيفة", "success");
       reload();
     } finally {
       setRolesBusy(false);
@@ -375,7 +376,7 @@ export default function TeamPage() {
           <option value="all">كل الوظائف</option>
           {postsPresent.map((key) => (
             <option key={key} value={key}>
-              {POST_LABEL[key]}
+              {(POST_WORDS as PostLabelMap)[key]}
             </option>
           ))}
         </select>
@@ -447,7 +448,7 @@ export default function TeamPage() {
             {Object.entries(roleDefaults).map(([post, caps]) => (
               <div key={post} className="input">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[12px] font-bold text-[#26332e]">{POST_LABEL[post] ?? ROLE_LABEL[post as keyof typeof ROLE_LABEL] ?? "وظيفة أخرى"}</p>
+                  <p className="text-[12px] font-bold text-[#26332e]">{(POST_WORDS as PostLabelMap)[post] ?? ROLE_LABEL[post as keyof typeof ROLE_LABEL] ?? "وظيفة أخرى"}</p>
                   <button
                     type="button"
                     disabled={rolesBusy}

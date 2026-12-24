@@ -11,8 +11,9 @@ export function ForbiddenScreen({
 }: {
   title: string;
   body: string;
-  href: string;
-  linkLabel: string;
+  /** Where "back" goes. Omitted when the member's grants open no screen of their own. */
+  href?: string;
+  linkLabel?: string;
 }) {
   return (
     <div className="grid min-h-[70vh] place-items-center">
@@ -29,9 +30,11 @@ export function ForbiddenScreen({
         <h1 className="text-[25px] font-bold leading-[1.25] text-[#0b2321]">{title}</h1>
         <p className="mt-3 text-[13.5px] leading-6 text-[#5c6a64]">{body}</p>
         <div className="mt-6 flex justify-center gap-2.5">
-          <Link href={href} className="btn btn-primary">
-            {linkLabel}
-          </Link>
+          {href === undefined ? null : (
+            <Link href={href} className="btn btn-primary">
+              {linkLabel ?? "العودة"}
+            </Link>
+          )}
           <Link href="/app/notifications" className="btn btn-ghost">
             الإشعارات
           </Link>

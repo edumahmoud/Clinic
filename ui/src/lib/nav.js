@@ -123,14 +123,21 @@ export function canScreen(profile, screen) {
  * it to its own front door. The booking-only phone line lands on the calls it is about
  * to make.
  */
-export function landingFor(profile) {
+export function homeFor(profile) {
   if (canScreen(profile, "dashboard")) return "/app";
   // A desk's front door is the screen it stands at. When a member holds both the phones
   // and the door, the phones are the narrower grant and the one their post was hired for,
   // so they land there and the desk is one press away.
   if (canScreen(profile, "calls")) return "/app/calls";
+  if (canScreen(profile, "desk")) return "/app/desk";
 
-  return canScreen(profile, "desk") ? "/app/desk" : "/app";
+  // No front door: the grants open no screen this member could call their own. That is a
+  // broken grant set, and saying so is better than sending them somewhere they cannot go.
+  return null;
+}
+
+export function landingFor(profile) {
+  return homeFor(profile) ?? "/app";
 }
 
 /**

@@ -12,8 +12,10 @@ import { navLabel } from "../src/lib/nav.js";
  * told it the same thing - so the words follow the capability that opened the screen.
  */
 
-const working = { capabilities: ["booking", "operations"] };
-const reading = { capabilities: ["operations", "finance"] };
+// The queue has its own grant now: `calls`. A member holding it works the phones; a
+// member holding only the desk's grants reads what the calls decided.
+const working = { capabilities: ["booking", "calls"] };
+const reading = { capabilities: ["booking", "operations", "collection"] };
 
 test("the phone line's screen is the call centre's", () => {
   const copy = callsCopy(false);

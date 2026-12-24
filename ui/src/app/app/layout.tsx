@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Shell } from "@/components/shell";
 import { ForbiddenScreen } from "@/components/forbidden";
 import { useSession } from "@/components/session";
-import { canScreen, landingFor, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
+import { canScreen, homeFor, landingFor, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
 import type { RoleProfile } from "@/lib/types";
 
 const ROUTES: Record<string, ScreenKey> = {
@@ -71,13 +71,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (mounted && profile && !allowed) {
+    // Back goes to the screen this member works from, resolved from the same grants that
+    // choose their landing - never a hard-coded home they may not have. A member whose
+    // grants open nothing gets no button, because there is nowhere honest to send them.
+    const home = homeFor(profile);
+
     return (
       <Shell>
         <ForbiddenScreen
           title="لا تملك صلاحية فتح هذه الشاشة"
-          body={`شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية. دورك الحالي: ${ROLE_LABEL[profile.id]}.`}
-          href="/app"
-          linkLabel="العودة إلى الرئيسية"
+          body={
+            home === null
+              ? `شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية، وصلاحياتك الحالية لا تفتح أي شاشة. اطلب من مدير المركز مراجعة صلاحياتك.`
+              : `شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية. دورك الحالي: ${ROLE_LABEL[profile.id]}.`
+          }
+          {...(home === null ? {} : { href: home, linkLabel: "العودة" })}
         />
       </Shell>
     );
