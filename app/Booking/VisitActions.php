@@ -64,6 +64,7 @@ final class VisitActions
         // operations by a capability he cannot grant himself. A list asks this once per
         // branch and hands the answer down: a capability lookup per row is a query per row.
         $booking = $canConfirm ?? $access->mayActOnBranch($providerId, 'booking', $branchId);
+        $phoneBooked = ! BookingChannels::takenAtDesk(isset($row['booking_channel']) ? (string) $row['booking_channel'] : null);
         $confirmation = (string) ($row['confirmation_state'] ?? 'booked');
         $live = in_array($status, ['confirmed', 'checked_in', 'in_progress'], true);
 
@@ -81,8 +82,10 @@ final class VisitActions
             'receipt' => $finance,
             // The three buttons of the confirmation call. Cancelling is the booking
             // route's own cancel, offered here so the screen has all three together.
-            'confirm_booking' => $booking && $live && $confirmation !== 'confirmed',
-            'not_confirmed' => $booking && $live && $confirmation !== 'not_confirmed',
+            // A booking the desk took in person was not a phone call, so the two phone
+            // outcomes are not offered for it: the button would be a refusal.
+            'confirm_booking' => $booking && $phoneBooked && $live && $confirmation !== 'confirmed',
+            'not_confirmed' => $booking && $phoneBooked && $live && $confirmation !== 'not_confirmed',
             'cancel_booking' => $booking && $live && $confirmation !== 'cancelled',
         ];
     }

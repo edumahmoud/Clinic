@@ -14,6 +14,7 @@ return [
     'booking_capability_required' => 'You need the booking grant for this branch. Ask the centre manager to give it to you.',
     'calls_capability_required' => 'You need the calls grant for this branch. Ask the centre manager to give it to you.',
     'staff_capability_required' => 'This needs the staff-management grant. Ask the centre manager to do it.',
+    'phone_confirmation_needs_a_phone_booking' => 'This visit was booked at the desk, not over the phone, so there is no call to record. Phone confirmation belongs to the bookings the phone line or the patient made.',
     'claim_required' => 'Take the call first, then record what the patient said.',
     'claim_taken' => 'Another employee took this call before you. Refresh the screen to see its state.',
     'confirmation_already_decided' => 'The patient\'s answer is already recorded on this visit; it is not recorded twice.',

@@ -579,12 +579,53 @@ final class ConfirmationCallApiTest extends TestCase
             $context['patient'],
             $this->makeUser(),
             'staff-took-it',
-            'api',
+            'call_center',
             AppointmentHistory::PROVIDER,
         );
 
         $this->assertTrue($booked->isSuccess(), 'booking refused: '.$booked->reason);
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $booked->appointmentId)->value('confirmation_state'));
+    }
+
+    public function test_a_booking_the_desk_takes_is_booked_and_cannot_be_phone_confirmed(): void
+    {
+        $context = $this->context();
+
+        // The desk: reception books in person, and holds the booking grant that lets it.
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+        DB::table('provider_memberships')->where('id', $membership)->update(['post' => 'reception']);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-14 09:00:00');
+
+        $this->authenticate($desk);
+        $booked = $this->withHeaders(['Idempotency-Key' => 'the-desk-booked-it'])
+            ->postJson('/api/v1/providers/'.$context['provider'].'/appointments', [
+                'slot_id' => $target,
+                'patient_id' => $context['patient'],
+            ]);
+
+        $booked->assertCreated();
+        $id = (string) $booked->json('appointment_id');
+
+        // The row says who took it, and a booking taken at the desk is محجوز.
+        $this->assertSame('reception', (string) DB::table('appointments')->where('id', $id)->value('booking_channel'));
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
+
+        // The call centre sees it and can take the call, but there is no phone call to
+        // record: it was not booked by phone.
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$id;
+
+        $this->postJson($base.'/claim')->assertOk();
+        $this->postJson($base.'/confirm-booking')
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'phone_confirmation_needs_a_phone_booking');
+
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
     }
 
     public function test_a_booking_the_patient_makes_alone_is_only_booked(): void
@@ -796,6 +837,9 @@ final class ConfirmationCallApiTest extends TestCase
     {
         $user = $this->makeUser();
         $membership = $this->makeMembership($context['provider'], $user);
+        // The post is what the visit records as its channel: the phone line's own post is
+        // call_center, and that is the one fact the phone confirmation reads.
+        DB::table('provider_memberships')->where('id', $membership)->update(['post' => 'call_center']);
         $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
         $this->makeCapabilityGrant($context['provider'], $membership, 'calls');
 

@@ -118,15 +118,28 @@ final class AppointmentController extends Controller
             throw new NotFoundHttpException(__('errors.not_found.patient'));
         }
 
-        // The actor is the centre's, so the visit this writes is مؤكد from the moment
-        // it exists: the operator is taking it with the patient on the phone.
+        // The booker's post is what the visit records, because both the desk and the phone
+        // line book from this same console: without the post the row cannot say whether the
+        // patient was on a call or standing at the desk, and the phone confirmation would
+        // be offered for a booking that was never a phone call. A member with no post books
+        // as the console, which is a desk booking.
+        $post = DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', (string) $user->id)
+            ->value('post');
+
+        $channel = is_string($post) && $post !== '' ? $post : 'console';
+
+        // A booking the phone line takes is مؤكد from the moment it exists, because the
+        // operator has the patient on the call. Any other post takes it at the desk, and
+        // the visit stays محجوز.
         $result = $this->bookings->book(
             $provider,
             $slotId,
             $patientId,
             (string) $user->id,
             $request->idempotencyKey(),
-            'console',
+            $channel,
             AppointmentHistory::PROVIDER,
         );
 

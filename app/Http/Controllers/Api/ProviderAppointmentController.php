@@ -8,6 +8,7 @@ use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
+use App\Booking\BookingChannels;
 use App\Booking\BookingResult;
 use App\Booking\VisitActions;
 use App\Http\Controllers\Controller;
@@ -459,7 +460,7 @@ final class ProviderAppointmentController extends Controller
         $row = DB::table('appointments')
             ->where('provider_id', $provider)
             ->where('id', $appointment)
-            ->first(['id', 'status', 'branch_id', 'confirmation_state', 'confirmation_owner_user_id', 'booking_reference']);
+            ->first(['id', 'status', 'branch_id', 'confirmation_state', 'confirmation_owner_user_id', 'booking_reference', 'booking_channel']);
 
         if ($row === null) {
             throw new NotFoundHttpException(__('errors.not_found.appointment'));
@@ -480,6 +481,15 @@ final class ProviderAppointmentController extends Controller
             $access->mayActOnBranch($provider, 'calls', $branchId),
             403,
             'calls_capability_required',
+        );
+
+        // A booking the desk took in person was never a phone call, so there is no call
+        // for the call centre to record: it stays محجوز. The patient's own bookings and
+        // the phone line's own are what this route is for.
+        abort_unless(
+            ! BookingChannels::takenAtDesk(isset($visit['booking_channel']) ? (string) $visit['booking_channel'] : null),
+            409,
+            'phone_confirmation_needs_a_phone_booking',
         );
 
         $status = (string) $visit['status'];
@@ -1087,6 +1097,9 @@ final class ProviderAppointmentController extends Controller
             'status' => (string) $row['status'],
             // The confirmation call's own answer: booked until the call centre decides.
             'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
+            // How the booking arrived: the booker's post. A screen uses it to keep the
+            // phone confirmation off a booking the desk took in person.
+            'booking_channel' => (string) ($row['booking_channel'] ?? ''),
             // The clinic's hours can move under a booking that already exists. This is
             // the marker the desk and the call centre work from; it never blocks a read
             // and never cancels anything.

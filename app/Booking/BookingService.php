@@ -283,11 +283,12 @@ final class BookingService
 
                 [$status, $reservationState, $expiresAt] = $this->initialState($bookingMode, $collectionPolicy);
 
-                // Who takes the booking decides what the patient has been told. The
-                // centre takes one with the patient on the phone, so it is confirmed as
-                // it is taken; a booking the patient makes alone has had no call, and
-                // stays محجوز until somebody rings about it.
-                $takenByStaff = $actorRole === AppointmentHistory::PROVIDER;
+                // Who takes the booking decides what the patient has been told, and it is
+                // the channel that says who: the phone line takes one with the patient on
+                // the call, so it is confirmed as it is taken. A booking the desk takes in
+                // person, or the patient makes alone, has had no call and stays محجوز
+                // until somebody rings about it.
+                $takenByStaff = $channel === BookingChannels::CALL_CENTER;
 
                 $appointmentId = (string) Str::uuid();
                 $reference = BookingReference::generate();
