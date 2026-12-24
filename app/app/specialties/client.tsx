@@ -196,8 +196,8 @@ export default function SpecialtiesPage() {
         </header>
 
         {canWrite ? (
-          <form onSubmit={(event) => void add(event)} className="mt-3 flex flex-wrap items-end gap-2">
-            <div className="min-w-[180px] flex-1">
+          <form onSubmit={(event) => void add(event)} className="mt-3 flex max-w-[560px] flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
               <label className="label" htmlFor="specialty-name">
                 تخصص جديد
               </label>
@@ -285,7 +285,7 @@ export default function SpecialtiesPage() {
                         setRemoveFailure(null);
                         setRemoving(row);
                       }}
-                      className="text-[12px] font-semibold text-[#a3432c] hover:underline"
+                      className="text-[12px] font-semibold text-[#3a4642] hover:underline"
                     >
                       حذف
                     </button>
