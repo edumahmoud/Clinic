@@ -602,7 +602,7 @@ export default function DoctorsPage() {
     <div className="page-enter">
       {/* A list of people is a column, not a canvas: the name and the three actions on
           opposite edges of a 1440 screen are two stray lines, not a row. */}
-      <div className="max-w-[900px]">
+      <div>
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex items-baseline gap-3">
           <h1 className="text-[20px] font-semibold text-[#101815]">الأطباء</h1>
