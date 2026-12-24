@@ -153,8 +153,11 @@ const mapVisit = (row: ApiVisit): Visit => {
     hasOwner: typeof row.confirmation_owner_user_id === "string" && row.confirmation_owner_user_id !== "",
     amountMinor: row.price_minor,
     // Null is "the desk has not set the price yet": not a due, and never a zero.
-    dueMinor: row.amount_due_minor === null ? null : Math.max(0, row.amount_due_minor),
-    priceUndetermined: row.amount_due_minor === null,
+    // A number the API sent, or nothing. A value in any other shape is "not determined"
+    // rather than NaN: the owed filter would drop NaN without a trace, and a visit with a
+    // due would vanish from the list instead of reading that its amount is unknown.
+    dueMinor: typeof row.amount_due_minor === "number" ? Math.max(0, row.amount_due_minor) : null,
+    priceUndetermined: typeof row.amount_due_minor !== "number",
     hasObligation: row.obligation_id !== null,
     currency: row.currency,
     obligationId: row.obligation_id,
