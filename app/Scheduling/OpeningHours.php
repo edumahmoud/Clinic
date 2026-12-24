@@ -86,6 +86,21 @@ final class OpeningHours
             return [];
         }
 
+        // The shape the console writes: a day with its own list of windows, which
+        // is the only shape that can say a midday break. Read it as the windows it
+        // names rather than as an unknown object with no hours in it.
+        if (isset($value['windows']) && is_array($value['windows'])) {
+            $windows = [];
+
+            foreach ($value['windows'] as $one) {
+                foreach (self::day($one) ?? [] as $window) {
+                    $windows[] = $window;
+                }
+            }
+
+            return self::sorted($windows);
+        }
+
         $open = self::clock($value['open'] ?? $value['from'] ?? null);
         $close = self::clock($value['close'] ?? $value['to'] ?? null);
 
