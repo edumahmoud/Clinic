@@ -10,6 +10,7 @@ import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
 import { HoursEditor, HoursRows, type HoursWeek } from "@/components/hours";
+import { MapPin } from "@/components/map-pin";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "نشط",
@@ -506,35 +507,31 @@ export default function SettingsPage() {
                 placeholder="فرع المعادي"
               />
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط العرض (Latitude)</span>
-                <input
-                  value={draft.latitude}
-                  onChange={(event) => setDraft({ ...draft, latitude: event.target.value })}
-                  className="input text-start"
-                  dir="ltr"
-                  inputMode="decimal"
-                  placeholder="30.0444"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">خط الطول (Longitude)</span>
-                <input
-                  value={draft.longitude}
-                  onChange={(event) => setDraft({ ...draft, longitude: event.target.value })}
-                  className="input text-start"
-                  dir="ltr"
-                  inputMode="decimal"
-                  placeholder="31.2357"
-                />
-              </label>
+            {/* The pin is placed on a map, not typed: a person who does not know what a
+                latitude is can still point at the door. */}
+            <div>
+              <div className="mb-1 flex items-baseline justify-between gap-2">
+                <span className="text-[11.5px] font-semibold text-[#77837d]">الموقع على الخريطة</span>
+                {draft.latitude.trim() === "" || draft.longitude.trim() === "" ? (
+                  <span className="text-[11px] text-[#8b9690]">بلا دبوس</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, latitude: "", longitude: "" })}
+                    className="text-[11.5px] font-semibold text-[#3a4642] hover:underline"
+                  >
+                    أزل الدبوس
+                  </button>
+                )}
+              </div>
+              <MapPin
+                latitude={draft.latitude.trim() === "" ? null : Number(draft.latitude)}
+                longitude={draft.longitude.trim() === "" ? null : Number(draft.longitude)}
+                onChange={(latitude, longitude) =>
+                  setDraft({ ...draft, latitude: String(latitude), longitude: String(longitude) })
+                }
+              />
             </div>
-            <p className="text-[11px] leading-5 text-[#9aa59f]">
-              مكان الفرع على الخريطة، وهو ما يظهر للمريض في التطبيق. انسخ الرقمين من خرائط جوجل: اضغط على الموقع
-              بالزر الأيمن واختر الإحداثيات، فيظهر خط العرض أولًا ثم خط الطول. اتركهما فارغين إن لم تكن متأكدًا،
-              ولا يُرسم للفرع دبوس حتى تصحّحه.
-            </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">كود الفرع</span>

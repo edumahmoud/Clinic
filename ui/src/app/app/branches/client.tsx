@@ -3,7 +3,7 @@
 import { BranchLine } from "@/components/branch-line";
 import { Building2, MapPin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Empty, Modal, PageHeader } from "@/components/ui";
+import { Empty, Modal } from "@/components/ui";
 import { MapPin as MapPicker } from "@/components/map-pin";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
@@ -151,18 +151,19 @@ export default function BranchesPage() {
   };
 
   return (
-    <div className="page-enter">
-      <PageHeader
-        title="الفروع"
-        actions={
-          mayWrite ? (
-            <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary">
-              <Plus size={16} />
-              إضافة فرع
-            </button>
-          ) : null
-        }
-      />
+    <div className="page-enter max-w-[880px]">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-[20px] font-semibold text-[#101815]">الفروع</h1>
+          <span className="text-[12px] tabular-nums text-[#6b7772]">{branches.length}</span>
+        </div>
+        {mayWrite ? (
+          <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary btn-sm">
+            <Plus size={14} />
+            إضافة فرع
+          </button>
+        ) : null}
+      </header>
 
 
       {state === "loading" ? (
@@ -180,7 +181,7 @@ export default function BranchesPage() {
           }
         />
       ) : (
-        <div className="divide-y divide-[#eef2ee] border-t border-[#e3e7e4]">
+        <div>
           {branches.map((branch) => (
             <BranchLine
               key={branch.id}
@@ -304,42 +305,6 @@ export default function BranchesPage() {
                 longitude={draft.longitude}
                 onChange={(latitude, longitude) => setDraft({ ...draft, latitude, longitude })}
               />
-              <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1 block text-[10.5px] text-[#8b9690]">خط العرض</span>
-                  <input
-                    value={draft.latitude === null ? "" : String(draft.latitude)}
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        latitude: event.target.value.trim() === "" ? null : Number(event.target.value),
-                        longitude: event.target.value.trim() === "" ? null : draft.longitude,
-                      })
-                    }
-                    className="input text-start"
-                    dir="ltr"
-                    inputMode="decimal"
-                    placeholder="30.0444"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[10.5px] text-[#8b9690]">خط الطول</span>
-                  <input
-                    value={draft.longitude === null ? "" : String(draft.longitude)}
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        longitude: event.target.value.trim() === "" ? null : Number(event.target.value),
-                        latitude: event.target.value.trim() === "" ? null : draft.latitude,
-                      })
-                    }
-                    className="input text-start"
-                    dir="ltr"
-                    inputMode="decimal"
-                    placeholder="31.2357"
-                  />
-                </label>
-              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 border-t border-[#eef2ee] pt-3">
