@@ -54,14 +54,19 @@ export default function PatientsPage() {
                 ? "جارٍ التحميل"
                 : `${total} مريض · ${visits} زيارة`}
           </p>
-          <button
-            type="button"
-            onClick={exportCsv}
-            disabled={patients.length === 0}
-            className="rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:border-[var(--line-soft)] hover:bg-[var(--wash)] disabled:opacity-40"
-          >
-            تصدير
-          </button>
+          {directory ? (
+            /* Export belongs to the directory. The desk never holds a list - its reach is
+               one number, and a sheet of the whole centre is the list it was not given -
+               so the control goes with the list rather than sitting there disabled. */
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={patients.length === 0}
+              className="rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:border-[var(--line-soft)] hover:bg-[var(--wash)] disabled:opacity-40"
+            >
+              تصدير
+            </button>
+          ) : null}
         </div>
       </header>
 
