@@ -36,6 +36,8 @@ export interface Visit {
   /** The holder's name and the instant he took it, for the sheet's own line. */
   ownerName: string;
   claimedAt: string | null;
+  /** The API's per-action answer; empty when the API does not send one. */
+  can: Record<string, boolean>;
   amountMinor: number;
   /**
    * What is still owed on this visit, as the API's own obligation ledger says.
@@ -85,6 +87,8 @@ interface ApiVisit {
   /** Who holds the call, and since when: the API's own fields, null when unheld. */
   confirmation_owner_name?: string | null;
   confirmation_claimed_at?: string | null;
+  /** The API's own answer to "may this person do this", per action. */
+  can?: Record<string, boolean> | null;
   starts_at: string;
   duration_minutes: number;
   booking_reference: string | null;
@@ -159,6 +163,7 @@ const mapVisit = (row: ApiVisit): Visit => {
     hasOwner: typeof row.confirmation_owner_user_id === "string" && row.confirmation_owner_user_id !== "",
     ownerName: row.confirmation_owner_name ?? "",
     claimedAt: row.confirmation_claimed_at ?? null,
+    can: row.can ?? {},
     amountMinor: row.price_minor,
     // Null is "the desk has not set the price yet": not a due, and never a zero.
     // A number the API sent, or nothing. A value in any other shape is "not determined"

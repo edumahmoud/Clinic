@@ -290,6 +290,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           initials: initials(account.name ?? ""),
           email: "",
           phone: "",
+          // The membership's own doctor profile, when the API sends one: starting a
+          // visit is the visit's own doctor's act, so the console has to know which
+          // doctor this person is. Null means the API does not say, and the gate then
+          // treats the member as not that doctor.
+          doctorProfileId:
+            (membership as { doctor_profile_id?: string | null } | undefined)?.doctor_profile_id ?? null,
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
             ["finance", "collection", "clinical", "staff", "reports", "operations", "booking"].includes(cap),
           ),

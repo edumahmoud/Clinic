@@ -246,6 +246,28 @@ export function AppointmentDrawer({
   // The capability is the whole answer. A role that used to imply it hid a real
   // permission gap once: the buttons were drawn and the API refused every press.
   const canCall = profile !== null && profile.capabilities.includes("booking");
+  // The desk's work, the call centre's work and the doctor's work are three different
+  // jobs, and a screen that draws all three for everyone makes the doctor the one person
+  // who cannot do their own: starting a visit used to need the operations capability,
+  // which a doctor does not hold. Each act is gated on what it belongs to.
+  const canDesk = profile !== null && profile.capabilities.includes("operations");
+  const isOwner = profile !== null && profile.roles.includes("provider_supervisor");
+  const isOwnVisit =
+    profile !== null &&
+    typeof profile.doctorProfileId === "string" &&
+    profile.doctorProfileId !== "" &&
+    profile.doctorProfileId === appointment.doctorId;
+  // The owner may start and finish any visit - a clinic must not be unstartable because
+  // one doctor is ill - but never silently: the sheet says whose visit it is.
+  // The API already answers "may this person do this" on every row, and its answer is the
+  // one that counts - it knows things the console does not, such as a visit that starts
+  // only once the ledger says it is paid. The console renders that answer. The capability
+  // checks above are the fallback for a row that carries no `can` yet.
+  const allow = (action: string, fallback: boolean): boolean =>
+    typeof appointment.can[action] === "boolean" ? appointment.can[action] === true : fallback;
+
+  const canStart = isOwner || isOwnVisit;
+  const standingIn = isOwner && !isOwnVisit;
 
   const decide = async (what: "claim" | "confirmed" | "not_confirmed" | "cancel"): Promise<void> => {
     if (providerId === null) return;
@@ -613,23 +635,31 @@ export function AppointmentDrawer({
             </div>
           ) : (
             <>
-              {appointment.status === "confirmed" ? (
+              {allow("check_in", canDesk) && appointment.status === "confirmed" ? (
                 <button type="button" disabled={busy} onClick={() => void act("check-in")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <UserCheck size={15} /> تسجيل الحضور
                 </button>
               ) : null}
-              {appointment.status === "checked_in" ? (
-                <button type="button" disabled={busy} onClick={() => void act("start")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
-                  <Stethoscope size={15} /> بدء الزيارة
-                </button>
+              {allow("start", canStart) && appointment.status === "checked_in" ? (
+                <>
+                  {standingIn ? (
+                    <p className="rounded-[6px] bg-[#fdf8ee] px-3 py-2 text-[12px] leading-5 text-[#8a6a1f]">
+                      هذه زيارة {appointment.doctorName === "" ? "طبيب آخر" : `د. ${appointment.doctorName}`}، وستبدأها أنت
+                      بنفسك. سيُسجَّل البدء باسمك لا باسمه.
+                    </p>
+                  ) : null}
+                  <button type="button" disabled={busy} onClick={() => void act("start")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
+                    <Stethoscope size={15} /> بدء الزيارة
+                  </button>
+                </>
               ) : null}
-              {appointment.status === "in_progress" ? (
+              {allow("complete", canStart) && appointment.status === "in_progress" ? (
                 <button type="button" disabled={busy} onClick={() => void act("complete")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <Check size={15} /> إنهاء الزيارة
                 </button>
               ) : null}
 
-              {appointment.status === "confirmed" && !reasonOpen ? (
+              {allow("no_show", canDesk) && appointment.status === "confirmed" && !reasonOpen ? (
                 <button type="button" disabled={busy} onClick={() => setReasonOpen(true)} className="btn btn-ghost w-full">
                   <X size={15} /> لم يحضر
                 </button>

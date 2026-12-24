@@ -175,6 +175,8 @@ export interface RoleProfile {
   color: string;
   roles: string[];
   capabilities: Capability[];
+  /** The doctor profile this member is, or null when the API does not say. */
+  doctorProfileId?: string | null;
   readOnly: boolean;
   platform: boolean;
   patient: boolean;
