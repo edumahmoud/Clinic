@@ -219,6 +219,58 @@ final class AppointmentLifecycleApiTest extends TestCase
         );
     }
 
+    public function test_the_owner_starts_and_finishes_a_visit_that_is_not_his(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot'], $context['patient']);
+        $this->actingAsMember($context);
+
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId;
+
+        $this->postJson($base.'/check-in')->assertOk()->assertJsonPath('status', 'checked_in');
+
+        // The desk arrives the patient and does not start the visit: that is the visit's
+        // doctor's act, and a member holding operations and booking is not the doctor.
+        $this->postJson($base.'/start')->assertForbidden()->assertJsonPath('reason', 'not_the_appointment_doctor');
+
+        (new ObligationService)->record(
+            $context['provider'],
+            $this->obligationFor($appointmentId),
+            ObligationService::PAYMENT,
+            25000,
+            'cash',
+            $context['member'],
+            'cash-'.$appointmentId,
+        );
+
+        // The centre's owner, holding the role and no capability at all, runs it.
+        $owner = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $owner);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->authenticate($owner);
+
+        $this->postJson($base.'/start')->assertOk()->assertJsonPath('status', 'in_progress');
+        $this->postJson($base.'/complete')->assertOk()->assertJsonPath('status', 'completed');
+
+        // The history records the person who pressed it, not the doctor on the visit.
+        $this->assertSame(1, DB::table('appointment_status_history')
+            ->where('appointment_id', $appointmentId)
+            ->where('actor_user_id', $owner)
+            ->where('to_status', 'in_progress')
+            ->count());
+    }
+
     public function test_no_show_is_only_allowed_after_the_appointment_time(): void
     {
         $context = $this->context();
