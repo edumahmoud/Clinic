@@ -18,6 +18,8 @@ import {
   type PrescriptionBody,
 } from "@/lib/centre";
 import { time12 } from "@/lib/format";
+import { RecordAttachments } from "@/components/record-attachments";
+import { useRecordAttachments } from "@/lib/attachments";
 import { useProviderPatient, useTodayVisits } from "@/lib/visits";
 
 const ORDER_LABEL: Record<string, string> = {
@@ -47,6 +49,8 @@ export default function RecordsPage() {
 
   const current = selected ?? visits.find((visit) => visit.status === "completed")?.id ?? visits[0]?.id ?? null;
   const { record, history, state: recordState, reload: reloadRecord } = useMedicalRecord(providerId, current);
+  // The attachments belong to the note, so they are read for the note that is open.
+  const { attachments, reload: reloadAttachments } = useRecordAttachments(providerId, record?.id ?? null);
   // A note is the visit's own doctor's to write, and the API is the one that decides: the
   // console keys off the visit's doctor being the signed-in one, and shows the server's
   // own sentence when it refuses. There is no gate switch to pre-check here.
@@ -195,6 +199,13 @@ export default function RecordsPage() {
                     <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">الملاحظات</p>
                     <p className="text-[14px] leading-6 text-[var(--ink)]">{record.notes ?? "لا ملاحظات."}</p>
                   </div>
+                  <RecordAttachments
+                    providerId={providerId ?? ""}
+                    recordId={record.id}
+                    attachments={attachments}
+                    canAdd={ownVisit}
+                    onChanged={reloadAttachments}
+                  />
                   {history.length > 1 ? (
                     <p className="py-2 text-[12px] text-[var(--muted)]">
                       عُدّلت {history.length - 1} مرة. الأصل محفوظ كما كُتب، وكل تصحيح يضاف بعده.

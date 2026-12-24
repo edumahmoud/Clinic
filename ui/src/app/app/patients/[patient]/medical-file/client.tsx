@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { RecordAttachments } from "@/components/record-attachments";
 import { useSession } from "@/components/session";
 
 type MedicalProfile = {
@@ -37,6 +38,8 @@ type MedicalAttachment = {
   filename: string;
   mime_type: string;
   byte_size: number;
+  uploaded_by_user_id?: string;
+  created_at?: string;
   download_url: string;
 };
 
@@ -416,33 +419,13 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                             {record.notes ? (
                               <p className="mt-1.5 whitespace-pre-wrap text-[12px] leading-6 text-[var(--muted-strong)]">{record.notes}</p>
                             ) : null}
-                            {record.attachments?.length ? (
-                              <div className="mt-3 border-t border-[var(--line)] pt-2.5">
-                                <p className="mb-2 flex items-center gap-1 text-[12px] font-semibold text-[var(--muted)]">
-                                  <Paperclip size={11} /> المرفقات
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                  {record.attachments.map((attachment) => (
-                                    <a
-                                      key={attachment.id}
-                                      href={attachment.download_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="group inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)] transition hover:border-[var(--brand)] hover:bg-[var(--brand-tint)]"
-                                    >
-                                      {attachment.mime_type.startsWith("image/") ? (
-                                        <FileImage size={14} className="shrink-0" />
-                                      ) : (
-                                        <FileText size={14} className="shrink-0" />
-                                      )}
-                                      <span className="truncate">{attachment.filename}</span>
-                                      <span className="shrink-0 text-[12px] font-normal text-[var(--muted)]">{sizeLabel(attachment.byte_size)}</span>
-                                      <Download size={13} className="shrink-0" />
-                                    </a>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : null}
+                            <RecordAttachments
+                              providerId={providerId ?? ""}
+                              recordId={record.id}
+                              attachments={(record.attachments ?? []).map((one) => ({ uploaded_by_user_id: "", created_at: "", ...one }))}
+                              canAdd={profile?.id === "doctor"}
+                              onChanged={() => setAttempt((value) => value + 1)}
+                            />
                             {record.created_at ? <p className="mt-2.5 text-[12px] text-[var(--muted)]">كُتبت: {dateLabel(record.created_at)}</p> : null}
                           </div>
                         ))}
