@@ -338,13 +338,15 @@ export default function ServicesPage() {
 
               return (
                 <div key={service.id} className="border-b border-[#eef1ef] py-2.5">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  {/* The service is not one of the doctor columns: it has its own two
+                      lines, so its duration cannot read as a branch. */}
+                  <div className="flex flex-wrap items-baseline gap-x-2">
                     <p className="text-[13px] font-semibold text-[#101815]">{service.nameAr}</p>
                     <span className="text-[11px] tabular-nums text-[#8b9690]">{service.code}</span>
-                    {serviceFacts.length === 0 ? null : (
-                      <span className="ms-auto text-[12px] text-[#6b7772]">{serviceFacts.join(" · ")}</span>
-                    )}
                   </div>
+                  {serviceFacts.length === 0 ? null : (
+                    <p className="mt-0.5 text-[11px] text-[#6b7772]">{serviceFacts.join(" · ")}</p>
+                  )}
 
                   {offerings.length === 0 ? (
                     <p className="mt-1 text-[12px] text-[#8b9690]">لا سعر معروض لهذه الخدمة بعد.</p>
@@ -352,10 +354,8 @@ export default function ServicesPage() {
                     <div className="mt-1">
                       {offerings.map((offering) => {
                         // Only what this offering does differently from its siblings.
+                        // The branch has its own column, so it is not repeated here.
                         const own = [
-                          agreed((other) => branchName(other.branchId)) === null
-                            ? branchName(offering.branchId)
-                            : null,
                           agreed((other) => `${other.durationMinutes}`) === null
                             ? `${offering.durationMinutes} دقيقة`
                             : null,
@@ -370,33 +370,38 @@ export default function ServicesPage() {
                         return (
                           <div
                             key={offering.id}
-                            className="grid min-h-11 grid-cols-[1fr_150px_110px] items-baseline gap-x-3 border-t border-[#f4f6f4] py-1 sm:min-h-8"
+                            className="grid min-h-11 grid-cols-[1fr_auto] items-baseline gap-x-3 border-t border-[#f4f6f4] py-1.5 sm:min-h-8 sm:grid-cols-[1fr_150px_110px] sm:py-1"
                           >
-                            <p className="min-w-0 truncate text-[12px] text-[#3a4642]">
-                              {doctorName(offering.doctorId)}
-                              {own.length === 0 ? null : (
-                                <span className="ms-2 text-[11px] text-[#8b9690]">{own.join(" · ")}</span>
-                              )}
-                            </p>
-                            <p className="min-w-0 truncate text-[12px] text-[#6b7772]">
+                            {/* The name is the row's own affordance, not a word repeated in
+                                the price column; and it never truncates - two سارةs must
+                                stay two different rows. At 390 the branch drops under it. */}
+                            {canPrice ? (
+                              <button
+                                type="button"
+                                onClick={() => openPrice(offering, service.nameAr)}
+                                aria-label={`تعديل سعر ${service.nameAr} عند ${doctorName(offering.doctorId)}`}
+                                className="col-span-2 min-w-0 text-start text-[12px] text-[#3a4642] hover:underline sm:col-span-1"
+                              >
+                                {doctorName(offering.doctorId)}
+                                {own.length === 0 ? null : (
+                                  <span className="ms-2 text-[11px] text-[#8b9690]">{own.join(" · ")}</span>
+                                )}
+                              </button>
+                            ) : (
+                              <p className="col-span-2 min-w-0 text-[12px] text-[#3a4642] sm:col-span-1">
+                                {doctorName(offering.doctorId)}
+                                {own.length === 0 ? null : (
+                                  <span className="ms-2 text-[11px] text-[#8b9690]">{own.join(" · ")}</span>
+                                )}
+                              </p>
+                            )}
+                            <p className="min-w-0 truncate text-[11px] text-[#8b9690] sm:text-[12px] sm:text-[#6b7772]">
                               {offering.branchId === null ? "كل الفروع" : branchName(offering.branchId)}
                             </p>
-                            <div className="flex items-baseline gap-2">
-                              {/* Money is not the action and not a live state, so it is ink. */}
-                              <span className="text-[13px] font-semibold tabular-nums text-[#101815]">
-                                {shared === null ? priceText(offering.priceMinor, offering.currency) : ""}
-                              </span>
-                              {canPrice ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openPrice(offering, service.nameAr)}
-                                  aria-label={`تعديل سعر ${service.nameAr} عند ${doctorName(offering.doctorId)}`}
-                                  className="text-[11px] font-semibold text-[#3a4642] hover:underline"
-                                >
-                                  تعديل
-                                </button>
-                              ) : null}
-                            </div>
+                            {/* Money is not the action and not a live state, so it is ink. */}
+                            <span className="text-[13px] font-semibold tabular-nums text-[#101815]">
+                              {shared === null ? priceText(offering.priceMinor, offering.currency) : ""}
+                            </span>
                           </div>
                         );
                       })}
