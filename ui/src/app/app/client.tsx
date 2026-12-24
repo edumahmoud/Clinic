@@ -121,7 +121,11 @@ export default function DashboardPage() {
   // Only decided dues are summed: a visit whose price is not set yet owes nothing yet.
   const pendingAmount = scoped.reduce((sum, item) => sum + (item.dueMinor ?? 0), 0);
   const undetermined = scoped.filter((item) => item.dueMinor === null).length;
-  const attendance = scoped.length ? ((scoped.length - scoped.filter((item) => item.status === "no_show").length) / scoped.length) * 100 : 0;
+  // Only visits that have already ended say anything about attendance: counting a day
+  // whose visits have not happened yet scored 100% on a morning nobody had arrived for.
+  const decided = scoped.filter((item) => item.status === "completed" || item.status === "no_show");
+  const attendance =
+    decided.length === 0 ? null : ((decided.length - decided.filter((item) => item.status === "no_show").length) / decided.length) * 100;
   const approvals = scoped.filter((item) => item.status === "pending_approval");
   const confirmedCount = scoped.filter((item) => item.status === "confirmed").length;
   const noShow = scoped.filter((item) => item.status === "no_show").length;
@@ -137,7 +141,9 @@ export default function DashboardPage() {
   const showOps = canCapability(profile, "operations") || supervisor;
   const showClinical = canCapability(profile, "clinical") || supervisor;
   const showMoney = canCapability(profile, "finance") || canCapability(profile, "reports") || supervisor;
-  const showVisitStats = showOps || showClinical;
+  // A booking-only desk works the phone: the day's bookings and the calls waiting are
+  // the two numbers its screen leads with, and money is not its business at all.
+  const showVisitStats = showOps || showClinical || isBooking;
   const extraClinical = showClinical && !showMoney;
   const extraCollect = canCollect(profile) && !showMoney;
   const accountantExtras = isAccountant ? 2 : 0;
@@ -317,7 +323,7 @@ export default function DashboardPage() {
         {(showOps || showMoney) && (isAccountant ? pendingAmount > 0 : scoped.length > 0) ? (
           <Figure
             label={isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}
-            value={isAccountant ? money(pendingAmount) : percent(attendance)}
+            value={isAccountant ? money(pendingAmount) : attendance === null ? "—" : percent(attendance)}
           />
         ) : null}
       </div>
@@ -617,12 +623,14 @@ export default function DashboardPage() {
               <p className="text-[12px] text-[#5c6a64]">لا إشعارات اليوم.</p>
             ) : null}
           </div>
-          <Link
-            href="/app/notifications"
-            className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
-          >
-            كل التنبيهات <ChevronLeft size={13} />
-          </Link>
+          {showAudit ? null : (
+            <Link
+              href="/app/notifications"
+              className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
+            >
+              كل التنبيهات <ChevronLeft size={13} />
+            </Link>
+          )}
         </section>
         </div>
       </div>
