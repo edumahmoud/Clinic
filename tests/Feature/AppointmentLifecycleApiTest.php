@@ -322,6 +322,7 @@ final class AppointmentLifecycleApiTest extends TestCase
         $operator = $this->makeUser();
         $operatorMembership = $this->makeMembership($context['provider'], $operator);
         $this->makeCapabilityGrant($context['provider'], $operatorMembership, 'booking');
+        $this->makeCapabilityGrant($context['provider'], $operatorMembership, 'calls');
         $this->authenticate($operator);
 
         $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$visit;

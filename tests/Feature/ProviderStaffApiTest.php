@@ -446,7 +446,9 @@ final class ProviderStaffApiTest extends TestCase
         $held = (array) $this->getJson('/api/v1/providers/'.$provider.'/members')->json('data.0.capabilities');
         sort($held);
 
-        $this->assertSame(['collection', 'finance'], $held);
+        // Finance, the money itself, and the reports that read it - named, not implied:
+        // a tick on a screen has to match what the API allows.
+        $this->assertSame(['collection', 'finance', 'reports'], $held);
     }
 
     public function test_the_supervisor_sets_what_a_job_may_open_for_every_member_in_it(): void
@@ -571,8 +573,12 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame('كول سنتر', $call->json('job_title'));
 
         // Each holds the grants of the post, not of the role they share: the phone line
-        // books and takes the calls, the desk books, works the day and collects.
-        $this->assertSame(['booking', 'calls'], array_values((array) $call->json('capabilities')));
+        // books and takes the calls, the desk books, works the day and collects. Sorted,
+        // because the order the grants come back in is the database's, not the post's.
+        $callHeld = array_values((array) $call->json('capabilities'));
+        sort($callHeld);
+
+        $this->assertSame(['booking', 'calls'], $callHeld);
         $deskHeld = array_values((array) $desk->json('capabilities'));
         sort($deskHeld);
 
@@ -623,7 +629,7 @@ final class ProviderStaffApiTest extends TestCase
         // The team list says the same thing about the same doctor, not only the hire answer.
         $team = $this->getJson('/api/v1/providers/'.$provider.'/members')->assertOk();
         $row = collect((array) $team->json('data'))
-            ->first(fn ($member): bool => (string) (($member['user']['email'] ?? '') === 'waiting.doctor@clinic.test'));
+            ->first(fn ($member): bool => ($member['user']['email'] ?? '') === 'waiting.doctor@clinic.test');
         $this->assertNotNull($row, 'the doctor is not on the team list');
         $this->assertFalse((bool) $row['can_take_visits']);
     }
