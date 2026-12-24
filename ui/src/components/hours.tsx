@@ -44,6 +44,25 @@ export function dayText(day: HoursDay | undefined): string {
   return day.windows.map((window) => `${window.from}–${window.to}`).join(" · ");
 }
 
+/**
+ * One day, drawn.
+ *
+ * A time range is Latin digits with a dash, and inside an Arabic line the bidi algorithm
+ * flips it: 09:00–17:00 comes out as 17:00–09:00. The range is isolated left-to-right and
+ * the words («مغلق», «غير محدد») are left to the line.
+ */
+export function DayText({ day }: { day: HoursDay | undefined }) {
+  const text = dayText(day);
+
+  return /[0-9]/.test(text) ? (
+    <span dir="ltr" className="inline-block tabular-nums">
+      {text}
+    </span>
+  ) : (
+    <span>{text}</span>
+  );
+}
+
 /** The week as one line, for a list row: the days that differ from nothing, in order. */
 export function weekText(week: HoursWeek | null): string {
   if (week === null || Object.keys(week).length === 0) return "غير محدد";
@@ -68,8 +87,8 @@ export function HoursRows({ week }: { week: HoursWeek | null }) {
         return (
           <div key={entry.key} className="flex min-h-9 items-baseline justify-between border-b border-[#eef1ef] py-1.5">
             <span className="text-[12px] text-[#6b7772]">{entry.label}</span>
-            <span className={`text-[13px] tabular-nums ${day === undefined ? "text-[#8b9690]" : "text-[#101815]"}`}>
-              {dayText(day)}
+            <span className={`text-[13px] ${day === undefined ? "text-[#8b9690]" : "text-[#101815]"}`}>
+              <DayText day={day} />
             </span>
           </div>
         );
