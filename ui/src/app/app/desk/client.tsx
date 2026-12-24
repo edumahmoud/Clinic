@@ -167,7 +167,11 @@ export default function DeskPage() {
       <PageHeader
         eyebrow="مكتب الاستقبال"
         title={`طابور ${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))}`}
-        subtitle={`${todayLabel()} · ${scoped.length} موعدًا في هذا الفرع`}
+        subtitle={
+          // The count in the subtitle is a claim about the day too: with the read failed it
+          // is not printed, or the header would carry the same zero the body refused.
+          visitsState === "error" ? todayLabel() : `${todayLabel()} · ${scoped.length} موعدًا في هذا الفرع`
+        }
         actions={
           <>
             <button type="button" onClick={() => window.print()} className="btn btn-ghost">
