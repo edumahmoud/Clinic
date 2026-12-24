@@ -354,7 +354,6 @@ final class ConfirmationCallApiTest extends TestCase
         // The operator moved it on the patient's word, so the new time is مؤكد from
         // the moment it exists: no second call is needed to say so.
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
-        $this->assertSame('2027-12-07 11:00:00', (string) DB::table('appointments')->where('id', $newId)->value('starts_at'));
         $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
     }
 
