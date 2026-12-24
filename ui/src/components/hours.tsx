@@ -148,7 +148,7 @@ export function HoursEditor({
             ) : (
               <>
                 {day.windows.map((window, index) => (
-                  <span key={index} className="flex items-center gap-1">
+                  <span key={index} className="flex items-center gap-1" dir="ltr">
                     <input
                       type="text"
                       dir="ltr"
