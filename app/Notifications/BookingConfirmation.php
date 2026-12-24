@@ -47,7 +47,7 @@ final class BookingConfirmation
                 'b.name as branch_name',
                 'b.phone as branch_phone',
                 'b.timezone as branch_timezone',
-                'pv.name as centre_name',
+                'pv.display_name as centre_name',
                 'a.service_name_snapshot as service_name',
                 'a.starts_at',
                 'a.price_minor',
