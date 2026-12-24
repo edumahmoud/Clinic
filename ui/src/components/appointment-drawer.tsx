@@ -178,7 +178,7 @@ export function AppointmentDrawer({
           <div className="min-w-0">
             <p className="section-label">تفاصيل الموعد</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <p id="appointment-sheet-title" className="font-mono text-[15px] font-bold text-[var(--brand)]">
+              <p id="appointment-sheet-title" className="font-mono text-[15px] font-semibold text-[var(--ink)]">
                 {appointment.ref === "" ? "بلا مرجع" : appointment.ref}
               </p>
               <StatusBadge status={appointment.status} confirmation={appointment.confirmation} />
@@ -261,7 +261,7 @@ export function AppointmentDrawer({
           <div className="py-4">
             <p className="text-[13px] font-semibold text-[var(--ink)]">تأكيد المكالمة</p>
             <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-[#66736d]">حالة التأكيد</span>
+              <span className="text-[12px] text-[#66736d]">حالة الحجز</span>
               <span className="text-[12.5px] font-semibold" style={{ color: confirmation.tone }}>
                 {confirmation.label}
               </span>
@@ -281,7 +281,7 @@ export function AppointmentDrawer({
             </div>
             <div className="mt-2 flex items-center justify-between">
               <span className="text-[12px] text-[#66736d]">المتبقي على الزيارة</span>
-              <span className="text-[13px] font-semibold text-[var(--brand)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
+              <span className="text-[13px] font-semibold text-[var(--ink)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
               <span className="text-[12px] text-[#66736d]">حساب على الزيارة</span>
