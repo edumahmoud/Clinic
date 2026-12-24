@@ -988,6 +988,18 @@ export function useOfferingSlots(
  * its sentence - a slot taken between opening the picker and pressing is a 409 with a
  * reason, and the visit stays exactly where it was.
  */
+/** Adds a patient to the centre from inside the booking flow.
+ *
+ * The API is idempotent on the number: a phone the centre already has comes back as that
+ * patient rather than as a second row, which is why the screen can send and then simply
+ * continue with whatever came back.
+ */
+export const createPatient = async (
+  providerId: string,
+  body: { display_name: string; phone: string | null },
+): Promise<{ patient_id?: string; id?: string; display_name?: string; phone?: string | null }> =>
+  send(`providers/${providerId}/patients`, "POST", body);
+
 export const rescheduleVisit = async (
   providerId: string,
   appointmentId: string,

@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Empty, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { bookSlot, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { bookSlot, createPatient, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { price, time12 } from "@/lib/format";
+import { normalisePhone } from "@/lib/phone";
+import { refusalMessage } from "@/lib/validation";
 import { useProviderPatients } from "@/lib/visits";
 
 const dayOffset = (days: number): string =>
@@ -123,6 +125,13 @@ export default function BookPage() {
   // The keyboard path: type, arrow, enter. A receptionist booking a walk-in should never
   // need the mouse, so the row under the cursor is the row enter takes.
   const [patientCursor, setPatientCursor] = useState(0);
+  // A walk-in has no row to pick. The desk adds them here, in the flow, and carries on:
+  // leaving the screen to create the patient is how a walk-in gets lost.
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [addFailure, setAddFailure] = useState<string | null>(null);
   const { patients, state: patientsState } = useProviderPatients(providerId, patientQuery);
   const [patient, setPatient] = useState<{ id: string; name: string; phone: string | null } | null>(null);
 
@@ -159,6 +168,48 @@ export default function BookPage() {
     () => (patientQuery.trim() === "" ? patients.slice(0, 5) : patients.slice(0, 20)),
     [patients, patientQuery],
   );
+
+  const addPatient = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    const name = newName.trim();
+    const typed = newPhone.trim();
+    const number = typed === "" ? { value: "" } : normalisePhone(typed);
+
+    if (name.length < 2) {
+      setAddFailure("اكتب اسم المريض.");
+
+      return;
+    }
+
+    if ("error" in number) {
+      setAddFailure(number.error);
+
+      return;
+    }
+
+    setAddBusy(true);
+    setAddFailure(null);
+    try {
+      const answer = await createPatient(providerId, {
+        display_name: name,
+        phone: number.value === "" ? null : number.value,
+      });
+      const id = String(answer.patient_id ?? answer.id ?? "");
+
+      // The API is idempotent on the number, so this may be a patient the centre already
+      // had: the flow continues with them either way, and says which it was.
+      setPatient({ id, name: answer.display_name ?? name, phone: answer.phone ?? (number.value === "" ? null : number.value) });
+      setAdding(false);
+      setNewName("");
+      setNewPhone("");
+      toast("المريض جاهز", `${answer.display_name ?? name} · أكمل الحجز`, "success");
+    } catch (error) {
+      setAddFailure(refusalMessage(error) ?? "تعذّر إضافة المريض. حاول مرة أخرى.");
+    } finally {
+      setAddBusy(false);
+    }
+  };
 
   const inBranch = useMemo(
     () => offerings.filter((row) => branchId === null || row.branchId === branchId),
@@ -374,8 +425,72 @@ export default function BookPage() {
                         <ChevronLeft size={14} className="shrink-0 text-[#5c6a64]" />
                       </button>
                     ))}
-                    {patientsState === "ready" && patientChoices.length === 0 ? (
-                      <Empty title="لا يوجد مريض بهذا الاسم أو الرقم. أضفه من شاشة المرضى." />
+                    {patientsState === "ready" && patientChoices.length === 0 && !adding ? (
+                      <div className="border-b border-[#f2f5f2] px-1 py-3">
+                        <p className="text-[14px] text-[#26332e]">لا يوجد مريض بهذا الاسم أو الرقم.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdding(true);
+                            setNewName(patientQuery.trim());
+                            setAddFailure(null);
+                          }}
+                          className="mt-2 text-[12px] font-semibold text-[#c1412c] hover:underline"
+                        >
+                          أضفه الآن واحجز له
+                        </button>
+                      </div>
+                    ) : null}
+                    {adding ? (
+                      <div className="space-y-2 border-b border-[#f2f5f2] px-1 py-3">
+                        <p className="text-[14px] font-semibold text-[#26332e]">مريض جديد</p>
+                        <input
+                          value={newName}
+                          onChange={(event) => setNewName(event.target.value)}
+                          placeholder="الاسم"
+                          className="h-9 w-full rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[14px] text-[#1c2521] focus:border-[#c1412c] focus:outline-none"
+                        />
+                        <input
+                          value={newPhone}
+                          onChange={(event) => setNewPhone(event.target.value)}
+                          onBlur={() => {
+                            const typed = newPhone.trim();
+
+                            if (typed === "") return;
+
+                            const number = normalisePhone(typed);
+
+                            if ("value" in number && number.value !== "") setNewPhone(number.value);
+                          }}
+                          dir="ltr"
+                          inputMode="tel"
+                          placeholder="01xxxxxxxxx"
+                          className="h-9 w-full rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[14px] text-[#1c2521] focus:border-[#c1412c] focus:outline-none"
+                        />
+                        {addFailure === null ? null : (
+                          <p className="text-[12px] font-semibold text-[#a3432c]">{addFailure}</p>
+                        )}
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={addBusy}
+                            onClick={() => void addPatient()}
+                            className="rounded-[6px] bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
+                          >
+                            {addBusy ? "جارٍ الإضافة…" : "أضف واحجز"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdding(false);
+                              setAddFailure(null);
+                            }}
+                            className="rounded-[6px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642]"
+                          >
+                            إلغاء
+                          </button>
+                        </div>
+                      </div>
                     ) : null}
                     </div>
                     <span
