@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { DataNotice } from "@/components/data-notice";
 import { Avatar, Empty, Figures, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { proxied } from "@/lib/url";
@@ -70,7 +71,7 @@ export default function DeskPage() {
   }, []);
   const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
 
-  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
 
   // The desk works one branch at a time: the API narrows a member's branch-scoped grant
   // to the branch they may act in, and this keeps the list to that branch's day.
@@ -167,6 +168,10 @@ export default function DeskPage() {
           </>
         }
       />
+
+      {/* The queue is the list, so the list's health is printed above it: a desk that is
+          reading a stale queue must be told so before it calls the next patient in. */}
+      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="طابور اليوم" />
 
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#6b7772]">
         <span className="tabular-nums">
