@@ -9,6 +9,7 @@ import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
+import { HoursEditor, weekText, type HoursWeek } from "@/components/hours";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "نشط",
@@ -36,6 +37,8 @@ interface BranchDraft {
   /** The pin, as the two boxes hold it: text, so an empty box is no pin. */
   latitude: string;
   longitude: string;
+  /** The branch's week as the form holds it; null means the branch never set one. */
+  hours: HoursWeek | null;
 }
 
 const emptyDraft = (): BranchDraft => ({
@@ -49,6 +52,7 @@ const emptyDraft = (): BranchDraft => ({
   status: "active",
   latitude: "",
   longitude: "",
+  hours: null,
 });
 
 /**
@@ -76,6 +80,9 @@ export default function SettingsPage() {
   const [brand, setBrand] = useState("var(--brand)");
   // The second colour is the centre's own choice, not a hue rotated from the first.
   const [secondary, setSecondary] = useState("#c98a24");
+  // The centre's week. Null until the read comes back, so a form that never loaded a
+  // week can never send one and wipe the hours the clinic set.
+  const [centreHours, setCentreHours] = useState<HoursWeek | null>(null);
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -95,6 +102,7 @@ export default function SettingsPage() {
     setSlogan(centre.slogan ?? "");
     setBrand(centre.brandColour ?? "var(--brand)");
     setSecondary(centre.secondaryColour ?? "#c98a24");
+    setCentreHours(centre.hours);
   }, [
     centre?.id,
     centre?.displayName,
@@ -153,6 +161,8 @@ export default function SettingsPage() {
         slogan: slogan.trim(),
         brand_color: brand,
         secondary_color: secondary,
+        // Only a week that was actually read is written back.
+        ...(centreHours === null ? {} : { hours: centreHours }),
       });
 
       // The logo is its own route and its own file; a logo the server refuses does not
@@ -217,6 +227,9 @@ export default function SettingsPage() {
       // The map pin. An empty box clears it, so a branch is never left half-placed.
       latitude: draft.latitude.trim() === "" ? null : Number(draft.latitude),
       longitude: draft.longitude.trim() === "" ? null : Number(draft.longitude),
+      // The branch's own week. Null is "this branch never set one and follows the centre",
+      // and it is sent as null rather than as an empty week, which would shut every day.
+      hours: draft.hours,
     };
 
     setBranchBusy(true);
@@ -361,6 +374,22 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              {/* The centre's week. Every branch that has not set its own follows this
+                  one, so it is the default and the screen says so. */}
+              <div>
+                <div className="mb-1 flex items-baseline justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold text-[#77837d]">ساعات عمل المركز</span>
+                  <span className="text-[11px] text-[#8b9690]">يفتح عليها كل فرع لم يحدد ساعاته</span>
+                </div>
+                {centreHours === null ? (
+                  <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#8b9690]">
+                    {state === "loading" ? "جارٍ تحميل الساعات…" : "لم يحدد المركز ساعات بعد."}
+                  </p>
+                ) : (
+                  <HoursEditor week={centreHours} onChange={setCentreHours} />
+                )}
+              </div>
+
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الهاتف</span>
                 <input
@@ -440,6 +469,7 @@ export default function SettingsPage() {
                       status: branch.status,
                       latitude: branch.latitude === null || branch.latitude === undefined ? "" : String(branch.latitude),
                       longitude: branch.longitude === null || branch.longitude === undefined ? "" : String(branch.longitude),
+                      hours: branch.hours,
                     })
                   }
                   onToggle={() => void toggleBranch(branch)}
@@ -564,6 +594,43 @@ export default function SettingsPage() {
             <p className="text-[11px] leading-5 text-[#9aa59f]">
               الرئيسي واحد لكل مركز: اختياره هنا يرفع العلامة عن الفرع الذي كان رئيسيًا.
             </p>
+
+            {/* The branch's own week, or the centre's. Two windows are the midday break
+                and both are always on screen: the phone prints one string a day. */}
+            <div>
+              <div className="mb-1 flex items-baseline justify-between gap-2">
+                <span className="text-[11.5px] font-semibold text-[#77837d]">ساعات العمل</span>
+                {draft.hours === null ? (
+                  <span className="text-[11px] text-[#8b9690]">يتبع ساعات المركز</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, hours: null })}
+                    className="text-[11.5px] font-semibold text-[#3a4642] hover:underline"
+                  >
+                    اتبع ساعات المركز
+                  </button>
+                )}
+              </div>
+              {draft.hours === null ? (
+                <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#6b7772]">
+                  {centre?.hours === null || centre?.hours === undefined
+                    ? "لا ساعات للمركز بعد، وهذا الفرع يتبعها."
+                    : `يفتح على ساعات المركز: ${weekText(centre.hours)}.`}
+                </p>
+              ) : (
+                <HoursEditor week={draft.hours} onChange={(hours) => setDraft({ ...draft, hours })} />
+              )}
+              {draft.hours === null ? (
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, hours: {} })}
+                  className="mt-2 text-[11.5px] font-semibold text-[#3a4642] hover:underline"
+                >
+                  حدّد ساعات خاصة بهذا الفرع
+                </button>
+              ) : null}
+            </div>
           </div>
         )}
       </Modal>
