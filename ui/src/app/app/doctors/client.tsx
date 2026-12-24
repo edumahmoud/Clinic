@@ -600,111 +600,100 @@ export default function DoctorsPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="الأطباء"
-        title="أطباء المركز"
-        subtitle="من يعمل هنا، وتخصصه، وأسبوعه الذي تُولَّد منه المواعيد المتاحة."
-        actions={
-          <div className="flex items-center gap-2">
-            {/* Always here, with or without services on the books: a doctor with no
-                service cannot be given a week, so the way to add one is never hidden. */}
-            {/* The centre's own list of specialities, reachable without adding a doctor
-                first: a centre that has none yet prepares them here, and the doctors it
-                adds afterwards are filed under them. */}
-            <Link href="/app/specialties" className="btn btn-ghost btn-sm">
-              <Stethoscope size={14} />
-              التخصصات
-            </Link>
-            <button type="button" onClick={() => setSpecialtyOpen(true)} className="btn btn-ghost btn-sm">
-              إضافة تخصص سريعة
-            </button>
-            <Link href="/app/services" className="btn btn-ghost btn-sm">
-              <Plus size={14} />
-              إضافة خدمة
-            </Link>
-            <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
-              <UserPlus size={14} />
-              أضف طبيبًا
-            </button>
-          </div>
-        }
-      />
+      {/* A list of people is a column, not a canvas: the name and the three actions on
+          opposite edges of a 1440 screen are two stray lines, not a row. */}
+      <div className="max-w-[900px]">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-[20px] font-semibold text-[#101815]">الأطباء</h1>
+          <span className="text-[12px] tabular-nums text-[#6b7772]">
+            {state === "loading" ? "جارٍ التحميل" : `${shown.length} طبيب`}
+          </span>
+        </div>
+        <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
+          <UserPlus size={14} />
+          أضف طبيبًا
+        </button>
+      </header>
+
+      {/* The three things a doctor needs beside him: the specialities he is filed under,
+          the services he can be booked for, and the week he works. They sit under the
+          search box as words, not as buttons competing with the one action above. */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SearchInput value={query} onChange={setQuery} placeholder="اسم الطبيب أو تخصصه…" />
+        <Link href="/app/specialties" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+          التخصصات
+        </Link>
+        <button
+          type="button"
+          onClick={() => setSpecialtyOpen(true)}
+          className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+        >
+          تخصص سريع
+        </button>
+        <Link href="/app/services" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+          الخدمات والأسعار
+        </Link>
+      </div>
 
       {state === "error" ? (
-        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
+        <p className="mt-3 border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">
           {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء."}
         </p>
       ) : null}
 
-      <div className="panel p-4 sm:p-5">
-        <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الطبيب أو تخصصه…" />}>
-          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
-            الأطباء
-            <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
-              {state === "loading" ? "جارٍ التحميل…" : `${shown.length} معروض`}
-            </span>
-          </h2>
-        </ListToolbar>
-
-        {shown.length === 0 && state === "ready" ? (
-          <EmptyState
-            icon={<Stethoscope size={20} />}
-            title="لا أطباء في القائمة"
-            body="لم يُرجع كتالوج المركز أي طبيب. أضف طبيبًا برقم نقابته ليظهر هنا ويصبح له ملف."
-          />
-        ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map((doctor) => (
-              <div key={doctor.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
-                <div className="flex items-start gap-3">
-                  <Avatar name={doctor.name} size={42} photoUrl={proxied(doctor.photoUrl)} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{doctor.name}</p>
-                    <p className="mt-0.5 text-[11.5px] text-[#77837d]">
-                      {doctor.services === 0 ? "لا خدمة مسجّلة" : counted(doctor.services, SERVICE_COUNT)}
-                      {doctor.branches > 0 ? ` · ${counted(doctor.branches, BRANCH_COUNT)}` : ""}
-                      {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
-                    </p>
-                  </div>
-                  {/* No amount on this card: the price of a visit belongs to the service
-                      and to the offering, and a "from" here was the cheapest of them read
-                      back as if it were the doctor's. The space it took is the name's
-                      again, and the row above the actions stays one line. */}
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#eef2ee] pt-2.5">
-                  <span className="min-w-0 text-[11px] leading-tight text-[#8b9690]">
-                    {doctor.specialty ?? "بلا تخصص مسجّل"}
-                  </span>
-                  <div className="flex shrink-0 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => void openEdit(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
-                    >
-                      <Pencil size={13} />
-                      تعديل
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void openWeek(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
-                    >
-                      <Clock size={13} />
-                      أسبوعه
-                    </button>
-                    <Link
-                      href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
-                    >
-                      <CalendarDays size={13} />
-                      جدوله
-                    </Link>
-                  </div>
-                </div>
+      {shown.length === 0 && state === "ready" ? (
+        <p className="mt-3 border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">
+          {query.trim() === ""
+            ? "لا أطباء في هذا المركز بعد. أضف طبيبًا برقم نقابته ليظهر هنا ويصبح له ملف."
+            : "لا طبيب بهذا الاسم أو التخصص."}
+        </p>
+      ) : (
+        <div className="mt-2">
+          {shown.map((doctor) => (
+            <div
+              key={doctor.id}
+              className="flex min-h-11 flex-col gap-1 border-b border-[#eef1ef] py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:py-1.5"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] text-[#101815]">{doctor.name}</p>
+                <p className="mt-0.5 truncate text-[12px] text-[#6b7772]">
+                  {doctor.specialty ?? "بلا تخصص مسجّل"}
+                  {" · "}
+                  {doctor.services === 0 ? "لا خدمة مسجّلة" : counted(doctor.services, SERVICE_COUNT)}
+                  {doctor.branches > 0 ? ` · ${counted(doctor.branches, BRANCH_COUNT)}` : ""}
+                  {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
+                </p>
               </div>
-            ))}
-          </div>
-        )}
+              {/* On a phone the actions are their own band under a hairline: a word that
+                  shares a line with the doctor's facts reads as one of them. */}
+              <div className="flex shrink-0 items-center gap-3 border-t border-[#f4f6f4] pt-1.5 text-[12px] sm:border-0 sm:pt-0">
+                <button
+                  type="button"
+                  onClick={() => void openEdit(doctor)}
+                  className="font-semibold text-[#3a4642] hover:underline"
+                >
+                  تعديل
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openWeek(doctor)}
+                  className="font-semibold text-[#3a4642] hover:underline"
+                >
+                  أسبوعه
+                </button>
+                <Link
+                  href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
+                  className="font-semibold text-[#3a4642] hover:underline"
+                >
+                  جدوله
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       </div>
 
       <Modal
