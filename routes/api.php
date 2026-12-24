@@ -480,9 +480,15 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.receipt.show');
 
             // Attachments: the author uploads and deletes, readers read, and the bytes
-            // leave through a signed link that expires in minutes.
+            // leave through a signed link that expires in minutes. A file bigger than a
+            // multipart body can carry is signed for here and sent straight to the
+            // bucket by the browser, then recorded once the object is there.
             Route::post('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'store'])
                 ->name('medical-records.attachments.store');
+            Route::post('providers/{provider}/medical-records/{record}/attachments/sign', [MedicalRecordAttachmentController::class, 'sign'])
+                ->name('medical-records.attachments.sign');
+            Route::post('providers/{provider}/medical-records/{record}/attachments/record', [MedicalRecordAttachmentController::class, 'record'])
+                ->name('medical-records.attachments.record');
             Route::delete('providers/{provider}/medical-records/{record}/attachments/{attachment}', [MedicalRecordAttachmentController::class, 'destroy'])
                 ->name('medical-records.attachments.destroy');
 

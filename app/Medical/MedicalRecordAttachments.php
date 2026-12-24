@@ -6,6 +6,7 @@ namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
 use App\Support\ProviderSlug;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,21 +19,39 @@ use Illuminate\Support\Str;
  * Bytes live on the private disk, never in the database and never on a public URL:
  * a reader is handed a signed link that expires in minutes, and the link is only
  * minted for someone who may already read the record. The read rule is the record's
- * own rule: the visit's doctor, or the patient it belongs to. Staff hold no capability
- * that opens a clinical document, so the centre is not a reader here.
+ * own rule: the visit's doctor, any doctor working at the centre, or the patient it
+ * belongs to. Staff hold no capability that opens a clinical document, so the centre's
+ * desk is not a reader here.
  */
 final class MedicalRecordAttachments
 {
-    // 4 MB, not 10: the API runs as a serverless function on Vercel, which refuses a
-    // request body over 4.5 MB before PHP ever sees it. A limit advertised at 10 MB and
-    // enforced at 4.5 is the worst of both - the person gets a failure with no sentence
-    // and the logs never record it. Anything bigger needs a direct-to-storage upload.
-    public const MAX_BYTES = 4194304;
+    // The ceiling for a direct-to-storage upload: 50 MB.
+    //
+    // The number is no longer Vercel's. The browser sends the bytes straight to the
+    // bucket, so the function never carries them and the 4.5 MB request-body limit that
+    // forced the old 4 MB ceiling does not apply. 50 MB is a full-resolution panoramic
+    // radiograph with room to spare, or a scanned multi-page referral, and it is still a
+    // single PUT far inside what the bucket accepts.
+    public const MAX_BYTES = 52428800;
+
+    // The ceiling for a file posted through the API itself. Vercel refuses a request
+    // body over 4.5 MB before PHP ever sees it, so a bigger multipart post fails with no
+    // sentence and nothing in the log. A file above this goes direct to storage instead.
+    public const INLINE_MAX_BYTES = 4194304;
 
     /** @var array<int, string> */
     public const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
+    /** @var array<string, string> */
+    private const EXTENSIONS = [
+        'application/pdf' => 'pdf',
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+    ];
+
     private const LINK_MINUTES = 5;
+
+    private const UPLOAD_LINK_MINUTES = 15;
 
     /** Disks whose bytes survive the process that wrote them. */
     private const DURABLE_DRIVERS = ['s3', 'sftp', 'ftp', 'scp'];
@@ -44,14 +63,7 @@ final class MedicalRecordAttachments
     {
         $this->assertDurableStorage();
 
-        $record = $this->record($providerId, $recordId);
-
-        if (
-            $this->author($record) !== $actorId
-            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
-        ) {
-            throw new MedicalRefused('not_the_record_author', 403);
-        }
+        $record = $this->assertAuthor($providerId, $recordId, $actorId);
 
         $mime = (string) $file->getMimeType();
 
@@ -61,17 +73,12 @@ final class MedicalRecordAttachments
 
         $size = (int) $file->getSize();
 
-        if ($size <= 0 || $size > self::MAX_BYTES) {
+        if ($size <= 0 || $size > self::INLINE_MAX_BYTES) {
             throw new MedicalRefused('attachment_too_large', 422);
         }
 
         $id = (string) Str::uuid();
-        $extension = match ($mime) {
-            'application/pdf' => 'pdf',
-            'image/jpeg' => 'jpg',
-            default => 'png',
-        };
-        $path = sprintf('medical-records/%s/%s/%s.%s', $providerId, $recordId, $id, $extension);
+        $path = $this->pathFor($providerId, $recordId, $id, $mime);
 
         Storage::disk($this->disk())->put($path, (string) file_get_contents($file->getRealPath()));
 
@@ -86,6 +93,131 @@ final class MedicalRecordAttachments
             'disk' => $this->disk(),
             'path' => $path,
             'checksum_sha256' => hash('sha256', (string) file_get_contents($file->getRealPath())),
+            'uploaded_by_user_id' => $actorId,
+            'created_at' => now(),
+        ]);
+
+        return $this->present($providerId, $recordId, $this->row($providerId, $id), $actorId);
+    }
+
+    /**
+     * A short-lived PUT the browser sends the bytes to, straight into the bucket.
+     *
+     * Nothing travels through the function, which is what lifts the ceiling: the upload
+     * is signed for here, the file goes up from the browser, and `recordUpload()` is what turns
+     * it into an attachment once the object is there and says what it claims to be.
+     *
+     * @return array<string, mixed>
+     */
+    public function sign(string $providerId, string $recordId, string $actorId, string $mimeType, int $byteSize): array
+    {
+        $this->assertDurableStorage();
+        $this->assertAuthor($providerId, $recordId, $actorId);
+        $this->assertTypeAndSize($mimeType, $byteSize);
+
+        $path = $this->pathFor($providerId, $recordId, (string) Str::uuid(), $mimeType);
+        $expires = now()->addMinutes(self::UPLOAD_LINK_MINUTES);
+
+        $signed = Storage::disk($this->disk())->temporaryUploadUrl($path, $expires, [
+            'ContentType' => $mimeType,
+        ]);
+
+        $url = is_array($signed) ? (string) ($signed['url'] ?? '') : (string) $signed;
+        $headers = is_array($signed) && is_array($signed['headers'] ?? null)
+            ? $signed['headers']
+            : ['Content-Type' => $mimeType];
+
+        return [
+            'upload' => [
+                'path' => $path,
+                'url' => $url,
+                'method' => 'PUT',
+                'headers' => $headers,
+                'expires_at' => $expires->toIso8601String(),
+                'expires_in_seconds' => self::UPLOAD_LINK_MINUTES * 60,
+            ],
+            'limits' => [
+                'max_bytes' => self::MAX_BYTES,
+                'inline_max_bytes' => self::INLINE_MAX_BYTES,
+                'allowed_mime_types' => self::ALLOWED_MIME_TYPES,
+            ],
+        ];
+    }
+
+    /**
+     * Turn an object the browser already put in the bucket into an attachment.
+     *
+     * The path is not taken on trust: it has to be one this note's own signing could
+     * have produced, the object has to be there, its size has to be the size that was
+     * signed for, and its first bytes have to be the type that was declared. Anything
+     * else is removed and refused, so a mislabelled or substituted file never becomes a
+     * clinical document.
+     *
+     * @return array<string, mixed>
+     */
+    public function recordUpload(
+        string $providerId,
+        string $recordId,
+        string $actorId,
+        string $path,
+        string $filename,
+        string $mimeType,
+        int $byteSize,
+    ): array {
+        $this->assertDurableStorage();
+        $record = $this->assertAuthor($providerId, $recordId, $actorId);
+        $this->assertTypeAndSize($mimeType, $byteSize);
+
+        $id = $this->attachmentIdFromPath($providerId, $recordId, $path, $mimeType);
+        $disk = Storage::disk($this->disk());
+
+        if (! $disk->exists($path)) {
+            throw new MedicalRefused('attachment_upload_missing', 422);
+        }
+
+        $storedSize = (int) $disk->size($path);
+
+        if ($storedSize !== $byteSize) {
+            $disk->delete($path);
+
+            throw new MedicalRefused('attachment_size_mismatch', 422);
+        }
+
+        $sniffed = $this->sniff($disk, $path);
+
+        if ($sniffed !== $mimeType) {
+            $disk->delete($path);
+
+            throw new MedicalRefused('attachment_type_mismatch', 422);
+        }
+
+        $checksum = $this->checksum($disk, $path);
+
+        if ($checksum === null) {
+            $disk->delete($path);
+
+            throw new MedicalRefused('attachment_upload_missing', 422);
+        }
+
+        if (DB::table('medical_record_attachments')
+            ->where('provider_id', $providerId)
+            ->where('path', $path)
+            ->exists()
+        ) {
+            throw new MedicalRefused('attachment_already_recorded', 409);
+        }
+
+        DB::table('medical_record_attachments')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'medical_record_id' => $recordId,
+            'appointment_id' => (string) $record['appointment_id'],
+            'filename' => mb_substr($filename, 0, 255),
+            'mime_type' => $mimeType,
+            'byte_size' => $byteSize,
+            'disk' => $this->disk(),
+            'path' => $path,
+            'checksum_sha256' => $checksum,
             'uploaded_by_user_id' => $actorId,
             'created_at' => now(),
         ]);
@@ -116,7 +248,7 @@ final class MedicalRecordAttachments
         foreach ($rows as $row) {
             /** @var array<string, mixed> $data */
             $data = (array) $row;
-            $readRows[] = $this->readRow($providerId, $record, $actorId, $role, (string) $data['id']);
+            $readRows[] = $this->readRow($providerId, $record, $actorId, $role, (string) $data['id'], 'allowed', $purpose, $consentProviderId);
         }
 
         if ($readRows !== []) {
@@ -138,7 +270,7 @@ final class MedicalRecordAttachments
         $role = $this->assertMayRead($providerId, $record, $actorId, $attachmentId, $purpose, $consentProviderId);
         $this->row($providerId, $attachmentId, $recordId);
 
-        $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
+        $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'allowed', $purpose, $consentProviderId);
 
         return $this->signedUrl($providerId, $recordId, $attachmentId, $actorId, $purpose, $consentProviderId);
     }
@@ -165,7 +297,7 @@ final class MedicalRecordAttachments
             $purpose,
             $consentProviderId,
         )) {
-            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied');
+            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied', $purpose, $consentProviderId);
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
@@ -176,7 +308,7 @@ final class MedicalRecordAttachments
             throw new MedicalRefused('attachment_missing', 404);
         }
 
-        $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
+        $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'allowed', $purpose, $consentProviderId);
 
         return [
             'path' => $path,
@@ -188,14 +320,7 @@ final class MedicalRecordAttachments
 
     public function delete(string $providerId, string $recordId, string $attachmentId, string $actorId): void
     {
-        $record = $this->record($providerId, $recordId);
-
-        if (
-            $this->author($record) !== $actorId
-            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
-        ) {
-            throw new MedicalRefused('not_the_record_author', 403);
-        }
+        $record = $this->assertAuthor($providerId, $recordId, $actorId);
 
         $row = $this->row($providerId, $attachmentId, $recordId);
 
@@ -356,13 +481,14 @@ final class MedicalRecordAttachments
             $sourceProviderId = (string) $row->source_provider_id;
             $recordId = (string) $row->record_id;
             $record = [
+                'id' => $recordId,
                 'appointment_id' => (string) $row->appointment_id,
                 'doctor_profile_id' => (string) $row->doctor_profile_id,
             ];
             $attachment = $this->present($sourceProviderId, $recordId, (array) $row, $actorId, $purpose, $receivingProviderId);
             $attachment['record_id'] = $recordId;
             $presented[] = $attachment;
-            $auditRows[] = $this->readRow($sourceProviderId, $record, $actorId, 'doctor', (string) $row->id);
+            $auditRows[] = $this->readRow($sourceProviderId, $record, $actorId, 'doctor', (string) $row->id, 'allowed', $purpose, $receivingProviderId);
         }
 
         DB::table('medical_record_access_log')->insert($auditRows);
@@ -454,7 +580,7 @@ final class MedicalRecordAttachments
         // never opens a clinical document, so there is no staff role to return.
         $role = $this->readerRole($actorId);
         if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId, $purpose, $consentProviderId)) {
-            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied');
+            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied', $purpose, $consentProviderId);
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
@@ -476,9 +602,11 @@ final class MedicalRecordAttachments
         string $role,
         ?string $attachmentId,
         string $result = 'allowed',
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
     ): void {
         DB::table('medical_record_access_log')->insert(
-            $this->readRow($providerId, $record, $actorId, $role, $attachmentId, $result)
+            $this->readRow($providerId, $record, $actorId, $role, $attachmentId, $result, $purpose, $consentProviderId)
         );
     }
 
@@ -508,16 +636,145 @@ final class MedicalRecordAttachments
         string $role,
         ?string $attachmentId,
         string $result = 'allowed',
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
     ): array {
         return [
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
             'appointment_id' => (string) $record['appointment_id'],
             'attachment_id' => $attachmentId,
+            'medical_record_id' => $record['id'] ?? null,
             'actor_user_id' => $actorId,
             'actor_role' => $role,
+            'purpose' => $purpose,
+            'consent_provider_id' => $consentProviderId,
             'result' => $result,
             'occurred_at' => now(),
         ];
+    }
+
+    /**
+     * The object's name on the disk, and the only shape `record()` accepts.
+     */
+    private function pathFor(string $providerId, string $recordId, string $attachmentId, string $mimeType): string
+    {
+        return sprintf(
+            'medical-records/%s/%s/%s.%s',
+            $providerId,
+            $recordId,
+            $attachmentId,
+            self::EXTENSIONS[$mimeType] ?? 'bin',
+        );
+    }
+
+    /**
+     * The attachment id a path carries, or a refusal when the path is not one this
+     * note's own signing could have produced. A client cannot point a row at another
+     * note's object, or at a name of its own choosing.
+     */
+    private function attachmentIdFromPath(string $providerId, string $recordId, string $path, string $mimeType): string
+    {
+        $prefix = sprintf('medical-records/%s/%s/', $providerId, $recordId);
+        $extension = preg_quote(self::EXTENSIONS[$mimeType] ?? 'bin', '/');
+
+        if (! str_starts_with($path, $prefix)) {
+            throw new MedicalRefused('attachment_path_not_ours', 422);
+        }
+
+        $name = substr($path, strlen($prefix));
+
+        if (preg_match('/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.'.$extension.'$/', $name, $matches) !== 1) {
+            throw new MedicalRefused('attachment_path_not_ours', 422);
+        }
+
+        return (string) $matches[1];
+    }
+
+    private function assertTypeAndSize(string $mimeType, int $byteSize): void
+    {
+        if (! in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
+            throw new MedicalRefused('unsupported_attachment_type', 422);
+        }
+
+        if ($byteSize <= 0 || $byteSize > self::MAX_BYTES) {
+            throw new MedicalRefused('attachment_too_large', 422);
+        }
+    }
+
+    /**
+     * The record, once the caller is proved to be its author.
+     *
+     * @return array<string, mixed>
+     */
+    private function assertAuthor(string $providerId, string $recordId, string $actorId): array
+    {
+        $record = $this->record($providerId, $recordId);
+
+        if (
+            $this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
+        ) {
+            throw new MedicalRefused('not_the_record_author', 403);
+        }
+
+        return $record;
+    }
+
+    /**
+     * What the bytes actually are, read from their first eight bytes.
+     *
+     * The declared type is signed into the upload and the object's own metadata says
+     * what the client claimed; this is the check that the file is what it says. A PDF
+     * named .jpg, or a page saved as an image and relabelled, is refused and removed.
+     */
+    private function sniff(Filesystem $disk, string $path): ?string
+    {
+        $stream = $disk->readStream($path);
+
+        if ($stream === null) {
+            return null;
+        }
+
+        $head = (string) fread($stream, 8);
+        fclose($stream);
+
+        return match (true) {
+            str_starts_with($head, '%PDF-') => 'application/pdf',
+            str_starts_with($head, "\xFF\xD8\xFF") => 'image/jpeg',
+            str_starts_with($head, "\x89PNG\r\n\x1A\n") => 'image/png',
+            default => null,
+        };
+    }
+
+    /**
+     * The hash of the object as it lies in the bucket, streamed in chunks so a 50 MB
+     * scan costs no more memory than a 40 KB one.
+     */
+    private function checksum(Filesystem $disk, string $path): ?string
+    {
+        $stream = $disk->readStream($path);
+
+        if ($stream === null) {
+            return null;
+        }
+
+        $hash = hash_init('sha256');
+
+        while (! feof($stream)) {
+            $chunk = fread($stream, 1048576);
+
+            if ($chunk === false) {
+                fclose($stream);
+
+                return null;
+            }
+
+            hash_update($hash, $chunk);
+        }
+
+        fclose($stream);
+
+        return hash_final($hash);
     }
 }

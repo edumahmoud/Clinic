@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The rule is about the person, not about a capability: clinical content — the note, the
  * diagnosis, the plan and its items, the investigations ordered — belongs to the patient
- * and to that visit's doctor. The centre does not read it. A clinic admin, a supervisor,
- * a platform admin or the desk may hold every capability in the product and still be
- * refused, because no capability grants this.
+ * and to the doctors who treat them at the centre. A clinic admin, a supervisor, a
+ * platform admin, the desk or the call centre may hold every capability in the product
+ * and still be refused, because no capability grants this.
  *
  * It lives here, once, so that a new screen or a new endpoint cannot quietly answer the
  * question differently: every clinical path asks these methods.
@@ -26,7 +26,14 @@ use Illuminate\Support\Facades\DB;
  */
 final class ClinicalAccess
 {
-    /** The patient on the visit, or the doctor the visit belongs to. Nobody else. */
+    /**
+     * The patient on the visit, the visit's doctor, or any doctor working at this centre.
+     *
+     * A colleague reads the visit another doctor wrote, from any of the centre's
+     * branches: the note is the clinic's own record of its own patient, and the doctor
+     * who treats them next needs the visit that came before. Reading widened; writing
+     * did not - `mayWrite` below is still the visit's doctor alone.
+     */
     public function mayRead(
         string $providerId,
         string $appointmentId,
@@ -35,6 +42,13 @@ final class ClinicalAccess
         ?string $consentProviderId = null,
     ): bool {
         if ($this->isOnTheVisit($providerId, $appointmentId, $actorUserId)) {
+            return true;
+        }
+
+        // Any verified doctor of this centre, whatever branch the visit was in and
+        // whoever wrote it. A member who is not a doctor - the desk, the call centre,
+        // the manager - is not matched here, so no capability opens a clinical record.
+        if ($this->isActiveDoctorOf($providerId, $actorUserId)) {
             return true;
         }
 

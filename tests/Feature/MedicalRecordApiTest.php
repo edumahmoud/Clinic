@@ -208,10 +208,24 @@ final class MedicalRecordApiTest extends TestCase
         $this->assertSame($context['provider'], (string) $byRole['doctor']->provider_id);
         $this->assertSame($context['patient_user'], (string) $byRole['patient']->actor_user_id);
 
-        // The log holds no clinical content: nothing to leak, nothing to correct.
+        // The log holds no clinical content: nothing to leak, nothing to correct. It
+        // does name the note, the purpose and the consenting centre, so a wider reader
+        // set can still be answered for.
         $columns = Schema::getColumnListing('medical_record_access_log');
         $this->assertSame(
-            ['id', 'provider_id', 'appointment_id', 'attachment_id', 'actor_user_id', 'actor_role', 'occurred_at', 'result'],
+            [
+                'id',
+                'provider_id',
+                'appointment_id',
+                'attachment_id',
+                'medical_record_id',
+                'actor_user_id',
+                'actor_role',
+                'purpose',
+                'consent_provider_id',
+                'occurred_at',
+                'result',
+            ],
             $columns
         );
     }

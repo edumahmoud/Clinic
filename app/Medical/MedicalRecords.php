@@ -132,9 +132,17 @@ final class MedicalRecords
             throw new MedicalRefused('clinical_access_refused', 403);
         }
 
-        $this->logAccess($providerId, (string) $appointment['id'], $actorId, $this->roleFor($appointment, $actorId));
+        $chain = $this->chain($providerId, (string) $appointment['id']);
 
-        return $this->chain($providerId, (string) $appointment['id']);
+        $this->logAccess(
+            $providerId,
+            (string) $appointment['id'],
+            $actorId,
+            $this->roleFor($appointment, $actorId),
+            (string) ($chain['current']['id'] ?? ''),
+        );
+
+        return $chain;
     }
 
     /**
@@ -157,20 +165,29 @@ final class MedicalRecords
             throw new MedicalRefused('not_your_record', 403);
         }
 
-        $this->logAccess((string) $row['provider_id'], (string) $row['id'], $actorId, $this->roleFor($row, $actorId));
+        $chain = $this->chain((string) $row['provider_id'], (string) $row['id']);
 
-        return $this->chain((string) $row['provider_id'], (string) $row['id']);
+        $this->logAccess(
+            (string) $row['provider_id'],
+            (string) $row['id'],
+            $actorId,
+            $this->roleFor($row, $actorId),
+            (string) ($chain['current']['id'] ?? ''),
+        );
+
+        return $chain;
     }
 
     /**
      * The reading is recorded; the reading's content never is.
      */
-    private function logAccess(string $providerId, string $appointmentId, string $actorId, string $role): void
+    private function logAccess(string $providerId, string $appointmentId, string $actorId, string $role, ?string $medicalRecordId = null): void
     {
         DB::table('medical_record_access_log')->insert([
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
             'appointment_id' => $appointmentId,
+            'medical_record_id' => $medicalRecordId,
             'actor_user_id' => $actorId,
             'actor_role' => $role,
             'occurred_at' => now(),

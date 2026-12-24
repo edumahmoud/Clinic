@@ -76,6 +76,58 @@ final class MedicalRecordAttachmentController extends Controller
         ], 201));
     }
 
+    /**
+     * Sign an upload the browser sends straight to the bucket.
+     *
+     * The author check, the type and the ceiling are the service's, not this method's,
+     * so the signed path and the posted path cannot drift apart. The bytes never touch
+     * the function, which is what makes a 50 MB scan possible at all.
+     */
+    public function sign(Request $request, string $provider, string $record): JsonResponse
+    {
+        $data = $request->validate([
+            'filename' => ['required', 'string', 'max:255'],
+            'mime_type' => ['required', 'string', 'max:120'],
+            'byte_size' => ['required', 'integer'],
+        ]);
+
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->attachments->sign(
+                $provider,
+                $record,
+                $this->user($request),
+                (string) $data['mime_type'],
+                (int) $data['byte_size'],
+            )
+        ));
+    }
+
+    /**
+     * Record the object the browser has just uploaded: the attachment row is written
+     * here, after the object is proved to be the size and the type that were signed for.
+     */
+    public function record(Request $request, string $provider, string $record): JsonResponse
+    {
+        $data = $request->validate([
+            'path' => ['required', 'string', 'max:500'],
+            'filename' => ['required', 'string', 'max:255'],
+            'mime_type' => ['required', 'string', 'max:120'],
+            'byte_size' => ['required', 'integer'],
+        ]);
+
+        return $this->attempt(fn (): JsonResponse => response()->json([
+            'attachment' => $this->attachments->recordUpload(
+                $provider,
+                $record,
+                $this->user($request),
+                (string) $data['path'],
+                (string) $data['filename'],
+                (string) $data['mime_type'],
+                (int) $data['byte_size'],
+            ),
+        ], 201));
+    }
+
     public function destroy(Request $request, string $provider, string $record, string $attachment): JsonResponse
     {
         return $this->attempt(function () use ($provider, $record, $attachment, $request): JsonResponse {
