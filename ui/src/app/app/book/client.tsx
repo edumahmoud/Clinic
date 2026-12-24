@@ -128,7 +128,7 @@ export default function BookPage() {
             المريض
           </h2>
 
-          <label className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-white px-2.5 py-2">
+          <label className="input">
             <Search size={14} className="text-[#8b9690]" />
             <input
               value={patientQuery}

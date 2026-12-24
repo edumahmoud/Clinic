@@ -280,7 +280,7 @@ export default function SettingsPage() {
                 <input
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -290,7 +290,7 @@ export default function SettingsPage() {
                     value={nameAr}
                     onChange={(event) => setNameAr(event.target.value)}
                     placeholder="كما يظهر في السايدبار والتطبيق"
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                    className="input"
                   />
                 </label>
                 <label className="block">
@@ -299,7 +299,7 @@ export default function SettingsPage() {
                     value={nameEn}
                     onChange={(event) => setNameEn(event.target.value)}
                     dir="ltr"
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                    className="input"
                   />
                 </label>
               </div>
@@ -311,7 +311,7 @@ export default function SettingsPage() {
                   onChange={(event) => setSlogan(event.target.value)}
                   maxLength={160}
                   placeholder="يظهر تحت اسم المركز في الترويسة"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
                 <span className="mt-1 block text-[11px] text-[#9aa59f]">اتركه فارغًا ليختفي السطر من الترويسة.</span>
               </label>
@@ -347,7 +347,7 @@ export default function SettingsPage() {
               <div>
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
                 <div className="flex items-center gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6ebe6] bg-white">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-[var(--line)] bg-white">
                     {logoPreview === null ? (
                       <ImagePlus size={18} className="text-[#b3bdb7]" />
                     ) : (
@@ -383,7 +383,7 @@ export default function SettingsPage() {
                   dir="ltr"
                   inputMode="tel"
                   placeholder="0222345678"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
                 {phoneError === null ? null : <span className="mt-1 block text-[11px] text-[#a3432c]">{phoneError}</span>}
               </label>
@@ -393,7 +393,7 @@ export default function SettingsPage() {
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                   placeholder="الشارع والحي والمدينة"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
               </label>
 
@@ -402,7 +402,7 @@ export default function SettingsPage() {
                   type="button"
                   disabled={busy || state === "loading"}
                   onClick={() => void save()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-60"
+                  className="btn btn-primary btn-sm"
                 >
                   <Save size={14} />
                   {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
@@ -440,7 +440,7 @@ export default function SettingsPage() {
           ) : (
             <ul className="space-y-1.5">
               {branches.map((branch) => (
-                <li key={branch.id} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+                <li key={branch.id} className="input">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate text-[12.5px] font-semibold text-[#26332e]">
@@ -604,7 +604,7 @@ export default function SettingsPage() {
                 <span className="mt-1 block text-[11px] text-[#a3432c]">{branchPhoneError}</span>
               )}
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+            <label className="input">
               <input
                 type="checkbox"
                 checked={draft.isPrimary}
