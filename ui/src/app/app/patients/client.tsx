@@ -5,6 +5,7 @@ import { InitialsAvatar } from "@/components/initials-avatar";
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { useProviderPatients } from "@/lib/visits";
+import { hasPatientDirectory } from "@/lib/permissions";
 
 /**
  * The centre's patients.
@@ -16,9 +17,13 @@ import { useProviderPatients } from "@/lib/visits";
  * a screen that guessed one would be inventing a number the desk would act on.
  */
 export default function PatientsPage() {
-  const { providerId } = useSession();
+  const { providerId, profile } = useSession();
   const [query, setQuery] = useState("");
-  const { patients, total, state } = useProviderPatients(providerId, query);
+  // The API gives the whole directory to the supervisor, `operations` and `booking`, and
+  // to nobody else. Reception's reach is one phone number, so the screen stops offering a
+  // name search it cannot serve and does not ask for the list until a number is typed.
+  const directory = profile !== null && hasPatientDirectory(profile);
+  const { patients, total, state, refusal } = useProviderPatients(providerId, query, !directory);
 
   const visits = patients.reduce((sum, row) => sum + row.visits, 0);
 
@@ -43,7 +48,11 @@ export default function PatientsPage() {
         <h1 className="text-[20px] font-semibold text-[var(--ink)]">المرضى</h1>
         <div className="flex items-baseline gap-4">
           <p className="text-[12px] text-[var(--muted)] tabular-nums">
-            {state === "loading" ? "جارٍ التحميل" : `${total} مريض · ${visits} زيارة`}
+            {!directory
+              ? "بحث برقم الموبايل"
+              : state === "loading"
+                ? "جارٍ التحميل"
+                : `${total} مريض · ${visits} زيارة`}
           </p>
           <button
             type="button"
@@ -60,7 +69,8 @@ export default function PatientsPage() {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="اسم أو رقم هاتف"
+          inputMode={directory ? undefined : "tel"}
+          placeholder={directory ? "اسم أو رقم هاتف" : "رقم الموبايل (٨ أرقام على الأقل)"}
           className="h-9 w-[260px] rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[14px] text-[var(--ink-soft)] placeholder:text-[var(--muted-light)] focus:border-[var(--brand)] focus:outline-none"
         />
         {query === "" ? null : (
@@ -72,12 +82,24 @@ export default function PatientsPage() {
             مسح
           </button>
         )}
-        {state === "error" ? <p className="text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة.</p> : null}
+        {state === "error" ? (
+          <p className="text-[12px] font-semibold text-[var(--alert)]">
+            {refusal === "403" && !directory
+              ? "هذه ليست قائمتك: اكتب رقم الموبايل الذي معك، من ٨ أرقام، ليظهر صاحبه."
+              : refusal === "403"
+                ? "غير مسموح لك بفتح قائمة المرضى."
+                : "تعذّر تحميل القائمة."}
+          </p>
+        ) : null}
       </div>
 
       {state === "ready" && patients.length === 0 ? (
         <p className="mt-3 border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">
-          {query.trim() === "" ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال." : "لا نتائج لهذا البحث."}
+          {!directory
+            ? "لا مريض بهذا الرقم."
+            : query.trim() === ""
+              ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال."
+              : "لا نتائج لهذا البحث."}
         </p>
       ) : (
         /* One surface with rules between the rows, like every other list in the

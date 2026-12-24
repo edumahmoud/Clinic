@@ -867,10 +867,13 @@ export function useProviderPatients(
   /** Wait for a query before asking at all: a screen that must not open on the whole
    *  directory passes true, and no request is made until something is typed. */
   requireQuery = false,
-): { patients: PatientRow[]; total: number; state: LoadState } {
+): { patients: PatientRow[]; total: number; state: LoadState; refusal: string | null } {
   const [patients, setPatients] = useState<PatientRow[]>([]);
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<LoadState>("idle");
+  // The status the API refused with, when it refused: the screen says why, not just
+  // "failed", and a refusal is never drawn as an empty list.
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   useEffect(() => {
     if (providerId === null || providerId === "") {
@@ -917,12 +920,14 @@ export function useProviderPatients(
             })),
           );
           setTotal(body.meta?.total ?? (body.data ?? []).length);
+          setRefusal(null);
           setState("ready");
-        } catch {
+        } catch (error) {
           if (!live) return;
 
           setPatients([]);
           setTotal(0);
+          setRefusal(error instanceof Error && error.message !== "" ? error.message : null);
           setState("error");
         }
       })();
@@ -934,5 +939,5 @@ export function useProviderPatients(
     };
   }, [providerId, query, requireQuery]);
 
-  return { patients, total, state };
+  return { patients, total, state, refusal };
 }

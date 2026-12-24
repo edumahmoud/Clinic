@@ -156,6 +156,27 @@ export function isDoctor(profile: RoleProfile): boolean {
   return profile.roles.includes("doctor");
 }
 
+/**
+ * Whether this member reads the centre's whole patient directory.
+ *
+ * The API decides it: the supervisor, and any member with `operations` or `booking`,
+ * gets the list. Everyone else gets something narrower - reception may look up one
+ * person by the number they were given, and the accountant gets nothing - so a screen
+ * that drew a directory for them would be offering a door that does not open.
+ */
+export function hasPatientDirectory(profile: RoleProfile): boolean {
+  return (
+    profile.roles.includes("provider_supervisor") ||
+    canCapability(profile, "operations") ||
+    canCapability(profile, "booking")
+  );
+}
+
+/** Reception's reach into patients: a phone number, and nothing else. */
+export function patientLookupIsPhoneOnly(profile: RoleProfile): boolean {
+  return !hasPatientDirectory(profile);
+}
+
 export function canManageStaff(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "staff");
 }
