@@ -8,6 +8,7 @@ import { useToast } from "@/components/toast";
 import { useMarketCatalogue } from "@/lib/centre";
 import { useTeam, type Member } from "@/lib/reports";
 import { counted, MEMBER_COUNT } from "@/lib/format";
+import { InitialsAvatar } from "@/components/initials-avatar";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { addMember, CAPABILITIES, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
@@ -39,6 +40,14 @@ const POST_LABEL: Record<string, string> = {
  * one the filter beside it asks. A doctor's specialty follows it, because a specialty
  * alone leaves the column holding two different kinds of fact.
  */
+/** The role in the centre's words: a doctor carries the speciality beside it, everyone
+ *  else the post alone. The raw post key never reaches the screen. */
+const roleLine = (member: Member): string => {
+  const post = postLabel(member);
+
+  return member.specialty !== null && member.specialty !== "" ? `${post} · ${member.specialty}` : post;
+};
+
 const postLabel = (member: Member): string => {
   const post = POST_LABEL[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
 
@@ -395,28 +404,30 @@ export default function TeamPage() {
       ) : shown.length === 0 ? (
         <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">لا أعضاء بهذا البحث.</p>
       ) : (
-        <ul>
+        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((member) => (
             <li key={member.membershipId}>
               <button
                 type="button"
                 onClick={() => openEdit(member)}
-                className="flex min-h-11 w-full items-center gap-4 border-b border-[#eef1ef] px-2 py-2 text-start hover:bg-[#f7f8f7] focus-visible:bg-[#f7f8f7] focus-visible:outline-none"
+                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[#e3e7e4] bg-white px-3 py-3 text-start transition-colors hover:border-[#101815] focus-visible:border-[#101815] focus-visible:outline-none"
               >
+                <InitialsAvatar name={member.name} photoUrl={member.photoUrl} size={40} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-semibold text-[#101815]">{member.name}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64] sm:hidden">
-                    {postLabel(member)} · <span dir="ltr">{member.email}</span>
+                  <span className="flex items-baseline gap-2">
+                    <span className="min-w-0 truncate text-[14px] font-semibold text-[#101815]">{member.name}</span>
+                    {member.status === "active" ? null : (
+                      <span className="shrink-0 text-[12px] font-semibold text-[#a3432c]">موقوف</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[12px] text-[#3a4642]">{roleLine(member)}</span>
+                  <span className="mt-1 block truncate text-[12px] text-[#5c6a64]" dir="ltr">
+                    {member.phone ?? "—"}
+                  </span>
+                  <span className="block truncate text-[12px] text-[#5c6a64]" dir="ltr">
+                    {member.email}
                   </span>
                 </span>
-                <span className="hidden w-[176px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block">{postLabel(member)}</span>
-                <span className="hidden w-[190px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block" dir="ltr">
-                  {member.email}
-                </span>
-                <span className="hidden w-[124px] shrink-0 text-[12px] tabular-nums text-[#3a4642] sm:block" dir="ltr">
-                  {member.phone ?? "—"}
-                </span>
-                <span className="w-[44px] shrink-0 text-[12px] text-[#5c6a64]">{member.status === "active" ? "" : "موقوف"}</span>
               </button>
             </li>
           ))}
