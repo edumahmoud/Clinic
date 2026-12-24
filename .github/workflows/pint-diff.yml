@@ -1,0 +1,37 @@
+name: pint-diff
+
+# Temporary scaffolding: shows exactly what Pint wants changed, with the diff in
+# the run log. It never pushes. Deleted before the branch is merged.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diff:
+    name: Show the Pint diff
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Pint, verbose, as it would change the tree
+        run: ./vendor/bin/pint --test -v || true
+
+      - name: Apply Pint and show the diff
+        run: |
+          ./vendor/bin/pint || true
+          git --no-pager diff --stat
+          git --no-pager diff -- app tests database
