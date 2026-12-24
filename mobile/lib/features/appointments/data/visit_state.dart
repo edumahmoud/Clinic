@@ -1,4 +1,3 @@
-import '../../../core/clock.dart';
 import '../models/appointment.dart';
 
 /// What a person reads about a visit.
@@ -12,22 +11,18 @@ import '../models/appointment.dart';
 ///
 /// A visit that has already happened shows what happened (completed, missed,
 /// cancelled): there is no call left to make on it.
-String visitStateCode(Appointment appointment, {DateTime? now}) {
+String visitStateCode(Appointment appointment) {
   final String status = appointment.status;
-  if (status.startsWith('cancelled')) {
+  // Only a booking that is still a booking is described by the call: anything
+  // else has its own story to tell - moved, cancelled, finished, missed - and
+  // that story is the one the patient needs.
+  const Set<String> awaitingTheCall = <String>{
+    'confirmed',
+    'awaiting_payment',
+    'pending_approval',
+  };
+  if (!awaitingTheCall.contains(status)) {
     return status;
-  }
-  final DateTime moment = now ?? appNow();
-  if (!appointment.endsAt.isAfter(moment)) {
-    const Set<String> outcomes = <String>{
-      'completed',
-      'no_show',
-      'checked_in',
-      'in_progress',
-    };
-    if (outcomes.contains(status)) {
-      return status;
-    }
   }
   return appointment.confirmationState;
 }

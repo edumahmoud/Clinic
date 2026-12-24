@@ -6,73 +6,39 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// What a person reads about a visit comes from the confirmation call, not from
 /// the booking's internal status: a visit nobody has called yet is محجوز, not
-/// مؤكد. A visit that has already happened shows what happened.
+/// مؤكد. Anything that is no longer an ordinary booking - moved, cancelled,
+/// finished, missed - says what happened instead.
 void main() {
-  Appointment visit({
-    required String status,
-    required String confirmation,
-    required DateTime startsAt,
-  }) => Appointment(
-    id: 'a1',
-    providerId: 'p1',
-    branchId: 'b1',
-    doctorProfileId: 'd1',
-    offeringId: 'o1',
-    status: status,
-    confirmationState: confirmation,
-    startsAt: startsAt,
-    endsAt: startsAt.add(const Duration(minutes: 30)),
-    durationMinutes: 30,
-    priceMinor: 35000,
-    currency: 'EGP',
-  );
-
-  final DateTime now = DateTime(2027, 3, 1, 9);
-  final DateTime ahead = DateTime(2027, 3, 3, 10);
-  final DateTime gone = DateTime(2027, 2, 20, 10);
+  Appointment visit({required String status, required String confirmation}) =>
+      Appointment(
+        id: 'a1',
+        providerId: 'p1',
+        branchId: 'b1',
+        doctorProfileId: 'd1',
+        offeringId: 'o1',
+        status: status,
+        confirmationState: confirmation,
+        startsAt: DateTime(2027, 3, 3, 10),
+        endsAt: DateTime(2027, 3, 3, 10, 30),
+        durationMinutes: 30,
+        priceMinor: 35000,
+        currency: 'EGP',
+      );
 
   const L10n arabic = L10n(Locale('ar'));
 
-  test('a visit ahead reads its confirmation state, never its status', () {
-    expect(
-      visitStateCode(visit(status: 'confirmed', confirmation: 'booked', startsAt: ahead), now: now),
-      'booked',
-    );
-    expect(
-      visitStateCode(visit(status: 'confirmed', confirmation: 'confirmed', startsAt: ahead), now: now),
-      'confirmed',
-    );
-    expect(
-      visitStateCode(visit(status: 'confirmed', confirmation: 'not_confirmed', startsAt: ahead), now: now),
-      'not_confirmed',
-    );
-    expect(
-      visitStateCode(visit(status: 'rescheduled', confirmation: 'booked', startsAt: ahead), now: now),
-      'booked',
-    );
+  test('a booking reads its confirmation state, never its status', () {
+    expect(visitStateCode(visit(status: 'confirmed', confirmation: 'booked')), 'booked');
+    expect(visitStateCode(visit(status: 'confirmed', confirmation: 'confirmed')), 'confirmed');
+    expect(visitStateCode(visit(status: 'confirmed', confirmation: 'not_confirmed')), 'not_confirmed');
+    expect(visitStateCode(visit(status: 'awaiting_payment', confirmation: 'booked')), 'booked');
   });
 
-  test('a cancelled booking reads as cancelled whatever the call said', () {
-    expect(
-      visitStateCode(visit(status: 'cancelled_by_patient', confirmation: 'booked', startsAt: ahead), now: now),
-      'cancelled_by_patient',
-    );
-  });
-
-  test('a visit that has happened shows what happened', () {
-    expect(
-      visitStateCode(visit(status: 'completed', confirmation: 'confirmed', startsAt: gone), now: now),
-      'completed',
-    );
-    expect(
-      visitStateCode(visit(status: 'no_show', confirmation: 'booked', startsAt: gone), now: now),
-      'no_show',
-    );
-    // Nothing was recorded about it: the call's state is the last thing known.
-    expect(
-      visitStateCode(visit(status: 'confirmed', confirmation: 'booked', startsAt: gone), now: now),
-      'booked',
-    );
+  test('anything that is no longer a plain booking says what it is', () {
+    expect(visitStateCode(visit(status: 'rescheduled', confirmation: 'booked')), 'rescheduled');
+    expect(visitStateCode(visit(status: 'cancelled_by_patient', confirmation: 'confirmed')), 'cancelled_by_patient');
+    expect(visitStateCode(visit(status: 'completed', confirmation: 'confirmed')), 'completed');
+    expect(visitStateCode(visit(status: 'no_show', confirmation: 'booked')), 'no_show');
   });
 
   test('the words the patient reads', () {
