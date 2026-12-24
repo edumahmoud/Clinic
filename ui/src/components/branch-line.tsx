@@ -108,7 +108,11 @@ export function BranchLine({
               اجعله رئيسيًا
             </button>
           )}
-          {onToggle === undefined ? null : confirming ? (
+          {branch.isPrimary && active ? (
+            // The primary branch is the one the app treats as the clinic. Stopping it is
+            // not a row action: another branch has to be primary first.
+            <span className="text-[var(--muted)]">الرئيسي لا يُوقف قبل أن يصبح غيره رئيسيًا</span>
+          ) : onToggle === undefined ? null : confirming ? (
             // Stopping a branch is not a word beside تعديل: it takes a second, and the
             // second one names the branch it stops.
             <span className="flex items-center gap-2">
