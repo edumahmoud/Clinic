@@ -15,9 +15,12 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
 import { useSession } from "@/components/session";
+import { useCatalogue } from "@/lib/centre";
+import { DayGrid } from "@/components/day-grid";
 
 import { canTransition } from "@/lib/permissions";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
@@ -53,6 +56,18 @@ const exportCsv = (rows: Visit[]): void => {
   URL.revokeObjectURL(url);
 };
 
+const nowMinutes = (): number => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+  const [hour, minute] = parts.split(":").map(Number);
+
+  return hour * 60 + minute;
+};
+
 const FILTERS = [
   { id: "all", label: "الكل" },
   { id: "upcoming", label: "قادمة" },
@@ -64,6 +79,10 @@ const FILTERS = [
 
 export default function AppointmentsPage() {
   const { profile, branchId, providerId } = useSession();
+  const catalogue = useCatalogue(providerId);
+  const router = useRouter();
+  const [confirmation, setConfirmation] = useState("all");
+  const [shownDoctors, setShownDoctors] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Visit | null>(null);
@@ -105,152 +124,76 @@ export default function AppointmentsPage() {
         }
       />
 
-      <div className="panel p-4 sm:p-5">
-        <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="ابحث…" />}>
-          <Tabs
-            tabs={FILTERS.map((item) => ({
-              id: item.id,
-              label: item.label,
-              count: item.id === "all" ? scoped.length : scoped.filter((entry) => (item.id === "upcoming" ? ["confirmed", "pending_approval"].includes(entry.status) : entry.status === item.id)).length,
-            }))}
-            value={filter}
-            onChange={setFilter}
-          />
-        </ListToolbar>
-
-        {/* An empty list and a server that did not answer are two different things: the
-            desk must never read a failed read as "the day is free". */}
-        {visitsState === "error" ? (
-          <p className="mt-3 rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]" role="alert">
-            تعذّر قراءة مواعيد اليوم من الخادم. القائمة أدناه لا تعني أن اليوم خالٍ من المواعيد.
-          </p>
-        ) : null}
-        {visitsState === "loading" ? (
-          <p className="mt-3 text-center text-[12px] text-[#8b9690]">جارٍ تحميل مواعيد اليوم…</p>
-        ) : null}
-
-        <div className="mt-3 grid gap-2 lg:hidden">
-          {filtered.map((item) => {
-            const due = item.dueMinor;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSelected(item)}
-                className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5 text-start transition hover:border-[#c9d8d0]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar name={item.patientName} size={36} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-[#0b2321]">{item.patientName}</p>
-                      <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
-                        {time12(item.time)} · {end12(item.time, item.duration)} · {item.ref}
-                      </p>
-                    </div>
-                  </div>
-                  <StatusBadge status={item.status} confirmation={item.confirmation} />
-                </div>
-                <p className="mt-2 truncate text-[11.5px] text-[#66736d]">
-                  {item.serviceName} · {item.doctorName}
-                </p>
-                <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
-                  <span className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
-                  {due === null ? (
-                    <span className="text-[10.5px] font-semibold text-[#8b9690]">يُحدد لاحقاً</span>
-                  ) : due > 0 ? (
-                    <span className="text-[10.5px] font-bold text-[#b8791a]">مستحق {money(due)}</span>
-                  ) : (
-                    <span className="text-[10.5px] font-semibold text-[var(--brand)]">لا مستحق</span>
-                  )}
-                  <span className="text-[11px] font-bold text-[var(--brand)]">عرض ←</span>
-                </div>
-              </button>
-            );
-          })}
-          {filtered.length === 0 && visitsState === "ready" ? (
-            <p className="py-8 text-center text-[13px] text-[#8b9690]">لا مواعيد مطابقة.</p>
-          ) : null}
+      {/* The day, and the question the day does not answer by itself: which of these
+          visits is still waiting for a call. The filter is the call centre's queue read
+          on the same screen, not a second list of its own. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-center gap-1">
+          {[
+            { id: "all", label: "الكل", count: visits.length },
+            { id: "booked", label: "بانتظار مكالمة", count: visits.filter((visit) => visit.confirmation === "booked").length },
+            { id: "confirmed", label: "مؤكد", count: visits.filter((visit) => visit.confirmation === "confirmed").length },
+            { id: "not_confirmed", label: "لم يرد", count: visits.filter((visit) => visit.confirmation === "not_confirmed").length },
+          ].map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => setConfirmation(entry.id)}
+              aria-pressed={confirmation === entry.id}
+              className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
+                confirmation === entry.id
+                  ? "bg-[#c9452f] text-white"
+                  : "text-[#3a4642] hover:bg-[#f2f4f3]"
+              }`}
+            >
+              {entry.label} {entry.count}
+            </button>
+          ))}
         </div>
 
-        <div className="table-wrap hidden lg:block">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>الموعد</th>
-                <th>المريض</th>
-                <th>الطبيب والخدمة</th>
-                <th>الوقت</th>
-                <th>الحالة</th>
-                <th>المبلغ</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((item) => {
-                return (
-                  <tr key={item.id} className="cursor-pointer" onClick={() => setSelected(item)}>
-                    <td className="whitespace-nowrap">
-                      <span className="font-mono text-[11px] font-semibold text-[var(--brand)]">{item.ref}</span>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2.5">
-                        <Avatar name={item.patientName} size={32} />
-                        <div className="min-w-0">
-                          <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
-                          <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
-                            <Phone size={10} /> <span dir="ltr">{item.patientPhone}</span>
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="max-w-[190px]">
-                      <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{item.serviceName}</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
-                        <Stethoscope size={10} /> <span className="truncate">{item.doctorName}</span>
-                      </p>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <p className="text-[12.5px] font-semibold text-[#26332e]">{time12(item.time)}</p>
-                      <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
-                        {end12(item.time, item.duration)} · {item.duration} د
-                      </p>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <StatusBadge status={item.status} confirmation={item.confirmation} />
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <p className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</p>
-                      {item.dueMinor === null ? (
-                        <p className="mt-0.5 text-[10.5px] text-[#8b9690]">يُحدد لاحقاً</p>
-                      ) : item.dueMinor > 0 ? (
-                        <p className="mt-0.5 text-[10.5px] text-[#b8791a]">مستحق {money(item.dueMinor)}</p>
-                      ) : (
-                        <p className="mt-0.5 text-[10.5px] text-[var(--brand)]">لا مستحق</p>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setSelected(item);
-                        }}
-                        className="btn btn-ghost btn-sm"
-                      >
-                        <Eye size={14} /> عرض
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {filtered.length === 0 && visitsState === "ready" ? (
-            <p className="py-10 text-center text-[13px] text-[#8b9690]">لا مواعيد مطابقة.</p>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          {catalogue.data.doctors.length > 4 ? (
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642]">
+                الأطباء {shownDoctors.length}/{catalogue.data.doctors.length}
+              </summary>
+              <div className="absolute end-0 z-20 mt-1 max-h-[280px] w-[220px] overflow-y-auto rounded-[4px] border border-[#dfe4e1] bg-white p-1.5 shadow-[0_12px_28px_-12px_rgba(16,24,21,.25)]">
+                {catalogue.data.doctors.map((doctor) => (
+                  <label key={doctor.id} className="flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[12px] text-[#1c2521]">
+                    <input
+                      type="checkbox"
+                      checked={shownDoctors.includes(doctor.id)}
+                      onChange={(event) =>
+                        setShownDoctors((current) =>
+                          event.target.checked
+                            ? [...current, doctor.id]
+                            : current.filter((one) => one !== doctor.id),
+                        )
+                      }
+                    />
+                    <span className="truncate">{doctor.name}</span>
+                  </label>
+                ))}
+              </div>
+            </details>
           ) : null}
         </div>
       </div>
+
+      <DayGrid
+        doctors={catalogue.data.doctors
+          .filter((doctor) => shownDoctors.length === 0 || shownDoctors.includes(doctor.id))
+          .map((doctor) => ({ id: doctor.id, name: doctor.name }))}
+        visits={visits.filter((visit) => confirmation === "all" || visit.confirmation === confirmation)}
+        timezone="Africa/Cairo"
+        now={nowMinutes()}
+        onEmpty={(doctorId, minutes) => {
+          const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+          const minute = String(minutes % 60).padStart(2, "0");
+          router.push(`/app/book?doctor=${doctorId}&time=${hour}:${minute}`);
+        }}
+        onVisit={(visit) => setSelected(visit)}
+      />
 
       {selected ? (
         <AppointmentDrawer
