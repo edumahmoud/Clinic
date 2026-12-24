@@ -271,7 +271,7 @@ export default function OnboardingClient() {
               رقم الموبايل
             </label>
             <div className="relative">
-              <Phone size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690]" />
+              <Phone size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
               <input
                 id="phone"
                 type="tel"
@@ -288,7 +288,7 @@ export default function OnboardingClient() {
           </div>
 
           {failure !== null && (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
               {failure}
             </p>
           )}
@@ -315,7 +315,7 @@ export default function OnboardingClient() {
               الكود
             </label>
             <div className="relative">
-              <KeyRound size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690]" />
+              <KeyRound size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
               <input
                 id="code"
                 dir="ltr"
@@ -331,12 +331,12 @@ export default function OnboardingClient() {
           </div>
 
           {notice !== null && (
-            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12.5px] leading-5 text-[var(--brand)]">
+            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12px] leading-5 text-[var(--brand)]">
               {notice}
             </p>
           )}
           {failure !== null && (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
               {failure}
             </p>
           )}
@@ -379,7 +379,7 @@ export default function OnboardingClient() {
         >
           <div>
             <label className="label" htmlFor="email">
-              البريد الإلكتروني <span className="font-normal text-[#7c8a84]">(تدخل به من الآن)</span>
+              البريد الإلكتروني <span className="font-normal text-[#5c6a64]">(تدخل به من الآن)</span>
             </label>
             <input
               id="email"
@@ -398,7 +398,7 @@ export default function OnboardingClient() {
               <label className="label mb-0" htmlFor="new-password">
                 كلمة المرور
               </label>
-              <span className="text-[11px] text-[#7c8a84]">12 حرفًا على الأقل</span>
+              <span className="text-[12px] text-[#5c6a64]">12 حرفًا على الأقل</span>
             </div>
             <div className="relative">
               <input
@@ -415,7 +415,7 @@ export default function OnboardingClient() {
               <button
                 type="button"
                 onClick={() => setShowPassword((value) => !value)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[var(--brand)]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64] transition hover:text-[var(--brand)]"
                 aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
               >
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -441,12 +441,12 @@ export default function OnboardingClient() {
           </div>
 
           {notice !== null && (
-            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12.5px] leading-5 text-[var(--brand)]">
+            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12px] leading-5 text-[var(--brand)]">
               {notice}
             </p>
           )}
           {failure !== null && (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
               {failure}
             </p>
           )}

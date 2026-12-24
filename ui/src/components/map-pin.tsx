@@ -143,7 +143,7 @@ export function MapPin({
         ))}
 
         {pin === null ? (
-          <span className="pointer-events-none absolute inset-x-10 top-2 rounded-md bg-white/90 px-2 py-1 text-center text-[11px] font-semibold text-[#3c4a44]">
+          <span className="pointer-events-none absolute inset-x-10 top-2 rounded-md bg-white/90 px-2 py-1 text-center text-[12px] font-semibold text-[#3c4a44]">
             اضغط على الخريطة لوضع دبوس الفرع
           </span>
         ) : (
@@ -202,7 +202,7 @@ export function MapPin({
           target="_blank"
           rel="noreferrer"
           onClick={(event) => event.stopPropagation()}
-          className="absolute bottom-1 start-1 rounded bg-white/85 px-1 text-[9px] text-[#5c6a64] hover:underline"
+          className="absolute bottom-1 start-1 rounded bg-white/85 px-1 text-[12px] text-[#5c6a64] hover:underline"
         >
           © OpenStreetMap
         </a>

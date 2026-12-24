@@ -184,7 +184,7 @@ export default function StartClient() {
             value={slogan}
             onChange={(event) => setSlogan(event.target.value)}
           />
-          <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">يظهر تحت اسم المركز في الترويسة. اتركه فارغًا إن لم ترد سطرًا.</p>
+          <p className="mt-1.5 text-[12px] text-[#5c6a64]">يظهر تحت اسم المركز في الترويسة. اتركه فارغًا إن لم ترد سطرًا.</p>
         </div>
 
         <div>
@@ -213,11 +213,11 @@ export default function StartClient() {
               <Building2 size={15} />
               <span>اختر ملفًا</span>
             </span>
-            <span className="truncate text-[12px] text-[#7c8a84]" dir="ltr">
+            <span className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
               {logo === null ? "لم يُختر ملف" : logo.name}
             </span>
           </label>
-          <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">PNG أو JPG أو WebP، ويُفضل مربّع.</p>
+          <p className="mt-1.5 text-[12px] text-[#5c6a64]">PNG أو JPG أو WebP، ويُفضل مربّع.</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -250,7 +250,7 @@ export default function StartClient() {
         </div>
 
         {failure !== null && (
-          <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+          <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
             {failure}
           </p>
         )}

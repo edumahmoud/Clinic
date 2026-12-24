@@ -92,9 +92,9 @@ export function AppointmentDrawer({
   const confirmation = CONFIRMATION[appointment.confirmation];
   // The call centre's work is not an extra on this sheet: a visit sits محجوز until a
   // person rings and records what happened, and this is where that happens.
-  const canCall =
-    profile !== null &&
-    (profile.roles.includes("provider_supervisor") || profile.capabilities.includes("booking"));
+  // The capability is the whole answer. A role that used to imply it hid a real
+  // permission gap once: the buttons were drawn and the API refused every press.
+  const canCall = profile !== null && profile.capabilities.includes("booking");
 
   const decide = async (what: "claim" | "confirmed" | "not_confirmed" | "cancel"): Promise<void> => {
     if (providerId === null) return;
@@ -127,14 +127,14 @@ export function AppointmentDrawer({
       <aside className="absolute inset-y-0 left-0 flex w-full max-w-[520px] flex-col overflow-hidden bg-white shadow-[0_0_70px_-25px_rgba(11,35,33,.45)]">
         {canCall && appointment.confirmation === "booked" ? (
           <section className="shrink-0 border-b border-[#eef2ee] px-5 py-3">
-            <p className="mb-2 text-[13px] font-semibold text-[var(--ink)]">المكالمة</p>
+            <p className="mb-2 text-[14px] font-semibold text-[var(--ink)]">المكالمة</p>
             <div className="flex flex-wrap items-center gap-1.5">
               {appointment.hasOwner ? null : (
                 <button
                   type="button"
                   disabled={calling}
                   onClick={() => void decide("claim")}
-                  className="rounded-[4px] bg-[#c9452f] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
+                  className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
                 >
                   استلم المكالمة
                 </button>
@@ -145,7 +145,7 @@ export function AppointmentDrawer({
                 onClick={() => void decide("confirmed")}
                 className={
                   appointment.hasOwner
-                    ? "rounded-[4px] bg-[#c9452f] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
+                    ? "rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
                     : "rounded-[4px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7] disabled:opacity-40"
                 }
               >
@@ -168,7 +168,7 @@ export function AppointmentDrawer({
                 إلغاء
               </button>
             </div>
-            <p className="mt-1.5 text-[10.5px] text-[#9aa49f]">
+            <p className="mt-1.5 text-[12px] text-[#9aa49f]">
               {appointment.claimedByMe ? "المكالمة في قائمتك" : appointment.hasOwner ? "المكالمة عند موظف آخر" : "لم تُسند إلى أحد"}
             </p>
           </section>
@@ -188,7 +188,7 @@ export function AppointmentDrawer({
             type="button"
             onClick={onClose}
             aria-label="إغلاق النافذة"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#66736d] transition hover:bg-[#f0f4f0]"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#5c6a64] transition hover:bg-[#f0f4f0]"
           >
             <X size={17} />
           </button>
@@ -202,12 +202,12 @@ export function AppointmentDrawer({
                   {appointment.patientName === "" ? "مريض بلا اسم" : appointment.patientName}
                 </p>
                 {appointment.patientPhone === "" ? (
-                  <p className="mt-0.5 text-[11.5px] text-[#8b9690]">لا موبايل مسجل</p>
+                  <p className="mt-0.5 text-[12px] text-[#5c6a64]">لا موبايل مسجل</p>
                 ) : (
                   <a
                     href={`tel:${appointment.patientPhone}`}
                     dir="ltr"
-                    className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] text-[#66736d] transition hover:text-[var(--brand)]"
+                    className="mt-0.5 inline-flex items-center gap-1 text-[12px] text-[#5c6a64] transition hover:text-[var(--brand)]"
                   >
                     <Phone size={11} /> {appointment.patientPhone}
                   </a>
@@ -217,41 +217,41 @@ export function AppointmentDrawer({
 
             <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2">
               <div className="col-span-2 py-1">
-                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                <p className="flex items-center gap-1 text-[12px] text-[#5c6a64]">
                   <CalendarDays size={10} /> اليوم
                 </p>
-                <p className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">{dayLabel(appointment.date, appointment.timezone)}</p>
+                <p className="mt-0.5 text-[14px] font-semibold text-[var(--ink)]">{dayLabel(appointment.date, appointment.timezone)}</p>
               </div>
               <div className="col-span-2 py-1">
-                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                <p className="flex items-center gap-1 text-[12px] text-[#5c6a64]">
                   <Clock3 size={10} /> الوقت
                 </p>
-                <p className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">
+                <p className="mt-0.5 text-[14px] font-semibold text-[var(--ink)]">
                   {time12(appointment.time)} إلى {end12(appointment.time, appointment.duration)}
                 </p>
-                <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{appointment.duration} دقيقة · بتوقيت الفرع</p>
+                <p className="mt-0.5 text-[12px] text-[#5c6a64]">{appointment.duration} دقيقة · بتوقيت الفرع</p>
               </div>
               <div className="py-1">
-                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                <p className="flex items-center gap-1 text-[12px] text-[#5c6a64]">
                   <Stethoscope size={10} /> الخدمة
                 </p>
-                <p className="mt-0.5 text-[13px] text-[var(--ink)]">
+                <p className="mt-0.5 text-[14px] text-[var(--ink)]">
                   {appointment.serviceName === "" ? "غير محددة" : appointment.serviceName}
                 </p>
               </div>
               <div className="py-1">
-                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                <p className="flex items-center gap-1 text-[12px] text-[#5c6a64]">
                   <User2 size={10} /> الطبيب
                 </p>
-                <p className="mt-0.5 text-[13px] text-[var(--ink)]">
+                <p className="mt-0.5 text-[14px] text-[var(--ink)]">
                   {appointment.doctorName === "" ? "غير محدد" : appointment.doctorName}
                 </p>
               </div>
               <div className="col-span-2 py-1">
-                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                <p className="flex items-center gap-1 text-[12px] text-[#5c6a64]">
                   <MapPin size={10} /> الفرع
                 </p>
-                <p className="mt-0.5 text-[13px] text-[var(--ink)]">
+                <p className="mt-0.5 text-[14px] text-[var(--ink)]">
                   {appointment.branchName === "" ? "غير محدد" : appointment.branchName}
                 </p>
               </div>
@@ -259,52 +259,42 @@ export function AppointmentDrawer({
           </div>
 
           <div className="py-4">
-            <p className="text-[13px] font-semibold text-[var(--ink)]">تأكيد المكالمة</p>
+            <p className="text-[14px] font-semibold text-[var(--ink)]">تأكيد المكالمة</p>
             <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-[#66736d]">حالة الحجز</span>
-              <span className="text-[12.5px] font-semibold" style={{ color: confirmation.tone }}>
+              <span className="text-[12px] text-[#5c6a64]">حالة الحجز</span>
+              <span className="text-[12px] font-semibold" style={{ color: confirmation.tone }}>
                 {confirmation.label}
               </span>
             </div>
-            <p className="mt-1.5 text-[10.5px] leading-4 text-[#8b9690]">{confirmation.note}</p>
+            <p className="mt-1.5 text-[12px] leading-5 text-[#5c6a64]">{confirmation.note}</p>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#eef2ee] pt-2">
-              <span className="text-[12px] text-[#66736d]">المسؤول عن المكالمة</span>
-              <span className="text-[11.5px] font-semibold text-[#26332e]">{owner}</span>
+              <span className="text-[12px] text-[#5c6a64]">المسؤول عن المكالمة</span>
+              <span className="text-[12px] font-semibold text-[#26332e]">{owner}</span>
             </div>
           </div>
 
           <div className="py-4">
-            <p className="text-[13px] font-semibold text-[var(--ink)]">المدفوعات</p>
+            <p className="text-[14px] font-semibold text-[var(--ink)]">المدفوعات</p>
             <div className="mt-3 flex items-center justify-between">
-              <span className="text-[12px] text-[#66736d]">سعر الخدمة</span>
+              <span className="text-[12px] text-[#5c6a64]">سعر الخدمة</span>
               <span className="text-[15px] font-bold text-[#0b2321]">{money(appointment.amountMinor, appointment.currency)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[12px] text-[#66736d]">المتبقي على الزيارة</span>
-              <span className="text-[13px] font-semibold text-[var(--ink)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
+              <span className="text-[12px] text-[#5c6a64]">المتبقي على الزيارة</span>
+              <span className="text-[14px] font-semibold text-[var(--ink)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
-              <span className="text-[12px] text-[#66736d]">حساب على الزيارة</span>
-              <span className="text-[11.5px] font-semibold text-[#26332e]">{appointment.hasObligation ? "مسجل" : "لا حساب مسجل"}</span>
+              <span className="text-[12px] text-[#5c6a64]">حساب على الزيارة</span>
+              <span className="text-[12px] font-semibold text-[#26332e]">{appointment.hasObligation ? "مسجل" : "لا حساب مسجل"}</span>
             </div>
-            <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
-              {appointment.priceUndetermined
-                ? "السعر لم يُحدد بعد، فالمتبقي مجهول لا صفر."
-                : "المحصّل فعليًا يُقرأ من دفتر الحسابات في شاشة المالية، لا من هذه الزيارة."}
-            </p>
+            {appointment.priceUndetermined ? (
+              <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">السعر لم يُحدد بعد، فالمتبقي مجهول لا صفر.</p>
+            ) : null}
           </div>
 
           <div>
-            <p className="mb-1 text-[13px] font-semibold text-[var(--ink)]">سجل الحالة</p>
-            <p className="text-[12px] leading-5 text-[var(--muted)]">
-              سجل تغيّر الحالة يُكتب في الخادم، ولا يعرضه الـAPI بعد. هذه الشاشة لا تخترع له سطورًا.
-            </p>
-          </div>
-
-          <div className="py-4 text-[12px] leading-5 text-[#77837d]">
-            <p className="mb-1 font-bold text-[#26332e]">ملاحظة</p>
-            الحالة والملف الطبي منفصلان: موظف الاستقبال يرى بيانات الحضور والدفع فقط، ولا يصل إلى التشخيص أو
-            الملاحظات السريرية.
+            <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">سجل الحالة</p>
+            <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
           </div>
 
           {/* The patient's operational page is open to whoever works visits; the
@@ -324,13 +314,13 @@ export function AppointmentDrawer({
 
         <div className="shrink-0 space-y-2 border-t border-[#eef2ee] px-4 py-4">
           {failure !== null ? (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]" role="alert">
               {failure}
             </p>
           ) : null}
 
           {readOnly ? (
-            <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
+            <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[#5c6a64]">
               هذا الدور يقرأ الموعد فقط — لا صلاحية لتعديل الحالة.
             </p>
           ) : (
@@ -386,7 +376,7 @@ export function AppointmentDrawer({
               ) : null}
 
               {!["confirmed", "checked_in", "in_progress"].includes(appointment.status) ? (
-                <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
+                <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[#5c6a64]">
                   لا انتقال متاح لهذه الزيارة من حالتها الحالية.
                 </p>
               ) : null}

@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             </span>
             <div className="min-w-0">
               <p className="text-[13.5px] font-bold text-[#0b2321]">{item.title}</p>
-              {item.body ? <p className="mt-0.5 text-[12.5px] leading-5 text-[#66736d]">{item.body}</p> : null}
+              {item.body ? <p className="mt-0.5 text-[12px] leading-5 text-[#5c6a64]">{item.body}</p> : null}
             </div>
           </div>
         ))}

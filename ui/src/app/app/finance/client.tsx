@@ -66,7 +66,7 @@ export default function FinancePage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">مالية اليوم</h1>
-          <span className="text-[12px] tabular-nums text-[#6b7772]">
+          <span className="text-[12px] tabular-nums text-[#5c6a64]">
             {visitsState === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
           </span>
         </div>
@@ -103,7 +103,7 @@ export default function FinancePage() {
       <section className="mt-6">
         <h2 className="mb-2 flex items-baseline gap-2 text-[15px] font-semibold text-[#101815]">
           زيارات عليها مستحق
-          <span className="text-[12px] font-normal tabular-nums text-[#6b7772]">
+          <span className="text-[12px] font-normal tabular-nums text-[#5c6a64]">
             {ledgerState === "error"
               ? ledgerForbidden
                 ? "الأرقام تُعرض لمن يملك صلاحية التقارير"
@@ -113,7 +113,7 @@ export default function FinancePage() {
         </h2>
 
         {owed.length === 0 && visitsState !== "loading" ? (
-          <p className="border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">لا مستحقات على زيارات اليوم.</p>
+          <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">لا مستحقات على زيارات اليوم.</p>
         ) : (
           <ul>
             {owed.map((visit) => (
@@ -123,8 +123,8 @@ export default function FinancePage() {
                     {time12(visit.time)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-[#101815]">{visit.patientName}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-[#6b7772]">
+                    <span className="block truncate text-[14px] font-semibold text-[#101815]">{visit.patientName}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64]">
                       {visit.serviceName} · {visit.doctorName} · {visit.ref}
                     </span>
                   </span>
@@ -145,12 +145,12 @@ export default function FinancePage() {
         )}
 
         {undetermined === 0 ? null : (
-          <p className="mt-2 text-[12px] text-[#6b7772]">
+          <p className="mt-2 text-[12px] text-[#5c6a64]">
             و{counted(undetermined, VISIT_COUNT)} بلا مبلغ محدد بعد.
           </p>
         )}
 
-        <p className="mt-3 text-[11.5px] leading-5 text-[#6b7772]">
+        <p className="mt-3 text-[12px] leading-5 text-[#5c6a64]">
           تُسجَّل الدفعة على استحقاق الزيارة نفسها.
           {canRecord ? "" : " تسجيل الدفعات لمن يملك صلاحية المالية."}
         </p>

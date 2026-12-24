@@ -123,7 +123,7 @@ export default function LoginPage() {
       <main className="grid min-h-screen place-items-center bg-[#f5f7f3]">
         <div className="flex flex-col items-center gap-3">
           <BrandMark />
-          <p className="text-[12.5px] text-[#7c8a84]">جارٍ التحقق من حالة النظام…</p>
+          <p className="text-[12px] text-[#5c6a64]">جارٍ التحقق من حالة النظام…</p>
         </div>
       </main>
     );
@@ -149,12 +149,12 @@ export default function LoginPage() {
               </span>
               <div className="min-w-0">
                 <p className="text-[19px] font-bold leading-none text-[#0b2321]">ClinicFlow</p>
-                <p className="mt-1 text-[11.5px] text-[#7c8a84]">منصة إدارة العيادات</p>
+                <p className="mt-1 text-[12px] text-[#5c6a64]">منصة إدارة العيادات</p>
               </div>
             </div>
 
             <h1 className="text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-[#0b2321]">أهلًا بعودتك</h1>
-            <p className="mt-2 text-[14px] leading-6 text-[#66736d]">
+            <p className="mt-2 text-[14px] leading-6 text-[#5c6a64]">
               سجّل الدخول لإدارة يوم المركز: المواعيد، الحضور، التحصيل، والسجلات — حسب صلاحياتك.
             </p>
 
@@ -190,7 +190,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute end-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[var(--brand)]"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-[#5c6a64] transition hover:text-[var(--brand)]"
                     aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                   >
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -199,7 +199,7 @@ export default function LoginPage() {
               </div>
 
               {failure !== null && (
-                <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]">
+                <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]">
                   {failure}
                 </p>
               )}

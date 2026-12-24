@@ -16,7 +16,7 @@ export function BrandMark() {
       </span>
       <div className="min-w-0">
         <p className="text-[19px] font-bold leading-none text-[#0b2321]">ClinicFlow</p>
-        <p className="mt-1 text-[11.5px] text-[#7c8a84]">منصة إدارة العيادات</p>
+        <p className="mt-1 text-[12px] text-[#5c6a64]">منصة إدارة العيادات</p>
       </div>
     </div>
   );
@@ -36,7 +36,7 @@ export function DoorShell({
   panelTitle = "حسابك جاهز،",
   panelAccent = "وناقصه كلمة مرور.",
   panelBody = "المركز أنشأ حسابك، وأنت وحدك من يملكه من الآن: رقمك، ثم الكود الذي يصله، ثم كلمة مرور لا يعرفها أحد غيرك.",
-  panelFooter = "لا يُحفظ الكود ولا كلمة المرور في هذه الصفحة؛ الخادم وحده يقرر الخطوة التالية.",
+  panelFooter = "لا تشارك الكود ولا كلمة المرور مع أحد، ولا حتى مع من يقول إنه من المركز.",
   children,
 }: {
   title: string;
@@ -61,7 +61,7 @@ export function DoorShell({
           <div className="mx-auto w-full max-w-[460px]">
             <BrandMark />
             <h1 className="text-[27px] font-bold leading-[1.25] tracking-[-0.02em] text-[#0b2321]">{title}</h1>
-            <p className="mt-2 text-[13.5px] leading-6 text-[#66736d]">{body}</p>
+            <p className="mt-2 text-[13.5px] leading-6 text-[#5c6a64]">{body}</p>
             <div className="mt-7">{children}</div>
           </div>
         </section>
@@ -113,7 +113,7 @@ export function DoorShell({
                       >
                         {done ? "✓" : index + 1}
                       </span>
-                      <span className={current ? "text-[12.5px] font-bold text-white" : "text-[12.5px] text-[#b7d2ca]"}>
+                      <span className={current ? "text-[12px] font-bold text-white" : "text-[12px] text-[#b7d2ca]"}>
                         {label}
                       </span>
                     </li>
@@ -122,7 +122,7 @@ export function DoorShell({
               </ol>
             </div>
 
-            <p className="text-[11px] leading-5 text-[#7fb3a6]">{panelFooter}</p>
+            <p className="text-[12px] leading-5 text-[#7fb3a6]">{panelFooter}</p>
           </div>
         </section>
       </div>

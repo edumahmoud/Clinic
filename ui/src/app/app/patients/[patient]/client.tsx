@@ -174,15 +174,15 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {nextVisit ? <span className="badge badge-green">موعد قادم</span> : <span className="badge badge-gray">لا موعد قادم</span>}
-              <span className="text-[11.5px] text-[#8b9690]">{stats.visits} زيارة في هذا المركز</span>
+              <span className="text-[12px] text-[#5c6a64]">{stats.visits} زيارة في هذا المركز</span>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[#66736d]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[#5c6a64]">
               {patient.phone !== "" ? (
                 <a href={`tel:${patient.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand)] hover:underline">
                   <Phone size={13} /> <span dir="ltr">{patient.phone}</span>
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-[#8b9690]">
+                <span className="inline-flex items-center gap-1.5 text-[#5c6a64]">
                   <Phone size={13} /> لا رقم مسجّل
                 </span>
               )}
@@ -204,7 +204,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
                 <FileHeart size={15} /> الملف الطبي الممتد
               </Link>
             ) : (
-              <span className="inline-flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-[#f7f9f6] px-3 py-2 text-[11.5px] font-semibold text-[#77837d]">
+              <span className="inline-flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-[#f7f9f6] px-3 py-2 text-[12px] font-semibold text-[#5c6a64]">
                 <ShieldCheck size={14} /> الملف الطبي للطبيب المعالج فقط
               </span>
             )}
@@ -233,7 +233,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
             <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
               <Stethoscope size={17} className="text-[var(--brand)]" /> سجل الزيارات
             </h2>
-            <span className="text-[11.5px] font-semibold text-[#8b9690]">{patient.visits.length} زيارة معروضة</span>
+            <span className="text-[12px] font-semibold text-[#5c6a64]">{patient.visits.length} زيارة معروضة</span>
           </div>
 
           {patient.visits.length === 0 ? (
@@ -251,19 +251,19 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
           <section className="panel p-5">
             <h2 className="text-[14.5px] font-bold text-[#0b2321]">الموعد القادم</h2>
             {nextVisit === null ? (
-              <p className="mt-2 rounded-xl bg-[#f7f9f6] px-3 py-3 text-[12px] leading-5 text-[#77837d]">
+              <p className="mt-2 rounded-xl bg-[#f7f9f6] px-3 py-3 text-[12px] leading-5 text-[#5c6a64]">
                 لا يوجد موعد قادم مسجّل لهذا المريض في المركز. يمكن حجز موعد جديد من شاشة الحجز.
               </p>
             ) : (
               <div className="mt-3 rounded-2xl border border-[var(--brand-soft)] bg-[var(--brand-tint)] p-3.5">
                 <p className="text-[13.5px] font-bold text-[#0b2321]">{dayIn(nextVisit.startsAt, nextVisit.timezone)}</p>
-                <p className="mt-1 text-[12.5px] font-semibold text-[var(--brand)]">{clockIn(nextVisit.startsAt, nextVisit.timezone)}</p>
-                <p className="mt-2 text-[11.5px] leading-5 text-[#66736d]">
+                <p className="mt-1 text-[12px] font-semibold text-[var(--brand)]">{clockIn(nextVisit.startsAt, nextVisit.timezone)}</p>
+                <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">
                   {nextVisit.serviceName === "" ? "خدمة غير محددة" : nextVisit.serviceName}
                   {nextVisit.doctorName === "" ? "" : ` · ${nextVisit.doctorName}`}
                 </p>
                 {nextVisit.reference !== "" ? (
-                  <p className="mt-1 font-mono text-[11px] font-semibold text-[#77837d]">{nextVisit.reference}</p>
+                  <p className="mt-1 font-mono text-[12px] font-semibold text-[#5c6a64]">{nextVisit.reference}</p>
                 ) : null}
               </div>
             )}
@@ -275,7 +275,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
             </Link>
           </section>
 
-          <p className="mt-4 border-t border-[#eef2ee] pt-3 text-[10.5px] leading-4 text-[#9aa59f]">
+          <p className="mt-4 border-t border-[#eef2ee] pt-3 text-[12px] leading-5 text-[#5c6a64]">
             هذه الصفحة تعرض الحضور والمواعيد. التشخيص والملاحظات لا تظهر هنا.
           </p>
         </aside>
@@ -293,16 +293,16 @@ function VisitRow({ visit, upcoming }: { visit: PatientVisit; upcoming: boolean 
       />
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="text-[12.5px] font-semibold text-[#0b2321]">
+          <p className="text-[12px] font-semibold text-[#0b2321]">
             {visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}
           </p>
-          <p className="text-[11px] text-[#77837d]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
-          <p className="text-[11px] text-[#8b9690]">{dayIn(visit.startsAt, visit.timezone)}</p>
-          <p className="text-[11px] font-semibold text-[#3c4a44]">{clockIn(visit.startsAt, visit.timezone)}</p>
+          <p className="text-[12px] text-[#5c6a64]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
+          <p className="text-[12px] text-[#5c6a64]">{dayIn(visit.startsAt, visit.timezone)}</p>
+          <p className="text-[12px] font-semibold text-[#3c4a44]">{clockIn(visit.startsAt, visit.timezone)}</p>
           {visit.reference === "" ? null : (
-            <p className="font-mono text-[10.5px] text-[#9aa59f]">{visit.reference}</p>
+            <p className="font-mono text-[12px] text-[#5c6a64]">{visit.reference}</p>
           )}
-          {visit.branchName === "" ? null : <p className="text-[10.5px] text-[#9aa59f]">{visit.branchName}</p>}
+          {visit.branchName === "" ? null : <p className="text-[12px] text-[#5c6a64]">{visit.branchName}</p>}
         </div>
         <span className="shrink-0">
           <StatusBadge status={visit.status} confirmation={visit.confirmation} />

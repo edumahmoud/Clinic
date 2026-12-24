@@ -58,7 +58,7 @@ export function BranchLine({
   return (
     <div className="flex flex-col gap-2 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-2 text-[13px] font-semibold text-[var(--ink)]">
+        <p className="flex flex-wrap items-baseline gap-2 text-[14px] font-semibold text-[var(--ink)]">
           {branch.name}
           {branch.isPrimary ? <span className="text-[12px] font-normal text-[var(--muted)]">الفرع الرئيسي</span> : null}
           {active ? null : (

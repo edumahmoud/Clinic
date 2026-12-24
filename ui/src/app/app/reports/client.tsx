@@ -64,7 +64,7 @@ export default function ReportsPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">التقارير</h1>
-          <span className="text-[12px] tabular-nums text-[#6b7772]">
+          <span className="text-[12px] tabular-nums text-[#5c6a64]">
             {state === "loading" ? "جارٍ التحميل" : state === "error" || !hasStatus ? "—" : counted(total, APPOINTMENT_COUNT)}
           </span>
         </div>
@@ -120,7 +120,7 @@ export default function ReportsPage() {
         <section className="xl:col-span-7">
           <h2 className="mb-2 text-[15px] font-semibold text-[#101815]">المواعيد يومًا بيوم</h2>
           {byDay.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-8 text-[13px] text-[#6b7772]">لا مواعيد في هذا النطاق.</p>
+            <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">لا مواعيد في هذا النطاق.</p>
           ) : (
             <WeekBars data={byDay} />
           )}
@@ -143,14 +143,14 @@ export default function ReportsPage() {
             <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.cancellationRate)}</span>
           </div>
 
-          <p className="mt-4 mb-1 text-[11px] font-semibold text-[#6b7772]">المال في النطاق</p>
+          <p className="mt-4 mb-1 text-[12px] font-semibold text-[#5c6a64]">المال في النطاق</p>
           {data.revenue.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-3 text-[12px] text-[#6b7772]">لا حركة مالية مسجّلة.</p>
+            <p className="border-b border-[#eef1ef] py-3 text-[12px] text-[#5c6a64]">لا حركة مالية مسجّلة.</p>
           ) : (
             data.revenue.map((row) => (
               <div key={row.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#f4f6f4] py-1.5 text-[12px]">
                 <span className="text-[#101815]">{row.currency}</span>
-                <span className="tabular-nums text-[#6b7772]">
+                <span className="tabular-nums text-[#5c6a64]">
                   {[
                     row.hasCollected ? `محصّل ${money(row.collected)}` : null,
                     row.hasNet ? `صافي ${money(row.net)}` : null,

@@ -187,7 +187,7 @@ export default function CallsPage() {
           <button
             type="button"
             onClick={() => setDay(shiftDay(day, -1))}
-            className="grid size-7 place-items-center text-[#8b9690] hover:text-[var(--ink)]"
+            className="grid size-7 place-items-center text-[#5c6a64] hover:text-[var(--ink)]"
             aria-label="اليوم السابق"
           >
             <ChevronRight size={15} />
@@ -199,12 +199,12 @@ export default function CallsPage() {
             onChange={(event) => {
               if (event.target.value !== "") setDay(event.target.value);
             }}
-            className="bg-transparent px-1 text-[13px] font-semibold tabular-nums text-[var(--ink)] outline-none"
+            className="bg-transparent px-1 text-[14px] font-semibold tabular-nums text-[var(--ink)] outline-none"
           />
           <button
             type="button"
             onClick={() => setDay(shiftDay(day, 1))}
-            className="grid size-7 place-items-center text-[#8b9690] hover:text-[var(--ink)]"
+            className="grid size-7 place-items-center text-[#5c6a64] hover:text-[var(--ink)]"
             aria-label="اليوم التالي"
           >
             <ChevronLeft size={15} />
@@ -222,8 +222,8 @@ export default function CallsPage() {
             onClick={() => setDay(entry.value)}
             className={
               day === entry.value
-                ? "text-[13px] font-semibold text-[var(--ink)] underline decoration-[var(--brand)] decoration-2 underline-offset-[7px]"
-                : "text-[13px] text-[var(--muted)] hover:text-[var(--ink)]"
+                ? "text-[14px] font-semibold text-[var(--ink)] underline decoration-[var(--brand)] decoration-2 underline-offset-[7px]"
+                : "text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
             }
           >
             {entry.label}
@@ -235,7 +235,7 @@ export default function CallsPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[#e6ebe6]">
         {receptionView ? (
-          <span className="inline-flex items-center gap-1.5 pb-2 text-[13px] text-[var(--muted)]">
+          <span className="inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)]">
             <ListChecks size={16} />
             مؤكدة اليوم · {dayLabel(day)}
             <span className="tabular-nums font-semibold text-[var(--ink)]">{visible.length}</span>
@@ -248,8 +248,8 @@ export default function CallsPage() {
             onClick={() => setTab(entry.key)}
             className={
               tab === entry.key
-                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[13px] font-semibold text-[var(--ink)]"
-                : "inline-flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]"
+                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[14px] font-semibold text-[var(--ink)]"
+                : "inline-flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
             }
           >
             {entry.icon}
@@ -265,7 +265,7 @@ export default function CallsPage() {
             </span>
           </button>
         ))}
-        {state === "error" ? <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة</span> : null}
+        {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة</span> : null}
       </div>
 
       {rows.length === 0 ? (

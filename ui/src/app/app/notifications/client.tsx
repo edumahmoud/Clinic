@@ -74,7 +74,7 @@ export default function NotificationsPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">الإشعارات</h1>
-          <span className="text-[12px] text-[#6b7772]">
+          <span className="text-[12px] text-[#5c6a64]">
             {state === "loading"
               ? "جارٍ التحميل…"
               : unread === 0
@@ -95,7 +95,7 @@ export default function NotificationsPage() {
 
       <section className="border-b border-[#e3e7e4]">
         {items.length === 0 && state === "ready" ? (
-          <p className="py-3 text-[12.5px] text-[#6b7772]">لم يرسل النظام شيئًا لهذا الحساب بعد.</p>
+          <p className="py-3 text-[12px] text-[#5c6a64]">لم يرسل النظام شيئًا لهذا الحساب بعد.</p>
         ) : (
           <ul>
             {items.map((item) => {
@@ -118,29 +118,29 @@ export default function NotificationsPage() {
                     }`}
                     aria-hidden
                   />
-                  <span className="hidden w-[76px] shrink-0 text-[12px] tabular-nums text-[#8b9690] sm:block">
+                  <span className="hidden w-[76px] shrink-0 text-[12px] tabular-nums text-[#5c6a64] sm:block">
                     {whenShort(item.createdAt)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <p
-                        className={`text-[13px] ${
+                        className={`text-[14px] ${
                           unreadItem ? "font-semibold text-[var(--ink)]" : "text-[#3d4a45]"
                         }`}
                       >
                         {words.title}
                       </p>
-                      <span className="shrink-0 text-[12px] tabular-nums text-[#8b9690] sm:hidden">
+                      <span className="shrink-0 text-[12px] tabular-nums text-[#5c6a64] sm:hidden">
                         {when(item.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[12px] leading-5 text-[#6b7772]">{words.body}</p>
+                    <p className="mt-0.5 text-[12px] leading-5 text-[#5c6a64]">{words.body}</p>
                   </div>
                   {unreadItem ? (
                     <button
                       type="button"
                       onClick={() => void markRead(item.id)}
-                      className="shrink-0 text-[12px] font-semibold text-[#6b7772] hover:text-[var(--ink)] hover:underline"
+                      className="shrink-0 text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--ink)] hover:underline"
                     >
                       تعليم كمقروء
                     </button>
@@ -156,8 +156,8 @@ export default function NotificationsPage() {
           the question is per category and per channel, and a column of answers is what
           a person can read down. */}
       <section className="pt-3">
-        <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">تفضيلات التنبيه</h2>
-        <p className="mb-2 text-[11.5px] text-[#8b9690]">
+        <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">تفضيلات التنبيه</h2>
+        <p className="mb-2 text-[12px] text-[#5c6a64]">
           لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.
         </p>
 
@@ -171,9 +171,9 @@ export default function NotificationsPage() {
                 one edge and its boxes at the other. The header and every row share one
                 grid, so the channel columns line up by construction. */}
             <div className="hidden gap-2 border-b border-[#eef1ef] py-1.5 sm:grid sm:grid-cols-[170px_104px_104px]">
-              <span className="text-[11.5px] text-[#8b9690]">الحدث</span>
+              <span className="text-[12px] text-[#5c6a64]">الحدث</span>
               {["in_app", "push"].map((channel) => (
-                <span key={channel} className="text-[11.5px] text-[#8b9690]">
+                <span key={channel} className="text-[12px] text-[#5c6a64]">
                   {CHANNEL_LABEL[channel]}
                 </span>
               ))}
@@ -183,7 +183,7 @@ export default function NotificationsPage() {
                 key={category}
                 className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#eef1ef] py-2 sm:grid sm:grid-cols-[170px_104px_104px]"
               >
-                <p className="min-w-0 flex-1 text-[13px] text-[var(--ink)] sm:flex-none sm:truncate">
+                <p className="min-w-0 flex-1 text-[14px] text-[var(--ink)] sm:flex-none sm:truncate">
                   {CATEGORY_LABEL[category] ?? category}
                 </p>
                 {["in_app", "push"].map((channel) => {
@@ -193,7 +193,7 @@ export default function NotificationsPage() {
 
                   if (row === undefined) {
                     return (
-                      <span key={channel} className="w-[120px] shrink-0 text-[12px] text-[#8b9690] sm:w-auto">
+                      <span key={channel} className="w-[120px] shrink-0 text-[12px] text-[#5c6a64] sm:w-auto">
                         —
                       </span>
                     );

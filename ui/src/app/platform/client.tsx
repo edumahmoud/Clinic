@@ -84,17 +84,17 @@ export default function PlatformOverview() {
       <div className="panel p-4 sm:p-5">
         <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">
           القائمة
-          <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
+          <span className="ms-2 text-[12px] font-semibold text-[#5c6a64]">
             {state === "loading" ? "جارٍ التحميل…" : `${providers.length} مركز`}
           </span>
         </h2>
 
         {state === "error" ? (
-          <p className="py-6 text-center text-[12.5px] font-semibold text-[#a3432c]">
+          <p className="py-6 text-center text-[12px] font-semibold text-[#a3432c]">
             تعذّر تحميل المراكز — هذه القائمة تحتاج صلاحية إدارة المنصة.
           </p>
         ) : providers.length === 0 && state === "ready" ? (
-          <p className="py-6 text-center text-[12.5px] text-[#8b9690]">لا مراكز مسجّلة على المنصة بعد.</p>
+          <p className="py-6 text-center text-[12px] text-[#5c6a64]">لا مراكز مسجّلة على المنصة بعد.</p>
         ) : (
           <div className="space-y-2">
             {providers.map((provider) => (
@@ -105,7 +105,7 @@ export default function PlatformOverview() {
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{provider.displayName}</p>
-                    <p className="truncate text-[11px] text-[#8b9690]">
+                    <p className="truncate text-[12px] text-[#5c6a64]">
                       {provider.legalName} · {provider.type} · {provider.countryCode}
                     </p>
                   </div>
@@ -125,7 +125,7 @@ export default function PlatformOverview() {
                       type="button"
                       disabled={busy === provider.id}
                       onClick={() => void change(provider, option.value)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-60"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-60"
                     >
                       <Check size={11} />
                       {option.label}

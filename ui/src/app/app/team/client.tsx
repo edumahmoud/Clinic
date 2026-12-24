@@ -317,7 +317,7 @@ export default function TeamPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">فريق المركز</h1>
-          <span className="text-[12px] tabular-nums text-[#6b7772]">
+          <span className="text-[12px] tabular-nums text-[#5c6a64]">
             {state === "loading" ? "جارٍ التحميل" : counted(members.length, MEMBER_COUNT)}
           </span>
         </div>
@@ -361,9 +361,9 @@ export default function TeamPage() {
       </div>
 
       {state === "loading" ? (
-        <p className="border-b border-[#eef1ef] py-8 text-[13px] text-[#6b7772]">جارٍ التحميل…</p>
+        <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">جارٍ التحميل…</p>
       ) : shown.length === 0 ? (
-        <p className="border-b border-[#eef1ef] py-8 text-[13px] text-[#6b7772]">لا أعضاء بهذا البحث.</p>
+        <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">لا أعضاء بهذا البحث.</p>
       ) : (
         <ul>
           {shown.map((member) => (
@@ -374,8 +374,8 @@ export default function TeamPage() {
                 className="flex min-h-11 w-full items-center gap-4 border-b border-[#eef1ef] px-2 py-2 text-start hover:bg-[#f7f8f7] focus-visible:bg-[#f7f8f7] focus-visible:outline-none"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold text-[#101815]">{member.name}</span>
-                  <span className="mt-0.5 block truncate text-[11px] text-[#6b7772] sm:hidden">
+                  <span className="block truncate text-[14px] font-semibold text-[#101815]">{member.name}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64] sm:hidden">
                     {postLabel(member)} · <span dir="ltr">{member.email}</span>
                   </span>
                 </span>
@@ -386,7 +386,7 @@ export default function TeamPage() {
                 <span className="hidden w-[124px] shrink-0 text-[12px] tabular-nums text-[#3a4642] sm:block" dir="ltr">
                   {member.phone ?? "—"}
                 </span>
-                <span className="w-[44px] shrink-0 text-[11px] text-[#6b7772]">{member.status === "active" ? "" : "موقوف"}</span>
+                <span className="w-[44px] shrink-0 text-[12px] text-[#5c6a64]">{member.status === "active" ? "" : "موقوف"}</span>
               </button>
             </li>
           ))}
@@ -405,21 +405,21 @@ export default function TeamPage() {
         }
       >
         {roleDefaults === null ? (
-          <p className="py-6 text-center text-[12.5px] text-[#8b9690]">{rolesError ?? "جارٍ التحميل…"}</p>
+          <p className="py-6 text-center text-[12px] text-[#5c6a64]">{rolesError ?? "جارٍ التحميل…"}</p>
         ) : (
           <div className="grid gap-3">
             {rolesError === null ? null : (
-              <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]">{rolesError}</p>
+              <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]">{rolesError}</p>
             )}
             {Object.entries(roleDefaults).map(([post, caps]) => (
               <div key={post} className="input">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[12.5px] font-bold text-[#26332e]">{POST_LABEL[post] ?? post}</p>
+                  <p className="text-[12px] font-bold text-[#26332e]">{POST_LABEL[post] ?? post}</p>
                   <button
                     type="button"
                     disabled={rolesBusy}
                     onClick={() => void saveRole(post)}
-                    className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                    className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[12px] font-semibold text-white disabled:opacity-50"
                   >
                     احفظ
                   </button>
@@ -440,8 +440,8 @@ export default function TeamPage() {
                         }
                         className={
                           held
-                            ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                            : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                            ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                            : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                         }
                       >
                         {cap.label}
@@ -450,7 +450,7 @@ export default function TeamPage() {
                   })}
                 </div>
                 {post === "supervisor" ? (
-                  <p className="mt-1.5 text-[10.5px] text-[#8b9690]">مدير المركز يملك كل الصلاحيات بحكم دوره.</p>
+                  <p className="mt-1.5 text-[12px] text-[#5c6a64]">مدير المركز يملك كل الصلاحيات بحكم دوره.</p>
                 ) : null}
               </div>
             ))}
@@ -488,7 +488,7 @@ export default function TeamPage() {
                 onChange={(event) => setName(event.target.value)}
               />
               {fieldErrors.name === undefined ? null : (
-                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.name}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.name}</p>
               )}
             </div>
             <div>
@@ -504,7 +504,7 @@ export default function TeamPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
               {fieldErrors.email === undefined ? null : (
-                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.email}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.email}</p>
               )}
             </div>
           </div>
@@ -525,9 +525,9 @@ export default function TeamPage() {
                 onChange={(event) => setPhone(event.target.value)}
               />
               {fieldErrors.phone === undefined ? (
-                <p className="mt-1 text-[11px] leading-4 text-[#9aa59f]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
+                <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
               ) : (
-                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.phone}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.phone}</p>
               )}
             </div>
             <div>
@@ -545,7 +545,7 @@ export default function TeamPage() {
                 onChange={(event) => setPassword(event.target.value)}
               />
               {fieldErrors.password === undefined ? null : (
-                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.password}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.password}</p>
               )}
             </div>
           </div>
@@ -597,8 +597,8 @@ export default function TeamPage() {
                   onClick={() => setGrants((was) => toggle(was, cap.key))}
                   className={
                     grants.includes(cap.key)
-                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                   }
                 >
                   {cap.label}
@@ -658,8 +658,8 @@ export default function TeamPage() {
       >
         <div className="grid gap-3">
           <div className="border-b border-[#eef1ef] pb-2">
-            <p className="truncate text-[13px] font-semibold text-[#101815]">{editing?.name}</p>
-            <p className="truncate text-[11px] text-[#6b7772]" dir="ltr">
+            <p className="truncate text-[14px] font-semibold text-[#101815]">{editing?.name}</p>
+            <p className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
               {editing?.email}
             </p>
           </div>
@@ -694,8 +694,8 @@ export default function TeamPage() {
                   onClick={() => setEditGrants((was) => toggle(was, cap.key))}
                   className={
                     editGrants.includes(cap.key)
-                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                   }
                 >
                   {cap.label}
@@ -734,13 +734,13 @@ export default function TeamPage() {
         }
       >
         <div className="grid gap-3">
-          <p className="text-[13px] text-[#5c6a64]">
+          <p className="text-[14px] text-[#5c6a64]">
             كلمة المرور المؤقتة لـ <span className="font-bold text-[#0b2321]">{resetResult?.name}</span>:
           </p>
           <p dir="ltr" className="input">
             {resetResult?.password}
           </p>
-          <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+          <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[12px] leading-5 text-[#8a6a1f]">
             لا تحفظها في رسالة أو ملف. الحساب يطلب كلمة جديدة عند أول تسجيل دخول.
           </p>
         </div>

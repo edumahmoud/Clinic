@@ -23,11 +23,11 @@ export function ForbiddenScreen({
             <LockKeyhole size={26} className="text-[#dd6a56]" />
           </span>
         </div>
-        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#fcece8] px-3 py-1 text-[11px] font-bold text-[#a94432]">
+        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#fcece8] px-3 py-1 text-[12px] font-bold text-[#a94432]">
           <ShieldAlert size={13} /> وصول مرفوض · 403
         </div>
         <h1 className="text-[25px] font-bold leading-[1.25] text-[#0b2321]">{title}</h1>
-        <p className="mt-3 text-[13.5px] leading-6 text-[#66736d]">{body}</p>
+        <p className="mt-3 text-[13.5px] leading-6 text-[#5c6a64]">{body}</p>
         <div className="mt-6 flex justify-center gap-2.5">
           <Link href={href} className="btn btn-primary">
             {linkLabel}
@@ -36,9 +36,6 @@ export function ForbiddenScreen({
             الإشعارات
           </Link>
         </div>
-        <p className="mt-8 text-[11px] leading-5 text-[#9aa59f]">
-          الحماية تُطبَّق على الخادم أيضًا: إخفاء الزر ليس حماية بحد ذاته.
-        </p>
       </div>
     </div>
   );

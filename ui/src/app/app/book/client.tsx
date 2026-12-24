@@ -68,28 +68,28 @@ function Step({
   return (
     <div className="grid grid-cols-[78px_1fr] items-start gap-3 border-b border-[#eef2ee] py-3 last:border-b-0">
       <span
-        className={`pt-0.5 text-[11.5px] font-semibold ${
+        className={`pt-0.5 text-[12px] font-semibold ${
           active === true ? "text-[#101815]" : value !== null ? "text-[#5c6a64]" : "text-[#b3bcb7]"
         }`}
       >
-        {index}. {label}
+        <span dir="ltr" className="tabular-nums">{index}.</span> {label}
       </span>
       <div className="min-w-0">
         {value !== null ? (
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-[12.5px] font-semibold text-[#26332e]">{value}</span>
+            <span className="text-[12px] font-semibold text-[#26332e]">{value}</span>
             {onChange === undefined ? null : (
               <button
                 type="button"
                 onClick={onChange}
-                className="text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+                className="text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--brand)]"
               >
                 تغيير
               </button>
             )}
           </div>
         ) : locked === true ? (
-          <p className="pt-0.5 text-[11.5px] text-[#8b9690]">{waiting}</p>
+          <p className="pt-0.5 text-[12px] text-[#5c6a64]">{waiting}</p>
         ) : (
           children
         )}
@@ -99,7 +99,7 @@ function Step({
 }
 
 const chip = (chosen: boolean): string =>
-  `rounded-[6px] border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+  `rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
     chosen
       ? "border-[#101815] bg-[#f2f5f2] text-[#101815]"
       : "border-[#e6ebe6] text-[#5c6a64] hover:bg-[#f7f8f7]"
@@ -276,8 +276,8 @@ export default function BookPage() {
       {/* The patient is the one choice everything else depends on, so he is read first:
           in an RTL screen that is the top of the page, not the column the eye reaches last. */}
             <section className="panel mb-4 p-4 sm:p-5">
-              <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#0b2321]">
-                <UserRound size={15} className="text-[#9aa59f]" />
+              <h2 className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-[#0b2321]">
+                <UserRound size={15} className="text-[#5c6a64]" />
                 المريض
                 {patient === null ? null : (
                   <button
@@ -286,7 +286,7 @@ export default function BookPage() {
                       setPatient(null);
                       setPatientQuery("");
                     }}
-                    className="ms-auto text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+                    className="ms-auto text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--brand)]"
                   >
                     تغيير
                   </button>
@@ -305,8 +305,8 @@ export default function BookPage() {
                         className="flex w-full items-center gap-2 border-b border-[#f2f5f2] px-1 py-2 text-start last:border-b-0 hover:bg-[#f7f8f7]"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{row.name}</p>
-                          <p className="truncate text-[10.5px] text-[#8b9690]" dir="ltr">
+                          <p className="truncate text-[12px] font-semibold text-[#26332e]">{row.name}</p>
+                          <p className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
                             {row.phone ?? ""}
                           </p>
                         </div>
@@ -320,8 +320,8 @@ export default function BookPage() {
                 </>
               ) : (
                 <div className="flex items-baseline gap-2">
-                  <p className="text-[13px] font-semibold text-[#0b2321]">{patient.name}</p>
-                  <p className="text-[11px] text-[#8b9690]" dir="ltr">
+                  <p className="text-[14px] font-semibold text-[#0b2321]">{patient.name}</p>
+                  <p className="text-[12px] text-[#5c6a64]" dir="ltr">
                     {patient.phone ?? ""}
                   </p>
                 </div>
@@ -331,11 +331,11 @@ export default function BookPage() {
       <div className="grid items-start gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-7">
           {state === "error" ? (
-            <p className="py-4 text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل كتالوج المركز</p>
+            <p className="py-4 text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل كتالوج المركز</p>
           ) : (
             <div>
               <Step
-                index="١"
+                index="1"
                 label="الفرع"
                 active={current === 1}
                 value={branchName}
@@ -364,7 +364,7 @@ export default function BookPage() {
               </Step>
 
               <Step
-                index="٢"
+                index="2"
                 label="التخصص"
                 active={current === 2}
                 value={specialtyName}
@@ -393,7 +393,7 @@ export default function BookPage() {
               </Step>
 
               <Step
-                index="٣"
+                index="3"
                 label="الطبيب"
                 active={current === 3}
                 value={doctorName}
@@ -406,7 +406,7 @@ export default function BookPage() {
                 }}
               >
                 {doctors.length === 0 ? (
-                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">لا طبيب في هذا التخصص بهذا الفرع.</p>
+                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">لا طبيب في هذا التخصص بهذا الفرع.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {doctors.map((doctor) => (
@@ -428,7 +428,7 @@ export default function BookPage() {
               </Step>
 
               <Step
-                index="٤"
+                index="4"
                 label="الخدمة"
                 active={current === 4}
                 value={
@@ -444,7 +444,7 @@ export default function BookPage() {
                 }}
               >
                 {services.length === 0 ? (
-                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">لا خدمات منشورة لهذا الطبيب.</p>
+                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">لا خدمات منشورة لهذا الطبيب.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {services.map((service) => (
@@ -465,7 +465,7 @@ export default function BookPage() {
               </Step>
 
               <Step
-                index="٥"
+                index="5"
                 label="الوقت"
                 active={current === 5}
                 value={slotText}
@@ -474,9 +474,9 @@ export default function BookPage() {
                 {offeringId === null ? (
                   <Empty icon={<CalendarPlus size={13} />} title="الأوقات تظهر بعد اختيار الخدمة." />
                 ) : slotsState === "loading" ? (
-                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">جارٍ قراءة جدول الطبيب…</p>
+                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">جارٍ قراءة جدول الطبيب…</p>
                 ) : slots.length === 0 ? (
-                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">
+                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">
                     لا أوقات متاحة في الأسبوعين القادمين. جرّب خدمة أو طبيبًا آخر.
                   </p>
                 ) : (
@@ -489,12 +489,12 @@ export default function BookPage() {
 
                       return (
                         <div key={group.key} className="flex items-start gap-1.5 border-b border-[#f1f4f2] pb-1.5 last:border-0">
-                          <span className="w-[92px] shrink-0 pt-1 text-[11px] text-[#8b9690]">{group.label}</span>
+                          <span className="w-[92px] shrink-0 pt-1 text-[12px] text-[#5c6a64]">{group.label}</span>
                           <div className="flex flex-1 flex-col gap-1">
                             {[["ص", morning], ["م", afternoon]].map(([mark, list]) =>
                               (list as typeof group.slots).length === 0 ? null : (
                                 <div key={mark as string} className="flex flex-wrap items-center gap-1.5">
-                                  <span className="w-3 text-[10.5px] text-[#9aa59f]">{mark as string}</span>
+                                  <span className="w-3 text-[12px] text-[#5c6a64]">{mark as string}</span>
                                   {(list as typeof group.slots).map((one) => (
                                     <button
                                       key={one.id}
@@ -521,7 +521,7 @@ export default function BookPage() {
 
         <div className="space-y-4 xl:col-span-5">
           <section className="panel p-4 sm:p-5">
-            <h2 className="mb-2 text-[13px] font-semibold text-[#0b2321]">ملخّص الحجز</h2>
+            <h2 className="mb-2 text-[14px] font-semibold text-[#0b2321]">ملخّص الحجز</h2>
             <dl className="text-[12px]">
               {([
                 ["الفرع", branchName],
@@ -536,15 +536,15 @@ export default function BookPage() {
                     key={label}
                     className="flex items-baseline justify-between gap-3 border-b border-[#f2f5f2] py-1.5 last:border-b-0"
                   >
-                    <dt className="text-[11.5px] text-[#8b9690]">{label}</dt>
+                    <dt className="text-[12px] text-[#5c6a64]">{label}</dt>
                     <dd className="font-semibold text-[#26332e]" dir="auto">
                       {value}
                     </dd>
                   </div>
                 ))}
               <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2ee] pt-2">
-                <dt className="text-[11.5px] text-[#8b9690]">السعر يُثبَّت على الحجز</dt>
-                <dd className="text-[13px] font-bold text-[#101815]">
+                <dt className="text-[12px] text-[#5c6a64]">السعر يُثبَّت على الحجز</dt>
+                <dd className="text-[14px] font-bold text-[#101815]">
                   {chosen === null ? "—" : price(chosen.priceMinor, chosen.currency)}
                 </dd>
               </div>
@@ -554,12 +554,12 @@ export default function BookPage() {
               type="button"
               disabled={busy || slotId === null || patient === null}
               onClick={() => void confirm()}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
             >
               <CalendarPlus size={14} />
               {busy ? "جارٍ الحجز…" : "تأكيد الحجز"}
             </button>
-            {missing === null ? null : <p className="mt-1.5 text-[11px] text-[#8b9690]">{missing}</p>}
+            {missing === null ? null : <p className="mt-1.5 text-[12px] text-[#5c6a64]">{missing}</p>}
           </section>
         </div>
       </div>

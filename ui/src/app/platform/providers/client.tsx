@@ -63,23 +63,23 @@ export default function PlatformProviders() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[16.5px] font-bold text-[#0b2321]">
             القائمة
-            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">{shown.length} مركز</span>
+            <span className="ms-2 text-[12px] font-semibold text-[#5c6a64]">{shown.length} مركز</span>
           </h2>
           <label className="ms-auto flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-white px-2.5 py-1.5">
-            <Search size={14} className="text-[#8b9690]" />
+            <Search size={14} className="text-[#5c6a64]" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="اسم المركز…"
-              className="w-[180px] bg-transparent text-[12.5px] outline-none"
+              className="w-[180px] bg-transparent text-[12px] outline-none"
             />
           </label>
         </div>
 
         {state === "error" ? (
-          <p className="py-6 text-center text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل المراكز</p>
+          <p className="py-6 text-center text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل المراكز</p>
         ) : shown.length === 0 && state === "ready" ? (
-          <p className="py-6 text-center text-[12.5px] text-[#8b9690]">لا مراكز مسجّلة.</p>
+          <p className="py-6 text-center text-[12px] text-[#5c6a64]">لا مراكز مسجّلة.</p>
         ) : (
           <div className="space-y-2">
             {shown.map((provider) => (
@@ -90,7 +90,7 @@ export default function PlatformProviders() {
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{provider.displayName}</p>
-                    <p className="truncate text-[11px] text-[#8b9690]">
+                    <p className="truncate text-[12px] text-[#5c6a64]">
                       {provider.legalName} · {provider.type} · {provider.countryCode}
                     </p>
                   </div>
@@ -109,7 +109,7 @@ export default function PlatformProviders() {
                       type="button"
                       disabled={busy === provider.id}
                       onClick={() => void change(provider, option.value)}
-                      className="rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-60"
+                      className="rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-60"
                     >
                       {option.label}
                     </button>

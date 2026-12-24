@@ -51,14 +51,14 @@ export function RevenueAreaChart({
         <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
         <XAxis
           dataKey="day"
-          tick={{ fill: "#8b9690", fontSize: 11.5 }}
+          tick={{ fill: "#5c6a64", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           tickMargin={10}
           reversed
         />
         <YAxis
-          tick={{ fill: "#8b9690", fontSize: 11.5 }}
+          tick={{ fill: "#5c6a64", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           tickFormatter={(value: number) => (value >= 1000 ? `${Math.round(value / 1000)}k` : `${Math.round(value)}`)}
@@ -67,7 +67,7 @@ export function RevenueAreaChart({
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [money(Number(Array.isArray(value) ? value[0] : (value ?? 0)) * 100, currency), "الإيراد"]}
-          labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
+          labelStyle={{ color: "#5c6a64", fontWeight: 600, marginBottom: 4 }}
           cursor={{ stroke: "#c9d8d0", strokeDasharray: "3 3" }}
         />
         <Area
@@ -88,9 +88,9 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={14}>
         <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
-        <XAxis dataKey="day" tick={{ fill: "#8b9690", fontSize: 11.5 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
+        <XAxis dataKey="day" tick={{ fill: "#5c6a64", fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
         <YAxis
-          tick={{ fill: "#8b9690", fontSize: 11 }}
+          tick={{ fill: "#5c6a64", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
@@ -101,7 +101,7 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [`${Array.isArray(value) ? value[0] : (value ?? 0)} موعد`, "المواعيد"]}
-          labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
+          labelStyle={{ color: "#5c6a64", fontWeight: 600, marginBottom: 4 }}
           cursor={{ fill: "rgba(14,94,87,.04)" }}
         />
         {/* A bar is a fact, not the action: ink, flat, no colour of its own. */}
@@ -112,12 +112,12 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  confirmed: "#3a7fc1",
+  confirmed: "#2c6da3",
   checked_in: "#6656c9",
   in_progress: "#dd6a56",
   completed: "var(--brand)",
-  pending_approval: "#c98a24",
-  no_show: "#9aa59f",
+  pending_approval: "#8a6a1f",
+  no_show: "#5c6a64",
 };
 
 export function StatusDonut({
@@ -152,12 +152,12 @@ export function StatusDonut({
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <p className="text-[25px] font-bold leading-none text-[#0b2321]">{total}</p>
-          <p className="mt-1 text-[11px] font-medium text-[#7c8a84]">{label}</p>
+          <p className="mt-1 text-[12px] font-medium text-[#5c6a64]">{label}</p>
         </div>
       </div>
       <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
         {data.map((entry) => (
-          <li key={entry.status} className="flex items-center gap-2.5 text-[12.5px]">
+          <li key={entry.status} className="flex items-center gap-2.5 text-[12px]">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[entry.status] }} />
             <span className="flex-1 text-[#4c5b55]">{entry.status === "pending_approval" ? "بانتظار الموافقة" : entry.status === "checked_in" ? "تم الحضور" : entry.status === "in_progress" ? "في العيادة" : entry.status === "completed" ? "مكتمل" : entry.status === "no_show" ? "لم يحضر" : "مؤكد"}</span>
             <span className="font-bold text-[#0b2321]">{entry.count}</span>

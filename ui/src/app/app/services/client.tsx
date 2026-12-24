@@ -281,7 +281,7 @@ export default function ServicesPage() {
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الخدمة أو رمزها…" />}>
           <h2 className="text-[16.5px] font-bold text-[#0b2321]">
             الخدمات
-            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
+            <span className="ms-2 text-[12px] font-semibold text-[#5c6a64]">
               {state === "loading" ? "جارٍ التحميل…" : `${services.length} معروضة`}
             </span>
           </h2>
@@ -293,7 +293,7 @@ export default function ServicesPage() {
         </ListToolbar>
 
         {state === "error" ? (
-          <p className="py-6 text-center text-[12.5px] font-semibold text-[#a3432c]">
+          <p className="py-6 text-center text-[12px] font-semibold text-[#a3432c]">
             {forbidden ? "الكتالوج يُعرض لمن يعمل في المركز." : "تعذّر تحميل الخدمات"}
           </p>
         ) : services.length === 0 && state === "ready" ? (
@@ -325,13 +325,13 @@ export default function ServicesPage() {
                 <div key={service.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-[13.5px] font-bold text-[#0b2321]">{service.nameAr}</p>
-                    <span className="text-[11.5px] text-[#8b9690]">{service.nameEn}</span>
+                    <span className="text-[12px] text-[#5c6a64]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
-                    <span className="ms-auto text-[11px] text-[#8b9690]">{serviceFacts.join(" · ")}</span>
+                    <span className="ms-auto text-[12px] text-[#5c6a64]">{serviceFacts.join(" · ")}</span>
                   </div>
 
                   {offerings.length === 0 ? (
-                    <p className="mt-2 text-[11.5px] text-[#8b9690]">لا سعر معروض لهذه الخدمة بعد.</p>
+                    <p className="mt-2 text-[12px] text-[#5c6a64]">لا سعر معروض لهذه الخدمة بعد.</p>
                   ) : (
                     <div className="mt-2 border-t border-[#eef2ee]">
                       {offerings.map((offering) => {
@@ -357,15 +357,15 @@ export default function ServicesPage() {
                             className="flex items-center justify-between gap-3 border-b border-[#f2f5f2] py-2 last:border-b-0"
                           >
                             <div className="flex min-w-0 items-baseline gap-2">
-                              <p className="shrink-0 text-[12.5px] font-semibold text-[#26332e]">
+                              <p className="shrink-0 text-[12px] font-semibold text-[#26332e]">
                                 {doctorName(offering.doctorId)}
                               </p>
                               {own.length === 0 ? null : (
-                                <p className="truncate text-[10.5px] text-[#8b9690]">{own.join(" · ")}</p>
+                                <p className="truncate text-[12px] text-[#5c6a64]">{own.join(" · ")}</p>
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              <span className="text-[12.5px] font-bold text-[var(--brand)]">
+                              <span className="text-[12px] font-bold text-[var(--brand)]">
                                 {priceText(offering.priceMinor, offering.currency)}
                               </span>
                               {canPrice ? (
@@ -373,7 +373,7 @@ export default function ServicesPage() {
                                   type="button"
                                   onClick={() => openPrice(offering, service.nameAr)}
                                   aria-label={`تعديل سعر ${service.nameAr}`}
-                                  className="grid size-6 place-items-center rounded-md text-[#9aa59f] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
+                                  className="grid size-6 place-items-center rounded-md text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                                 >
                                   <Pencil size={12} />
                                 </button>
@@ -455,7 +455,7 @@ export default function ServicesPage() {
                 onChange={(event) => setServiceForm({ ...serviceForm, nameAr: event.target.value })}
               />
               {serviceErrors.name_ar === undefined ? null : (
-                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.name_ar}</p>
+                <p className="mt-1 text-[12px] text-[#a3432c]">{serviceErrors.name_ar}</p>
               )}
             </div>
             <div>
@@ -471,7 +471,7 @@ export default function ServicesPage() {
                 onChange={(event) => setServiceForm({ ...serviceForm, nameEn: event.target.value })}
               />
               {serviceErrors.name_en === undefined ? null : (
-                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.name_en}</p>
+                <p className="mt-1 text-[12px] text-[#a3432c]">{serviceErrors.name_en}</p>
               )}
             </div>
           </div>
@@ -516,7 +516,7 @@ export default function ServicesPage() {
                 onChange={(event) => setServiceForm({ ...serviceForm, duration: event.target.value })}
               />
               {serviceErrors.default_duration_minutes === undefined ? null : (
-                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.default_duration_minutes}</p>
+                <p className="mt-1 text-[12px] text-[#a3432c]">{serviceErrors.default_duration_minutes}</p>
               )}
             </div>
             <div>
@@ -533,7 +533,7 @@ export default function ServicesPage() {
                 value={serviceForm.undetermined ? "" : serviceForm.price}
                 onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })}
               />
-              <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11.5px] font-semibold text-[#26332e]">
+              <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[#26332e]">
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--brand)]"
@@ -542,7 +542,7 @@ export default function ServicesPage() {
                 />
                 يُحدد لاحقاً
               </label>
-              {serviceErrors.price === undefined ? null : <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.price}</p>}
+              {serviceErrors.price === undefined ? null : <p className="mt-1 text-[12px] text-[#a3432c]">{serviceErrors.price}</p>}
             </div>
             <div>
               <label className="label" htmlFor="service-status">
@@ -580,9 +580,9 @@ export default function ServicesPage() {
                 ))}
               </select>
               {serviceErrors.doctor === undefined ? (
-                <p className="mt-1 text-[11px] text-[#9aa59f]">السعر سعر الطبيب: يُكتب على عرضه في الفرع.</p>
+                <p className="mt-1 text-[12px] text-[#5c6a64]">السعر سعر الطبيب: يُكتب على عرضه في الفرع.</p>
               ) : (
-                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.doctor}</p>
+                <p className="mt-1 text-[12px] text-[#a3432c]">{serviceErrors.doctor}</p>
               )}
             </div>
             <div>
@@ -627,7 +627,7 @@ export default function ServicesPage() {
               <ImagePlus size={14} />
               <span>{serviceForm.photo === null ? "صورة الخدمة" : "تغيير الصورة"}</span>
             </label>
-            <span className="text-[11px] text-[#9aa59f]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+            <span className="text-[12px] text-[#5c6a64]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
           </div>
         </div>
       </Modal>
@@ -705,7 +705,7 @@ export default function ServicesPage() {
             </div>
           </div>
 
-          <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
+          <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[12px] leading-5 text-[#5c6a64]">
             السعر يُكتب على هذا العرض نفسه (طبيب وفرع وخدمة)، ويُسجَّل في سجل التدقيق. تغييره لا يغيّر أسعار
             الخدمة عند بقية الأطباء أو الفروع.
           </p>

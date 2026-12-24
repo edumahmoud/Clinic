@@ -80,7 +80,7 @@ export default function SettingsPage() {
   const [slogan, setSlogan] = useState("");
   const [brand, setBrand] = useState("var(--brand)");
   // The second colour is the centre's own choice, not a hue rotated from the first.
-  const [secondary, setSecondary] = useState("#c98a24");
+  const [secondary, setSecondary] = useState("#8a6a1f");
   // The centre's week. Null until the read comes back, so a form that never loaded a
   // week can never send one and wipe the hours the clinic set.
   const [centreHours, setCentreHours] = useState<HoursWeek | null>(null);
@@ -103,7 +103,7 @@ export default function SettingsPage() {
     setNameEn(centre.nameEn ?? "");
     setSlogan(centre.slogan ?? "");
     setBrand(centre.brandColour ?? "var(--brand)");
-    setSecondary(centre.secondaryColour ?? "#c98a24");
+    setSecondary(centre.secondaryColour ?? "#8a6a1f");
     setCentreHours(centre.hours);
   }, [
     centre?.id,
@@ -280,7 +280,7 @@ export default function SettingsPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">بيانات المركز</h1>
-          <span className="text-[12px] text-[#6b7772]">
+          <span className="text-[12px] text-[#5c6a64]">
             {centre === null ? "—" : (STATUS_LABEL[centre.status] ?? centre.status)}
           </span>
         </div>
@@ -297,14 +297,14 @@ export default function SettingsPage() {
 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-7">
-          <h2 className="mb-3 text-[13px] font-semibold text-[var(--ink)]">الهوية</h2>
+          <h2 className="mb-3 text-[14px] font-semibold text-[var(--ink)]">الهوية</h2>
 
           {state === "error" ? (
-            <p className="text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات المركز</p>
+            <p className="text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات المركز</p>
           ) : (
             <div className="space-y-3">
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم المركز</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اسم المركز</span>
                 <input
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
@@ -313,7 +313,7 @@ export default function SettingsPage() {
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم المركز بالعربية</span>
+                  <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اسم المركز بالعربية</span>
                   <input
                     value={nameAr}
                     onChange={(event) => setNameAr(event.target.value)}
@@ -322,7 +322,7 @@ export default function SettingsPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم المركز بالإنجليزية</span>
+                  <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اسم المركز بالإنجليزية</span>
                   <input
                     value={nameEn}
                     onChange={(event) => setNameEn(event.target.value)}
@@ -333,7 +333,7 @@ export default function SettingsPage() {
               </div>
 
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">سطر تعريفي تحت الاسم (اختياري)</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">سطر تعريفي تحت الاسم (اختياري)</span>
                 <input
                   value={slogan}
                   onChange={(event) => setSlogan(event.target.value)}
@@ -345,18 +345,18 @@ export default function SettingsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اللون الأساسي</span>
+                  <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اللون الأساسي</span>
                   <ColourField id="centre-brand" value={brand} onChange={setBrand} palette />
                 </div>
                 <div>
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اللون الثانوي</span>
+                  <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اللون الثانوي</span>
                   <ColourField id="centre-secondary" value={secondary} onChange={setSecondary} />
                 </div>
               </div>
 
               {/* The logo: a picture is chosen, shown, and sent on save. */}
               <div>
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">شعار المركز</span>
                 <div className="flex items-center gap-3">
                   {/* The saved logo, or the frame it will land in: a logo field with
                       nothing in it is the one place a person cannot see what is saved.
@@ -389,7 +389,7 @@ export default function SettingsPage() {
                     <ImagePlus size={14} />
                     <span>{logo === null ? "اختر ملفًا" : "تغيير الملف"}</span>
                   </label>
-                  <span className="truncate text-[11px] text-[#8b9690]" dir="ltr">
+                  <span className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
                     {logo === null ? "PNG · JPG · WebP" : logo.name}
                   </span>
                 </div>
@@ -398,9 +398,9 @@ export default function SettingsPage() {
               {/* The centre's week. Every branch that has not set its own follows this
                   one, so it is the default and the screen says so. */}
               <div>
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">ساعات عمل المركز</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">ساعات عمل المركز</span>
                 {centreHours === null ? (
-                  <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#8b9690]">
+                  <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#5c6a64]">
                     {state === "loading" ? "جارٍ تحميل الساعات…" : "لم يحدد المركز ساعات بعد."}
                   </p>
                 ) : (
@@ -409,7 +409,7 @@ export default function SettingsPage() {
               </div>
 
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الهاتف</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">الهاتف</span>
                 <input
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
@@ -418,10 +418,10 @@ export default function SettingsPage() {
                   placeholder="0222345678"
                   className="input"
                 />
-                {phoneError === null ? null : <span className="mt-1 block text-[11px] text-[#a3432c]">{phoneError}</span>}
+                {phoneError === null ? null : <span className="mt-1 block text-[12px] text-[#a3432c]">{phoneError}</span>}
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">العنوان</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">العنوان</span>
                 <input
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
@@ -436,7 +436,7 @@ export default function SettingsPage() {
 
         <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-baseline gap-2 text-[13px] font-semibold text-[var(--ink)]">
+            <h2 className="flex items-baseline gap-2 text-[14px] font-semibold text-[var(--ink)]">
               الفروع
               <span className="text-[12px] font-normal text-[var(--muted)] tabular-nums">{branches.length}</span>
             </h2>
@@ -450,7 +450,7 @@ export default function SettingsPage() {
           </div>
 
           {branches.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#6b7772]">
+            <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#5c6a64]">
               لا فروع بعد. أضف أول فرع لتبدأ المواعيد.
             </p>
           ) : (
@@ -510,7 +510,7 @@ export default function SettingsPage() {
               <p className="border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">{stopNote}</p>
             )}
             <label className="block">
-              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم الفرع</span>
+              <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اسم الفرع</span>
               <input
                 value={draft.name}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -522,14 +522,14 @@ export default function SettingsPage() {
                 latitude is can still point at the door. */}
             <div>
               <div className="mb-1 flex items-baseline justify-between gap-2">
-                <span className="text-[11.5px] font-semibold text-[#77837d]">الموقع على الخريطة</span>
+                <span className="text-[12px] font-semibold text-[#5c6a64]">الموقع على الخريطة</span>
                 {draft.latitude.trim() === "" || draft.longitude.trim() === "" ? (
-                  <span className="text-[11px] text-[#8b9690]">بلا دبوس</span>
+                  <span className="text-[12px] text-[#5c6a64]">بلا دبوس</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setDraft({ ...draft, latitude: "", longitude: "" })}
-                    className="text-[11.5px] font-semibold text-[#3a4642] hover:underline"
+                    className="text-[12px] font-semibold text-[#3a4642] hover:underline"
                   >
                     أزل الدبوس
                   </button>
@@ -545,7 +545,7 @@ export default function SettingsPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">كود الفرع</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">كود الفرع</span>
                 <input
                   value={draft.code}
                   onChange={(event) => setDraft({ ...draft, code: event.target.value.toUpperCase() })}
@@ -556,7 +556,7 @@ export default function SettingsPage() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">المدينة</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">المدينة</span>
                 <input
                   value={draft.city}
                   onChange={(event) => setDraft({ ...draft, city: event.target.value })}
@@ -566,7 +566,7 @@ export default function SettingsPage() {
               </label>
             </div>
             <label className="block">
-              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">العنوان</span>
+              <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">العنوان</span>
               <input
                 value={draft.addressLine}
                 onChange={(event) => setDraft({ ...draft, addressLine: event.target.value })}
@@ -575,7 +575,7 @@ export default function SettingsPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">هاتف الفرع</span>
+              <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">هاتف الفرع</span>
               <input
                 value={draft.phone}
                 onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
@@ -585,7 +585,7 @@ export default function SettingsPage() {
                 placeholder="0222345678"
               />
               {branchPhoneError === null ? null : (
-                <span className="mt-1 block text-[11px] text-[#a3432c]">{branchPhoneError}</span>
+                <span className="mt-1 block text-[12px] text-[#a3432c]">{branchPhoneError}</span>
               )}
             </label>
             <label className="input">
@@ -597,7 +597,7 @@ export default function SettingsPage() {
               />
               <span className="text-[12px] font-semibold text-[#26332e]">هذا هو الفرع الرئيسي</span>
             </label>
-            <p className="text-[11px] leading-5 text-[#9aa59f]">
+            <p className="text-[12px] leading-5 text-[#5c6a64]">
               الرئيسي واحد لكل مركز: اختياره هنا يرفع العلامة عن الفرع الذي كان رئيسيًا.
             </p>
 
@@ -605,14 +605,14 @@ export default function SettingsPage() {
                 and both are always on screen: the phone prints one string a day. */}
             <div>
               <div className="mb-1 flex items-baseline justify-between gap-2">
-                <span className="text-[11.5px] font-semibold text-[#77837d]">ساعات العمل</span>
+                <span className="text-[12px] font-semibold text-[#5c6a64]">ساعات العمل</span>
                 {draft.hours === null ? (
-                  <span className="text-[11px] text-[#8b9690]">يتبع ساعات المركز</span>
+                  <span className="text-[12px] text-[#5c6a64]">يتبع ساعات المركز</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setDraft({ ...draft, hours: null })}
-                    className="text-[11.5px] font-semibold text-[#3a4642] hover:underline"
+                    className="text-[12px] font-semibold text-[#3a4642] hover:underline"
                   >
                     اجعل الفرع يتبع المركز
                   </button>
@@ -630,7 +630,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setDraft({ ...draft, hours: {} })}
-                  className="mt-2 text-[11.5px] font-semibold text-[#3a4642] hover:underline"
+                  className="mt-2 text-[12px] font-semibold text-[#3a4642] hover:underline"
                 >
                   حدّد ساعات خاصة بهذا الفرع
                 </button>
@@ -659,7 +659,7 @@ export default function SettingsPage() {
                     void toggleBranch(branch);
                     setDraft(null);
                   }}
-                  className="text-[12px] font-semibold text-[#6b7772] hover:text-[#a3432c]"
+                  className="text-[12px] font-semibold text-[#5c6a64] hover:text-[#a3432c]"
                 >
                   {branches.find((row) => row.id === draft.id)?.status === "active" ? "إيقاف الفرع" : "تشغيل الفرع"}
                 </button>

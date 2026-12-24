@@ -155,8 +155,8 @@ export default function SetupClient() {
       panelLead="حساب واحد يبدأ به النظام"
       panelTitle="لا يوجد حساب بعد،"
       panelAccent="وأنت الأول."
-      panelBody="حساب المدير هو من يضيف الأطباء والاستقبال، ويضبط المركز، ويرى أرقامه. يُنشأ مرة واحدة، ثم يُقفل باب الإنشاء من الخادم."
-      panelFooter="بعد إنشاء الحساب لن يقبل الخادم حسابًا آخر من هذا الباب؛ الباقي يُضاف من شاشة الفريق."
+      panelBody="حساب المدير هو من يضيف الأطباء والاستقبال، ويضبط المركز، ويرى أرقامه. يُنشأ مرة واحدة، ولا يُنشأ غيره من هذا الباب."
+      panelFooter="بعد إنشاء الحساب لا يُقبل حساب آخر من هنا؛ الباقي يُضاف من شاشة الفريق."
     >
       <form className="space-y-4" onSubmit={(event) => void create(event)}>
         <div>
@@ -164,7 +164,7 @@ export default function SetupClient() {
             الاسم
           </label>
           <div className="relative">
-            <UserRound size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690]" />
+            <UserRound size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
             <input
               id="setup-name"
               className="input pr-10"
@@ -181,7 +181,7 @@ export default function SetupClient() {
             البريد الإلكتروني
           </label>
           <div className="relative">
-            <Mail size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690]" />
+            <Mail size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
             <input
               id="setup-email"
               type="email"
@@ -200,7 +200,7 @@ export default function SetupClient() {
             رقم الموبايل
           </label>
           <div className="relative">
-            <Phone size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690]" />
+            <Phone size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
             <input
               id="setup-phone"
               type="tel"
@@ -214,9 +214,9 @@ export default function SetupClient() {
             />
           </div>
           {phoneError === null ? (
-            <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">اكتبه كما تكتبه عادةً، مثل 01012345678 — ويُستخدم لاحقًا للتنبيهات.</p>
+            <p className="mt-1.5 text-[12px] text-[#5c6a64]">اكتبه كما تكتبه عادةً، مثل 01012345678 — ويُستخدم لاحقًا للتنبيهات.</p>
           ) : (
-            <p className="mt-1.5 text-[11.5px] text-[#a3432c]">{phoneError}</p>
+            <p className="mt-1.5 text-[12px] text-[#a3432c]">{phoneError}</p>
           )}
         </div>
 
@@ -225,7 +225,7 @@ export default function SetupClient() {
             <label className="label mb-0" htmlFor="setup-password">
               كلمة المرور
             </label>
-            <span className="text-[11px] text-[#7c8a84]">12 حرفًا على الأقل</span>
+            <span className="text-[12px] text-[#5c6a64]">12 حرفًا على الأقل</span>
           </div>
           <div className="relative">
             <input
@@ -242,7 +242,7 @@ export default function SetupClient() {
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[var(--brand)]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64] transition hover:text-[var(--brand)]"
               aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
             >
               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -268,7 +268,7 @@ export default function SetupClient() {
         </div>
 
         {failure !== null && (
-          <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+          <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
             {failure}
           </p>
         )}

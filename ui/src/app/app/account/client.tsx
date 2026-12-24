@@ -126,7 +126,7 @@ export default function AccountPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">حسابي</h1>
-          <span className="text-[12px] text-[#6b7772]" dir="ltr">
+          <span className="text-[12px] text-[#5c6a64]" dir="ltr">
             {account?.email ?? ""}
           </span>
         </div>
@@ -136,7 +136,7 @@ export default function AccountPage() {
             logout();
             router.replace("/");
           }}
-          className="text-[12.5px] font-semibold text-[var(--ink)] hover:underline"
+          className="text-[12px] font-semibold text-[var(--ink)] hover:underline"
         >
           تسجيل الخروج
         </button>
@@ -161,7 +161,7 @@ export default function AccountPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold text-[var(--ink)]">{account?.name ?? "…"}</p>
-              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[#6b7772]">
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[#5c6a64]">
                 {account === null || account.phone === null ? null : (
                   <>
                     <span dir="ltr">{account.phone}</span>
@@ -201,12 +201,12 @@ export default function AccountPage() {
                     type="button"
                     disabled={busy === "photo"}
                     onClick={() => void removePhoto()}
-                    className="text-[12px] font-semibold text-[#6b7772] hover:text-[var(--ink)]"
+                    className="text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--ink)]"
                   >
                     إزالة
                   </button>
                 ) : null}
-                <span className="text-[11px] text-[#8b9690]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+                <span className="text-[12px] text-[#5c6a64]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
               </div>
             </div>
           </div>
@@ -216,8 +216,8 @@ export default function AccountPage() {
         </section>
 
         <section className="border-b border-[#e3e7e4] py-3">
-          <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">الاسم</h2>
-          <p className="mb-2 text-[11.5px] text-[#8b9690]">كما يظهر في الترويسة وفي سجل الزيارات.</p>
+          <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">الاسم</h2>
+          <p className="mb-2 text-[12px] text-[#5c6a64]">كما يظهر في الترويسة وفي سجل الزيارات.</p>
           <div className="flex gap-2">
             <input
               value={name}
@@ -229,7 +229,7 @@ export default function AccountPage() {
               type="button"
               disabled={busy !== null}
               onClick={() => void saveName()}
-              className="shrink-0 border border-[#c9d1cc] px-3 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
+              className="shrink-0 border border-[#c9d1cc] px-3 text-[12px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
             >
               {busy === "name" ? "جارٍ الحفظ…" : "حفظ"}
             </button>
@@ -237,8 +237,8 @@ export default function AccountPage() {
         </section>
 
         <section className="border-b border-[#e3e7e4] py-3">
-          <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">كلمة المرور</h2>
-          <p className="mb-2 text-[11.5px] text-[#8b9690]">١٢ حرفًا على الأقل. تُطلب الحالية قبل التغيير.</p>
+          <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">كلمة المرور</h2>
+          <p className="mb-2 text-[12px] text-[#5c6a64]">١٢ حرفًا على الأقل. تُطلب الحالية قبل التغيير.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <input
               value={current}
@@ -263,7 +263,7 @@ export default function AccountPage() {
             type="button"
             disabled={busy !== null}
             onClick={() => void savePassword()}
-            className="mt-2 border border-[#c9d1cc] px-3 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
+            className="mt-2 border border-[#c9d1cc] px-3 py-2 text-[12px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
           >
             {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
           </button>
@@ -272,9 +272,9 @@ export default function AccountPage() {
         {/* Where this account works, and in what post. The post is the column's question,
             so it leads: the centre, then the role, then how wide that membership reaches. */}
         <section className="py-3">
-          <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">عضوياتك</h2>
+          <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">عضوياتك</h2>
           {memberships.length === 0 ? (
-            <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#8b9690]">
+            <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#5c6a64]">
               لا مركز مرتبط بهذا الحساب بعد.
             </p>
           ) : (
@@ -284,15 +284,15 @@ export default function AccountPage() {
                   key={membership.membership_id}
                   className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[#eef1ef] py-2"
                 >
-                  <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--ink)]">
+                  <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--ink)]">
                     {membership.provider_name}
-                    <span className="ms-2 text-[12px] font-normal text-[#6b7772]">
+                    <span className="ms-2 text-[12px] font-normal text-[#5c6a64]">
                       {membership.roles
                         .map((role) => ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role)
                         .join(" · ")}
                     </span>
                   </p>
-                  <span className="shrink-0 text-[12px] text-[#8b9690]">
+                  <span className="shrink-0 text-[12px] text-[#5c6a64]">
                     {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"} ·{" "}
                     {counted(membership.capabilities.length, CAPABILITY_COUNT)}
                   </span>

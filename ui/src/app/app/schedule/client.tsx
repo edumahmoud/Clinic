@@ -127,8 +127,8 @@ export default function SchedulePage() {
       {missing ? (
         <div className="panel p-6 text-center">
           <p className="text-[14px] font-bold text-[#0b2321]">لا طبيب بهذا الرقم</p>
-          <p className="mt-1 text-[12px] text-[#77837d]">الرقم في العنوان ليس من أطباء هذا المركز. اختر طبيبًا من القائمة أعلاه.</p>
-          <Link href="/app/doctors" className="mt-3 inline-flex text-[12.5px] font-semibold text-[var(--brand)]">
+          <p className="mt-1 text-[12px] text-[#5c6a64]">الرقم في العنوان ليس من أطباء هذا المركز. اختر طبيبًا من القائمة أعلاه.</p>
+          <Link href="/app/doctors" className="mt-3 inline-flex text-[12px] font-semibold text-[var(--brand)]">
             كل الأطباء
           </Link>
         </div>
@@ -162,7 +162,7 @@ export default function SchedulePage() {
             <Avatar name={doctor.name} size={40} />
             <div>
               <p className="text-[15px] font-bold text-[#0b2321]">{doctor.name}</p>
-              <p className="text-[11.5px] text-[#77837d]">
+              <p className="text-[12px] text-[#5c6a64]">
                 {week === null
                   ? "…"
                   : typeof week.durationMinutes === "number"
@@ -171,7 +171,7 @@ export default function SchedulePage() {
               </p>
             </div>
             {state === "error" ? (
-              <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">تعذّر تحميل الأسبوع</span>
+              <span className="ms-auto text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل الأسبوع</span>
             ) : null}
           </div>
 
@@ -189,7 +189,7 @@ export default function SchedulePage() {
                     <ToneBadge tone="green" dot>
                       {branch.branchName}
                     </ToneBadge>
-                    <span className="text-[11.5px] text-[#8b9690]">{branch.days.length} أيام عمل</span>
+                    <span className="text-[12px] text-[#5c6a64]">{branch.days.length} أيام عمل</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-7">
                     {DAYS.map((label, index) => {
@@ -204,19 +204,19 @@ export default function SchedulePage() {
                               : "rounded-[4px] border border-[#e6ebe6] bg-white px-2 py-2.5 text-center"
                           }
                         >
-                          <p className={`text-[11.5px] font-bold ${day === undefined ? "text-[#a6b1ab]" : "text-[#0b2321]"}`}>
+                          <p className={`text-[12px] font-bold ${day === undefined ? "text-[#a6b1ab]" : "text-[#0b2321]"}`}>
                             {label}
                           </p>
                           {day === undefined ? (
-                            <p className="mt-1 text-[10.5px] text-[#a6b1ab]">راحة</p>
+                            <p className="mt-1 text-[12px] text-[#a6b1ab]">راحة</p>
                           ) : (
                             <>
-                              <p className="mt-1 flex items-center justify-center gap-1 text-[10.5px] tabular-nums text-[#3a4642]">
+                              <p className="mt-1 flex items-center justify-center gap-1 text-[12px] tabular-nums text-[#3a4642]">
                                 <Clock3 size={10} />
                                 {day.from} – {day.to}
                               </p>
                               {day.breakFrom === null ? null : (
-                                <p className="mt-0.5 text-[10px] text-[#8b9690]">
+                                <p className="mt-0.5 text-[12px] text-[#5c6a64]">
                                   راحة {day.breakFrom}–{day.breakTo}
                                 </p>
                               )}
@@ -236,7 +236,7 @@ export default function SchedulePage() {
       <p className="mt-4">
         <Link
           href="/app/doctors"
-          className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6b7772] hover:text-[#c9452f]"
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#5c6a64] hover:text-[#c1412c]"
         >
           <Pencil size={11} />
           عدّل الأسبوع من شاشة الأطباء

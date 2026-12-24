@@ -220,7 +220,7 @@ export default function SpecialtiesPage() {
           )}
         </form>
       ) : (
-        <p className="panel mb-4 px-4 py-3 text-[12.5px] text-[#8a6a1f]">
+        <p className="panel mb-4 px-4 py-3 text-[12px] text-[#8a6a1f]">
           عرض فقط: إدارة التخصصات تحتاج صلاحية إدارة الخدمات.
         </p>
       )}
@@ -232,7 +232,7 @@ export default function SpecialtiesPage() {
       )}
 
       {state === "loading" ? (
-        <p className="panel py-10 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>
+        <p className="panel py-10 text-center text-[14px] text-[#5c6a64]">جارٍ التحميل…</p>
       ) : state === "error" ? (
         <div className="panel">
           <EmptyState
@@ -266,11 +266,11 @@ export default function SpecialtiesPage() {
                 <Stethoscope size={16} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[13px] font-bold text-[#0b2321]">
+                <p className="flex items-center gap-2 text-[14px] font-bold text-[#0b2321]">
                   {row.name}
                   {row.isActive ? null : <ToneBadge tone="amber">موقوف</ToneBadge>}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#8b9690]">
+                <p className="mt-0.5 text-[12px] text-[#5c6a64]">
                   {row.doctorsCount === 0 ? "لا أطباء تحته" : `${row.doctorsCount} طبيب`}
                 </p>
               </div>
@@ -369,7 +369,7 @@ export default function SpecialtiesPage() {
           </>
         }
       >
-        <p className="text-[13px] leading-6 text-[#5c6a64]">
+        <p className="text-[14px] leading-6 text-[#5c6a64]">
           سيُحذف <span className="font-bold text-[#0b2321]">{removing?.name}</span> من قائمة التخصصات.
           {removing !== null && removing.doctorsCount > 0
             ? ` تحته ${removing.doctorsCount} طبيب، فسيرفض الخادم الحذف.`

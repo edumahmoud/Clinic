@@ -45,7 +45,7 @@ export default function RecordsPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[#101815]">السجلات الطبية</h1>
-          <span className="text-[12px] tabular-nums text-[#6b7772]">
+          <span className="text-[12px] tabular-nums text-[#5c6a64]">
             {state === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
           </span>
         </div>
@@ -56,7 +56,7 @@ export default function RecordsPage() {
       <div className="grid gap-6 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="xl:col-span-4">
           {visits.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">لا زيارات في هذا اليوم.</p>
+            <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">لا زيارات في هذا اليوم.</p>
           ) : (
             <ul>
               {visits.map((row) => (
@@ -70,14 +70,14 @@ export default function RecordsPage() {
                     }`}
                   >
                     <span className="flex items-baseline gap-2">
-                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[#6b7772]">
+                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[#5c6a64]">
                         {time12(row.time)}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-[#101815]">{row.patientName}</span>
+                      <span className="min-w-0 flex-1 truncate text-[14px] text-[#101815]">{row.patientName}</span>
                     </span>
                     <span className="flex items-baseline gap-2 ps-[60px]">
-                      <span className="min-w-0 flex-1 truncate text-[12px] text-[#6b7772]">{row.doctorName}</span>
-                      <span className="shrink-0 text-[11px] text-[#6b7772]">{visitState(row.status).label}</span>
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-[#5c6a64]">{row.doctorName}</span>
+                      <span className="shrink-0 text-[12px] text-[#5c6a64]">{visitState(row.status).label}</span>
                     </span>
                   </button>
                 </li>
@@ -88,53 +88,53 @@ export default function RecordsPage() {
 
         <section className="xl:col-span-8">
           {visit === undefined ? (
-            <p className="border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">اختر زيارة لتقرأ ملاحظتها.</p>
+            <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">اختر زيارة لتقرأ ملاحظتها.</p>
           ) : (
             <>
               <div className="flex max-w-[680px] flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#e3e7e4] pb-3">
                 <p className="text-[15px] font-semibold text-[#101815]">{visit.patientName}</p>
-                <p className="text-[12px] text-[#6b7772]">
+                <p className="text-[12px] text-[#5c6a64]">
                   {visit.doctorName} · {visit.serviceName} · {time12(visit.time)}
                 </p>
-                <p className="text-[12px] tabular-nums text-[#6b7772]">{visit.ref}</p>
-                <span className="text-[12px] text-[#6b7772]">{visitState(visit.status).label}</span>
+                <p className="text-[12px] tabular-nums text-[#5c6a64]">{visit.ref}</p>
+                <span className="text-[12px] text-[#5c6a64]">{visitState(visit.status).label}</span>
               </div>
 
               {recordState === "loading" ? (
-                <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#6b7772]">جارٍ تحميل الملاحظة…</p>
+                <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#5c6a64]">جارٍ تحميل الملاحظة…</p>
               ) : record === null ? (
-                <p className="border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">
+                <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">
                   لا ملاحظة مسجّلة لهذه الزيارة. تُكتب من تطبيق الطبيب بعد الزيارة.
                 </p>
               ) : (
                 <div className="max-w-[680px]">
                   <div className="border-b border-[#eef1ef] py-3">
-                    <p className="mb-1 text-[11px] font-semibold text-[#6b7772]">التشخيص</p>
-                    <p className="text-[13px] leading-6 text-[#101815]">{record.diagnosis ?? "لم يُكتب تشخيص."}</p>
+                    <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">التشخيص</p>
+                    <p className="text-[14px] leading-6 text-[#101815]">{record.diagnosis ?? "لم يُكتب تشخيص."}</p>
                   </div>
                   <div className="border-b border-[#eef1ef] py-3">
-                    <p className="mb-1 text-[11px] font-semibold text-[#6b7772]">الملاحظات</p>
-                    <p className="text-[13px] leading-6 text-[#101815]">{record.notes ?? "لا ملاحظات."}</p>
+                    <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">الملاحظات</p>
+                    <p className="text-[14px] leading-6 text-[#101815]">{record.notes ?? "لا ملاحظات."}</p>
                   </div>
                   {history.length > 1 ? (
-                    <p className="py-2 text-[11px] text-[#6b7772]">عُدّلت {history.length - 1} مرة، والمعروض آخر نسخة.</p>
+                    <p className="py-2 text-[12px] text-[#5c6a64]">عُدّلت {history.length - 1} مرة، والمعروض آخر نسخة.</p>
                   ) : null}
                 </div>
               )}
 
               <div className="mt-4 max-w-[680px]">
-                <p className="mb-1 text-[11px] font-semibold text-[#6b7772]">ما طلبه الطبيب</p>
+                <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">ما طلبه الطبيب</p>
                 {orders.length === 0 ? (
-                  <p className="border-b border-[#eef1ef] py-3 text-[12px] text-[#6b7772]">لا طلبات على هذه الزيارة.</p>
+                  <p className="border-b border-[#eef1ef] py-3 text-[12px] text-[#5c6a64]">لا طلبات على هذه الزيارة.</p>
                 ) : (
                   <ul>
                     {orders.map((order) => (
                       <li key={order.id} className="flex min-h-9 items-baseline gap-2 border-b border-[#f4f6f4] py-1.5">
                         {/* A type the console has no Arabic for prints nothing: an English
                             enum inside an Arabic row is worse than the missing word. */}
-                        <span className="shrink-0 text-[11px] text-[#6b7772]">{ORDER_LABEL[order.type] ?? ""}</span>
+                        <span className="shrink-0 text-[12px] text-[#5c6a64]">{ORDER_LABEL[order.type] ?? ""}</span>
                         <span className="min-w-0 text-[12px] text-[#101815]">{order.title}</span>
-                        <span className="shrink-0 text-[11px] text-[#6b7772]">{order.status === "requested" ? "مطلوب" : ""}</span>
+                        <span className="shrink-0 text-[12px] text-[#5c6a64]">{order.status === "requested" ? "مطلوب" : ""}</span>
                       </li>
                     ))}
                   </ul>
@@ -145,7 +145,7 @@ export default function RecordsPage() {
         </section>
       </div>
 
-      <p className="mt-6 border-s-2 border-[#dfe4e1] ps-2 text-[11px] leading-5 text-[#3a4642]">
+      <p className="mt-6 border-s-2 border-[#dfe4e1] ps-2 text-[12px] leading-5 text-[#3a4642]">
         هذه الشاشة للقراءة. الملاحظات تُكتب من تطبيق الطبيب بعد الزيارة.
       </p>
     </div>

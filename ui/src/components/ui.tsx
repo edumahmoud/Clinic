@@ -22,7 +22,7 @@ export function PageHeader({
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-[20px] font-semibold leading-7 text-[var(--ink)]">{title}</h1>
-        {subtitle ? <p className="mt-0.5 max-w-[80ch] text-[12.5px] leading-5 text-[var(--muted)]">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 max-w-[80ch] text-[14px] leading-6 text-[var(--muted)]">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -56,7 +56,7 @@ export function Figures({
     <div className="mb-4 flex flex-wrap gap-px border-y border-[var(--line)] bg-[var(--line)]">
       {items.map((item) => (
         <div key={item.label} className="min-w-[calc(50%-1px)] flex-1 bg-white px-3.5 py-2 sm:min-w-[110px]">
-          <p className="truncate text-[11px] font-medium text-[var(--muted)]">{item.label}</p>
+          <p className="truncate text-[12px] font-medium text-[var(--muted)]">{item.label}</p>
           <p
             className={`mt-0.5 whitespace-nowrap text-[16px] font-semibold leading-6 ${
               item.tone === "coral" ? "text-[#a03c28]" : item.tone === "amber" ? "text-[#7d5a10]" : "text-[var(--ink)]"
@@ -239,12 +239,12 @@ export function Modal({
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#eef1ef] bg-white px-6 pb-4 pt-6 sm:px-7 sm:pt-7">
           <div>
             <h2 className="text-[19px] font-bold text-[#0b2321]">{title}</h2>
-            {subtitle ? <p className="mt-1 text-[13px] leading-5 text-[#66736d]">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-1 text-[14px] leading-5 text-[#5c6a64]">{subtitle}</p> : null}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#66736d] transition hover:bg-[#f0f4f0]"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#5c6a64] transition hover:bg-[#f0f4f0]"
             aria-label="إغلاق النافذة"
           >
             <X size={17} />
@@ -281,7 +281,7 @@ export function SearchInput({
 }) {
   return (
     <div className={`relative ${className}`}>
-      <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa59f]" />
+      <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -328,15 +328,15 @@ export function Tabs({
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${
+            className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[14px] font-semibold transition ${
               active ? "bg-[var(--brand)] text-white shadow-sm" : "text-[#5c6a64] hover:bg-[var(--brand-soft)]"
             }`}
           >
             {tab.label}
             {typeof tab.count === "number" ? (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10.5px] ${
-                  active ? "bg-white/20 text-white" : "bg-[#eef2ee] text-[#66736d]"
+                className={`rounded-full px-1.5 py-0.5 text-[12px] ${
+                  active ? "bg-white/20 text-white" : "bg-[#eef2ee] text-[#5c6a64]"
                 }`}
               >
                 {tab.count}
@@ -364,7 +364,7 @@ export function EmptyState({
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
       <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">{icon}</div>
       <p className="text-[15px] font-bold text-[#0b2321]">{title}</p>
-      <p className="mt-1 max-w-[40ch] text-[13px] leading-5 text-[#66736d]">{body}</p>
+      <p className="mt-1 max-w-[40ch] text-[14px] leading-5 text-[#5c6a64]">{body}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -382,11 +382,11 @@ export function Empty({ icon, title, action }: { icon?: ReactNode; title: string
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#e2e8e2] bg-[#fafbfa] px-3 py-2.5">
       {icon === undefined ? null : (
-        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border border-[#e6ebe6] bg-white text-[#8b9690]">
+        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border border-[#e6ebe6] bg-white text-[#5c6a64]">
           {icon}
         </span>
       )}
-      <p className="min-w-0 text-[12.5px] font-semibold text-[#3c4a44]">{title}</p>
+      <p className="min-w-0 text-[12px] font-semibold text-[#3c4a44]">{title}</p>
       {action === undefined ? null : <div className="ms-auto shrink-0">{action}</div>}
     </div>
   );
@@ -395,9 +395,9 @@ export function Empty({ icon, title, action }: { icon?: ReactNode; title: string
 export function Progress({ value, tone = "green", height = 8 }: { value: number; tone?: string; height?: number }) {
   const colors: Record<string, string> = {
     green: "linear-gradient(90deg,var(--brand),var(--brand))",
-    amber: "linear-gradient(90deg,#f0b429,#c98a24)",
+    amber: "linear-gradient(90deg,#f0b429,#8a6a1f)",
     coral: "linear-gradient(90deg,#ef8a72,#dd6a56)",
-    sky: "linear-gradient(90deg,#60a5df,#3a7fc1)",
+    sky: "linear-gradient(90deg,#60a5df,#2c6da3)",
     violet: "linear-gradient(90deg,#8b7ae0,#6656c9)",
   };
   return (
@@ -417,13 +417,13 @@ export function Divider({ className = "" }: { className?: string }) {
 export function ReadOnlyBanner({ text }: { text?: string }) {
   return (
     <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3">
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#3a7fc1] shadow-sm">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#2c6da3] shadow-sm">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <rect x="4" y="10" width="16" height="10" rx="2" />
           <path d="M8 10V7a4 4 0 0 1 8 0v3" />
         </svg>
       </span>
-      <p className="text-[13px] font-semibold text-[#2b5c8a]">
+      <p className="text-[14px] font-semibold text-[#2b5c8a]">
         {text ?? "وصول للقراءة فقط — هذا الدور لا يملك صلاحية تعديل أو تنفيذ إجراءات مالية."}
       </p>
     </div>

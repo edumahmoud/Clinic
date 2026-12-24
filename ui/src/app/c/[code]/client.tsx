@@ -143,9 +143,9 @@ export default function CentreSignIn({ code }: { code: string }) {
           <div className="text-start">
             <p className="text-[17px] font-bold leading-tight text-[#0b2321]">{name}</p>
             {centre?.slogan === null || centre?.slogan === undefined ? (
-              <p className="text-[11.5px] text-[#77837d]">دخول فريق المركز</p>
+              <p className="text-[12px] text-[#5c6a64]">دخول فريق المركز</p>
             ) : (
-              <p className="text-[11.5px] text-[#77837d]">{centre.slogan}</p>
+              <p className="text-[12px] text-[#5c6a64]">{centre.slogan}</p>
             )}
           </div>
         </div>
@@ -154,10 +154,10 @@ export default function CentreSignIn({ code }: { code: string }) {
           {missing ? (
             <div className="py-6 text-center">
               <p className="text-[14px] font-bold text-[#0b2321]">لا يوجد مركز بهذا الرابط</p>
-              <p className="mt-1 text-[12px] leading-5 text-[#77837d]">
+              <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">
                 تحقّق من الكود في الرابط، أو افتح صفحة الدخول العامة.
               </p>
-              <a href="/" className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--brand)]">
+              <a href="/" className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--brand)]">
                 <ArrowLeft size={13} />
                 صفحة الدخول
               </a>
@@ -165,7 +165,7 @@ export default function CentreSignIn({ code }: { code: string }) {
           ) : (
             <form onSubmit={enter} className="grid gap-3">
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">البريد الإلكتروني</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">البريد الإلكتروني</span>
                 <input
                   type="email"
                   dir="ltr"
@@ -178,7 +178,7 @@ export default function CentreSignIn({ code }: { code: string }) {
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">كلمة المرور</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">كلمة المرور</span>
                 <span className="relative block">
                   <input
                     type={show ? "text" : "password"}
@@ -193,7 +193,7 @@ export default function CentreSignIn({ code }: { code: string }) {
                     type="button"
                     onClick={() => setShow((was) => !was)}
                     aria-label={show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                    className="absolute inset-y-0 end-0 grid w-10 place-items-center text-[#8b9690]"
+                    className="absolute inset-y-0 end-0 grid w-10 place-items-center text-[#5c6a64]"
                   >
                     {show ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -207,14 +207,14 @@ export default function CentreSignIn({ code }: { code: string }) {
               <button
                 type="submit"
                 disabled={busy}
-                className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-[13px] font-bold text-[var(--brand-on)] disabled:opacity-60"
+                className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-[14px] font-bold text-[var(--brand-on)] disabled:opacity-60"
               >
                 <LockKeyhole size={15} />
                 {busy ? "جارٍ الدخول…" : "دخول إلى الحساب"}
               </button>
 
               {centre === null ? null : centre.status === "active" ? null : (
-                <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+                <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[12px] leading-5 text-[#8a6a1f]">
                   حالة المركز: {centre.status}. قد يتعذّر الدخول حتى تُفعَّل الخدمة.
                 </p>
               )}
@@ -222,7 +222,7 @@ export default function CentreSignIn({ code }: { code: string }) {
           )}
         </div>
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#8b9690]">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-[#5c6a64]">
           <ShieldCheck size={12} />
           الدخول لموظفي المركز فقط. حساب المريض من تطبيق المريض.
         </p>

@@ -41,7 +41,7 @@ export function DataNotice({
 
   if (state === "stale") {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[#6b7772] ps-2 text-[12px] font-semibold text-[#3a4642]">
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[#5c6a64] ps-2 text-[12px] font-semibold text-[#3a4642]">
         <span>
           {what} كما كانت آخر مرة نجح فيها التحديث
           {staleSince === null || staleSince === undefined
@@ -59,7 +59,7 @@ export function DataNotice({
   }
 
   if (state === "no-provider") {
-    return <p className="mb-3 text-[12px] text-[#6b7772]">لم يُحدَّد مركز بعد، فلا شيء لتقرأه.</p>;
+    return <p className="mb-3 text-[12px] text-[#5c6a64]">لم يُحدَّد مركز بعد، فلا شيء لتقرأه.</p>;
   }
 
   return null;

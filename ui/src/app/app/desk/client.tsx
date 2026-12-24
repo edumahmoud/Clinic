@@ -150,7 +150,7 @@ export default function DeskPage() {
           the branch, because a printed queue with no institution on it is a loose page. */}
       <div className="mb-4 hidden items-center gap-3 border-b border-[#d8ded8] pb-3 print:flex">
         {branding.logoUrl === null ? (
-          <span className="grid size-11 place-items-center rounded-xl border border-[#c9d3cc] text-[13px] font-bold text-[#0b2321]">
+          <span className="grid size-11 place-items-center rounded-xl border border-[#c9d3cc] text-[14px] font-bold text-[#0b2321]">
             {centreMark(branding.name)}
           </span>
         ) : (
@@ -158,14 +158,14 @@ export default function DeskPage() {
         )}
         <div>
           <p className="text-[15px] font-bold text-[#0b2321]">{branding.name ?? ""}</p>
-          <p className="text-[11px] text-[#5c6a64]">
+          <p className="text-[12px] text-[#5c6a64]">
             {todayLabel()} · {scoped[0]?.branchName ?? ""}
           </p>
         </div>
       </div>
       <PageHeader
         eyebrow="مكتب الاستقبال"
-        title={`طابور ${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))}`}
+        title={`مواعيد اليوم (${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))})`}
         subtitle={
           // The count in the subtitle is a claim about the day too: with the read failed it
           // is not printed, or the header would carry the same zero the body refused.
@@ -188,7 +188,7 @@ export default function DeskPage() {
           not drawn at all: a zero would be believed, and it would be wrong. */}
       {visitsState === "error" ? null : (
         <>
-      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#6b7772]">
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#5c6a64]">
         <span className="tabular-nums">
           <span className="font-semibold text-[#101815]">{counts.waiting}</span> في الانتظار
         </span>
@@ -204,7 +204,7 @@ export default function DeskPage() {
         <section className="order-2 xl:order-1 xl:col-span-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-[#101815]">اليوم</h2>
-            <p className="text-[12px] text-[#6b7772] tabular-nums">{scoped.length} موعد</p>
+            <p className="text-[12px] text-[#5c6a64] tabular-nums">{scoped.length} موعد</p>
           </div>
           <DayGrid
             doctors={[]}
@@ -224,12 +224,12 @@ export default function DeskPage() {
         <div className="order-1 flex flex-col gap-4 xl:order-2 xl:col-span-4">
           <section className="border-t border-[#e3e7e4]">
             <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
-              <h2 className="text-[13px] font-semibold text-[#101815]">الطابور الآن</h2>
-              <p className="text-[12px] text-[#6b7772] tabular-nums">{waitingNow.length}</p>
+              <h2 className="text-[14px] font-semibold text-[#101815]">الطابور الآن</h2>
+              <p className="text-[12px] text-[#5c6a64] tabular-nums">{waitingNow.length}</p>
             </div>
 
             {waitingNow.length === 0 ? (
-              <p className="px-3 py-3 text-[12.5px] text-[#6b7772]">لا أحد في الانتظار الآن.</p>
+              <p className="px-3 py-3 text-[12px] text-[#5c6a64]">لا أحد في الانتظار الآن.</p>
             ) : (
               <div className="divide-y divide-[#eef1ef]">
                 {waitingNow.map((item) => {
@@ -244,15 +244,15 @@ export default function DeskPage() {
                     >
                       <span
                         aria-hidden
-                        className={`size-1.5 shrink-0 rounded-full ${live ? "bg-[#c9452f]" : "bg-[#c3cbc7]"}`}
+                        className={`size-1.5 shrink-0 rounded-full ${live ? "bg-[#c1412c]" : "bg-[#c3cbc7]"}`}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-semibold text-[#101815]">{item.patientName}</span>
-                        <span className="block truncate text-[11px] text-[#6b7772]">
+                        <span className="block truncate text-[12px] font-semibold text-[#101815]">{item.patientName}</span>
+                        <span className="block truncate text-[12px] text-[#5c6a64]">
                           {item.doctorName} · {time12(item.time)}
                         </span>
                       </span>
-                      <span className={`shrink-0 text-[11px] font-semibold ${live ? "text-[#c9452f]" : "text-[#6b7772]"}`}>
+                      <span className={`shrink-0 text-[12px] font-semibold ${live ? "text-[#c1412c]" : "text-[#5c6a64]"}`}>
                         {live ? "في العيادة" : "في الانتظار"}
                       </span>
                     </button>
@@ -274,14 +274,14 @@ export default function DeskPage() {
                     <div className="flex items-center gap-2.5">
                       <Avatar name={item.patientName} size={32} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
-                        <p className="truncate text-[10.5px] text-[#8b9690]">{item.doctorName} · {time12(item.time)}</p>
+                        <p className="truncate text-[12px] font-bold text-[#26332e]">{item.patientName}</p>
+                        <p className="truncate text-[12px] text-[#5c6a64]">{item.doctorName} · {time12(item.time)}</p>
                       </div>
                       {item.hasObligation ? (
-                        <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                        <span className="text-[12px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
                       ) : null}
                     </div>
-                    <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
+                    <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">
                       الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
                     </p>
                   </div>

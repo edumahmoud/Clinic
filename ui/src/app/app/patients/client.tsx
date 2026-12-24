@@ -41,7 +41,7 @@ export default function PatientsPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
         <h1 className="text-[20px] font-semibold text-[#101815]">المرضى</h1>
         <div className="flex items-baseline gap-4">
-          <p className="text-[12px] text-[#6b7772] tabular-nums">
+          <p className="text-[12px] text-[#5c6a64] tabular-nums">
             {state === "loading" ? "جارٍ التحميل" : `${total} مريض · ${visits} زيارة`}
           </p>
           <button
@@ -60,13 +60,13 @@ export default function PatientsPage() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="اسم أو رقم هاتف"
-          className="h-9 w-[260px] rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[13px] text-[#1c2521] placeholder:text-[#9aa49f] focus:border-[#c9452f] focus:outline-none"
+          className="h-9 w-[260px] rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[14px] text-[#1c2521] placeholder:text-[#9aa49f] focus:border-[#c1412c] focus:outline-none"
         />
         {query === "" ? null : (
           <button
             type="button"
             onClick={() => setQuery("")}
-            className="text-[12px] font-semibold text-[#6b7772] hover:text-[#c9452f]"
+            className="text-[12px] font-semibold text-[#5c6a64] hover:text-[#c1412c]"
           >
             مسح
           </button>
@@ -75,13 +75,13 @@ export default function PatientsPage() {
       </div>
 
       {state !== "loading" && patients.length === 0 ? (
-        <p className="mt-3 border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">
+        <p className="mt-3 border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">
           {query.trim() === "" ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال." : "لا نتائج لهذا البحث."}
         </p>
       ) : (
         <table className="mt-3 w-full border-collapse text-start">
           <thead>
-            <tr className="border-b border-[#e3e7e4] text-[12px] font-normal text-[#6b7772]">
+            <tr className="border-b border-[#e3e7e4] text-[12px] font-normal text-[#5c6a64]">
               <th className="h-9 pe-3 text-start font-normal">المريض</th>
               <th className="hidden h-9 w-[170px] pe-3 text-start font-normal sm:table-cell">الهاتف</th>
               <th className="h-9 w-[90px] pe-3 text-end font-normal">الزيارات</th>
@@ -92,7 +92,7 @@ export default function PatientsPage() {
             {patients.map((patient) => (
               <tr key={patient.id} className="h-11 border-b border-[#eef1ef] hover:bg-[#fafbfa]">
                 <td className="pe-3">
-                  <Link href={`/app/patients/${patient.id}`} className="text-[13px] text-[#101815] hover:text-[#c9452f]">
+                  <Link href={`/app/patients/${patient.id}`} className="text-[14px] text-[#101815] hover:text-[#c1412c]">
                     {patient.name}
                   </Link>
                 </td>
@@ -100,16 +100,16 @@ export default function PatientsPage() {
                   {patient.phone === "" ? (
                     <span className="text-[12px] text-[#9aa49f]">غير مسجل</span>
                   ) : (
-                    <span dir="ltr" className="text-[12px] text-[#6b7772] tabular-nums">
+                    <span dir="ltr" className="text-[12px] text-[#5c6a64] tabular-nums">
                       {patient.phone}
                     </span>
                   )}
                 </td>
-                <td className="pe-3 text-end text-[13px] text-[#1c2521] tabular-nums">{patient.visits}</td>
+                <td className="pe-3 text-end text-[14px] text-[#1c2521] tabular-nums">{patient.visits}</td>
                 <td className="text-end">
                   <Link
                     href={`/app/patients/${patient.id}`}
-                    className="text-[12px] font-semibold text-[#6b7772] hover:text-[#c9452f]"
+                    className="text-[12px] font-semibold text-[#5c6a64] hover:text-[#c1412c]"
                   >
                     الملف
                   </Link>

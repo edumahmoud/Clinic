@@ -110,8 +110,8 @@ export function HoursRows({ week }: { week: HoursWeek | null }) {
 
         return (
           <div key={entry.key} className="flex min-h-9 items-baseline justify-between border-b border-[#eef1ef] py-1.5">
-            <span className="text-[12px] text-[#6b7772]">{entry.label}</span>
-            <span className={`text-[13px] ${day === undefined ? "text-[#8b9690]" : "text-[#101815]"}`}>
+            <span className="text-[12px] text-[#5c6a64]">{entry.label}</span>
+            <span className={`text-[14px] ${day === undefined ? "text-[#5c6a64]" : "text-[#101815]"}`}>
               <DayText day={day} />
             </span>
           </div>
@@ -150,11 +150,11 @@ export function HoursEditor({
 
         return (
           <div key={entry.key} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[#eef1ef] py-1.5">
-            <span className="w-[52px] shrink-0 text-[12px] text-[#6b7772]">{entry.label}</span>
+            <span className="w-[52px] shrink-0 text-[12px] text-[#5c6a64]">{entry.label}</span>
 
             {day === undefined ? (
               <>
-                <span className="text-[12px] text-[#6b7772]">غير محدد · الحجز يتبع جدول الطبيب</span>
+                <span className="text-[12px] text-[#5c6a64]">غير محدد · الحجز يتبع جدول الطبيب</span>
                 <button
                   type="button"
                   onClick={() => set(entry.key, OPEN)}
@@ -203,7 +203,7 @@ export function HoursEditor({
                       }}
                       className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
                     />
-                    <span className="text-[12px] text-[#8b9690]">–</span>
+                    <span className="text-[12px] text-[#5c6a64]">–</span>
                     <input
                       type="text"
                       dir="ltr"
@@ -238,7 +238,7 @@ export function HoursEditor({
                             windows: day.windows.filter((_, at) => at !== index),
                           })
                         }
-                        className="text-[12px] text-[#8b9690] hover:text-[#101815]"
+                        className="text-[12px] text-[#5c6a64] hover:text-[#101815]"
                       >
                         ×
                       </button>
@@ -248,7 +248,7 @@ export function HoursEditor({
                 </span>
 
                 {refused[entry.key] === true ? (
-                  <span className="text-[11px] font-semibold text-[#101815]">النهاية قبل البداية</span>
+                  <span className="text-[12px] font-semibold text-[#101815]">النهاية قبل البداية</span>
                 ) : null}
 
                 <span className="ms-auto flex items-center gap-3">

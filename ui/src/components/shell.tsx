@@ -136,7 +136,7 @@ function SearchPalette({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="ابحث عن صفحة…"
-          className="input pe-9 text-[13px]"
+          className="input pe-9 text-[14px]"
         />
       </div>
       <div className="grid gap-0.5">
@@ -153,7 +153,7 @@ function SearchPalette({
               }}
               className="flex items-center justify-between rounded-[6px] px-2 py-2 text-start hover:bg-[var(--brand-soft)]"
             >
-              <span className="text-[13px] font-semibold text-[var(--ink)]">{item.title}</span>
+              <span className="text-[14px] font-semibold text-[var(--ink)]">{item.title}</span>
             </button>
           ))
         )}
@@ -209,9 +209,9 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     aside: "border-e border-[#e3e7e4] bg-[#f7f8f6]",
     head: "border-[#e3e7e4]",
     headName: "text-[#101815]",
-    headBranch: "text-[#6b7772]",
+    headBranch: "text-[#5c6a64]",
     headSelect: "border-[#d8ded9] text-[#101815]",
-    logo: "bg-[#fdf0ed] text-[#c9452f]",
+    logo: "bg-[#fdf0ed] text-[#c1412c]",
     sectionRule: "bg-[#e3e7e4]",
     sectionLabel: "text-[#5d6a65]",
     row: "font-normal text-[#46534e] hover:bg-[#eceeeb] hover:text-[#101815]",
@@ -219,8 +219,8 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     badge: "bg-[#e3e7e4] text-[#26332e]",
     foot: "border-[#e3e7e4]",
     footName: "text-[#101815]",
-    footRole: "text-[#6b7772]",
-    footIcon: "text-[#6b7772] hover:bg-[#eceeeb] hover:text-[#101815]",
+    footRole: "text-[#5c6a64]",
+    footIcon: "text-[#5c6a64] hover:bg-[#eceeeb] hover:text-[#101815]",
     close: "border-[#d8ded9] text-[#26332e]",
   },
 };
@@ -250,7 +250,7 @@ function NavRow({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-[30px] items-center gap-2.5 rounded-[3px] px-2 text-[12.5px] transition-colors ${
+      className={`relative flex h-[30px] items-center gap-2.5 rounded-[3px] px-2 text-[12px] transition-colors ${
         active ? tone.rowActive : tone.row
       }`}
     >
@@ -260,7 +260,7 @@ function NavRow({
       <Icon size={15} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 ? (
-        <span className={`rounded-[4px] px-1 text-[10.5px] font-semibold leading-4 ${tone.badge}`}>{badge}</span>
+        <span className={`rounded-[4px] px-1 text-[12px] font-semibold leading-5 ${tone.badge}`}>{badge}</span>
       ) : null}
       {readOnly ? <span className="size-1 rounded-full bg-[#d7a44a]" title="قراءة فقط" /> : null}
     </Link>
@@ -472,7 +472,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           return (
             <section key={group.label} className={index === 0 ? "" : "mt-3.5"}>
               {index === 0 ? null : <div className={`mb-2 h-px w-full ${tone.sectionRule}`} />}
-              <p className={`mb-1.5 px-2 text-[11px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
+              <p className={`mb-1.5 px-2 text-[12px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
               <div className="grid gap-px">
                 {items.map((item) => (
                   <NavRow
@@ -503,19 +503,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <span className={`grid size-7 shrink-0 place-items-center rounded-[5px] ${tone.logo}`}>
           <ShieldCheck size={15} />
         </span>
-        <span className={`truncate text-[13px] font-semibold ${tone.headName}`}>إدارة المنصة</span>
+        <span className={`truncate text-[14px] font-semibold ${tone.headName}`}>إدارة المنصة</span>
       </div>
     ) : (
       <div className={`mb-3 border-b pb-2.5 ${tone.head}`}>
         <div className="flex items-center gap-2">
           {branding.logoUrl === null ? (
-            <span className={`grid size-7 shrink-0 place-items-center rounded-[5px] text-[11px] font-bold ${tone.logo}`}>
+            <span className={`grid size-7 shrink-0 place-items-center rounded-[5px] text-[12px] font-bold ${tone.logo}`}>
               {centreMark(branding.name) || "م"}
             </span>
           ) : (
             <img src={branding.logoUrl} alt="" className="size-7 shrink-0 rounded-[5px] bg-white object-contain" />
           )}
-          <span className={`truncate text-[13px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
+          <span className={`min-w-0 truncate text-[14px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
         </div>
         {branches.length > 1 ? (
           <div className="relative mt-2">
@@ -523,7 +523,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               value={branchId}
               onChange={(event) => setBranch(event.target.value)}
               aria-label="اختيار الفرع"
-              className={`w-full cursor-pointer appearance-none rounded-[4px] border bg-transparent py-1 pe-2 ps-6 text-[11.5px] font-semibold outline-none ${tone.headSelect}`}
+              className={`w-full cursor-pointer appearance-none rounded-[4px] border bg-transparent py-1 pe-2 ps-6 text-[12px] font-semibold outline-none ${tone.headSelect}`}
             >
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id} className="text-[#101815]">
@@ -534,7 +534,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <ChevronDown size={12} className={`pointer-events-none absolute start-1.5 top-1/2 -translate-y-1/2 ${tone.headBranch}`} />
           </div>
         ) : (
-          <p className={`mt-1.5 flex items-center gap-1 truncate text-[11px] ${tone.headBranch}`}>
+          <p className={`mt-1.5 flex items-center gap-1 truncate text-[12px] ${tone.headBranch}`}>
             <MapPin size={11} className="shrink-0" />
             <span className="truncate">{branchLabel === "" ? "كل الفروع" : branchLabel}</span>
           </p>
@@ -567,7 +567,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         >
           <div className={`mb-3 border-b pb-2.5 ${tone.head}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className={`min-w-0 truncate text-[13px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
+              <span className={`min-w-0 truncate text-[14px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -577,7 +577,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <X size={16} />
               </button>
             </div>
-            <p className={`mt-1.5 flex items-center gap-1 truncate text-[11px] ${tone.headBranch}`}>
+            <p className={`mt-1.5 flex items-center gap-1 truncate text-[12px] ${tone.headBranch}`}>
               <MapPin size={11} className="shrink-0" />
               <span className="truncate">{branchLabel === "" ? "كل الفروع" : branchLabel}</span>
             </p>
@@ -601,7 +601,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
             {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (
               <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-                <span className="text-[11.5px] text-[var(--muted)]">الفرع</span>
+                <span className="text-[12px] text-[var(--muted)]">الفرع</span>
                 <div className="relative">
                   <select
                     value={branchId}
@@ -640,7 +640,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 <Bell size={17} />
                 {unread > 0 ? (
-                  <span className="absolute -end-0.5 -top-0.5 grid min-w-[15px] place-items-center rounded-full bg-[#c0503c] px-1 text-[9.5px] font-bold leading-[15px] text-white">
+                  <span className="absolute -end-1.5 -top-1 grid min-w-[18px] place-items-center rounded-full bg-[#b8462f] px-1 text-[12px] font-bold leading-[18px] text-white">
                     {unread > 9 ? "9+" : unread}
                   </span>
                 ) : null}
@@ -649,7 +649,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <div className="absolute end-0 top-10 z-40 w-[320px] rounded-[10px] border border-[var(--line)] bg-white p-1.5 shadow-[var(--shadow-overlay)]">
                   <div className="flex items-center justify-between px-2 py-1.5">
                     <p className="text-[12px] font-semibold text-[var(--ink)]">الإشعارات</p>
-                    <span className="text-[11px] text-[var(--muted)]">{unread} غير مقروء</span>
+                    <span className="text-[12px] text-[var(--muted)]">{unread} غير مقروء</span>
                   </div>
                   <div className="max-h-[300px] overflow-y-auto">
                     {inbox.items.slice(0, 5).map((item) => {
@@ -665,19 +665,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
                             />
                             <div className="min-w-0">
                               <p className="text-[12px] font-semibold text-[var(--ink)]">{words.title}</p>
-                              <p className="line-clamp-2 text-[11.5px] text-[var(--muted)]">{words.body}</p>
+                              <p className="line-clamp-2 text-[12px] text-[var(--muted)]">{words.body}</p>
                             </div>
                           </div>
                         </div>
                       );
                     })}
                     {inbox.items.length === 0 ? (
-                      <p className="px-2 py-4 text-center text-[11.5px] text-[var(--muted)]">لا إشعارات.</p>
+                      <p className="px-2 py-4 text-center text-[12px] text-[var(--muted)]">لا إشعارات.</p>
                     ) : null}
                   </div>
                   <Link
                     href="/app/notifications"
-                    className="mt-1 block rounded-[6px] bg-[var(--brand-soft)] py-1.5 text-center text-[11.5px] font-semibold text-[var(--brand)]"
+                    className="mt-1 block rounded-[6px] bg-[var(--brand-soft)] py-1.5 text-center text-[12px] font-semibold text-[var(--brand)]"
                   >
                     عرض كل الإشعارات
                   </Link>
@@ -695,7 +695,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Avatar name={profile.name} color={profile.color} size={26} initials={profile.initials} photoUrl={account.photoUrl} />
                 <span className="hidden text-start leading-tight sm:block">
                   <span className="block max-w-[130px] truncate text-[12px] font-semibold text-[var(--ink)]">{profile.name}</span>
-                  <span className="block text-[10.5px] text-[var(--muted)]">{ROLE_LABEL[profile.id]}</span>
+                  <span className="block text-[12px] text-[var(--muted)]">{ROLE_LABEL[profile.id]}</span>
                 </span>
                 <ChevronDown size={12} className="hidden text-[var(--muted)] sm:block" />
               </button>
@@ -731,7 +731,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
           {!isPlatformRole && !account.phoneVerified ? (
-            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[#eadfc6] bg-[#fbf6ea] px-3 py-1.5 text-[11.5px] text-[#7d5a10]">
+            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[#eadfc6] bg-[#fbf6ea] px-3 py-1.5 text-[12px] text-[#7d5a10]">
               <span className="font-semibold">رقم موبايلك غير مؤكد.</span>
               <span>{account.phone === null ? "أضفه لتستعيد حسابك وتصلك رموز الدخول." : "أكّده لتستعيد حسابك وتصلك رموز الدخول عليه."}</span>
               <Link href="/verify-phone" className="font-semibold text-[var(--brand)] underline">

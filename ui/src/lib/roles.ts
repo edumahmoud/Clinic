@@ -44,7 +44,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: false,
     patient: false,
-    accent: "#3a7fc1",
+    accent: "#2c6da3",
   },
   accountant: {
     title: "محاسب المركز",
@@ -71,7 +71,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: false,
     patient: true,
-    accent: "#c98a24",
+    accent: "#8a6a1f",
   },
 };
 

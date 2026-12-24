@@ -211,7 +211,7 @@ export default function AppointmentsPage() {
             {entry.label}
           </button>
         ))}
-        <p className="ms-auto text-[12px] text-[#6b7772] tabular-nums">
+        <p className="ms-auto text-[12px] text-[#5c6a64] tabular-nums">
           {range === "week" ? `${weekRead.visits.length} موعد هذا الأسبوع` : ""}
         </p>
       </div>

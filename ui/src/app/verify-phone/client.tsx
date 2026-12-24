@@ -161,7 +161,7 @@ export default function VerifyPhoneClient() {
               رقم الموبايل بالصيغة الدولية
             </label>
             <div className="relative">
-              <Phone size={16} className="pointer-events-none absolute start-3 top-3.5 text-[#8b9690]" />
+              <Phone size={16} className="pointer-events-none absolute start-3 top-3.5 text-[#5c6a64]" />
               <input
                 id="phone"
                 dir="ltr"
@@ -173,11 +173,11 @@ export default function VerifyPhoneClient() {
                 onChange={(event) => setPhone(event.target.value)}
               />
             </div>
-            <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">مثال: ‎+201001234567‎ — البداية بكود الدولة.</p>
+            <p className="mt-1.5 text-[12px] text-[#5c6a64]">مثال: ‎+201001234567‎ — البداية بكود الدولة.</p>
           </div>
 
           {failure === null ? null : (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
               {failure}
             </p>
           )}
@@ -191,7 +191,7 @@ export default function VerifyPhoneClient() {
         </form>
       ) : (
         <form className="space-y-4" onSubmit={(event) => void verify(event)}>
-          <p className="rounded-xl bg-[#f2f7f4] px-3 py-2 text-[12.5px] leading-5 text-[#4c5b55]">
+          <p className="rounded-xl bg-[#f2f7f4] px-3 py-2 text-[12px] leading-5 text-[#4c5b55]">
             أرسلنا رمزًا من ستة أرقام إلى <span dir="ltr" className="font-bold">{phone}</span>. إن لم يصل، راجع الرقم أو اطلب رمزًا آخر بعد دقيقة.
           </p>
 
@@ -219,7 +219,7 @@ export default function VerifyPhoneClient() {
           </div>
 
           {failure === null ? null : (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
               {failure}
             </p>
           )}
