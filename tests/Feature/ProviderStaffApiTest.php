@@ -575,7 +575,8 @@ final class ProviderStaffApiTest extends TestCase
         $deskHeld = array_values((array) $desk->json('capabilities'));
         sort($deskHeld);
 
-        $this->assertSame(['finance', 'operations'], $deskHeld);
+        // The desk books, works the day and takes the money; finance is not the desk's.
+        $this->assertSame(['booking', 'collection', 'operations'], $deskHeld);
     }
 
     public function test_the_supervisor_role_cannot_have_its_capabilities_rewritten(): void
