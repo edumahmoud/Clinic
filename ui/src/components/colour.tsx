@@ -24,12 +24,14 @@ export function ColourField({
   id,
   value,
   onChange,
-  hint,
+  palette,
 }: {
   id: string;
   value: string;
   onChange: (next: string) => void;
-  hint?: string;
+  /** The console's own palette. One field on a screen carries it; a second row of the
+   *  same swatches reads as a component demo. */
+  palette?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
 
@@ -71,6 +73,7 @@ export function ColourField({
         placeholder="#C9452F"
         className="input h-9 w-[104px] text-[12px]"
       />
+      {palette === true ? (
       <div className="flex items-center gap-1.5">
         {PRESETS.map((one) => (
           <button
@@ -86,7 +89,7 @@ export function ColourField({
           />
         ))}
       </div>
-      {hint === undefined ? null : <span className="text-[11px] text-[#7c8a84]">{hint}</span>}
+      ) : null}
     </div>
   );
 }
