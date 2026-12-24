@@ -150,8 +150,9 @@ export default function ReportsPage() {
           ) : (
             data.revenue.map((row) => (
               <div key={row.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--wash)] py-1.5 text-[12px]">
-                {/* The symbol the amounts beside it already use: a row that says EGP
-                    next to «ج.م 5,700» names the same money twice, in two alphabets. */}
+                {/* The symbol the amounts beside it already use: a row that names the
+                    currency twice, once as a code and once as a glyph, reads as two
+                    different monies. One glyph, from the currency module. */}
                 <span className="text-[var(--ink)]">{symbolFor(row.currency)}</span>
                 <span className="tabular-nums text-[var(--muted)]">
                   {[
