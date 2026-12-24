@@ -62,7 +62,7 @@ const emptyDraft = (): BranchDraft => ({
  * preview before it is sent. Branches are their own two routes, listed and written here.
  */
 export default function SettingsPage() {
-  const { providerId, reload, reloadBranding } = useSession();
+  const { providerId, branding, reload, reloadBranding } = useSession();
   const { toast } = useToast();
   const { centre, state, reload: reloadCentre } = useCentre(providerId);
   const [displayName, setDisplayName] = useState("");
@@ -324,9 +324,17 @@ export default function SettingsPage() {
               <div>
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
                 <div className="flex items-center gap-3">
-                  {logoPreview === null ? null : (
-                    <img src={logoPreview} alt="معاينة الشعار" className="size-10 shrink-0 object-contain" />
-                  )}
+                  {/* The saved logo, or the frame it will land in: a logo field with
+                      nothing in it is the one place a person cannot see what is saved. */}
+                  <span className="grid size-10 shrink-0 place-items-center overflow-hidden border border-[#e3e7e4]">
+                    {logoPreview === null && (branding.logoUrl ?? null) === null ? null : (
+                      <img
+                        src={(logoPreview ?? branding.logoUrl) as string}
+                        alt=""
+                        className="size-10 object-contain"
+                      />
+                    )}
+                  </span>
                   <label
                     htmlFor="centre-logo"
                     className="flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)] hover:underline"
