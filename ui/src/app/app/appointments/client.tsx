@@ -16,7 +16,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { Figures, Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
+import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
 import { useSession } from "@/components/session";
 
 import { canTransition } from "@/lib/permissions";
@@ -87,12 +87,8 @@ export default function AppointmentsPage() {
     return needle === "" || `${item.patientName} ${item.ref} ${item.patientPhone}`.includes(needle);
   });
 
-  const stats = [
-    { label: "إجمالي اليوم", value: scoped.length, tone: "var(--brand)" },
-    { label: "قادمة", value: scoped.filter((item) => ["confirmed", "pending_approval"].includes(item.status)).length, tone: "#3a7fc1" },
-    { label: "في العيادة", value: scoped.filter((item) => item.status === "in_progress").length, tone: "#dd6a56" },
-    { label: "مكتملة", value: scoped.filter((item) => item.status === "completed").length, tone: "var(--brand)" },
-  ];
+  // The counts live on the tabs, where they are also the filter. The same four numbers in a
+  // strip above them was the same sentence said twice on one screen.
 
   return (
     <div className="page-enter">
@@ -108,8 +104,6 @@ export default function AppointmentsPage() {
           </>
         }
       />
-
-      <Figures items={stats.map((item) => ({ label: item.label, value: item.value }))} />
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="ابحث…" />}>

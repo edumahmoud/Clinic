@@ -50,7 +50,7 @@ export default function PatientsPage() {
       <Figures
         items={[
           { label: "مرضى المركز", value: total },
-          { label: "في القائمة", value: patients.length },
+          { label: "زيارات مسجّلة", value: patients.reduce((sum, row) => sum + row.visits, 0) },
         ]}
       />
       {state === "error" ? (

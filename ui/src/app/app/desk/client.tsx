@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Avatar, Figures, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
+import { Avatar, Empty, Figures, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { proxied } from "@/lib/url";
 import { branchName, useSession } from "@/components/session";
@@ -318,10 +318,7 @@ export default function DeskPage() {
                 );
               })}
               {waitingNow.length === 0 ? (
-                <div className="flex flex-col items-center py-6 text-center">
-                  <DoorOpen size={26} className="text-[#c9d8d0]" />
-                  <p className="mt-2 text-[12px] font-semibold text-[#66736d]">لا أحد في الانتظار</p>
-                </div>
+                <Empty icon={<DoorOpen size={14} />} title="لا أحد في الانتظار الآن" />
               ) : null}
             </div>
           </section>

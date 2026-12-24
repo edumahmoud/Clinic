@@ -1,10 +1,10 @@
 "use client";
 
-import { Activity, Check, ChevronLeft, FileHeart, Stethoscope, UserCheck } from "lucide-react";
+import { Activity, Check, ChevronLeft, FileHeart, Stethoscope, UserCheck, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Progress, StatusBadge, ToneBadge } from "@/components/ui";
+import { Avatar, Empty, Progress, StatusBadge, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { RevenueAreaChart, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
@@ -498,13 +498,27 @@ export default function DashboardPage() {
                 آخر 7 أيام
               </div>
             </div>
-            <RevenueAreaChart
-              currency={weekRevenue.currency}
-              data={days.map((day, index) => ({
-                day: index === days.length - 1 ? "اليوم" : shortDay(day),
-                amount: revenueSeries[index] ?? 0,
-              }))}
-            />
+            {revenueSeries.every((amount) => amount === 0) ? (
+              // Seven zeroes is not a chart: it is the absence of one. A flat line at zero
+              // with four gridlines under it says "we drew something" and nothing else.
+              <Empty
+                icon={<Wallet size={14} />}
+                title="لا إيراد مسجّل في آخر ٧ أيام"
+                action={
+                  <Link href="/app/finance" className="btn btn-soft btn-sm">
+                    افتح المالية
+                  </Link>
+                }
+              />
+            ) : (
+              <RevenueAreaChart
+                currency={weekRevenue.currency}
+                data={days.map((day, index) => ({
+                  day: index === days.length - 1 ? "اليوم" : shortDay(day),
+                  amount: revenueSeries[index] ?? 0,
+                }))}
+              />
+            )}
           </section>
         ) : null}
 
@@ -516,12 +530,24 @@ export default function DashboardPage() {
                 <p className="mt-0.5 text-[11.5px] text-[#8b9690]">عدد المواعيد المسجلة يوميًا</p>
               </div>
             </div>
-            <WeekBars
-              data={days.map((day, index) => ({
-                day: index === days.length - 1 ? "اليوم" : shortDay(day),
-                appointments: weekSeries[index] ?? 0,
-              }))}
-            />
+            {weekSeries.every((count) => count === 0) ? (
+              <Empty
+                icon={<Stethoscope size={14} />}
+                title="لا مواعيد مسجّلة في آخر ٧ أيام"
+                action={
+                  <Link href="/app/book" className="btn btn-soft btn-sm">
+                    احجز موعدًا
+                  </Link>
+                }
+              />
+            ) : (
+              <WeekBars
+                data={days.map((day, index) => ({
+                  day: index === days.length - 1 ? "اليوم" : shortDay(day),
+                  appointments: weekSeries[index] ?? 0,
+                }))}
+              />
+            )}
           </section>
         ) : null}
 
