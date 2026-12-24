@@ -65,9 +65,14 @@ export function BranchLine({
           {branch.latitude === null || branch.longitude === null ? (
             <span>بلا دبوس على الخريطة</span>
           ) : (
-            <span dir="ltr" className="tabular-nums">
-              {branch.latitude.toFixed(4)}, {branch.longitude.toFixed(4)}
-            </span>
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${branch.latitude}&mlon=${branch.longitude}#map=17/${branch.latitude}/${branch.longitude}`}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-[var(--ink)] hover:underline"
+            >
+              عرض على الخريطة
+            </a>
           )}
         </p>
       </div>
