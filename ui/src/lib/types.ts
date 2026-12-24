@@ -25,8 +25,15 @@ export type AppointmentStatus =
   | "in_progress"
   | "completed"
   | "cancelled"
+  | "cancelled_by_patient"
+  | "cancelled_by_provider"
+  | "cancelled_by_platform"
   | "no_show"
-  | "needs_reschedule";
+  | "needs_reschedule"
+  | "rescheduled"
+  | "expired"
+  /** A state a newer build than this one wrote: it reads as itself, never as مؤكد. */
+  | "unknown";
 
 export type PaymentMethod = "cash" | "visa" | "wallet" | "instapay";
 

@@ -140,12 +140,17 @@ const STATUSES: AppointmentStatus[] = [
   "in_progress",
   "completed",
   "cancelled",
+  "cancelled_by_patient",
+  "cancelled_by_provider",
+  "cancelled_by_platform",
   "no_show",
   "needs_reschedule",
+  "rescheduled",
+  "expired",
 ];
 
 const statusOf = (value: string): AppointmentStatus =>
-  (STATUSES as string[]).includes(value) ? (value as AppointmentStatus) : "confirmed";
+  (STATUSES as string[]).includes(value) ? (value as AppointmentStatus) : "unknown";
 
 const mapVisit = (row: ApiVisit): Visit => {
   const timezone = row.branch_timezone ?? FALLBACK_TIMEZONE;

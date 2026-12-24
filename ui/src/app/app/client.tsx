@@ -157,7 +157,13 @@ export default function DashboardPage() {
   const kpiCols = kpiCount <= 2 ? "xl:grid-cols-2" : kpiCount === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4";
 
 
-  const timeline = [...scoped].sort((a, b) => a.time.localeCompare(b.time)).slice(0, 10);
+  // The same rule as the desk's queue: the day's work, with the visit that has gone in to
+  // the doctor kept as information and the ones that have ended left out entirely.
+  const OPEN_STATES = ["confirmed", "checked_in", "in_progress", "awaiting_payment", "pending_approval", "unknown"];
+  const timeline = scoped
+    .filter((item) => OPEN_STATES.includes(item.status))
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .slice(0, 10);
 
   /**
    * Whether this person may take this step on this visit.
@@ -390,7 +396,7 @@ export default function DashboardPage() {
                       item.status === "in_progress" ? "font-semibold text-[#c1412c]" : "text-[#5c6a64]"
                     }`}
                   >
-                    {visitState(item.status, item.confirmation).label}
+                    {item.status === "in_progress" ? "عند الدكتور" : visitState(item.status, item.confirmation).label}
                   </span>
                   {/* Money only where there is money: an empty cell says nothing owed. */}
                   <span className="hidden w-[80px] shrink-0 text-end text-[14px] tabular-nums text-[#101815] sm:block">

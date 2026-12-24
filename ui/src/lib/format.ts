@@ -111,8 +111,14 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   in_progress: "في العيادة",
   completed: "مكتمل",
   cancelled: "ملغي",
+  cancelled_by_patient: "ألغى المريض",
+  cancelled_by_provider: "ألغى المركز",
+  cancelled_by_platform: "ألغاه النظام",
   no_show: "لم يحضر",
   needs_reschedule: "إعادة جدولة",
+  rescheduled: "نُقل لموعد آخر",
+  expired: "انتهى دون حضور",
+  unknown: "حالة غير معروفة",
 };
 
 export const STATUS_TONE: Record<AppointmentStatus, string> = {
@@ -123,6 +129,12 @@ export const STATUS_TONE: Record<AppointmentStatus, string> = {
   in_progress: "coral",
   completed: "green",
   cancelled: "gray",
+  cancelled_by_patient: "gray",
+  cancelled_by_provider: "gray",
+  cancelled_by_platform: "gray",
+  rescheduled: "gray",
+  expired: "gray",
+  unknown: "gray",
   no_show: "coral",
   needs_reschedule: "amber",
 };

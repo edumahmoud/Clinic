@@ -103,15 +103,24 @@ export default function DeskPage() {
     approvals: scoped.filter((item) => item.status === "pending_approval").length,
   };
 
+  // The queue is the desk's work, not the day's archive: a visit that has ended is gone,
+  // and one the doctor has started has left the queue for the room. The API's status is
+  // the only thing consulted - nothing here infers a state from a clock.
+  const ACTIVE: AppointmentStatus[] = ["confirmed", "checked_in"];
   const filtered = scoped.filter((item) => {
-    if (filter !== "all" && item.status !== filter) return false;
+    if (filter === "all") {
+      if (!ACTIVE.includes(item.status)) return false;
+    } else if (item.status !== filter) return false;
     const haystack = `${item.patientName} ${item.ref} ${item.patientPhone}`;
     const needle = query.trim();
 
     return needle === "" || haystack.includes(needle);
   });
 
-  const waitingNow = scoped.filter((item) => item.status === "checked_in" || item.status === "in_progress");
+  // With the doctor is not the desk's to act on, and not something to hide either: his
+  // point was that a patient who has gone in must not vanish without trace.
+  const withDoctor = scoped.filter((item) => item.status === "in_progress");
+  const waitingNow = scoped.filter((item) => item.status === "checked_in");
   const approvals = scoped.filter((item) => item.status === "pending_approval");
 
   const [busyVisit, setBusyVisit] = useState<string | null>(null);
@@ -228,6 +237,18 @@ export default function DeskPage() {
               <p className="text-[12px] text-[#5c6a64] tabular-nums">{waitingNow.length}</p>
             </div>
 
+            {withDoctor.length > 0 ? (
+              <div className="border-b border-[#eef1ef] px-3 py-2">
+                <p className="mb-1 text-[12px] font-semibold text-[#26332e]">عند الدكتور</p>
+                {withDoctor.map((item) => (
+                  <div key={item.id} className="flex items-center gap-2 py-1">
+                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[#c1412c]" />
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-[#101815]">{item.patientName}</span>
+                    <span className="shrink-0 text-[12px] text-[#5c6a64]">{item.doctorName}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {waitingNow.length === 0 ? (
               <p className="px-3 py-3 text-[12px] text-[#5c6a64]">لا أحد في الانتظار الآن.</p>
             ) : (
