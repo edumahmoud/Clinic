@@ -1,10 +1,9 @@
 "use client";
 
-import { Bell, BellOff, CheckCheck } from "lucide-react";
 import { useState } from "react";
-import { EmptyState, PageHeader, ToneBadge } from "@/components/ui";
 import { useInbox, useNotificationPreferences, type Preference } from "@/lib/centre";
 import { notificationText } from "@/lib/labels";
+import { counted, NOTICE_COUNT } from "@/lib/count";
 
 /**
  * The five categories a person can switch on or off. They are not the event keys: a
@@ -22,6 +21,19 @@ const CATEGORY_LABEL: Record<string, string> = {
 const CHANNEL_LABEL: Record<string, string> = {
   in_app: "داخل التطبيق",
   push: "إشعار فوري",
+};
+
+/** The leading column is narrow: the clock alone for today, the date alone for anything older. */
+const whenShort = (iso: string): string => {
+  const at = new Date(iso.replace(" ", "T"));
+  const day = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short" });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+
+  if (new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(at) === today) {
+    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" }).format(at);
+  }
+
+  return day.format(at);
 };
 
 const when = (iso: string): string =>
@@ -52,120 +64,178 @@ export default function NotificationsPage() {
     }
   };
 
+  const categories = Array.from(new Set(preferences.map((row) => row.category)));
+
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="الإشعارات"
-        title="ما وصلك"
-        subtitle="كل ما أرسله النظام لحسابك، وما تريد أن يصلك منه."
-        actions={
-          unread > 0 ? (
-            <button
-              type="button"
-              onClick={() => void markAll()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)]"
-            >
-              <CheckCheck size={15} />
-              تعليم الكل كمقروء
-            </button>
-          ) : null
-        }
-      />
+      {/* Two bands on one plane: what arrived, then what you want to arrive. The head
+          says how much of the inbox is unread - a fact, not a description of the screen -
+          and carries the one action, which only exists while there is something to mark. */}
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[20px] font-semibold text-[#101815]">الإشعارات</h1>
+          <span className="text-[12px] text-[#6b7772]">
+            {state === "loading"
+              ? "جارٍ التحميل…"
+              : unread === 0
+                ? "لا شيء غير مقروء"
+                : `${unread} غير مقروء من ${counted(items.length, NOTICE_COUNT)}`}
+          </span>
+        </div>
+        {unread > 0 ? (
+          <button
+            type="button"
+            onClick={() => void markAll()}
+            className="btn btn-primary btn-sm"
+          >
+            تعليم الكل كمقروء
+          </button>
+        ) : null}
+      </header>
 
-      <div className="grid gap-4">
-        {/* The list is the screen: full width, one row per notice, a hairline between
-            them. Two columns of cards left half the page empty and made three notices
-            look like a feed. */}
-        <section className="rounded-[10px] border border-[var(--line)] bg-white">
-          <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2">
-            <h2 className="text-[12.5px] font-semibold text-[var(--ink)]">
-              الوارد
-              <span className="ms-2 text-[11px] font-normal text-[var(--muted)]">
-                {state === "loading" ? "جارٍ التحميل…" : `${unread} غير مقروء من ${items.length}`}
-              </span>
-            </h2>
-          </div>
+      <section className="border-b border-[#e3e7e4]">
+        {items.length === 0 && state === "ready" ? (
+          <p className="py-3 text-[12.5px] text-[#6b7772]">لم يرسل النظام شيئًا لهذا الحساب بعد.</p>
+        ) : (
+          <ul>
+            {items.map((item) => {
+              const words = notificationText(item.eventType, item.payload);
+              const unreadItem = item.readAt === null;
 
-          {items.length === 0 && state === "ready" ? (
-            <EmptyState icon={<Bell size={20} />} title="لا إشعارات" body="لم يرسل النظام شيئًا لهذا الحساب بعد." />
-          ) : (
-            <ul className="divide-y divide-[var(--line)]">
-              {items.map((item) => {
-                const words = notificationText(item.eventType, item.payload);
-                const unreadItem = item.readAt === null;
-
-                return (
-                  <li key={item.id} className="group flex items-start gap-2.5 px-4 py-2.5 hover:bg-[#fafbfa]">
-                    <span
-                      className={`mt-1.5 size-1.5 shrink-0 rounded-full ${unreadItem ? "bg-[var(--brand)]" : "bg-transparent"}`}
-                      aria-hidden
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <p className={`text-[12.5px] ${unreadItem ? "font-semibold text-[var(--ink)]" : "text-[#3d4a45]"}`}>
-                          {words.title}
-                        </p>
-                        <span className="ms-auto shrink-0 text-[11px] text-[var(--muted)]">{when(item.createdAt)}</span>
-                      </div>
-                      <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{words.body}</p>
-                    </div>
-                    {unreadItem ? (
-                      <button
-                        type="button"
-                        onClick={() => void markRead(item.id)}
-                        className="shrink-0 self-center text-[11px] font-medium text-[var(--muted)] opacity-0 transition hover:text-[var(--brand)] hover:underline focus-visible:opacity-100 group-hover:opacity-100"
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[#eef1ef] py-2.5 last:border-b-0"
+                >
+                  {/* An unread row is a dot in ink, not a colour: coral belongs to the
+                      action above, and a row that shouts louder than the screen's one
+                      action is a second primary. The time leads in its own fixed column
+                      so the list can be read down; on a phone it sits beside the title
+                      instead, where a column would eat the line. */}
+                  <span
+                    className={`size-[5px] shrink-0 translate-y-[-2px] rounded-full ${
+                      unreadItem ? "bg-[#101815]" : "bg-transparent"
+                    }`}
+                    aria-hidden
+                  />
+                  <span className="hidden w-[76px] shrink-0 text-[12px] tabular-nums text-[#8b9690] sm:block">
+                    {whenShort(item.createdAt)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <p
+                        className={`text-[13px] ${
+                          unreadItem ? "font-semibold text-[var(--ink)]" : "text-[#3d4a45]"
+                        }`}
                       >
-                        تعليم كمقروء
-                      </button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className="rounded-[10px] border border-[var(--line)] bg-white">
-          <div className="border-b border-[var(--line)] px-4 py-2">
-            <h2 className="text-[12.5px] font-semibold text-[var(--ink)]">تفضيلات التنبيه</h2>
-            <p className="text-[11px] text-[var(--muted)]">لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.</p>
-          </div>
-
-          {prefState === "error" ? (
-            <p className="px-4 py-3 text-[11.5px] font-semibold text-[#a03c28]">تعذّر تحميل التفضيلات.</p>
-          ) : (
-            <div className="divide-y divide-[var(--line)]">
-              {Array.from(new Set(preferences.map((row) => row.category))).map((category) => (
-                <div key={category} className="flex flex-wrap items-center gap-2 px-4 py-2">
-                  <p className="min-w-[140px] flex-1 text-[12.5px] font-medium text-[var(--ink)]">
-                    {CATEGORY_LABEL[category] ?? category}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {preferences
-                      .filter((row) => row.category === category)
-                      .map((row) => (
-                        <button
-                          key={`${row.category}-${row.channel}`}
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void toggle(row)}
-                          className={
-                            row.enabled
-                              ? "inline-flex items-center gap-1 rounded-[6px] bg-[var(--brand-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--brand)] disabled:opacity-60"
-                              : "inline-flex items-center gap-1 rounded-[6px] border border-[var(--line)] px-2 py-1 text-[11px] font-medium text-[var(--muted)] disabled:opacity-60"
-                          }
-                        >
-                          {row.enabled ? <Bell size={11} /> : <BellOff size={11} />}
-                          {CHANNEL_LABEL[row.channel] ?? row.channel}
-                        </button>
-                      ))}
+                        {words.title}
+                      </p>
+                      <span className="shrink-0 text-[12px] tabular-nums text-[#8b9690] sm:hidden">
+                        {when(item.createdAt)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[12px] leading-5 text-[#6b7772]">{words.body}</p>
                   </div>
-                </div>
+                  {unreadItem ? (
+                    <button
+                      type="button"
+                      onClick={() => void markRead(item.id)}
+                      className="shrink-0 text-[12px] font-semibold text-[#6b7772] hover:text-[var(--ink)] hover:underline"
+                    >
+                      تعليم كمقروء
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* The preferences are a table with two columns of squares, not a row of pills:
+          the question is per category and per channel, and a column of answers is what
+          a person can read down. */}
+      <section className="pt-3">
+        <h2 className="mb-1 text-[13px] font-semibold text-[var(--ink)]">تفضيلات التنبيه</h2>
+        <p className="mb-2 text-[11.5px] text-[#8b9690]">
+          لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.
+        </p>
+
+        {prefState === "error" ? (
+          <p className="border-t border-[#eef1ef] py-2 text-[12px] font-semibold text-[#a3432c]">
+            تعذّر تحميل التفضيلات.
+          </p>
+        ) : (
+          <div className="border-t border-[#eef1ef]">
+            {/* The header and every row share one grid, so the two channel columns line
+                up by construction rather than by two blocks measuring the same 120px. */}
+            <div className="hidden gap-2 border-b border-[#eef1ef] py-1.5 sm:grid sm:grid-cols-[1fr_120px_120px]">
+              <span className="text-[11.5px] text-[#8b9690]">الحدث</span>
+              {["in_app", "push"].map((channel) => (
+                <span key={channel} className="text-[11.5px] text-[#8b9690]">
+                  {CHANNEL_LABEL[channel]}
+                </span>
               ))}
             </div>
-          )}
-        </section>
-      </div>
+            {categories.map((category) => (
+              <div
+                key={category}
+                className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#eef1ef] py-2 sm:grid sm:grid-cols-[1fr_120px_120px]"
+              >
+                <p className="min-w-0 flex-1 text-[13px] text-[var(--ink)] sm:flex-none">
+                  {CATEGORY_LABEL[category] ?? category}
+                </p>
+                {["in_app", "push"].map((channel) => {
+                  const row = preferences.find(
+                    (item) => item.category === category && item.channel === channel,
+                  );
+
+                  if (row === undefined) {
+                    return (
+                      <span key={channel} className="w-[120px] shrink-0 text-[12px] text-[#8b9690] sm:w-auto">
+                        —
+                      </span>
+                    );
+                  }
+
+                  return (
+                    <label
+                      key={channel}
+                      className="flex w-[120px] shrink-0 cursor-pointer items-center gap-1.5 text-[12px] text-[#3d4a45] sm:w-auto"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={row.enabled}
+                        disabled={busy}
+                        onChange={() => void toggle(row)}
+                        className="peer sr-only"
+                      />
+                      <span
+                        aria-hidden
+                        className={`flex size-4 shrink-0 items-center justify-center border ${
+                          row.enabled
+                            ? "border-[#101815] bg-[#101815] text-white"
+                            : "border-[#c9d1cc] bg-white"
+                        } ${busy ? "opacity-60" : ""}`}
+                      >
+                        {row.enabled ? (
+                          <svg viewBox="0 0 10 8" className="h-2 w-2.5 fill-none stroke-current stroke-[1.8]">
+                            <path d="M1 4.2 3.6 6.8 9 1.2" />
+                          </svg>
+                        ) : null}
+                      </span>
+                      <span className="sm:hidden">{CHANNEL_LABEL[channel]}</span>
+                      <span className="sr-only">
+                        {`${CATEGORY_LABEL[category] ?? category} · ${CHANNEL_LABEL[channel] ?? channel}`}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
