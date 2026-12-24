@@ -38,6 +38,30 @@ final class ProviderAppointmentController extends Controller
     {
         $perPage = min(100, max(1, (int) $request->query('per_page', '25')));
 
+        // `from` and `to` are optional days: one day is the desk's list, a week is the
+        // schedule grid. The range is inclusive and both ends may be sent, but it is
+        // bounded - a list is a day's work, and asking for a year would be asking to
+        // read the whole history in one page.
+        $from = $request->query('from');
+        $to = $request->query('to');
+
+        if (is_string($from) && is_string($to) && $from !== '' && $to !== '') {
+            $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+            $end = \DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+
+            if ($start === false || $end === false) {
+                abort(response()->json(['reason' => 'range_invalid'], 422));
+            }
+
+            if ($end < $start) {
+                abort(response()->json(['reason' => 'range_out_of_order'], 422));
+            }
+
+            if ($start->diff($end)->days > 31) {
+                abort(response()->json(['reason' => 'range_too_wide'], 422));
+            }
+        }
+
         // The day list and its revision read exactly the same rows: a fingerprint taken
         // over a wider set would tell a screen to refresh for a change it will never show.
         $page = $this->readableQuery($request, $provider)
