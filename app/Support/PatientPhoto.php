@@ -32,8 +32,47 @@ final class PatientPhoto
             return null;
         }
 
-        $version = self::version($patientId);
+        return self::link($patientId, self::version($patientId));
+    }
 
+    /**
+     * The addresses for a whole page of patients, read in one query.
+     *
+     * A list draws a row per patient, and a lookup per row is twenty-five statements
+     * where one answers the same page: the versions for every id it is given come back
+     * in a single statement, and the links are built from that.
+     *
+     * @param  array<int, string|null>  $patientIds
+     * @return array<string, string|null> the link for each id, keyed by id
+     */
+    public static function urlsFor(array $patientIds): array
+    {
+        $ids = [];
+
+        foreach ($patientIds as $patientId) {
+            if ($patientId !== null && $patientId !== '') {
+                $ids[$patientId] = $patientId;
+            }
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $versions = self::versions(array_values($ids));
+
+        $urls = [];
+
+        foreach ($ids as $patientId) {
+            $urls[$patientId] = self::link($patientId, $versions[$patientId] ?? null);
+        }
+
+        return $urls;
+    }
+
+    /** The link for one patient, from a version already in hand. */
+    private static function link(string $patientId, ?string $version): ?string
+    {
         if ($version === null) {
             return null;
         }
@@ -63,22 +102,41 @@ final class PatientPhoto
      */
     public static function version(string $patientId): ?string
     {
-        $row = DB::table('patient_photos')->where('patient_id', $patientId)->first(['bytes_base64']);
+        return self::versions([$patientId])[$patientId] ?? null;
+    }
 
-        if ($row === null) {
-            return null;
+    /**
+     * The versions for a set of patients, read in one statement.
+     *
+     * @param  array<int, string>  $patientIds
+     * @return array<string, string>
+     */
+    private static function versions(array $patientIds): array
+    {
+        if ($patientIds === []) {
+            return [];
         }
 
-        /** @var array<string, mixed> $values */
-        $values = (array) $row;
+        $rows = DB::table('patient_photos')
+            ->whereIn('patient_id', $patientIds)
+            ->get(['patient_id', 'bytes_base64']);
 
-        $bytes = base64_decode((string) ($values['bytes_base64'] ?? ''), true);
+        $versions = [];
 
-        if (! is_string($bytes) || $bytes === '') {
-            return null;
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $values */
+            $values = (array) $row;
+
+            $bytes = base64_decode((string) ($values['bytes_base64'] ?? ''), true);
+
+            if (! is_string($bytes) || $bytes === '') {
+                continue;
+            }
+
+            $versions[(string) ($values['patient_id'] ?? '')] = substr(hash('sha256', $bytes), 0, 12);
         }
 
-        return substr(hash('sha256', $bytes), 0, 12);
+        return $versions;
     }
 
     /** Whether a link is one this server minted for this patient, and still in date. */

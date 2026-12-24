@@ -88,6 +88,13 @@ final class ProviderAppointmentController extends Controller
         // The hours and clocks of every branch on this page, in one query.
         $this->warmHours($page->items(), $provider);
 
+        // The face on every row, in one query: a lookup per visit would be a statement
+        // per patient, and this is the busiest screen in the console.
+        $photoUrls = PatientPhoto::urlsFor(array_map(
+            static fn (object $row): string => (string) $row->patient_id,
+            $page->items(),
+        ));
+
         // One capability lookup per branch on this page, not one per row.
         $confirmByBranch = [];
 
@@ -106,11 +113,11 @@ final class ProviderAppointmentController extends Controller
 
         return response()->json([
             'data' => array_map(
-                function (object $row) use ($access, $provider, $money, $actor, $confirmByBranch, $user): array {
+                function (object $row) use ($access, $provider, $money, $photoUrls, $actor, $confirmByBranch, $user): array {
                     $visit = (array) $row;
                     $key = ($visit['branch_id'] ?? null) === null ? '' : (string) $visit['branch_id'];
 
-                    return $this->present($visit, $access, $provider, $money, $actor, $confirmByBranch[$key] ?? false, (string) $user->id);
+                    return $this->present($visit, $access, $provider, $money, $photoUrls, $actor, $confirmByBranch[$key] ?? false, (string) $user->id);
                 },
                 $page->items(),
             ),
@@ -217,6 +224,7 @@ final class ProviderAppointmentController extends Controller
                 new ProviderAccess((string) $user->id),
                 $provider,
                 $money,
+                PatientPhoto::urlsFor([(string) $visit['patient_id']]),
                 $this->actor($request),
                 null,
                 (string) $user->id,
@@ -1069,6 +1077,7 @@ final class ProviderAppointmentController extends Controller
      *
      * @param  array<string, mixed>  $row
      * @param  array<string, array<string, mixed>>  $money
+     * @param  array<string, string|null>  $photoUrls
      * @param  array<string, mixed>  $actor
      * @return array<string, mixed>
      */
@@ -1077,6 +1086,7 @@ final class ProviderAppointmentController extends Controller
         ProviderAccess $access,
         string $providerId,
         array $money,
+        array $photoUrls,
         array $actor,
         ?bool $canConfirm = null,
         ?string $viewerId = null,
@@ -1093,9 +1103,10 @@ final class ProviderAppointmentController extends Controller
             'id' => (string) $row['id'],
             'patient_id' => (string) $row['patient_id'],
             // The face on the row the desk works from: drawn now and absolute, so the
-            // console puts it straight into an image. No picture answers null and the
-            // console draws the initials.
-            'patient_photo_url' => PatientPhoto::urlFor((string) $row['patient_id']),
+            // console puts it straight into an image. The links were read for the whole
+            // page in one query before this ran, so a row costs no statement of its own.
+            // No picture answers null and the console draws the initials.
+            'patient_photo_url' => $photoUrls[(string) $row['patient_id']] ?? null,
             'branch_id' => (string) $row['branch_id'],
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],

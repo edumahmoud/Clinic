@@ -193,9 +193,14 @@ final class PatientServerFixesTest extends TestCase
         $this->assertNotNull(DB::table('patient_photos')->where('patient_id', $patientId)->first());
         $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
 
-        $this->getJson('/api/v1/patient/profile')
+        // The profile call mints its own token, so its link can never be equal to the
+        // upload's as a string. The address and the version are what the fix is about:
+        // the same stored picture, addressed again now, and never a token written down.
+        $profileUrl = (string) $this->getJson('/api/v1/patient/profile')
             ->assertOk()
-            ->assertJsonPath('patient.photo_url', $url);
+            ->json('patient.photo_url');
+
+        $this->assertSame($this->pictureAddress($url), $this->pictureAddress($profileUrl));
     }
 
     public function test_the_url_the_upload_returns_actually_serves_the_picture(): void
@@ -365,5 +370,20 @@ final class PatientServerFixesTest extends TestCase
         $user = User::query()->findOrFail($userId);
 
         $this->withToken((string) $user->createToken('patient-server-fixes')->plainTextToken);
+    }
+
+    /**
+     * A picture link without its token: the address, and the version it points at.
+     *
+     * Every read mints its own token, so two links to the same picture are never equal
+     * as strings. What has to hold is that they name the same picture.
+     */
+    private function pictureAddress(string $url): string
+    {
+        $parts = parse_url($url);
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        unset($query['token']);
+
+        return (string) ($parts['path'] ?? '').'?'.http_build_query($query);
     }
 }

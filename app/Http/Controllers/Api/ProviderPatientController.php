@@ -79,6 +79,15 @@ final class ProviderPatientController extends Controller
             ])
             ->paginate($perPage);
 
+        $patients = $page->items();
+
+        // The faces for the page, in one query: the directory draws a row per patient,
+        // and a lookup per row is a statement per patient on a screen the desk keeps open.
+        $photoUrls = PatientPhoto::urlsFor(array_map(
+            static fn (object $row): string => (string) $row->id,
+            $patients,
+        ));
+
         return response()->json([
             'data' => array_map(static fn (object $row): array => [
                 'patient_id' => (string) $row->id,
@@ -87,9 +96,9 @@ final class ProviderPatientController extends Controller
                 'appointment_count' => (int) $row->appointment_count,
                 // Drawn now, from the row that holds the bytes: the console puts it
                 // straight into an image, and a link minted at upload time died
-                // minutes later.
-                'photo_url' => PatientPhoto::urlFor((string) $row->id),
-            ], $page->items()),
+                // minutes later. The links were read for the page in one query.
+                'photo_url' => $photoUrls[(string) $row->id] ?? null,
+            ], $patients),
             'meta' => [
                 'total' => $page->total(),
                 'per_page' => $page->perPage(),
