@@ -40,14 +40,6 @@ const POST_LABEL: Record<string, string> = {
  * one the filter beside it asks. A doctor's specialty follows it, because a specialty
  * alone leaves the column holding two different kinds of fact.
  */
-/** The role in the centre's words: a doctor carries the speciality beside it, everyone
- *  else the post alone. The raw post key never reaches the screen. */
-const roleLine = (member: Member): string => {
-  const post = postLabel(member);
-
-  return member.specialty !== null && member.specialty !== "" ? `${post} · ${member.specialty}` : post;
-};
-
 const postLabel = (member: Member): string => {
   const post = POST_LABEL[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
 
@@ -420,12 +412,12 @@ export default function TeamPage() {
                       <span className="shrink-0 text-[12px] font-semibold text-[#a3432c]">موقوف</span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[#3a4642]">{roleLine(member)}</span>
-                  <span className="mt-1 block truncate text-[12px] text-[#5c6a64]" dir="ltr">
-                    {member.phone ?? "—"}
+                  <span className="mt-0.5 block truncate text-[12px] text-[#3a4642]">{postLabel(member)}</span>
+                  <span className="mt-1 block truncate text-[12px] text-[#5c6a64]">
+                    <span dir="ltr">{member.phone ?? "—"}</span>
                   </span>
-                  <span className="block truncate text-[12px] text-[#5c6a64]" dir="ltr">
-                    {member.email}
+                  <span className="block truncate text-[12px] text-[#5c6a64]">
+                    <span dir="ltr">{member.email}</span>
                   </span>
                 </span>
               </button>

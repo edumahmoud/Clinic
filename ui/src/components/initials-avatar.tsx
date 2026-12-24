@@ -40,11 +40,23 @@ export function InitialsAvatar({
     );
   }
 
+  // One of the console's own tints, chosen by the person's own name, so the same member
+  // is always the same colour and the circle reads as identity rather than as a hole.
+  const TINTS = [
+    { bg: "#eef1ee", ink: "#3a4642" },
+    { bg: "#fbf0ed", ink: "#96351f" },
+    { bg: "#eef6f3", ink: "#0e5e57" },
+    { bg: "#f2f4f9", ink: "#3b4a72" },
+    { bg: "#f6f2ee", ink: "#6a4a33" },
+  ] as const;
+  const seed = [...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0);
+  const tint = TINTS[seed % TINTS.length];
+
   return (
     <span
       aria-hidden="true"
-      className="grid shrink-0 place-items-center rounded-full bg-[#eef1ee] font-semibold text-[#3a4642]"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
+      className="grid shrink-0 place-items-center rounded-full font-semibold"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.36), background: tint.bg, color: tint.ink }}
     >
       {initials === "" ? "؟" : initials}
     </span>
