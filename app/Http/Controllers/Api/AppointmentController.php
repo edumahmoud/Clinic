@@ -237,8 +237,11 @@ final class AppointmentController extends Controller
 
         $access = new ProviderAccess((string) $user->id);
 
+        // The booking grant on the visit's own branch, and the centre's owner beside it:
+        // he runs the centre and cannot grant himself anything, so a missing capability
+        // must not leave him unable to move a visit.
         abort_unless(
-            $access->hasCapability($provider, 'booking', (string) $visit['branch_id']),
+            $access->mayActOnBranch($provider, 'booking', (string) $visit['branch_id']),
             403,
             'booking_capability_required',
         );
