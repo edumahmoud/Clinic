@@ -176,7 +176,7 @@ return [
         'profile_hint' => 'You can change your name and number when you book.',
         'no_shows' => 'No-shows: :count',
         'refusals' => [
-            'read_only_role' => 'You can read the money and the reports. Moving visits and collecting money need a manager's permission.',
+            'read_only_role' => 'You can read the money and the reports. Moving visits and collecting money needs a manager to allow it.',
             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
             'reschedule_window_closed' => 'A visit cannot be moved inside six hours of its time. Please call the clinic.',
             'already_booked_that_day' => 'You already have a visit that day. Cancel it first, then book again.',
