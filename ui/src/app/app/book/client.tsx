@@ -351,7 +351,8 @@ export default function BookPage() {
                   <p className="mt-2 text-[12px] text-[#5c6a64]">
                     {patientQuery.trim() === "" ? "أحدث المرضى" : "النتائج"}
                   </p>
-                  <div className="mt-1 max-h-[210px] space-y-1 overflow-y-auto">
+                  <div className="relative mt-1">
+                    <div className="max-h-[210px] space-y-1 overflow-y-auto">
                     {patientChoices.map((row, at) => (
                       <button
                         key={row.id}
@@ -365,8 +366,8 @@ export default function BookPage() {
                         }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-semibold text-[#26332e]">{row.name}</p>
-                          <p className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
+                          <p className="break-words text-[14px] font-semibold text-[#26332e]">{row.name}</p>
+                          <p className="mt-0.5 text-[12px] text-[#5c6a64]" dir="ltr">
                             {row.phone ?? ""}
                           </p>
                         </div>
@@ -374,8 +375,13 @@ export default function BookPage() {
                       </button>
                     ))}
                     {patientsState === "ready" && patientChoices.length === 0 ? (
-                      <Empty title="لا مريض بهذا الاسم. المريض الجديد يُسجَّل من مكتب الاستقبال أولًا." />
+                      <Empty title="لا يوجد مريض بهذا الاسم أو الرقم. أضفه من شاشة المرضى." />
                     ) : null}
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white to-transparent"
+                    />
                   </div>
                 </>
               ) : (
