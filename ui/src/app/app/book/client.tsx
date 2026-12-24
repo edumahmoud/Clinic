@@ -401,23 +401,7 @@ export default function BookPage() {
                 onChange={() => setSlotId(null)}
               >
                 {offeringId === null ? (
-                  // The shape of the week, empty, so the space says what will fill it.
-                  <div className="space-y-1.5">
-                    {[0, 1, 2, 3].map((offset) => (
-                      <div key={offset} className="flex items-center gap-2">
-                        <span className="w-[64px] shrink-0 text-[11px] text-[#b3bcb7]">{dayName(offset)}</span>
-                        <div className="flex gap-1.5">
-                          {[0, 1, 2, 3].map((mark) => (
-                            <span
-                              key={mark}
-                              className="h-[24px] w-[52px] rounded-[6px] border border-dashed border-[#e6ebe6]"
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                    <p className="pt-1 text-[11.5px] text-[#8b9690]">اختر خدمة ليظهر ما هو متاح من أوقاتها.</p>
-                  </div>
+                  <Empty icon={<CalendarPlus size={13} />} title="الأوقات تظهر بعد اختيار الخدمة." />
                 ) : slotsState === "loading" ? (
                   <p className="pt-0.5 text-[11.5px] text-[#8b9690]">جارٍ قراءة جدول الطبيب…</p>
                 ) : slots.length === 0 ? (
@@ -511,14 +495,19 @@ export default function BookPage() {
                 ["الطبيب", doctorName],
                 ["الخدمة", chosen === null ? null : `${chosen.serviceName} · ${chosen.durationMinutes} د`],
                 ["الوقت", slotText],
-              ] as [string, string | null][]).map(([label, value]) => (
-                <div key={label} className="flex items-baseline justify-between gap-3 border-b border-[#f2f5f2] py-1.5 last:border-b-0">
-                  <dt className="text-[11.5px] text-[#8b9690]">{label}</dt>
-                  <dd className={value === null ? "text-[11.5px] text-[#c3cbc7]" : "font-semibold text-[#26332e]"} dir={value === null ? undefined : "auto"}>
-                    {value ?? "—"}
-                  </dd>
-                </div>
-              ))}
+              ] as [string, string | null][])
+                .filter(([, value]) => value !== null)
+                .map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex items-baseline justify-between gap-3 border-b border-[#f2f5f2] py-1.5 last:border-b-0"
+                  >
+                    <dt className="text-[11.5px] text-[#8b9690]">{label}</dt>
+                    <dd className="font-semibold text-[#26332e]" dir="auto">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
               <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2ee] pt-2">
                 <dt className="text-[11.5px] text-[#8b9690]">السعر يُثبَّت على الحجز</dt>
                 <dd className="text-[13px] font-bold text-[var(--brand)]">
