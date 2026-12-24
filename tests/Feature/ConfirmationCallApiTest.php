@@ -696,6 +696,65 @@ final class ConfirmationCallApiTest extends TestCase
             ->assertJsonPath('data.0.confirmation_state', 'booked');
     }
 
+    public function test_the_owner_runs_the_call_without_a_single_capability(): void
+    {
+        $context = $this->context();
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        // Nothing is granted in this provider: the owner's role is all he has, and it has
+        // to be enough. He is the only person who administers his centre and he cannot
+        // grant himself anything, so a missing capability must not lock him out of his own
+        // operations with no way back that does not involve someone else.
+        $this->assertSame(0, DB::table('provider_capability_assignments')
+            ->where('provider_id', $context['provider'])
+            ->where('status', 'active')
+            ->count());
+
+        $owner = $this->makeSupervisor($context);
+        $this->authenticate($owner);
+
+        // Claim, give it back, claim again.
+        $this->postJson($base.'/claim')->assertOk();
+        $this->assertSame($owner, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+
+        $this->deleteJson($base.'/claim')->assertOk()->assertJsonPath('released', true);
+        $this->assertNull(DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+
+        // A call the desk took is his to take over, with no staff grant of his own.
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+        $this->postJson($base.'/claim')->assertOk();
+
+        $this->authenticate($owner);
+        $this->postJson($base.'/claim/takeover')
+            ->assertOk()
+            ->assertJsonPath('confirmation_owner_user_id', $owner);
+
+        // And he records the patient's answer himself.
+        $this->postJson($base.'/confirm-booking')->assertOk();
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+    }
+
+    public function test_a_branch_supervisor_without_the_booking_grant_is_still_refused(): void
+    {
+        $context = $this->context();
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        // People management and no booking: the owner exception is the role, not the
+        // `staff` capability, so this member is held to the grant like anyone else.
+        $delegate = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $delegate);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'staff');
+
+        $this->authenticate($delegate);
+
+        $this->postJson($base.'/claim')->assertForbidden()->assertJsonPath('reason', 'booking_capability_required');
+        $this->postJson($base.'/confirm-booking')->assertForbidden()->assertJsonPath('reason', 'booking_capability_required');
+
+        $this->assertNull(DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+    }
+
     /**
      * @param  array<string, string>  $context
      */
@@ -704,6 +763,30 @@ final class ConfirmationCallApiTest extends TestCase
         $user = $this->makeUser();
         $membership = $this->makeMembership($context['provider'], $user);
         $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+
+        return $user;
+    }
+
+    /**
+     * The centre's owner: the role and no grants at all.
+     *
+     * @param  array<string, string>  $context
+     */
+    private function makeSupervisor(array $context): string
+    {
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $user);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         return $user;
     }

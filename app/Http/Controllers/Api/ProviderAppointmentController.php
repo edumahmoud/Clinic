@@ -94,7 +94,7 @@ final class ProviderAppointmentController extends Controller
             $key = $rowBranch === null ? '' : (string) $rowBranch;
 
             if (! array_key_exists($key, $confirmByBranch)) {
-                $confirmByBranch[$key] = $access->hasCapability($provider, 'booking', $rowBranch === null ? null : (string) $rowBranch);
+                $confirmByBranch[$key] = $access->mayActOnBranch($provider, 'booking', $rowBranch === null ? null : (string) $rowBranch);
             }
         }
 
@@ -249,7 +249,12 @@ final class ProviderAppointmentController extends Controller
 
         $access = new ProviderAccess((string) $user->id);
 
-        abort_unless($access->hasCapability($provider, 'booking', $branchId), 403, 'booking_capability_required');
+        // The call is the `booking` grant's, and the centre's owner is the exception:
+        // the role is provider-wide, so it passes where a grant is asked for. He is the
+        // only person who can administer his centre and he cannot grant himself
+        // anything, so a capability he happens not to hold must not lock him out of his
+        // own operations with no way back.
+        abort_unless($access->mayActOnBranch($provider, 'booking', $branchId), 403, 'booking_capability_required');
         abort_unless((string) ($visit['confirmation_state'] ?? 'booked') === 'booked', 409, 'confirmation_already_decided');
 
         $now = now();
@@ -315,10 +320,12 @@ final class ProviderAppointmentController extends Controller
 
         abort_if($owner === null, 409, 'not_claimed');
 
+        $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
+
         $access = new ProviderAccess((string) $user->id);
 
         if ($owner !== (string) $user->id) {
-            abort_unless($access->hasCapability($provider, 'staff'), 403, 'staff_capability_required');
+            abort_unless($access->mayActOnBranch($provider, 'staff', $branchId), 403, 'staff_capability_required');
         }
 
         $now = now();
@@ -377,9 +384,11 @@ final class ProviderAppointmentController extends Controller
         /** @var array<string, mixed> $visit */
         $visit = (array) $row;
 
+        $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
+
         $access = new ProviderAccess((string) $user->id);
 
-        abort_unless($access->hasCapability($provider, 'staff'), 403, 'staff_capability_required');
+        abort_unless($access->mayActOnBranch($provider, 'staff', $branchId), 403, 'staff_capability_required');
         abort_unless((string) ($visit['confirmation_state'] ?? 'booked') === 'booked', 409, 'confirmation_already_decided');
 
         $previous = $visit['confirmation_owner_user_id'] === null ? null : (string) $visit['confirmation_owner_user_id'];
@@ -448,13 +457,15 @@ final class ProviderAppointmentController extends Controller
         $visit = (array) $row;
         $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
 
-        // The call is the `booking` grant's on the visit's own branch - and only its:
-        // the supervisor's role does not inherit it, which is why this is asked here
-        // rather than through the capability middleware's role shortcut.
+        // The call is the `booking` grant's on the visit's own branch. A provider-wide
+        // supervisor passes without the grant: he is the only person who administers his
+        // centre and he cannot grant himself anything, so a capability he does not hold
+        // must not lock the owner out of his own operations. A delegate still needs the
+        // grant on that branch.
         $access = new ProviderAccess((string) $user->id);
 
         abort_unless(
-            $access->hasCapability($provider, 'booking', $branchId),
+            $access->mayActOnBranch($provider, 'booking', $branchId),
             403,
             'booking_capability_required',
         );
@@ -482,7 +493,7 @@ final class ProviderAppointmentController extends Controller
         // A call that belongs to a colleague is not silently yours. Only somebody who
         // can manage the team may act on it, and even then the takeover is its own
         // explicit act - so the holder is never left believing they still own it.
-        if ($owner !== (string) $user->id && ! $access->hasCapability($provider, 'staff')) {
+        if ($owner !== (string) $user->id && ! $access->mayActOnBranch($provider, 'staff', $branchId)) {
             $holder = (string) DB::table('users')->where('id', $owner)->value('name');
 
             return response()->json([

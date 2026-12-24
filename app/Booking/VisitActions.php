@@ -52,11 +52,12 @@ final class VisitActions
 
         $finance = $access->mayActOnBranch($providerId, 'finance', $branchId);
 
-        // The confirmation call is the `booking` grant's, and only its: the desk's
-        // operations does not make the call, and the supervisor's role does not either.
-        // A list asks this once per branch and hands the answer down: a capability
-        // lookup per row is a query per row.
-        $booking = $canConfirm ?? $access->hasCapability($providerId, 'booking', $branchId);
+        // The confirmation call is the `booking` grant's: the desk's operations does not
+        // make the call. A provider-wide supervisor is the exception - the role is
+        // provider-wide, and the owner of the centre must not be locked out of its own
+        // operations by a capability he cannot grant himself. A list asks this once per
+        // branch and hands the answer down: a capability lookup per row is a query per row.
+        $booking = $canConfirm ?? $access->mayActOnBranch($providerId, 'booking', $branchId);
         $confirmation = (string) ($row['confirmation_state'] ?? 'booked');
         $live = in_array($status, ['confirmed', 'checked_in', 'in_progress'], true);
 
