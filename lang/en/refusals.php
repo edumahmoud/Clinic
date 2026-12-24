@@ -70,4 +70,5 @@ return [
     'unsupported_attachment_type' => 'An attachment must be an image or a PDF. Change the format and upload it again.',
     'not_the_record_author' => 'Files are added to a note you wrote, or to a note on your own visit.',
     'not_allowed_to_read_record' => 'You cannot read this file: you have no treating relationship with this patient.',
+    'medical_record_needs_content' => 'A record needs a diagnosis, notes, or both.',
 ];

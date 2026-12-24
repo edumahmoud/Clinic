@@ -40,7 +40,10 @@ final class MedicalRecordRequest extends FormRequest
                 $notes = trim((string) $this->input('notes', ''));
 
                 if ($diagnosis === '' && $notes === '') {
-                    $validator->errors()->add('diagnosis', 'A record needs a diagnosis, notes, or both.');
+                    // The one message in this flow a person reads, so it comes from the
+                    // same catalogue every other refusal uses - not a hardcoded English
+                    // string in a screen his doctors work in Arabic.
+                    $validator->errors()->add('diagnosis', (string) __('refusals.medical_record_needs_content'));
                 }
             },
         ];
