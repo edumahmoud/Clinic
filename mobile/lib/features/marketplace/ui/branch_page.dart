@@ -174,6 +174,14 @@ class _Hours extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
+    final List<Widget> rows = _rows(l10n);
+
+    // A clinic that has not told us its hours has not told us anything: no card
+    // rather than an empty frame with a title over nothing.
+    if (rows.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -192,7 +200,7 @@ class _Hours extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          ..._rows(l10n),
+          ...rows,
         ],
       ),
     );
@@ -200,13 +208,31 @@ class _Hours extends StatelessWidget {
 
   /// The week as rows: the normalised one when the API sends it, the flat one
   /// when it does not, and a single line when neither is there.
+  ///
+  /// A day nobody wrote is not a row. An unset day restricts nothing - the
+  /// branch may well be open - so printing it as a blank line, or as shut, would
+  /// tell a patient something the clinic never said. When the week is only
+  /// partly written, one quiet line under the rows says the unlisted days are
+  /// by availability, which is the honest version of the same fact.
   List<Widget> _rows(L10n l10n) {
     final Map<String, BranchDay>? normalised = days;
 
     if (normalised != null && normalised.isNotEmpty) {
-      return <Widget>[
+      final List<String> written = <String>[
         for (final String day in _order)
-          if (normalised.containsKey(day)) _dayRow(l10n, day),
+          if (normalised[day] != null && !normalised[day]!.notSaid) day,
+      ];
+
+      return <Widget>[
+        for (final String day in written) _dayRow(l10n, day),
+        if (written.isNotEmpty && written.length < _order.length)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              l10n.t('branch.hoursByAvailability'),
+              style: const TextStyle(fontSize: 12, color: AppColors.subtle),
+            ),
+          ),
       ];
     }
 
@@ -271,13 +297,20 @@ class _Hours extends StatelessWidget {
               style: const TextStyle(fontSize: 13, color: AppColors.muted),
             ),
           ),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 13,
-                color: subtle ? AppColors.subtle : AppColors.text,
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                text,
+                textAlign: TextAlign.end,
+                // A day with four windows takes a second line: the row wraps
+                // rather than truncating a time or shrinking the text.
+                softWrap: true,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: subtle ? AppColors.subtle : AppColors.text,
+                ),
               ),
             ),
           ),

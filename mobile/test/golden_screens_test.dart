@@ -1741,7 +1741,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: the branch week, a break, a shut day and a day nobody wrote', (
+  testWidgets('golden: the branch week, a break, a shut day and unwritten days', (
     tester,
   ) async {
     final harness = await harnessFor(tester, locale: 'ar');
@@ -1759,11 +1759,10 @@ void main() {
             'mon': '09:00-17:00',
             'tue': '09:00-17:00',
             'wed': '',
-            'thu': '09:00-17:00',
           },
-          // The normalised shape, with the three states on one screen: Saturday
-          // is cut by a midday break, Wednesday is shut, Thursday and Friday
-          // were never written down.
+          // The normalised shape: Saturday is cut by a midday break, Wednesday
+          // is shut, and Thursday and Friday were never written down - so they
+          // are not rows at all, and one quiet line says why.
           days: <String, BranchDay>{
             'sat': const BranchDay(
               closed: false,
@@ -1791,7 +1790,41 @@ void main() {
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/86_branch_hours_states_ar.png'),
+      matchesGoldenFile('goldens/86_branch_hours_partly_written_ar.png'),
+    );
+  });
+
+  testWidgets('golden: a branch whose week nobody wrote shows no hours card', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        BranchPage(
+          providerName: 'مركز إتقان لطب الأسنان',
+          name: 'فرع طامية',
+          address: 'طامية، الفيوم',
+          phone: '084 000 0000',
+          // The live centre today: a branch with no hours written at all.
+          days: <String, BranchDay>{
+            for (final String day in <String>[
+              'sat',
+              'sun',
+              'mon',
+              'tue',
+              'wed',
+              'thu',
+              'fri',
+            ])
+              day: const BranchDay(closed: false, windows: <String>[]),
+          },
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/87_branch_hours_unwritten_ar.png'),
     );
   });
 
