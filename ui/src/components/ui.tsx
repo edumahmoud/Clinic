@@ -53,9 +53,9 @@ export function Figures({
   items: { label: string; value: string | number; tone?: "green" | "amber" | "coral" }[];
 }) {
   return (
-    <div className="mb-4 flex flex-wrap gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)]">
+    <div className="mb-4 flex flex-wrap gap-px border-y border-[var(--line)] bg-[var(--line)]">
       {items.map((item) => (
-        <div key={item.label} className="min-w-[110px] flex-1 bg-white px-3.5 py-2">
+        <div key={item.label} className="min-w-[calc(50%-1px)] flex-1 bg-white px-3.5 py-2 sm:min-w-[110px]">
           <p className="truncate text-[11px] font-medium text-[var(--muted)]">{item.label}</p>
           <p
             className={`mt-0.5 whitespace-nowrap text-[16px] font-semibold leading-6 ${
@@ -129,7 +129,9 @@ export function Avatar({
     parts.length > 1
       ? (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")
       : (parts[0]?.slice(0, 2) ?? "؟");
-  const letters = initials ?? fallback;
+  // A circle this small holds one Arabic letter, not two: «مر» at nine pixels is wider
+  // than a 26px avatar and the second letter is cut off at the edge of the header.
+  const letters = (initials ?? fallback).slice(0, size < 32 && /[\u0600-\u06FF]/.test(initials ?? fallback) ? 1 : 2);
   // A picture whose address answers nothing - a row written by an older build, a file
   // that never reached the server - is not a broken icon on the page: the person keeps
   // their letters, and the address is not asked for again.
