@@ -865,7 +865,13 @@ export const recordRefund = async (
 export interface MarketOffering {
   id: string;
   serviceId: string;
+  /** The service's name in the interface's language, or "" when the read carries none. */
   serviceName: string;
+  /** The centre's own code for the service; null when it keeps none. */
+  serviceCode: string | null;
+  /** The centre's grouping for the service; both null until it makes a category. */
+  categoryId: string | null;
+  categoryName: string | null;
   doctorId: string;
   doctorName: string;
   doctorSpecialty: string | null;
@@ -901,7 +907,11 @@ interface ApiOffering {
   doctor_name?: string | null;
   doctor_specialty?: string | null;
   service_name_ar?: string | null;
+  service_name_en?: string | null;
   service_name?: string | null;
+  service_code?: string | null;
+  category_id?: string | null;
+  category_name?: string | null;
 }
 
 /**
@@ -933,7 +943,13 @@ export function useMarketCatalogue(providerId: string | null): {
     offerings: (offerings.data?.offerings ?? []).map((row) => ({
       id: row.id,
       serviceId: row.service_id,
-      serviceName: row.service_name_ar ?? row.service_name ?? "خدمة",
+      // The interface is Arabic, so the Arabic name comes first and the English one backs
+      // it up. «خدمة» stays as the last resort only, so a row the read sends with no name
+      // at all is visible as one rather than passing for a service called «خدمة».
+      serviceName: row.service_name_ar ?? row.service_name_en ?? row.service_name ?? "خدمة",
+      serviceCode: row.service_code ?? null,
+      categoryId: row.category_id ?? null,
+      categoryName: row.category_name ?? null,
       doctorId: row.doctor_profile_id,
       doctorName: row.doctor_name ?? "طبيب",
       doctorSpecialty: row.doctor_specialty ?? null,
