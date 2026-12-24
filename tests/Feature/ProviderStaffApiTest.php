@@ -694,7 +694,8 @@ final class ProviderStaffApiTest extends TestCase
     {
         $provider = $this->makeProvider();
         $supervisor = $this->supervisorFor($provider);
-        $delegate = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee', true);
+        $delegateUser = $this->makeUser();
+        $delegate = $this->membershipWithRole($provider, $delegateUser, 'booking_employee');
         $other = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
 
         $this->authenticate($supervisor);
@@ -704,7 +705,7 @@ final class ProviderStaffApiTest extends TestCase
             'capabilities' => ['staff', 'collection'],
         ])->assertOk();
 
-        $this->authenticate($delegate);
+        $this->authenticate($delegateUser);
 
         $refused = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$other, [
             'capabilities' => ['clinical'],
