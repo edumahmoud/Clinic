@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { Avatar, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
+import { Avatar, EmptyState, Figures, PageHeader, StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { STATUS_LABEL } from "@/lib/format";
 import { useProviderPatient, type PatientVisit } from "@/lib/visits";
@@ -190,18 +190,20 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
         </div>
       </section>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile icon={<CalendarDays size={18} />} tone="brand" label="إجمالي الزيارات" value={String(stats.visits)} note="في هذا المركز" />
-        <Tile icon={<CheckCircle2 size={18} />} tone="green" label="زيارات مكتملة" value={String(stats.completed)} note="من إجمالي الزيارات" />
-        <Tile icon={<UserX size={18} />} tone="coral" label="مرات عدم الحضور" value={String(stats.noShows)} note="مواعيد لم يحضرها المريض" />
-        <Tile
-          icon={<CalendarClock size={18} />}
-          tone="sky"
-          label="الزيارة القادمة"
-          value={nextVisit === null ? "—" : clockIn(nextVisit.startsAt, nextVisit.timezone)}
-          note={nextVisit === null ? "لا موعد قادم" : dayIn(nextVisit.startsAt, nextVisit.timezone)}
-        />
-      </div>
+      <Figures
+        items={[
+          { label: "زيارات في المركز", value: String(stats.visits) },
+          { label: "زيارات مكتملة", value: String(stats.completed) },
+          { label: "لم يحضر", value: String(stats.noShows), tone: stats.noShows > 0 ? "coral" : undefined },
+          {
+            label: "الزيارة القادمة",
+            value:
+              nextVisit === null
+                ? "—"
+                : `${dayIn(nextVisit.startsAt, nextVisit.timezone)} · ${clockIn(nextVisit.startsAt, nextVisit.timezone)}`,
+          },
+        ]}
+      />
 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-8">
@@ -243,8 +245,11 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
                 ) : null}
               </div>
             )}
-            <Link href="/app/book" className="btn btn-ghost mt-3 w-full">
-              <CalendarClock size={15} /> حجز موعد جديد
+            <Link
+              href="/app/book"
+              className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
+            >
+              <CalendarClock size={14} /> حجز موعد جديد
             </Link>
           </section>
 
@@ -258,38 +263,6 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
             </p>
           </section>
         </aside>
-      </div>
-    </div>
-  );
-}
-
-function Tile({
-  icon,
-  tone,
-  label,
-  value,
-  note,
-}: {
-  icon: React.ReactNode;
-  tone: "brand" | "green" | "coral" | "sky";
-  label: string;
-  value: string;
-  note: string;
-}) {
-  const tones: Record<string, string> = {
-    brand: "bg-[var(--brand-soft)] text-[var(--brand)]",
-    green: "bg-[#e8f5ef] text-[#0e7a5f]",
-    coral: "bg-[#fdeeea] text-[#c2543d]",
-    sky: "bg-[#e9f1fb] text-[#3a7fc1]",
-  };
-
-  return (
-    <div className="panel flex items-center gap-3.5 p-4">
-      <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${tones[tone]}`}>{icon}</span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-[#77837d]">{label}</p>
-        <p className="mt-0.5 truncate text-[21px] font-bold leading-tight text-[#0b2321]">{value}</p>
-        <p className="mt-0.5 truncate text-[10.5px] text-[#8b9690]">{note}</p>
       </div>
     </div>
   );
