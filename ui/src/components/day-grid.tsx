@@ -104,7 +104,7 @@ export function DayGrid({
   const offset = (minutes: number): number => ((minutes - start) / 30) * ROW_HEIGHT;
 
   return (
-    <div className="overflow-hidden rounded-[4px] border border-[#e3e7e4] bg-white">
+    <div className="overflow-hidden border border-[#e3e7e4] bg-white">
       {/* One scroll box for both axes: on a phone the columns move sideways under a
           pinned time axis, and the header moves with them. */}
       <div className="max-h-[70vh] overflow-auto">
