@@ -347,16 +347,16 @@ export default function SettingsPage() {
               <div>
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
                 <div className="flex items-center gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-[var(--line)] bg-white">
-                    {logoPreview === null ? (
-                      <ImagePlus size={18} className="text-[#b3bdb7]" />
-                    ) : (
-                      <img src={logoPreview} alt="معاينة الشعار" className="size-12 object-contain" />
-                    )}
-                  </span>
+                  {logoPreview === null ? null : (
+                    <img
+                      src={logoPreview}
+                      alt="معاينة الشعار"
+                      className="size-10 shrink-0 rounded-[6px] border border-[var(--line)] bg-white object-contain"
+                    />
+                  )}
                   <label
                     htmlFor="centre-logo"
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+                    className="flex cursor-pointer items-center gap-2 rounded-[6px] border border-[#dfe6e0] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e] hover:bg-[#f7f8f7]"
                   >
                     <input
                       id="centre-logo"
@@ -372,7 +372,6 @@ export default function SettingsPage() {
                     {logo === null ? "PNG · JPG · WebP" : logo.name}
                   </span>
                 </div>
-                <span className="mt-1 block text-[11px] text-[#9aa59f]">يُحفظ مع زر «حفظ التعديل».</span>
               </div>
 
               <label className="block">
