@@ -102,7 +102,7 @@ export function useTeam(providerId: string | null): {
 export interface ReportBundle {
   appointments: { total: number; byStatus: Record<string, number>; byDay: Record<string, number> } | null;
   rates: { noShowRate: number | null; cancellationRate: number | null; total: number } | null;
-  revenue: { currency: string; collected: number; refunded: number; net: number }[];
+  revenue: { currency: string; collected: number; refunded: number; net: number; hasCollected: boolean; hasNet: boolean }[];
 }
 
 /** The provider's own reports for one range, from the same service the exports use. */
@@ -153,11 +153,15 @@ export function useReports(
             cancellationRate: rates.cancellation_rate ?? null,
             total: rates.counts?.total ?? 0,
           },
+          // A total the API did not send is not a zero: the row says whether each
+          // figure came back, and the screen prints only the ones that did.
           revenue: (revenue.totals ?? []).map((row) => ({
             currency: row.currency ?? "EGP",
             collected: row.collected_minor ?? 0,
             refunded: row.refunded_minor ?? 0,
             net: row.net_minor ?? 0,
+            hasCollected: row.collected_minor !== undefined && row.collected_minor !== null,
+            hasNet: row.net_minor !== undefined && row.net_minor !== null,
           })),
         });
         setState("ready");
