@@ -160,17 +160,17 @@ export default function DeskPage() {
     <div className="page-enter">
       {/* On paper the sheet carries the centre's own head: its logo, its name, the day and
           the branch, because a printed queue with no institution on it is a loose page. */}
-      <div className="mb-4 hidden items-center gap-3 border-b border-[#d8ded8] pb-3 print:flex">
+      <div className="mb-4 hidden items-center gap-3 border-b border-[var(--line-soft)] pb-3 print:flex">
         {branding.logoUrl === null ? (
-          <span className="grid size-11 place-items-center rounded-xl border border-[#c9d3cc] text-[14px] font-bold text-[#0b2321]">
+          <span className="grid size-11 place-items-center rounded-xl border border-[var(--line-soft)] text-[14px] font-bold text-[var(--ink)]">
             {centreMark(branding.name)}
           </span>
         ) : (
           <img src={branding.logoUrl ?? ""} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
         )}
         <div>
-          <p className="text-[15px] font-bold text-[#0b2321]">{branding.name ?? ""}</p>
-          <p className="text-[12px] text-[#5c6a64]">
+          <p className="text-[15px] font-bold text-[var(--ink)]">{branding.name ?? ""}</p>
+          <p className="text-[12px] text-[var(--muted)]">
             {todayLabel()} · {scoped[0]?.branchName ?? ""}
           </p>
         </div>
@@ -200,23 +200,23 @@ export default function DeskPage() {
           not drawn at all: a zero would be believed, and it would be wrong. */}
       {visitsState === "error" ? null : (
         <>
-      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#5c6a64]">
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[var(--muted)]">
         <span className="tabular-nums">
-          <span className="font-semibold text-[#101815]">{counts.waiting}</span> في الانتظار
+          <span className="font-semibold text-[var(--ink)]">{counts.waiting}</span> في الانتظار
         </span>
         <span className="tabular-nums">
-          <span className="font-semibold text-[#101815]">{counts.active}</span> في العيادة
+          <span className="font-semibold text-[var(--ink)]">{counts.active}</span> في العيادة
         </span>
         <span className="tabular-nums">
-          <span className="font-semibold text-[#101815]">{counts.done}</span> مكتمل
+          <span className="font-semibold text-[var(--ink)]">{counts.done}</span> مكتمل
         </span>
       </p>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <section className="order-2 xl:order-1 xl:col-span-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-[#101815]">اليوم</h2>
-            <p className="text-[12px] text-[#5c6a64] tabular-nums">{scoped.length} موعد</p>
+            <h2 className="text-[15px] font-semibold text-[var(--ink)]">اليوم</h2>
+            <p className="text-[12px] text-[var(--muted)] tabular-nums">{scoped.length} موعد</p>
           </div>
           <DayGrid
             doctors={[]}
@@ -237,33 +237,33 @@ export default function DeskPage() {
           {/* The room is its own block, not a third row of the queue: the panel below
               counts what it holds, and a patient with the doctor is no longer in it. */}
           {withDoctor.length > 0 ? (
-            <section className="border-t border-[#e3e7e4]">
-              <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
-                <h2 className="text-[14px] font-semibold text-[#101815]">عند الدكتور</h2>
-                <p className="text-[12px] text-[#5c6a64]">ليس في الطابور</p>
+            <section className="border-t border-[var(--line)]">
+              <div className="flex items-baseline gap-2 border-b border-[var(--line)] px-3 py-2">
+                <h2 className="text-[14px] font-semibold text-[var(--ink)]">عند الدكتور</h2>
+                <p className="text-[12px] text-[var(--muted)]">ليس في الطابور</p>
               </div>
-              <div className="divide-y divide-[#eef1ef]">
+              <div className="divide-y divide-[var(--line-soft)]">
                 {withDoctor.map((item) => (
                   <div key={item.id} className="flex min-h-11 items-center gap-2 px-3">
-                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[#c1412c]" />
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-[#101815]">{item.patientName}</span>
-                    <span className="shrink-0 text-[12px] text-[#5c6a64]">{item.doctorName}</span>
+                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--brand)]" />
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--ink)]">{item.patientName}</span>
+                    <span className="shrink-0 text-[12px] text-[var(--muted)]">{item.doctorName}</span>
                   </div>
                 ))}
               </div>
             </section>
           ) : null}
 
-          <section className="border-t border-[#e3e7e4]">
-            <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
-              <h2 className="text-[14px] font-semibold text-[#101815]">الطابور الآن</h2>
-              <p className="text-[12px] text-[#5c6a64] tabular-nums">{waitingNow.length}</p>
+          <section className="border-t border-[var(--line)]">
+            <div className="flex items-baseline gap-2 border-b border-[var(--line)] px-3 py-2">
+              <h2 className="text-[14px] font-semibold text-[var(--ink)]">الطابور الآن</h2>
+              <p className="text-[12px] text-[var(--muted)] tabular-nums">{waitingNow.length}</p>
             </div>
 
             {waitingNow.length === 0 ? (
-              <p className="px-3 py-3 text-[12px] text-[#5c6a64]">لا أحد في الانتظار الآن.</p>
+              <p className="px-3 py-3 text-[12px] text-[var(--muted)]">لا أحد في الانتظار الآن.</p>
             ) : (
-              <div className="divide-y divide-[#eef1ef]">
+              <div className="divide-y divide-[var(--line-soft)]">
                 {waitingNow.map((item) => {
                   const live = item.status === "in_progress";
 
@@ -272,19 +272,19 @@ export default function DeskPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setSelected(item)}
-                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-start hover:bg-[#fafbfa]"
+                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-start hover:bg-[var(--wash)]"
                     >
                       <span
                         aria-hidden
-                        className={`size-1.5 shrink-0 rounded-full ${live ? "bg-[#c1412c]" : "bg-[#c3cbc7]"}`}
+                        className={`size-1.5 shrink-0 rounded-full ${live ? "bg-[var(--brand)]" : "bg-[var(--wash)]"}`}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12px] font-semibold text-[#101815]">{item.patientName}</span>
-                        <span className="block truncate text-[12px] text-[#5c6a64]">
+                        <span className="block truncate text-[12px] font-semibold text-[var(--ink)]">{item.patientName}</span>
+                        <span className="block truncate text-[12px] text-[var(--muted)]">
                           {item.doctorName} · {time12(item.time)}
                         </span>
                       </span>
-                      <span className={`shrink-0 text-[12px] font-semibold ${live ? "text-[#c1412c]" : "text-[#5c6a64]"}`}>
+                      <span className={`shrink-0 text-[12px] font-semibold ${live ? "text-[var(--brand)]" : "text-[var(--muted)]"}`}>
                         {live ? "في العيادة" : "في الانتظار"}
                       </span>
                     </button>
@@ -297,23 +297,23 @@ export default function DeskPage() {
           {approvals.length > 0 ? (
             <section className="panel p-5">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[16.5px] font-bold text-[#0b2321]">طلبات الموافقة</h2>
+                <h2 className="text-[16.5px] font-bold text-[var(--ink)]">طلبات الموافقة</h2>
                 <ToneBadge tone="amber">{approvals.length}</ToneBadge>
               </div>
               <div className="space-y-2">
                 {approvals.map((item) => (
-                  <div key={item.id} className="rounded-xl border border-[#fbf1dd] bg-[#fffdf8] p-3">
+                  <div key={item.id} className="rounded-xl border border-[var(--amber-line)] bg-[#fffdf8] p-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar name={item.patientName} size={32} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12px] font-bold text-[#26332e]">{item.patientName}</p>
-                        <p className="truncate text-[12px] text-[#5c6a64]">{item.doctorName} · {time12(item.time)}</p>
+                        <p className="truncate text-[12px] font-bold text-[var(--ink-soft)]">{item.patientName}</p>
+                        <p className="truncate text-[12px] text-[var(--muted)]">{item.doctorName} · {time12(item.time)}</p>
                       </div>
                       {item.hasObligation ? (
-                        <span className="text-[12px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                        <span className="text-[12px] font-bold text-[var(--ink)]">{money(item.amountMinor)}</span>
                       ) : null}
                     </div>
-                    <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">
+                    <p className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
                       الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
                     </p>
                   </div>

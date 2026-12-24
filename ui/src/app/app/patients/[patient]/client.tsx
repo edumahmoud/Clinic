@@ -54,7 +54,7 @@ const TONE: Record<string, "green" | "amber" | "coral" | "sky" | "violet" | "gra
   awaiting_payment: "amber",
   confirmed: "sky",
   checked_in: "violet",
-  in_progress: "coral",
+  in_progress: "sky",
   completed: "green",
   cancelled: "gray",
   no_show: "coral",
@@ -98,13 +98,13 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
       <div className="page-enter">
         <PageHeader eyebrow="ملف المريض" title="جارٍ فتح ملف المريض…" actions={backLink} />
         <div className="grid gap-4">
-          <div className="panel h-[148px] animate-pulse bg-[#f7f9f6]" />
+          <div className="panel h-[148px] animate-pulse bg-[var(--wash)]" />
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((key) => (
-              <div key={key} className="panel h-[96px] animate-pulse bg-[#f7f9f6]" />
+              <div key={key} className="panel h-[96px] animate-pulse bg-[var(--wash)]" />
             ))}
           </div>
-          <div className="panel h-[260px] animate-pulse bg-[#f7f9f6]" />
+          <div className="panel h-[260px] animate-pulse bg-[var(--wash)]" />
         </div>
       </div>
     );
@@ -174,15 +174,15 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {nextVisit ? <span className="badge badge-green">موعد قادم</span> : <span className="badge badge-gray">لا موعد قادم</span>}
-              <span className="text-[12px] text-[#5c6a64]">{stats.visits} زيارة في هذا المركز</span>
+              <span className="text-[12px] text-[var(--muted)]">{stats.visits} زيارة في هذا المركز</span>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[#5c6a64]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[var(--muted)]">
               {patient.phone !== "" ? (
                 <a href={`tel:${patient.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand)] hover:underline">
                   <Phone size={13} /> <span dir="ltr">{patient.phone}</span>
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-[#5c6a64]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
                   <Phone size={13} /> لا رقم مسجّل
                 </span>
               )}
@@ -204,7 +204,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
                 <FileHeart size={15} /> الملف الطبي الممتد
               </Link>
             ) : (
-              <span className="inline-flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-[#f7f9f6] px-3 py-2 text-[12px] font-semibold text-[#5c6a64]">
+              <span className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--wash)] px-3 py-2 text-[12px] font-semibold text-[var(--muted)]">
                 <ShieldCheck size={14} /> الملف الطبي للطبيب المعالج فقط
               </span>
             )}
@@ -230,16 +230,16 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-8">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[var(--ink)]">
               <Stethoscope size={17} className="text-[var(--brand)]" /> سجل الزيارات
             </h2>
-            <span className="text-[12px] font-semibold text-[#5c6a64]">{patient.visits.length} زيارة معروضة</span>
+            <span className="text-[12px] font-semibold text-[var(--muted)]">{patient.visits.length} زيارة معروضة</span>
           </div>
 
           {patient.visits.length === 0 ? (
             <EmptyState icon={<CalendarDays size={20} />} title="لا زيارات بعد" body="لم يسجّل هذا المركز أي موعد لهذا المريض حتى الآن." />
           ) : (
-            <ol className="relative space-y-3 border-s-2 border-[#eef2ee] ps-4">
+            <ol className="relative space-y-3 border-s-2 border-[var(--line-soft)] ps-4">
               {patient.visits.map((visit) => (
                 <VisitRow key={visit.id} visit={visit} upcoming={visit.id === nextVisit?.id} />
               ))}
@@ -249,21 +249,21 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
 
         <aside className="space-y-4 xl:col-span-4">
           <section className="panel p-5">
-            <h2 className="text-[14.5px] font-bold text-[#0b2321]">الموعد القادم</h2>
+            <h2 className="text-[14.5px] font-bold text-[var(--ink)]">الموعد القادم</h2>
             {nextVisit === null ? (
-              <p className="mt-2 rounded-xl bg-[#f7f9f6] px-3 py-3 text-[12px] leading-5 text-[#5c6a64]">
+              <p className="mt-2 rounded-xl bg-[var(--wash)] px-3 py-3 text-[12px] leading-5 text-[var(--muted)]">
                 لا يوجد موعد قادم مسجّل لهذا المريض في المركز. يمكن حجز موعد جديد من شاشة الحجز.
               </p>
             ) : (
               <div className="mt-3 rounded-2xl border border-[var(--brand-soft)] bg-[var(--brand-tint)] p-3.5">
-                <p className="text-[13.5px] font-bold text-[#0b2321]">{dayIn(nextVisit.startsAt, nextVisit.timezone)}</p>
+                <p className="text-[13.5px] font-bold text-[var(--ink)]">{dayIn(nextVisit.startsAt, nextVisit.timezone)}</p>
                 <p className="mt-1 text-[12px] font-semibold text-[var(--brand)]">{clockIn(nextVisit.startsAt, nextVisit.timezone)}</p>
-                <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">
+                <p className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
                   {nextVisit.serviceName === "" ? "خدمة غير محددة" : nextVisit.serviceName}
                   {nextVisit.doctorName === "" ? "" : ` · ${nextVisit.doctorName}`}
                 </p>
                 {nextVisit.reference !== "" ? (
-                  <p className="mt-1 font-mono text-[12px] font-semibold text-[#5c6a64]">{nextVisit.reference}</p>
+                  <p className="mt-1 font-mono text-[12px] font-semibold text-[var(--muted)]">{nextVisit.reference}</p>
                 ) : null}
               </div>
             )}
@@ -275,7 +275,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
             </Link>
           </section>
 
-          <p className="mt-4 border-t border-[#eef2ee] pt-3 text-[12px] leading-5 text-[#5c6a64]">
+          <p className="mt-4 border-t border-[var(--line-soft)] pt-3 text-[12px] leading-5 text-[var(--muted)]">
             هذه الصفحة تعرض الحضور والمواعيد. التشخيص والملاحظات لا تظهر هنا.
           </p>
         </aside>
@@ -286,23 +286,23 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
 
 function VisitRow({ visit, upcoming }: { visit: PatientVisit; upcoming: boolean }) {
   return (
-    <li className="relative border-b border-[#f1f4f1] py-2 last:border-b-0">
+    <li className="relative border-b border-[var(--line-soft)] py-2 last:border-b-0">
       <span
-        className={`absolute -start-[22px] top-4 size-2 rounded-full ${upcoming ? "bg-[var(--brand)]" : "bg-[#c9d8d0]"}`}
+        className={`absolute -start-[22px] top-4 size-2 rounded-full ${upcoming ? "bg-[var(--brand)]" : "bg-[var(--wash)]"}`}
         aria-hidden
       />
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="text-[12px] font-semibold text-[#0b2321]">
+          <p className="text-[12px] font-semibold text-[var(--ink)]">
             {visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}
           </p>
-          <p className="text-[12px] text-[#5c6a64]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
-          <p className="text-[12px] text-[#5c6a64]">{dayIn(visit.startsAt, visit.timezone)}</p>
-          <p className="text-[12px] font-semibold text-[#3c4a44]">{clockIn(visit.startsAt, visit.timezone)}</p>
+          <p className="text-[12px] text-[var(--muted)]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
+          <p className="text-[12px] text-[var(--muted)]">{dayIn(visit.startsAt, visit.timezone)}</p>
+          <p className="text-[12px] font-semibold text-[var(--muted-strong)]">{clockIn(visit.startsAt, visit.timezone)}</p>
           {visit.reference === "" ? null : (
-            <p className="font-mono text-[12px] text-[#5c6a64]">{visit.reference}</p>
+            <p className="font-mono text-[12px] text-[var(--muted)]">{visit.reference}</p>
           )}
-          {visit.branchName === "" ? null : <p className="text-[12px] text-[#5c6a64]">{visit.branchName}</p>}
+          {visit.branchName === "" ? null : <p className="text-[12px] text-[var(--muted)]">{visit.branchName}</p>}
         </div>
         <span className="shrink-0">
           <StatusBadge status={visit.status} confirmation={visit.confirmation} />

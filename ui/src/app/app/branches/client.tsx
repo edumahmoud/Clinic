@@ -152,10 +152,10 @@ export default function BranchesPage() {
 
   return (
     <div className="page-enter max-w-[880px]">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-[20px] font-semibold text-[#101815]">الفروع</h1>
-          <span className="text-[12px] tabular-nums text-[#5c6a64]">{branches.length}</span>
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">الفروع</h1>
+          <span className="text-[12px] tabular-nums text-[var(--muted)]">{branches.length}</span>
         </div>
         {mayWrite ? (
           <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary btn-sm">
@@ -228,7 +228,7 @@ export default function BranchesPage() {
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">اسم الفرع</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">اسم الفرع</span>
                 <input
                   value={draft.name}
                   onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -237,7 +237,7 @@ export default function BranchesPage() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">المدينة</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">المدينة</span>
                 <input
                   value={draft.city}
                   onChange={(event) => setDraft({ ...draft, city: event.target.value })}
@@ -248,7 +248,7 @@ export default function BranchesPage() {
             </div>
 
             <label className="block">
-              <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">العنوان</span>
+              <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">العنوان</span>
               <input
                 value={draft.addressLine}
                 onChange={(event) => setDraft({ ...draft, addressLine: event.target.value })}
@@ -259,7 +259,7 @@ export default function BranchesPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">الهاتف</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">الهاتف</span>
                 <input
                   value={draft.phone}
                   onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
@@ -268,10 +268,10 @@ export default function BranchesPage() {
                   inputMode="tel"
                   placeholder="01012345678"
                 />
-                {phoneError === null ? null : <span className="mt-1 block text-[12px] text-[#a3432c]">{phoneError}</span>}
+                {phoneError === null ? null : <span className="mt-1 block text-[12px] text-[var(--alert)]">{phoneError}</span>}
               </label>
               <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">كود الفرع</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">كود الفرع</span>
                 <input
                   value={draft.code}
                   onChange={(event) => setDraft({ ...draft, code: event.target.value })}
@@ -284,16 +284,16 @@ export default function BranchesPage() {
 
             <div>
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#5c6a64]">الدبوس على الخريطة</span>
+                <span className="text-[12px] font-semibold text-[var(--muted)]">الدبوس على الخريطة</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[12px] text-[#5c6a64]">
+                  <span className="text-[12px] text-[var(--muted)]">
                     {draft.latitude === null ? "لم يوضع بعد" : `${draft.latitude.toFixed(5)}, ${draft.longitude?.toFixed(5)}`}
                   </span>
                   {draft.latitude === null ? null : (
                     <button
                       type="button"
                       onClick={() => setDraft({ ...draft, latitude: null, longitude: null })}
-                      className="text-[12px] font-semibold text-[#a3432c] hover:underline"
+                      className="text-[12px] font-semibold text-[var(--alert)] hover:underline"
                     >
                       امسح الدبوس
                     </button>
@@ -307,8 +307,8 @@ export default function BranchesPage() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 border-t border-[#eef2ee] pt-3">
-              <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#26332e]">
+            <div className="flex flex-wrap items-center gap-4 border-t border-[var(--line-soft)] pt-3">
+              <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[var(--ink-soft)]">
                 <input
                   type="checkbox"
                   checked={draft.isPrimary}
@@ -316,7 +316,7 @@ export default function BranchesPage() {
                 />
                 هذا هو الفرع الرئيسي
               </label>
-              <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#26332e]">
+              <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[var(--ink-soft)]">
                 الحالة
                 <select
                   value={draft.status}

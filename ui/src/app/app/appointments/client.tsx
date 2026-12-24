@@ -141,7 +141,7 @@ export default function AppointmentsPage() {
       {/* The day, and the question the day does not answer by itself: which of these
           visits is still waiting for a call. The filter is the call centre's queue read
           on the same screen, not a second list of its own. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#e3e7e4] pb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-center gap-1">
           {[
             { id: "all", label: "الكل", count: visits.length },
@@ -156,8 +156,8 @@ export default function AppointmentsPage() {
               aria-pressed={confirmation === entry.id}
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
                 confirmation === entry.id
-                  ? "bg-[#eef1ee] text-[#101815]"
-                  : "text-[#3a4642] hover:bg-[#f2f4f3]"
+                  ? "bg-[var(--line-soft)] text-[var(--ink)]"
+                  : "text-[var(--muted-strong)] hover:bg-[var(--wash)]"
               }`}
             >
               {entry.label} {entry.count}
@@ -168,12 +168,12 @@ export default function AppointmentsPage() {
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
           {catalogue.data.doctors.length > 4 ? (
             <details className="relative">
-              <summary className="cursor-pointer list-none rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642]">
+              <summary className="cursor-pointer list-none rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)]">
                 الأطباء {shownDoctors.length}/{catalogue.data.doctors.length}
               </summary>
-              <div className="absolute end-0 z-20 mt-1 max-h-[280px] w-[220px] overflow-y-auto rounded-[4px] border border-[#dfe4e1] bg-white p-1.5 shadow-[0_12px_28px_-12px_rgba(16,24,21,.25)]">
+              <div className="absolute end-0 z-20 mt-1 max-h-[280px] w-[220px] overflow-y-auto rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] p-1.5 shadow-[0_12px_28px_-12px_rgba(16,24,21,.25)]">
                 {catalogue.data.doctors.map((doctor) => (
-                  <label key={doctor.id} className="flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[12px] text-[#1c2521]">
+                  <label key={doctor.id} className="flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[12px] text-[var(--ink-soft)]">
                     <input
                       type="checkbox"
                       checked={shownDoctors.includes(doctor.id)}
@@ -205,13 +205,13 @@ export default function AppointmentsPage() {
             onClick={() => setRange(entry.id)}
             aria-pressed={range === entry.id}
             className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
-              range === entry.id ? "bg-[#eef1ee] text-[#101815]" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+              range === entry.id ? "bg-[var(--line-soft)] text-[var(--ink)]" : "text-[var(--muted-strong)] hover:bg-[var(--wash)]"
             }`}
           >
             {entry.label}
           </button>
         ))}
-        <p className="ms-auto text-[12px] text-[#5c6a64] tabular-nums">
+        <p className="ms-auto text-[12px] text-[var(--muted)] tabular-nums">
           {range === "week" ? `${weekRead.visits.length} موعد هذا الأسبوع` : ""}
         </p>
       </div>

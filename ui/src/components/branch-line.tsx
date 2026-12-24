@@ -100,7 +100,7 @@ export function BranchLine({
       {mayWrite ? (
         // On a phone the actions are their own band under a rule, never a word sharing a
         // baseline with the day's hours.
-        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-[#eef2ee] pt-2 text-[12px] sm:border-0 sm:pt-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-[var(--line-soft)] pt-2 text-[12px] sm:border-0 sm:pt-0">
           <button type="button" onClick={onEdit} className="font-semibold text-[var(--ink)] hover:underline">
             تعديل
           </button>
@@ -126,7 +126,7 @@ export function BranchLine({
                   setConfirming(false);
                   onToggle();
                 }}
-                className="font-semibold text-[#a3432c] hover:underline disabled:opacity-40"
+                className="font-semibold text-[var(--alert)] hover:underline disabled:opacity-40"
               >
                 تأكيد
               </button>

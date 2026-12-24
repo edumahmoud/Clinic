@@ -120,7 +120,7 @@ export function MapPin({
     <div>
       <div
         ref={box}
-        className="relative w-full cursor-crosshair overflow-hidden rounded-xl border border-[#e2e8e2] bg-[#eef2ee]"
+        className="relative w-full cursor-crosshair overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line-soft)]"
         style={{ height }}
         onClick={(event) => {
           const bounds = event.currentTarget.getBoundingClientRect();
@@ -143,7 +143,7 @@ export function MapPin({
         ))}
 
         {pin === null ? (
-          <span className="pointer-events-none absolute inset-x-10 top-2 rounded-md bg-white/90 px-2 py-1 text-center text-[12px] font-semibold text-[#3c4a44]">
+          <span className="pointer-events-none absolute inset-x-10 top-2 rounded-md bg-white/90 px-2 py-1 text-center text-[12px] font-semibold text-[var(--muted-strong)]">
             اضغط على الخريطة لوضع دبوس الفرع
           </span>
         ) : (
@@ -166,7 +166,7 @@ export function MapPin({
               event.stopPropagation();
               setZoom((value) => Math.min(18, value + 1));
             }}
-            className="grid size-7 place-items-center rounded-lg border border-[#e2e8e2] bg-white text-[#26332e] hover:bg-[#f5f8f5]"
+            className="grid size-7 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--wash)]"
           >
             <Plus size={13} />
           </button>
@@ -177,7 +177,7 @@ export function MapPin({
               event.stopPropagation();
               setZoom((value) => Math.max(4, value - 1));
             }}
-            className="grid size-7 place-items-center rounded-lg border border-[#e2e8e2] bg-white text-[#26332e] hover:bg-[#f5f8f5]"
+            className="grid size-7 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--wash)]"
           >
             <Minus size={13} />
           </button>
@@ -191,7 +191,7 @@ export function MapPin({
 
               setCentre({ lat: latitude, lon: longitude });
             }}
-            className="grid size-7 place-items-center rounded-lg border border-[#e2e8e2] bg-white text-[#26332e] hover:bg-[#f5f8f5]"
+            className="grid size-7 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--wash)]"
           >
             <Target size={13} />
           </button>
@@ -202,7 +202,7 @@ export function MapPin({
           target="_blank"
           rel="noreferrer"
           onClick={(event) => event.stopPropagation()}
-          className="absolute bottom-1 start-1 rounded bg-white/85 px-1 text-[12px] text-[#5c6a64] hover:underline"
+          className="absolute bottom-1 start-1 rounded bg-white/85 px-1 text-[12px] text-[var(--muted)] hover:underline"
         >
           © OpenStreetMap
         </a>

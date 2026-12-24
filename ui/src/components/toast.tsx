@@ -38,16 +38,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((item) => (
           <div
             key={item.id}
-            className="rise flex items-start gap-3 rounded-2xl border border-[#dfe8e2] bg-white/95 p-3.5 shadow-[0_20px_45px_-25px_rgba(11,35,33,.45)] backdrop-blur"
+            className="rise flex items-start gap-3 rounded-2xl border border-[var(--line-soft)] bg-white/95 p-3.5 shadow-[0_20px_45px_-25px_rgba(11,35,33,.45)] backdrop-blur"
             role="status"
           >
             <span
               className={
                 item.kind === "success"
-                  ? "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[#e6f4ef] text-[#0b6b5e]"
+                  ? "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--secondary-soft)] text-[var(--secondary)]"
                   : item.kind === "warning"
-                    ? "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[#fbf1dd] text-[#8d6414]"
-                    : "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[#eaf2fa] text-[#236398]"
+                    ? "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--amber-soft)] text-[var(--amber)]"
+                    : "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--sky-soft)] text-[var(--sky)]"
               }
             >
               {item.kind === "success" ? (
@@ -59,8 +59,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               )}
             </span>
             <div className="min-w-0">
-              <p className="text-[13.5px] font-bold text-[#0b2321]">{item.title}</p>
-              {item.body ? <p className="mt-0.5 text-[12px] leading-5 text-[#5c6a64]">{item.body}</p> : null}
+              <p className="text-[13.5px] font-bold text-[var(--ink)]">{item.title}</p>
+              {item.body ? <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{item.body}</p> : null}
             </div>
           </div>
         ))}

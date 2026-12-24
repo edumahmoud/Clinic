@@ -126,7 +126,7 @@ export default function CentreSignIn({ code }: { code: string }) {
   const name = centre === null ? "" : (centre.name_ar ?? centre.display_name);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f5f7f3] px-4 py-10">
+    <main className="grid min-h-screen place-items-center bg-[var(--wash)] px-4 py-10">
       <div className="w-full max-w-[430px]">
         <div className="mb-6 flex items-center justify-center gap-3">
           {centre === null ? null : centre.logo_url === null ? (
@@ -137,15 +137,15 @@ export default function CentreSignIn({ code }: { code: string }) {
             <img
               src={proxied(centre.logo_url) ?? ""}
               alt={name}
-              className="size-12 rounded-2xl bg-white object-contain ring-1 ring-black/5"
+              className="size-12 rounded-2xl bg-[var(--surface)] object-contain ring-1 ring-black/5"
             />
           )}
           <div className="text-start">
-            <p className="text-[17px] font-bold leading-tight text-[#0b2321]">{name}</p>
+            <p className="text-[17px] font-bold leading-tight text-[var(--ink)]">{name}</p>
             {centre?.slogan === null || centre?.slogan === undefined ? (
-              <p className="text-[12px] text-[#5c6a64]">دخول فريق المركز</p>
+              <p className="text-[12px] text-[var(--muted)]">دخول فريق المركز</p>
             ) : (
-              <p className="text-[12px] text-[#5c6a64]">{centre.slogan}</p>
+              <p className="text-[12px] text-[var(--muted)]">{centre.slogan}</p>
             )}
           </div>
         </div>
@@ -153,8 +153,8 @@ export default function CentreSignIn({ code }: { code: string }) {
         <div className="panel p-5">
           {missing ? (
             <div className="py-6 text-center">
-              <p className="text-[14px] font-bold text-[#0b2321]">لا يوجد مركز بهذا الرابط</p>
-              <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">
+              <p className="text-[14px] font-bold text-[var(--ink)]">لا يوجد مركز بهذا الرابط</p>
+              <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
                 تحقّق من الكود في الرابط، أو افتح صفحة الدخول العامة.
               </p>
               <a href="/" className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--brand)]">
@@ -165,7 +165,7 @@ export default function CentreSignIn({ code }: { code: string }) {
           ) : (
             <form onSubmit={enter} className="grid gap-3">
               <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">البريد الإلكتروني</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">البريد الإلكتروني</span>
                 <input
                   type="email"
                   dir="ltr"
@@ -178,7 +178,7 @@ export default function CentreSignIn({ code }: { code: string }) {
               </label>
 
               <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">كلمة المرور</span>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">كلمة المرور</span>
                 <span className="relative block">
                   <input
                     type={show ? "text" : "password"}
@@ -193,7 +193,7 @@ export default function CentreSignIn({ code }: { code: string }) {
                     type="button"
                     onClick={() => setShow((was) => !was)}
                     aria-label={show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                    className="absolute inset-y-0 end-0 grid w-10 place-items-center text-[#5c6a64]"
+                    className="absolute inset-y-0 end-0 grid w-10 place-items-center text-[var(--muted)]"
                   >
                     {show ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -201,7 +201,7 @@ export default function CentreSignIn({ code }: { code: string }) {
               </label>
 
               {failure === null ? null : (
-                <p className="rounded-xl bg-[#fcece8] px-3 py-2 text-[12px] font-semibold text-[#a3432c]">{failure}</p>
+                <p className="rounded-xl bg-[var(--alert-soft)] px-3 py-2 text-[12px] font-semibold text-[var(--alert)]">{failure}</p>
               )}
 
               <button
@@ -214,7 +214,7 @@ export default function CentreSignIn({ code }: { code: string }) {
               </button>
 
               {centre === null ? null : centre.status === "active" ? null : (
-                <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[12px] leading-5 text-[#8a6a1f]">
+                <p className="rounded-xl bg-[var(--amber-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--amber)]">
                   حالة المركز: {centre.status}. قد يتعذّر الدخول حتى تُفعَّل الخدمة.
                 </p>
               )}
@@ -222,7 +222,7 @@ export default function CentreSignIn({ code }: { code: string }) {
           )}
         </div>
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-[#5c6a64]">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-[var(--muted)]">
           <ShieldCheck size={12} />
           الدخول لموظفي المركز فقط. حساب المريض من تطبيق المريض.
         </p>

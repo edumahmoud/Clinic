@@ -24,7 +24,7 @@ export default function StartClient() {
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
   const [slogan, setSlogan] = useState("");
-  const [colour, setColour] = useState("#2d9189");
+  const [colour, setColour] = useState("#2f6455");
   const [logo, setLogo] = useState<File | null>(null);
   const [country, setCountry] = useState("EG");
   const [currency, setCurrency] = useState("EGP");
@@ -184,7 +184,7 @@ export default function StartClient() {
             value={slogan}
             onChange={(event) => setSlogan(event.target.value)}
           />
-          <p className="mt-1.5 text-[12px] text-[#5c6a64]">يظهر تحت اسم المركز في الترويسة. اتركه فارغًا إن لم ترد سطرًا.</p>
+          <p className="mt-1.5 text-[12px] text-[var(--muted)]">يظهر تحت اسم المركز في الترويسة. اتركه فارغًا إن لم ترد سطرًا.</p>
         </div>
 
         <div>
@@ -200,7 +200,7 @@ export default function StartClient() {
           <span className="label">شعار المركز</span>
           <label
             htmlFor="centre-logo"
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3.5 py-3"
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-3"
           >
             <input
               id="centre-logo"
@@ -213,11 +213,11 @@ export default function StartClient() {
               <Building2 size={15} />
               <span>اختر ملفًا</span>
             </span>
-            <span className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
+            <span className="truncate text-[12px] text-[var(--muted)]" dir="ltr">
               {logo === null ? "لم يُختر ملف" : logo.name}
             </span>
           </label>
-          <p className="mt-1.5 text-[12px] text-[#5c6a64]">PNG أو JPG أو WebP، ويُفضل مربّع.</p>
+          <p className="mt-1.5 text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، ويُفضل مربّع.</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -250,7 +250,7 @@ export default function StartClient() {
         </div>
 
         {failure !== null && (
-          <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
+          <p className="rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--alert)]" role="alert">
             {failure}
           </p>
         )}

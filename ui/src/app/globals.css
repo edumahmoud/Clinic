@@ -10,41 +10,67 @@
  */
 
 @theme {
-  --color-bg: #f6f7f5;
-  --color-surface: #ffffff;
-  --color-ink: #121a18;
-  --color-muted: #5f6b66;
-  --color-line: #e3e7e4;
-  --color-brand: #c1412c;
-  --color-secondary: #0e5e57;
-  --color-brand-dark: #a63a27;
-  --color-brand-soft: #fbf0ed;
-  --color-mint: #c9eee4;
-  --color-coral: #b8462f;
-  --color-amber: #8a6a1f;
-  --color-sky: #2c6da3;
-  --color-violet: #5b4bb0;
+  /* Warm neutrals, one calm accent. The page is paper, not a screen: the ground is a
+     warm off-white, the ink is warm, and the hairlines are sand rather than grey. Grey
+     next to white is what made the console read as a dashboard. */
+  --color-bg: #f7f4ee;
+  --color-surface: #fffdf9;
+  --color-ink: #221e18;
+  --color-muted: #6b6157;
+  --color-line: #e6ded1;
+  --color-brand: #2f6455;
+  --color-secondary: #2f6455;
+  --color-brand-dark: #255043;
+  --color-brand-soft: #e9f0ea;
+  --color-mint: #dfe9e0;
+  --color-coral: #a8432f;
+  --color-amber: #8a6524;
+  --color-sky: #35627f;
+  --color-violet: #5b4b7e;
   --font-sans: var(--font-arabic), var(--font-latin), system-ui, sans-serif;
 }
 
 :root {
-  --bg: #f6f7f5;
-  --surface: #ffffff;
-  --ink: #121a18;
-  --muted: #5f6b66;
-  --line: #e3e7e4;
-  --line-strong: #cfd6d1;
-  --brand: #c1412c;
-  --secondary: #0e5e57;
-  --secondary-soft: #eef6f3;
-  --secondary-on: #ffffff;
-  --brand-dark: #a63a27;
-  --brand-deep: #1b1d1c;
-  --brand-soft: #fbf0ed;
-  --brand-tint: #fdf7f5;
-  --brand-on: #ffffff;
-  --brand-ring: rgba(201, 69, 47, 0.18);
-  --brand-light: #e08a75;
+  --bg: #f7f4ee;
+  --surface: #fffdf9;
+  --ink: #221e18;
+  --ink-soft: #3b342c;
+  --muted: #6b6157;
+  --muted-strong: #4e463c;
+  --muted-light: #a2978a;
+  --line: #e6ded1;
+  --line-soft: #f0e9dd;
+  --line-strong: #d6cbb9;
+  --wash: #f1ebe0;
+
+  /* One accent, and it is a calm one: a deep sage that reads as a clinic rather than a
+     product dashboard. A centre's own colour replaces it at runtime; this is what a
+     centre that never chose sees, and it is the value the first paint wears. */
+  --brand: #2f6455;
+  --secondary: #2f6455;
+  --secondary-soft: #e9f0ea;
+  --secondary-on: #fffdf9;
+  --brand-dark: #255043;
+  --brand-ink: #22483b;
+  --brand-deep: #1b3a30;
+  --brand-soft: #e9f0ea;
+  --brand-tint: #f4f8f5;
+  --brand-on: #fffdf9;
+  --brand-ring: rgba(47, 100, 85, 0.2);
+  --brand-light: #7fa396;
+  --brand-line: #cfe0d6;
+
+  /* Not the accent: the words a screen uses when something is wrong or needs a look. */
+  --alert: #a8432f;
+  --alert-soft: #fbeee9;
+  --alert-line: #efd5cc;
+  --amber: #8a6524;
+  --amber-soft: #f8f1e0;
+  --amber-line: #ecdfc2;
+  --sky: #35627f;
+  --sky-soft: #eaf1f6;
+  --violet: #5b4b7e;
+  --violet-soft: #efecf6;
 
   /* The steps, named once. */
   --space-1: 4px;
@@ -58,7 +84,7 @@
   --radius-md: 4px;
   --radius-lg: 4px;
 
-  --shadow-overlay: 0 12px 32px -12px rgba(12, 26, 22, 0.22), 0 2px 6px rgba(12, 26, 22, 0.06);
+  --shadow-overlay: 0 12px 32px -12px rgba(38, 30, 20, 0.22), 0 2px 6px rgba(38, 30, 20, 0.06);
 }
 
 /* Arabic carries one weight step more than the Latin equivalent at the same size:
@@ -95,8 +121,8 @@ body {
 }
 
 ::selection {
-  background: #cfe8e0;
-  color: #083b36;
+  background: #d8e6dd;
+  color: #1d3b31;
 }
 
 /* ---------- surfaces ---------- */
@@ -183,15 +209,15 @@ body {
   border-color: var(--line-strong);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: #f2f4f2;
+  background: var(--wash);
 }
 .btn-danger {
-  background: #fdf3f1;
-  color: #a03c28;
-  border-color: #f0d3cc;
+  background: var(--alert-soft);
+  color: var(--alert);
+  border-color: var(--alert-line);
 }
 .btn-danger:hover:not(:disabled) {
-  background: #fbe8e3;
+  background: #f7e3dc;
 }
 .btn-sm {
   padding: 6px 10px;
@@ -207,7 +233,7 @@ body {
   color: #fff;
 }
 .btn-dark:hover:not(:disabled) {
-  background: #1d2b27;
+  background: #332c24;
 }
 
 /* ---------- fields ---------- */
@@ -215,7 +241,7 @@ body {
   display: block;
   font-size: 12px;
   font-weight: 600;
-  color: #39443f;
+  color: var(--muted-strong);
   margin-bottom: 6px;
 }
 .input,
@@ -231,7 +257,7 @@ body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .input::placeholder {
-  color: #98a29d;
+  color: var(--muted-light);
 }
 .input:focus,
 .select:focus {
@@ -241,7 +267,7 @@ body {
 }
 .select {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f6b66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6157' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: left 10px center;
   padding-inline-start: 10px;
@@ -249,7 +275,7 @@ body {
   cursor: pointer;
 }
 .search-input {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a968f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a2978a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   padding-inline-start: 34px;
@@ -273,38 +299,38 @@ body {
 }
 .chip-mint,
 .badge-green {
-  background: #e9f3ef;
-  color: #14564c;
+  background: var(--secondary-soft);
+  color: #1d4a3c;
 }
 .chip-amber,
 .badge-amber {
-  background: #f8f1e0;
-  color: #7d5a10;
+  background: var(--amber-soft);
+  color: var(--amber);
 }
 .chip-coral,
 .badge-coral {
-  background: #fbece9;
-  color: #93392a;
+  background: var(--alert-soft);
+  color: var(--alert);
 }
 .chip-sky,
 .badge-sky {
-  background: #e9f1f8;
-  color: #22577f;
+  background: var(--sky-soft);
+  color: var(--sky);
 }
 .chip-violet,
 .badge-violet {
-  background: #eeebf8;
-  color: #46388f;
+  background: var(--violet-soft);
+  color: var(--violet);
 }
 .chip-gray,
 .badge-gray {
-  background: #f0f2f1;
-  color: #4c5854;
+  background: var(--wash);
+  color: var(--muted-strong);
 }
 .chip-ink,
 .badge-dark {
-  background: #e7ebe9;
-  color: #1b2b26;
+  background: #eae3d6;
+  color: var(--ink);
 }
 
 /* ---------- tables ---------- */
@@ -332,15 +358,15 @@ body {
 }
 .table tbody td {
   padding: 9px 10px;
-  border-bottom: 1px solid #eef1ef;
+  border-bottom: 1px solid var(--line-soft);
   vertical-align: middle;
-  color: #24312c;
+  color: var(--ink-soft);
 }
 .table tbody tr:last-child td {
   border-bottom: 0;
 }
 .table tbody tr:hover {
-  background: #f8faf9;
+  background: var(--wash);
 }
 
 /* ---------- misc ---------- */
@@ -350,14 +376,14 @@ body {
 }
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: #cbd3ce transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 .scroll-thin::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: #cbd3ce;
+  background: var(--line-strong);
   border-radius: 8px;
 }
 
@@ -387,7 +413,7 @@ body {
    makes every screen shout the same word; the colour belongs on what the person can act
    on, not on the frame around it. */
 .sidebar-bg {
-  background: #1b1d1c;
+  background: #262019;
 }
 
 .chip-secondary {

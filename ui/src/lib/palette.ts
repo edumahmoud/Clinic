@@ -119,7 +119,7 @@ function secondaryFor(rgb: [number, number, number], baseLuminance: number): {
   hex: string;
 } {
   const [hue, saturation] = toHsl(rgb);
-  const page = luminance([245, 247, 243]);
+  const page = luminance([247, 244, 238]);
   const wanted = Math.min(0.85, Math.max(0.45, saturation));
 
   for (const shift of [165, 195, 150, 210, 180]) {
@@ -141,11 +141,11 @@ function secondaryFor(rgb: [number, number, number], baseLuminance: number): {
 }
 
 export function rampFor(colour: string | null | undefined, secondary?: string | null): Ramp {
-  const rgb = parse(typeof colour === "string" ? colour : "") ?? [14, 94, 87];
+  const rgb = parse(typeof colour === "string" ? colour : "") ?? [47, 100, 85];
   const base = hex(rgb[0], rgb[1], rgb[2]);
   const baseLuminance = luminance(rgb);
   const whiteContrast = contrast(baseLuminance, 1);
-  const inkContrast = contrast(baseLuminance, luminance([11, 35, 33]));
+  const inkContrast = contrast(baseLuminance, luminance([34, 30, 24]));
 
   // The centre's own second colour, when it chose one: its own value, its own ramp. The
   // computed rotation is what a centre that never chose falls back to, so no screen is
@@ -160,12 +160,12 @@ export function rampFor(colour: string | null | undefined, secondary?: string | 
     base,
     secondary: second.hex,
     secondarySoft: mix(second.colour, -0.88),
-    secondaryOn: contrast(secondLuminance, 1) >= 4.5 ? "#ffffff" : "#0b2321",
+    secondaryOn: contrast(secondLuminance, 1) >= 4.5 ? "#ffffff" : "#221e18",
     dark: mix(rgb, 0.22),
     deep: mix(rgb, 0.62),
     soft: mix(rgb, -0.9),
     tint: mix(rgb, -0.96),
-    on: whiteContrast >= 4.5 || whiteContrast >= inkContrast ? "#ffffff" : "#0b2321",
+    on: whiteContrast >= 4.5 || whiteContrast >= inkContrast ? "#ffffff" : "#221e18",
     ring: `${base}33`,
     glow: `${base}1f`,
     light: mix(rgb, -0.45),

@@ -19,7 +19,7 @@ import { money } from "@/lib/format";
 
 const tooltipStyle = {
   borderRadius: 14,
-  border: "1px solid #e6ebe6",
+  border: "1px solid var(--line)",
   boxShadow: "0 18px 40px -22px rgba(11,35,33,.4)",
   fontFamily: "inherit",
   fontSize: 12.5,
@@ -48,17 +48,17 @@ export function RevenueAreaChart({
             <stop offset="100%" stopColor="var(--brand)" />
           </linearGradient>
         </defs>
-        <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
+        <CartesianGrid stroke="var(--line-soft)" strokeDasharray="4 6" vertical={false} />
         <XAxis
           dataKey="day"
-          tick={{ fill: "#5c6a64", fontSize: 12 }}
+          tick={{ fill: "var(--muted)", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           tickMargin={10}
           reversed
         />
         <YAxis
-          tick={{ fill: "#5c6a64", fontSize: 12 }}
+          tick={{ fill: "var(--muted)", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           tickFormatter={(value: number) => (value >= 1000 ? `${Math.round(value / 1000)}k` : `${Math.round(value)}`)}
@@ -67,8 +67,8 @@ export function RevenueAreaChart({
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [money(Number(Array.isArray(value) ? value[0] : (value ?? 0)) * 100, currency), "الإيراد"]}
-          labelStyle={{ color: "#5c6a64", fontWeight: 600, marginBottom: 4 }}
-          cursor={{ stroke: "#c9d8d0", strokeDasharray: "3 3" }}
+          labelStyle={{ color: "var(--muted)", fontWeight: 600, marginBottom: 4 }}
+          cursor={{ stroke: "var(--line-strong)", strokeDasharray: "3 3" }}
         />
         <Area
           type="monotone"
@@ -87,10 +87,10 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={14}>
-        <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
-        <XAxis dataKey="day" tick={{ fill: "#5c6a64", fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
+        <CartesianGrid stroke="var(--line-soft)" strokeDasharray="4 6" vertical={false} />
+        <XAxis dataKey="day" tick={{ fill: "var(--muted)", fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
         <YAxis
-          tick={{ fill: "#5c6a64", fontSize: 12 }}
+          tick={{ fill: "var(--muted)", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
@@ -101,23 +101,23 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [`${Array.isArray(value) ? value[0] : (value ?? 0)} موعد`, "المواعيد"]}
-          labelStyle={{ color: "#5c6a64", fontWeight: 600, marginBottom: 4 }}
+          labelStyle={{ color: "var(--muted)", fontWeight: 600, marginBottom: 4 }}
           cursor={{ fill: "rgba(14,94,87,.04)" }}
         />
         {/* A bar is a fact, not the action: ink, flat, no colour of its own. */}
-        <Bar dataKey="appointments" fill="#101815" radius={0} maxBarSize={26} isAnimationActive={false} />
+        <Bar dataKey="appointments" fill="var(--ink)" radius={0} maxBarSize={26} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  confirmed: "#2c6da3",
-  checked_in: "#6656c9",
-  in_progress: "#dd6a56",
+  confirmed: "var(--sky)",
+  checked_in: "var(--violet)",
+  in_progress: "var(--sky)",
   completed: "var(--brand)",
-  pending_approval: "#8a6a1f",
-  no_show: "#5c6a64",
+  pending_approval: "var(--amber)",
+  no_show: "var(--muted)",
 };
 
 export function StatusDonut({
@@ -145,22 +145,22 @@ export function StatusDonut({
               stroke="none"
             >
               {data.map((entry) => (
-                <Cell key={entry.status} fill={STATUS_COLORS[entry.status] ?? "#cbd5d1"} />
+                <Cell key={entry.status} fill={STATUS_COLORS[entry.status] ?? "var(--line-strong)"} />
               ))}
             </Pie>
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <p className="text-[25px] font-bold leading-none text-[#0b2321]">{total}</p>
-          <p className="mt-1 text-[12px] font-medium text-[#5c6a64]">{label}</p>
+          <p className="text-[25px] font-bold leading-none text-[var(--ink)]">{total}</p>
+          <p className="mt-1 text-[12px] font-medium text-[var(--muted)]">{label}</p>
         </div>
       </div>
       <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
         {data.map((entry) => (
           <li key={entry.status} className="flex items-center gap-2.5 text-[12px]">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[entry.status] }} />
-            <span className="flex-1 text-[#4c5b55]">{entry.status === "pending_approval" ? "بانتظار الموافقة" : entry.status === "checked_in" ? "تم الحضور" : entry.status === "in_progress" ? "في العيادة" : entry.status === "completed" ? "مكتمل" : entry.status === "no_show" ? "لم يحضر" : "مؤكد"}</span>
-            <span className="font-bold text-[#0b2321]">{entry.count}</span>
+            <span className="flex-1 text-[var(--muted-strong)]">{entry.status === "pending_approval" ? "بانتظار الموافقة" : entry.status === "checked_in" ? "تم الحضور" : entry.status === "in_progress" ? "في العيادة" : entry.status === "completed" ? "مكتمل" : entry.status === "no_show" ? "لم يحضر" : "مؤكد"}</span>
+            <span className="font-bold text-[var(--ink)]">{entry.count}</span>
           </li>
         ))}
       </ul>

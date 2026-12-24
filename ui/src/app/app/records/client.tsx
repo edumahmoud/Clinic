@@ -93,10 +93,10 @@ export default function RecordsPage() {
     <div className="page-enter">
       {/* A day's notes: the visits on one side, the note on the other, both on the same
           plane with rules between rows. Nothing here is a card. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">السجلات الطبية</h1>
-          <span className="text-[12px] tabular-nums text-[#5c6a64]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">السجلات الطبية</h1>
+          <span className="text-[12px] tabular-nums text-[var(--muted)]">
             {state === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
           </span>
         </div>
@@ -110,7 +110,7 @@ export default function RecordsPage() {
             visits, so the page itself does not grow past the fold. */}
         <section className="xl:col-span-4 xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
           {visits.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">لا زيارات في هذا اليوم.</p>
+            <p className="border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">لا زيارات في هذا اليوم.</p>
           ) : (
             <ul>
               {visits.map((row) => (
@@ -119,19 +119,19 @@ export default function RecordsPage() {
                     type="button"
                     onClick={() => setSelected(row.id)}
                     aria-current={row.id === current ? "true" : undefined}
-                    className={`flex min-h-11 w-full flex-col justify-center gap-0.5 border-b border-[#eef1ef] px-2 py-1.5 text-start ${
-                      row.id === current ? "border-s-2 border-s-[#101815] bg-[#f4f6f4]" : "border-s-2 border-s-transparent hover:bg-[#f7f8f7]"
+                    className={`flex min-h-11 w-full flex-col justify-center gap-0.5 border-b border-[var(--line-soft)] px-2 py-1.5 text-start ${
+                      row.id === current ? "border-s-2 border-s-[var(--ink)] bg-[var(--wash)]" : "border-s-2 border-s-transparent hover:bg-[var(--wash)]"
                     }`}
                   >
                     <span className="flex items-baseline gap-2">
-                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[#5c6a64]">
+                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[var(--muted)]">
                         {time12(row.time)}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[14px] text-[#101815]">{row.patientName}</span>
+                      <span className="min-w-0 flex-1 truncate text-[14px] text-[var(--ink)]">{row.patientName}</span>
                     </span>
                     <span className="flex items-baseline gap-2 ps-[60px]">
-                      <span className="min-w-0 flex-1 truncate text-[12px] text-[#5c6a64]">{row.doctorName}</span>
-                      <span className="shrink-0 text-[12px] text-[#5c6a64]">{visitState(row.status).label}</span>
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--muted)]">{row.doctorName}</span>
+                      <span className="shrink-0 text-[12px] text-[var(--muted)]">{visitState(row.status).label}</span>
                     </span>
                   </button>
                 </li>
@@ -142,25 +142,25 @@ export default function RecordsPage() {
 
         <section className="xl:col-span-8 xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
           {visit === undefined ? (
-            <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">اختر زيارة لتقرأ ملاحظتها.</p>
+            <p className="border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">اختر زيارة لتقرأ ملاحظتها.</p>
           ) : (
             <>
-              <div className="flex max-w-[680px] flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#e3e7e4] pb-3">
-                <p className="text-[15px] font-semibold text-[#101815]">{visit.patientName}</p>
-                <p className="text-[12px] text-[#5c6a64]">
+              <div className="flex max-w-[680px] flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line)] pb-3">
+                <p className="text-[15px] font-semibold text-[var(--ink)]">{visit.patientName}</p>
+                <p className="text-[12px] text-[var(--muted)]">
                   {visit.doctorName} · {visit.serviceName} · {time12(visit.time)}
                 </p>
-                <p className="text-[12px] tabular-nums text-[#5c6a64]">{visit.ref}</p>
-                <span className="text-[12px] text-[#5c6a64]">{visitState(visit.status).label}</span>
+                <p className="text-[12px] tabular-nums text-[var(--muted)]">{visit.ref}</p>
+                <span className="text-[12px] text-[var(--muted)]">{visitState(visit.status).label}</span>
               </div>
 
               {recordState === "loading" ? (
-                <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#5c6a64]">جارٍ تحميل الملاحظة…</p>
+                <p className="border-b border-[var(--line-soft)] py-6 text-[12px] text-[var(--muted)]">جارٍ تحميل الملاحظة…</p>
               ) : record === null && form !== "new" ? (
-                <div className="flex flex-wrap items-baseline gap-3 border-b border-[#eef1ef] py-6">
-                  <p className="text-[14px] text-[#5c6a64]">لا ملاحظة مسجّلة لهذه الزيارة.</p>
+                <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-6">
+                  <p className="text-[14px] text-[var(--muted)]">لا ملاحظة مسجّلة لهذه الزيارة.</p>
                   {ownVisit ? (
-                    <button type="button" onClick={() => setForm("new")} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                    <button type="button" onClick={() => setForm("new")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
                       اكتب ملاحظة الزيارة
                     </button>
                   ) : null}
@@ -186,17 +186,17 @@ export default function RecordsPage() {
                   {/* Two blocks, named: what is recorded, and - when the form is open -
                       what is being added. The same two words over both left the reader to
                       work out which text was already the record. */}
-                  <p className="border-b border-[#e3e7e4] pb-1 pt-3 text-[12px] font-semibold text-[#3a4642]">الملاحظة الحالية</p>
-                  <div className="border-b border-[#eef1ef] py-3">
-                    <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">التشخيص</p>
-                    <p className="text-[14px] leading-6 text-[#101815]">{record.diagnosis ?? "لم يُكتب تشخيص."}</p>
+                  <p className="border-b border-[var(--line)] pb-1 pt-3 text-[12px] font-semibold text-[var(--muted-strong)]">الملاحظة الحالية</p>
+                  <div className="border-b border-[var(--line-soft)] py-3">
+                    <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">التشخيص</p>
+                    <p className="text-[14px] leading-6 text-[var(--ink)]">{record.diagnosis ?? "لم يُكتب تشخيص."}</p>
                   </div>
-                  <div className="border-b border-[#eef1ef] py-3">
-                    <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">الملاحظات</p>
-                    <p className="text-[14px] leading-6 text-[#101815]">{record.notes ?? "لا ملاحظات."}</p>
+                  <div className="border-b border-[var(--line-soft)] py-3">
+                    <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">الملاحظات</p>
+                    <p className="text-[14px] leading-6 text-[var(--ink)]">{record.notes ?? "لا ملاحظات."}</p>
                   </div>
                   {history.length > 1 ? (
-                    <p className="py-2 text-[12px] text-[#5c6a64]">
+                    <p className="py-2 text-[12px] text-[var(--muted)]">
                       عُدّلت {history.length - 1} مرة. الأصل محفوظ كما كُتب، وكل تصحيح يضاف بعده.
                     </p>
                   ) : null}
@@ -209,7 +209,7 @@ export default function RecordsPage() {
                         setNotes(record.notes ?? "");
                         setFailure(null);
                       }}
-                      className="mt-2 text-[12px] font-semibold text-[#3a4642] hover:underline"
+                      className="mt-2 text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
                     >
                       تصحيح الملاحظة
                     </button>
@@ -249,18 +249,18 @@ export default function RecordsPage() {
               />
 
               <div className="mt-4 max-w-[680px]">
-                <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">ما طلبه الطبيب</p>
+                <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">ما طلبه الطبيب</p>
                 {orders.length === 0 ? (
-                  <p className="border-b border-[#eef1ef] py-3 text-[12px] text-[#5c6a64]">لا طلبات على هذه الزيارة.</p>
+                  <p className="border-b border-[var(--line-soft)] py-3 text-[12px] text-[var(--muted)]">لا طلبات على هذه الزيارة.</p>
                 ) : (
                   <ul>
                     {orders.map((order) => (
-                      <li key={order.id} className="flex min-h-9 items-baseline gap-2 border-b border-[#f4f6f4] py-1.5">
+                      <li key={order.id} className="flex min-h-9 items-baseline gap-2 border-b border-[var(--wash)] py-1.5">
                         {/* A type the console has no Arabic for prints nothing: an English
                             enum inside an Arabic row is worse than the missing word. */}
-                        <span className="shrink-0 text-[12px] text-[#5c6a64]">{ORDER_LABEL[order.type] ?? ""}</span>
-                        <span className="min-w-0 text-[12px] text-[#101815]">{order.title}</span>
-                        <span className="shrink-0 text-[12px] text-[#5c6a64]">{order.status === "requested" ? "مطلوب" : ""}</span>
+                        <span className="shrink-0 text-[12px] text-[var(--muted)]">{ORDER_LABEL[order.type] ?? ""}</span>
+                        <span className="min-w-0 text-[12px] text-[var(--ink)]">{order.title}</span>
+                        <span className="shrink-0 text-[12px] text-[var(--muted)]">{order.status === "requested" ? "مطلوب" : ""}</span>
                       </li>
                     ))}
                   </ul>
@@ -308,9 +308,9 @@ function NoteForm({
   onSave: () => void;
 }) {
   return (
-    <div className="max-w-[680px] border-b border-[#eef1ef] py-3">
-      <p className="mb-2 border-b border-[#e3e7e4] pb-1 text-[12px] font-semibold text-[#3a4642]">{label}</p>
-      <label className="mb-1 block text-[12px] text-[#5c6a64]" htmlFor="note-diagnosis">
+    <div className="max-w-[680px] border-b border-[var(--line-soft)] py-3">
+      <p className="mb-2 border-b border-[var(--line)] pb-1 text-[12px] font-semibold text-[var(--muted-strong)]">{label}</p>
+      <label className="mb-1 block text-[12px] text-[var(--muted)]" htmlFor="note-diagnosis">
         التشخيص
       </label>
       <input
@@ -318,9 +318,9 @@ function NoteForm({
         value={diagnosis}
         onChange={(event) => onDiagnosis(event.target.value)}
         maxLength={5000}
-        className="mb-3 w-full border border-[#dfe4e1] px-2.5 py-2 text-[14px] text-[#101815] outline-none focus:border-[#3a4642]"
+        className="mb-3 w-full border border-[var(--line-strong)] px-2.5 py-2 text-[14px] text-[var(--ink)] outline-none focus:border-[var(--muted-strong)]"
       />
-      <label className="mb-1 block text-[12px] text-[#5c6a64]" htmlFor="note-notes">
+      <label className="mb-1 block text-[12px] text-[var(--muted)]" htmlFor="note-notes">
         الملاحظات
       </label>
       <textarea
@@ -329,19 +329,19 @@ function NoteForm({
         onChange={(event) => onNotes(event.target.value)}
         maxLength={5000}
         rows={5}
-        className="w-full border border-[#dfe4e1] px-2.5 py-2 text-[14px] leading-6 text-[#101815] outline-none focus:border-[#3a4642]"
+        className="w-full border border-[var(--line-strong)] px-2.5 py-2 text-[14px] leading-6 text-[var(--ink)] outline-none focus:border-[var(--muted-strong)]"
       />
-      {failure === null ? null : <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">{failure}</p>}
+      {failure === null ? null : <p className="mt-2 text-[12px] font-semibold text-[var(--alert)]">{failure}</p>}
       <div className="mt-2 flex items-center gap-3">
         <button
           type="button"
           onClick={onSave}
           disabled={saving || (diagnosis.trim() === "" && notes.trim() === "")}
-          className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
+          className="rounded-[4px] bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
         >
           {saving ? "جارٍ الحفظ…" : action}
         </button>
-        <button type="button" onClick={onCancel} className="text-[12px] font-semibold text-[#5c6a64] hover:underline">
+        <button type="button" onClick={onCancel} className="text-[12px] font-semibold text-[var(--muted)] hover:underline">
           إلغاء
         </button>
       </div>
@@ -482,35 +482,35 @@ function PrescriptionBlock({
 
   return (
     <div className="mt-4 max-w-[680px]">
-      <div className="mb-1 flex items-baseline gap-3 border-b border-[#e3e7e4] pb-1">
-        <p className="text-[12px] font-semibold text-[#3a4642]">الروشتة</p>
+      <div className="mb-1 flex items-baseline gap-3 border-b border-[var(--line)] pb-1">
+        <p className="text-[12px] font-semibold text-[var(--muted-strong)]">الروشتة</p>
         {current === null ? null : (
-          <button type="button" onClick={() => window.print()} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+          <button type="button" onClick={() => window.print()} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
             طباعة
           </button>
         )}
         {current === null && ownVisit && mode === null ? (
-          <button type="button" onClick={() => open("new")} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+          <button type="button" onClick={() => open("new")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
             اكتب الروشتة
           </button>
         ) : null}
         {current !== null && ownVisit && mode === null ? (
-          <button type="button" onClick={() => open("correct")} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+          <button type="button" onClick={() => open("correct")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
             تصحيح الروشتة
           </button>
         ) : null}
-        {chain.length > 1 ? <span className="text-[12px] text-[#5c6a64]">عُدّلت {chain.length - 1} مرة</span> : null}
+        {chain.length > 1 ? <span className="text-[12px] text-[var(--muted)]">عُدّلت {chain.length - 1} مرة</span> : null}
       </div>
 
       {current === null && mode === null ? (
-        <p className="py-3 text-[12px] text-[#5c6a64]">لا روشتة على هذه الزيارة.</p>
+        <p className="py-3 text-[12px] text-[var(--muted)]">لا روشتة على هذه الزيارة.</p>
       ) : null}
 
       {current !== null && mode === null ? (
         <div>
           {/* The screen names its columns the way the print does: a value with no header
               makes the reader remember the order. */}
-          <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] pb-1 text-[12px] text-[#5c6a64]">
+          <div className="flex items-baseline gap-2 border-b border-[var(--line)] pb-1 text-[12px] text-[var(--muted)]">
             <span className="min-w-[150px] flex-1">الدواء</span>
             <span className="w-[86px]">الجرعة</span>
             <span className="w-[96px]">التكرار</span>
@@ -520,32 +520,32 @@ function PrescriptionBlock({
             <span className="min-w-[120px] flex-1">تعليمات</span>
           </div>
           {current.lines.map((line) => (
-            <div key={`${current.id}-${line.position}`} className="flex items-baseline gap-2 border-b border-[#f4f6f4] py-1.5 text-[12px]">
-              <span className="min-w-[150px] flex-1 text-[14px] text-[#101815]">{line.drugName}</span>
-              <span className="w-[86px] text-[#5c6a64]">{line.dose}</span>
-              <span className="w-[96px] text-[#5c6a64]">{line.frequency}</span>
-              <span className="w-[80px] text-[#5c6a64]">{line.duration}</span>
-              <span className="w-[64px] tabular-nums text-[#5c6a64]">{line.quantity}</span>
-              <span className="w-[76px] text-[#5c6a64]">{line.route}</span>
-              <span className="min-w-[120px] flex-1 text-[#5c6a64]">{line.instructions}</span>
+            <div key={`${current.id}-${line.position}`} className="flex items-baseline gap-2 border-b border-[var(--wash)] py-1.5 text-[12px]">
+              <span className="min-w-[150px] flex-1 text-[14px] text-[var(--ink)]">{line.drugName}</span>
+              <span className="w-[86px] text-[var(--muted)]">{line.dose}</span>
+              <span className="w-[96px] text-[var(--muted)]">{line.frequency}</span>
+              <span className="w-[80px] text-[var(--muted)]">{line.duration}</span>
+              <span className="w-[64px] tabular-nums text-[var(--muted)]">{line.quantity}</span>
+              <span className="w-[76px] text-[var(--muted)]">{line.route}</span>
+              <span className="min-w-[120px] flex-1 text-[var(--muted)]">{line.instructions}</span>
             </div>
           ))}
           {current.instructions === null || current.instructions === "" ? null : (
-            <p className="py-2 text-[12px] leading-5 text-[#3a4642]">{current.instructions}</p>
+            <p className="py-2 text-[12px] leading-5 text-[var(--muted-strong)]">{current.instructions}</p>
           )}
         </div>
       ) : null}
 
       {mode === null ? null : (
-        <div className="border-b border-[#eef1ef] py-3">
-          <p className="mb-2 border-b border-[#e3e7e4] pb-1 text-[12px] font-semibold text-[#3a4642]">
+        <div className="border-b border-[var(--line-soft)] py-3">
+          <p className="mb-2 border-b border-[var(--line)] pb-1 text-[12px] font-semibold text-[var(--muted-strong)]">
             {mode === "correct" ? "الروشتة التي تضيفها" : "روشتة الزيارة"}
           </p>
           {lines.map((line, index) => (
             <div key={index} className="mb-2 flex flex-wrap items-end gap-1.5">
               {RX_FIELDS.map((field) => (
                 <label key={field.key} className={`${field.width} block`}>
-                  <span className="mb-0.5 block text-[12px] text-[#5c6a64]">{field.label}</span>
+                  <span className="mb-0.5 block text-[12px] text-[var(--muted)]">{field.label}</span>
                   <input
                     value={line[field.key]}
                     onChange={(event) => {
@@ -553,39 +553,39 @@ function PrescriptionBlock({
                       next[index] = { ...next[index], [field.key]: event.target.value };
                       setLines(next);
                     }}
-                    className="w-full border border-[#dfe4e1] px-2 py-1 text-[12px] text-[#101815] outline-none focus:border-[#3a4642]"
+                    className="w-full border border-[var(--line-strong)] px-2 py-1 text-[12px] text-[var(--ink)] outline-none focus:border-[var(--muted-strong)]"
                   />
                 </label>
               ))}
               <button
                 type="button"
                 onClick={() => setLines(lines.filter((_, at) => at !== index))}
-                className="pb-1.5 text-[12px] text-[#5c6a64] hover:text-[#a3432c]"
+                className="pb-1.5 text-[12px] text-[var(--muted)] hover:text-[var(--alert)]"
                 aria-label="احذف السطر"
               >
                 حذف
               </button>
             </div>
           ))}
-          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
             أضف سطرًا
           </button>
           <label className="mt-2 block">
-            <span className="mb-0.5 block text-[12px] text-[#5c6a64]">تعليمات الروشتة</span>
+            <span className="mb-0.5 block text-[12px] text-[var(--muted)]">تعليمات الروشتة</span>
             <textarea
               value={instructions}
               onChange={(event) => setInstructions(event.target.value)}
               rows={2}
-              className="w-full border border-[#dfe4e1] px-2 py-1.5 text-[12px] text-[#101815] outline-none focus:border-[#3a4642]"
+              className="w-full border border-[var(--line-strong)] px-2 py-1.5 text-[12px] text-[var(--ink)] outline-none focus:border-[var(--muted-strong)]"
             />
           </label>
-          {failure === null ? null : <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">{failure}</p>}
+          {failure === null ? null : <p className="mt-2 text-[12px] font-semibold text-[var(--alert)]">{failure}</p>}
           <div className="mt-2 flex items-center gap-3">
             <button
               type="button"
               onClick={() => void save()}
               disabled={saving || usable.length === 0}
-              className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
+              className="rounded-[4px] bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
             >
               {saving ? "جارٍ الحفظ…" : mode === "correct" ? "أضف التصحيح" : "حفظ الروشتة"}
             </button>
@@ -595,7 +595,7 @@ function PrescriptionBlock({
                 setMode(null);
                 setFailure(null);
               }}
-              className="text-[12px] font-semibold text-[#5c6a64] hover:underline"
+              className="text-[12px] font-semibold text-[var(--muted)] hover:underline"
             >
               إلغاء
             </button>
@@ -635,7 +635,7 @@ function PrescriptionBlock({
             <thead>
               <tr>
                 {RX_FIELDS.map((field) => (
-                  <th key={field.key} className="border-b border-[#101815] p-1 text-start">
+                  <th key={field.key} className="border-b border-[var(--ink)] p-1 text-start">
                     {field.label}
                   </th>
                 ))}
@@ -645,7 +645,7 @@ function PrescriptionBlock({
               {current.lines.map((line) => (
                 <tr key={line.position}>
                   {RX_FIELDS.map((field) => (
-                    <td key={field.key} className="border-b border-[#dfe4e1] p-1">
+                    <td key={field.key} className="border-b border-[var(--line-strong)] p-1">
                       {line[field.key]}
                     </td>
                   ))}

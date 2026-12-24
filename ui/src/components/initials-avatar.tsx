@@ -34,7 +34,7 @@ export function InitialsAvatar({
         width={size}
         height={size}
         onError={() => setBroken(true)}
-        className="shrink-0 rounded-full bg-[#eef1ee] object-cover"
+        className="shrink-0 rounded-full bg-[var(--line-soft)] object-cover"
         style={{ width: size, height: size }}
       />
     );
@@ -43,11 +43,11 @@ export function InitialsAvatar({
   // One of the console's own tints, chosen by the person's own name, so the same member
   // is always the same colour and the circle reads as identity rather than as a hole.
   const TINTS = [
-    { bg: "#eef1ee", ink: "#3a4642" },
-    { bg: "#fbf0ed", ink: "#96351f" },
-    { bg: "#eef6f3", ink: "#0e5e57" },
-    { bg: "#f2f4f9", ink: "#3b4a72" },
-    { bg: "#f6f2ee", ink: "#6a4a33" },
+    { bg: "#f0eae0", ink: "#4e463c" },
+    { bg: "#fbeee9", ink: "#a8432f" },
+    { bg: "#e9f0ea", ink: "#2f6455" },
+    { bg: "#eef0f5", ink: "#3a476b" },
+    { bg: "#f5efe6", ink: "#6a4a33" },
   ] as const;
   const seed = [...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0);
   const tint = TINTS[seed % TINTS.length];

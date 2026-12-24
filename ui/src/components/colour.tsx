@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
  * the fields under it. A colour is a hex value; the browser already has an input for it,
  * and a short row of the palette the console actually uses covers the rest.
  */
-const PRESETS = ["#c1412c", "#0b2321", "#0f6b8a", "#b8791a", "#8a4dbe", "#1d6fb8"];
+const PRESETS = ["#2f6455", "#3c5a8a", "#a8432f", "#8a6524", "#5b4b7e", "#221e18"];
 
 const HEX = /^#?[0-9a-fA-F]{6}$/;
 
@@ -56,7 +56,7 @@ export function ColourField({
         aria-label="اختيار لون"
         value={HEX.test(value) ? clean(value) : "#c1412c"}
         onChange={(event) => commit(event.target.value)}
-        className="size-9 shrink-0 cursor-pointer rounded-[6px] border border-[#dfe6e0] bg-white p-0.5"
+        className="size-9 shrink-0 cursor-pointer rounded-[6px] border border-[var(--line-soft)] bg-[var(--surface)] p-0.5"
       />
       <input
         id={id}
@@ -83,7 +83,7 @@ export function ColourField({
             aria-label={one}
             title={one}
             className={`size-6 rounded-[6px] border ${
-              clean(value) === one ? "border-[#0b2321]" : "border-black/10"
+              clean(value) === one ? "border-[var(--ink)]" : "border-black/10"
             }`}
             style={{ backgroundColor: one }}
           />

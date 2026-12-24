@@ -170,7 +170,7 @@ export function visitState(
   if (status === "no_show") return { label: "لم يحضر", tone: "coral" };
   if (status === "cancelled") return { label: "ملغي", tone: "gray" };
   if (status === "checked_in") return { label: "في الانتظار", tone: "violet" };
-  if (status === "in_progress") return { label: "في العيادة", tone: "coral" };
+  if (status === "in_progress") return { label: "في العيادة", tone: "sky" };
   if (status === "awaiting_payment") return { label: "بانتظار الدفع", tone: "amber" };
   if (status === "pending_approval") return { label: "بانتظار الموافقة", tone: "amber" };
 

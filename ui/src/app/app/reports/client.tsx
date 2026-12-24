@@ -61,10 +61,10 @@ export default function ReportsPage() {
     <div className="page-enter">
       {/* The range is the screen's question and the export is its one action; the two
           numbers that answer the question sit under the title as facts, not as badges. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">التقارير</h1>
-          <span className="text-[12px] tabular-nums text-[#5c6a64]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">التقارير</h1>
+          <span className="text-[12px] tabular-nums text-[var(--muted)]">
             {state === "loading" ? "جارٍ التحميل" : state === "error" || !hasStatus ? "—" : counted(total, APPOINTMENT_COUNT)}
           </span>
         </div>
@@ -87,18 +87,18 @@ export default function ReportsPage() {
               onClick={() => setRange(item.id)}
               aria-pressed={item.id === range}
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
-                item.id === range ? "bg-[#eef1ee] text-[#101815]" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+                item.id === range ? "bg-[var(--line-soft)] text-[var(--ink)]" : "text-[var(--muted-strong)] hover:bg-[var(--wash)]"
               }`}
             >
               {item.label}
             </button>
           ))}
         </div>
-        <a href={exportHref("pdf")} download className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+        <a href={exportHref("pdf")} download className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
           تصدير PDF
         </a>
         {state === "error" ? (
-          <span className="text-[12px] font-semibold text-[#a3432c]">
+          <span className="text-[12px] font-semibold text-[var(--alert)]">
             {forbidden ? "التقارير تُعرض لمن يملك صلاحية التقارير في المركز." : "تعذّر تحميل التقارير"}
           </span>
         ) : null}
@@ -118,39 +118,39 @@ export default function ReportsPage() {
 
       <div className="mt-4 grid gap-6 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="xl:col-span-7">
-          <h2 className="mb-2 text-[15px] font-semibold text-[#101815]">المواعيد يومًا بيوم</h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-[var(--ink)]">المواعيد يومًا بيوم</h2>
           {byDay.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">لا مواعيد في هذا النطاق.</p>
+            <p className="border-b border-[var(--line-soft)] py-8 text-[14px] text-[var(--muted)]">لا مواعيد في هذا النطاق.</p>
           ) : (
             <WeekBars data={byDay} />
           )}
         </section>
 
         <section className="xl:col-span-5">
-          <h2 className="mb-2 text-[15px] font-semibold text-[#101815]">المعدلات</h2>
-          <div className="flex items-center gap-3 border-b border-[#eef1ef] py-2 text-[12px]">
-            <span className="w-[130px] shrink-0 text-[#3a4642]">نسبة عدم الحضور</span>
-            <div className="h-[3px] w-[120px] shrink-0 bg-[#eef1ef]">
-              <div className="h-[3px] bg-[#101815]" style={{ width: `${rateWidth(data.rates?.noShowRate)}%` }} />
+          <h2 className="mb-2 text-[15px] font-semibold text-[var(--ink)]">المعدلات</h2>
+          <div className="flex items-center gap-3 border-b border-[var(--line-soft)] py-2 text-[12px]">
+            <span className="w-[130px] shrink-0 text-[var(--muted-strong)]">نسبة عدم الحضور</span>
+            <div className="h-[3px] w-[120px] shrink-0 bg-[var(--line-soft)]">
+              <div className="h-[3px] bg-[var(--ink)]" style={{ width: `${rateWidth(data.rates?.noShowRate)}%` }} />
             </div>
-            <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.noShowRate)}</span>
+            <span className="font-semibold tabular-nums text-[var(--ink)]">{rateText(data.rates?.noShowRate)}</span>
           </div>
-          <div className="flex items-center gap-3 border-b border-[#eef1ef] py-2 text-[12px]">
-            <span className="w-[130px] shrink-0 text-[#3a4642]">نسبة الإلغاء</span>
-            <div className="h-[3px] w-[120px] shrink-0 bg-[#eef1ef]">
-              <div className="h-[3px] bg-[#101815]" style={{ width: `${rateWidth(data.rates?.cancellationRate)}%` }} />
+          <div className="flex items-center gap-3 border-b border-[var(--line-soft)] py-2 text-[12px]">
+            <span className="w-[130px] shrink-0 text-[var(--muted-strong)]">نسبة الإلغاء</span>
+            <div className="h-[3px] w-[120px] shrink-0 bg-[var(--line-soft)]">
+              <div className="h-[3px] bg-[var(--ink)]" style={{ width: `${rateWidth(data.rates?.cancellationRate)}%` }} />
             </div>
-            <span className="font-semibold tabular-nums text-[#101815]">{rateText(data.rates?.cancellationRate)}</span>
+            <span className="font-semibold tabular-nums text-[var(--ink)]">{rateText(data.rates?.cancellationRate)}</span>
           </div>
 
-          <p className="mt-4 mb-1 text-[12px] font-semibold text-[#5c6a64]">المال في النطاق</p>
+          <p className="mt-4 mb-1 text-[12px] font-semibold text-[var(--muted)]">المال في النطاق</p>
           {data.revenue.length === 0 ? (
-            <p className="border-b border-[#eef1ef] py-3 text-[12px] text-[#5c6a64]">لا حركة مالية مسجّلة.</p>
+            <p className="border-b border-[var(--line-soft)] py-3 text-[12px] text-[var(--muted)]">لا حركة مالية مسجّلة.</p>
           ) : (
             data.revenue.map((row) => (
-              <div key={row.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#f4f6f4] py-1.5 text-[12px]">
-                <span className="text-[#101815]">{row.currency}</span>
-                <span className="tabular-nums text-[#5c6a64]">
+              <div key={row.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--wash)] py-1.5 text-[12px]">
+                <span className="text-[var(--ink)]">{row.currency}</span>
+                <span className="tabular-nums text-[var(--muted)]">
                   {[
                     row.hasCollected ? `محصّل ${money(row.collected)}` : null,
                     row.hasNet ? `صافي ${money(row.net)}` : null,

@@ -34,12 +34,12 @@ const ROW_HEIGHT = 48;
  * carries the doctor's initials, and the tint is always paired with that mark.
  */
 const DOCTOR_TONES = [
-  { bg: "#eef3f7", edge: "#3f6482", ink: "#1b2a38" },
-  { bg: "#f4f1ea", edge: "#8a6a3c", ink: "#3a2f1f" },
-  { bg: "#edf3ee", edge: "#4a7357", ink: "#1e3326" },
-  { bg: "#f4eef1", edge: "#87496a", ink: "#3a1f2a" },
-  { bg: "#f0eff6", edge: "#5b5687", ink: "#262338" },
-  { bg: "#f6f0eb", edge: "#96543a", ink: "#3a2419" },
+  { bg: "#eaeef4", edge: "#41617e", ink: "#1d2a38" },
+  { bg: "#f5efe2", edge: "#8a6a3c", ink: "#3a2f1f" },
+  { bg: "#e9f0e8", edge: "#4a7357", ink: "#1e3326" },
+  { bg: "#f5ecef", edge: "#87496a", ink: "#3a1f2a" },
+  { bg: "#efedf5", edge: "#5b5687", ink: "#262338" },
+  { bg: "#f7eee7", edge: "#96543a", ink: "#3a2419" },
 ];
 
 /** The same doctor keeps the same tone on every screen, whatever order the day arrives in. */
@@ -145,20 +145,20 @@ export function DayGrid({
   const offset = (minutes: number): number => ((minutes - start) / 30) * ROW_HEIGHT;
 
   return (
-    <div className="max-h-[calc(100vh-260px)] overflow-auto border border-[#e3e7e4] bg-white">
+    <div className="max-h-[calc(100vh-260px)] overflow-auto border border-[var(--line)] bg-[var(--surface)]">
       {/* One scroll box for both axes: on a phone the columns move sideways under a
           pinned time axis, and the header moves with them. The dropped visits sit inside
           the same box, so they scroll with the day instead of pushing the page down. */}
       <div>
         <div className="min-w-max lg:min-w-0">
-          <div className="sticky top-0 z-20 flex items-stretch border-b border-[#e3e7e4] bg-white">
-            <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[#e3e7e4] bg-white" />
+          <div className="sticky top-0 z-20 flex items-stretch border-b border-[var(--line)] bg-[var(--surface)]">
+            <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[var(--line)] bg-[var(--surface)]" />
         {columns.map((column) => (
-          <div key={column.id} className="w-[148px] shrink-0 border-e border-[#e3e7e4] px-2.5 py-2 lg:w-auto lg:min-w-0 lg:flex-1">
-            <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-[#101815]">
+          <div key={column.id} className="w-[148px] shrink-0 border-e border-[var(--line)] px-2.5 py-2 lg:w-auto lg:min-w-0 lg:flex-1">
+            <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-[var(--ink)]">
               {column.name}
             </p>
-            <p className="mt-0.5 text-[12px] text-[#5c6a64] tabular-nums">
+            <p className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
               {live.filter((visit) => columnOf(visit) === column.id).length} موعد
             </p>
           </div>
@@ -166,11 +166,11 @@ export function DayGrid({
       </div>
 
         <div className="relative flex items-stretch">
-          <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[#e3e7e4] bg-white">
+          <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[var(--line)] bg-[var(--surface)]">
             {rows.map((minutes) => (
-              <div key={minutes} className="relative border-b border-[#f2f5f2]" style={{ height: ROW_HEIGHT }}>
+              <div key={minutes} className="relative border-b border-[var(--wash)]" style={{ height: ROW_HEIGHT }}>
                 {minutes % 60 === 0 ? (
-                  <span className="absolute top-0.5 end-1.5 text-[12px] text-[#3a4642] tabular-nums">{label(minutes / 60)}</span>
+                  <span className="absolute top-0.5 end-1.5 text-[12px] text-[var(--muted-strong)] tabular-nums">{label(minutes / 60)}</span>
                 ) : null}
               </div>
             ))}
@@ -179,7 +179,7 @@ export function DayGrid({
           {columns.map((column) => (
             <div
               key={column.id}
-              className="relative w-[148px] shrink-0 border-e border-[#e3e7e4] last:border-e-0 lg:w-auto lg:min-w-0 lg:flex-1"
+              className="relative w-[148px] shrink-0 border-e border-[var(--line)] last:border-e-0 lg:w-auto lg:min-w-0 lg:flex-1"
               style={{ height }}
             >
               {rows.map((minutes) => (
@@ -189,8 +189,8 @@ export function DayGrid({
                   onClick={() => onEmpty?.(column.id, minutes)}
                   aria-label={`${column.name} ${label(minutes / 60)}`}
                   className={`block w-full border-b ${
-                    minutes % 60 === 0 ? "border-[#eef1ef]" : "border-[#f7f9f8]"
-                  } hover:bg-[#fafbfa]`}
+                    minutes % 60 === 0 ? "border-[var(--line-soft)]" : "border-[var(--line-soft)]"
+                  } hover:bg-[var(--wash)]`}
                   style={{ height: ROW_HEIGHT }}
                 />
               ))}
@@ -213,9 +213,9 @@ export function DayGrid({
                           className="absolute inset-x-2 overflow-hidden border-s-2 border-s-[#c3cac6] px-1.5 py-1 text-start"
                           style={{ top, height: tall }}
                         >
-                          <p className="truncate text-[12px] text-[#5c6a64] line-through">{visit.patientName}</p>
+                          <p className="truncate text-[12px] text-[var(--muted)] line-through">{visit.patientName}</p>
                           {tall < 40 ? null : (
-                            <p className="truncate text-[12px] text-[#9aa49f]">
+                            <p className="truncate text-[12px] text-[var(--muted-light)]">
                               {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
                             </p>
                           )}
@@ -261,7 +261,7 @@ export function DayGrid({
                         </p>
                       )}
                       {tall < 76 ? null : (
-                        <p className="mt-0.5 text-[12px] text-[#5c6a64]">
+                        <p className="mt-0.5 text-[12px] text-[var(--muted)]">
                           {visit.confirmation === "confirmed" ? "مؤكد" : visit.confirmation === "not_confirmed" ? "لم يرد" : "محجوز"}
                         </p>
                       )}
@@ -275,7 +275,7 @@ export function DayGrid({
           {now >= start && now <= end ? (
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-[#c1412c]"
+              className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-[var(--brand)]"
               style={{ top: 44 + offset(now) }}
             />
           ) : null}
@@ -288,9 +288,9 @@ export function DayGrid({
           column of its own put a 10:30 visit at the top of the morning and read like a
           doctor with a status for a surname. It is a list under the day, where it belongs. */}
       {week || dropped.length === 0 ? null : (
-        <div className="mt-3 border-t border-[#e3e7e4] pt-2">
-          <p className="mb-1 text-[12px] font-semibold text-[#3a4642]">
-            ملغي ولم يحضر <span className="text-[#5c6a64] tabular-nums">· {dropped.length}</span>
+        <div className="mt-3 border-t border-[var(--line)] pt-2">
+          <p className="mb-1 text-[12px] font-semibold text-[var(--muted-strong)]">
+            ملغي ولم يحضر <span className="text-[var(--muted)] tabular-nums">· {dropped.length}</span>
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {dropped.map((visit) => (
@@ -298,10 +298,10 @@ export function DayGrid({
                 key={visit.id}
                 type="button"
                 onClick={() => onVisit(visit)}
-                className="text-start text-[12px] text-[#3a4642] hover:underline"
+                className="text-start text-[12px] text-[var(--muted-strong)] hover:underline"
               >
                 {visit.patientName}{" "}
-                <span className="text-[#5c6a64] tabular-nums">
+                <span className="text-[var(--muted)] tabular-nums">
                   {time12(visit.time)} · {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
                 </span>
               </button>

@@ -123,10 +123,10 @@ export default function AccountPage() {
           your password, and where you work. The head carries the one action a person
           comes here to finish - leaving - and the email beside the title is the fact
           that says which account this is. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">حسابي</h1>
-          <span className="text-[12px] text-[#5c6a64]" dir="ltr">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">حسابي</h1>
+          <span className="text-[12px] text-[var(--muted)]" dir="ltr">
             {account?.email ?? ""}
           </span>
         </div>
@@ -145,14 +145,14 @@ export default function AccountPage() {
       <div className="max-w-[720px]">
         {/* Who the account is. The picture is the only thing here that can be wrong in a
             way the reader sees, so it shows what the server holds, not what was picked. */}
-        <section className="border-b border-[#e3e7e4] py-3">
+        <section className="border-b border-[var(--line)] py-3">
           {/* One group: the picture, the name, and the control that changes the picture
               with the note that says what it accepts. The slot is a square in both
               states - a photo, or the letters - so it does not change shape the day
               someone uploads one, and the letters sit in a neutral tint: coral is for
               the screen's state or its one action, and a placeholder is neither. */}
           <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[#e3e7e4] bg-[#f2f5f3] text-[12px] font-semibold text-[var(--ink)]">
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[var(--line)] bg-[var(--wash)] text-[12px] font-semibold text-[var(--ink)]">
               {photoPreview !== null || account?.photoUrl ? (
                 <img src={photoPreview ?? (account?.photoUrl ?? "")} alt="" className="size-full object-cover" />
               ) : (
@@ -161,7 +161,7 @@ export default function AccountPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold text-[var(--ink)]">{account?.name ?? "…"}</p>
-              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[#5c6a64]">
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--muted)]">
                 {account === null || account.phone === null ? null : (
                   <>
                     <span dir="ltr">{account.phone}</span>
@@ -201,23 +201,23 @@ export default function AccountPage() {
                     type="button"
                     disabled={busy === "photo"}
                     onClick={() => void removePhoto()}
-                    className="text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--ink)]"
+                    className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
                   >
                     إزالة
                   </button>
                 ) : null}
-                <span className="text-[12px] text-[#5c6a64]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+                <span className="text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
               </div>
             </div>
           </div>
           {state === "error" ? (
-            <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات الحساب.</p>
+            <p className="mt-2 text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل بيانات الحساب.</p>
           ) : null}
         </section>
 
-        <section className="border-b border-[#e3e7e4] py-3">
+        <section className="border-b border-[var(--line)] py-3">
           <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">الاسم</h2>
-          <p className="mb-2 text-[12px] text-[#5c6a64]">كما يظهر في الترويسة وفي سجل الزيارات.</p>
+          <p className="mb-2 text-[12px] text-[var(--muted)]">كما يظهر في الترويسة وفي سجل الزيارات.</p>
           <div className="flex gap-2">
             <input
               value={name}
@@ -229,16 +229,16 @@ export default function AccountPage() {
               type="button"
               disabled={busy !== null}
               onClick={() => void saveName()}
-              className="shrink-0 border border-[#c9d1cc] px-3 text-[12px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
+              className="shrink-0 border border-[var(--line-strong)] px-3 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--wash)]"
             >
               {busy === "name" ? "جارٍ الحفظ…" : "حفظ"}
             </button>
           </div>
         </section>
 
-        <section className="border-b border-[#e3e7e4] py-3">
+        <section className="border-b border-[var(--line)] py-3">
           <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">كلمة المرور</h2>
-          <p className="mb-2 text-[12px] text-[#5c6a64]">١٢ حرفًا على الأقل. تُطلب الحالية قبل التغيير.</p>
+          <p className="mb-2 text-[12px] text-[var(--muted)]">١٢ حرفًا على الأقل. تُطلب الحالية قبل التغيير.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <input
               value={current}
@@ -263,7 +263,7 @@ export default function AccountPage() {
             type="button"
             disabled={busy !== null}
             onClick={() => void savePassword()}
-            className="mt-2 border border-[#c9d1cc] px-3 py-2 text-[12px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f4]"
+            className="mt-2 border border-[var(--line-strong)] px-3 py-2 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--wash)]"
           >
             {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
           </button>
@@ -274,25 +274,25 @@ export default function AccountPage() {
         <section className="py-3">
           <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">عضوياتك</h2>
           {memberships.length === 0 ? (
-            <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#5c6a64]">
+            <p className="border-t border-[var(--line-soft)] py-2 text-[12px] text-[var(--muted)]">
               لا مركز مرتبط بهذا الحساب بعد.
             </p>
           ) : (
-            <ul className="border-t border-[#eef1ef]">
+            <ul className="border-t border-[var(--line-soft)]">
               {memberships.map((membership) => (
                 <li
                   key={membership.membership_id}
-                  className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[#eef1ef] py-2"
+                  className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[var(--line-soft)] py-2"
                 >
                   <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--ink)]">
                     {membership.provider_name}
-                    <span className="ms-2 text-[12px] font-normal text-[#5c6a64]">
+                    <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
                       {membership.roles
                         .map((role) => ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role)
                         .join(" · ")}
                     </span>
                   </p>
-                  <span className="shrink-0 text-[12px] text-[#5c6a64]">
+                  <span className="shrink-0 text-[12px] text-[var(--muted)]">
                     {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"} ·{" "}
                     {counted(membership.capabilities.length, CAPABILITY_COUNT)}
                   </span>

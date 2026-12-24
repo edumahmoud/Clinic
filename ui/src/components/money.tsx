@@ -108,7 +108,7 @@ export function RecordMoney({
       subtitle={`${visit.patientName} · ${visit.ref} · ${visit.serviceName}`}
       footer={
         <>
-          <button type="button" onClick={onClose} className="rounded-xl border border-[#e6ebe6] px-3.5 py-2 text-[12px] font-semibold text-[#5c6a64]">
+          <button type="button" onClick={onClose} className="rounded-xl border border-[var(--line)] px-3.5 py-2 text-[12px] font-semibold text-[var(--muted)]">
             إلغاء
           </button>
           <button
@@ -123,21 +123,21 @@ export function RecordMoney({
       }
     >
       {state === "loading" ? (
-        <p className="py-6 text-center text-[12px] text-[#5c6a64]">جارٍ قراءة الاستحقاق…</p>
+        <p className="py-6 text-center text-[12px] text-[var(--muted)]">جارٍ قراءة الاستحقاق…</p>
       ) : undetermined ? (
         <div className="space-y-3">
-          <p className="rounded-xl border border-dashed border-[#e6ebe6] px-4 py-3 text-[12px] leading-5 text-[#5c6a64]">
+          <p className="rounded-xl border border-dashed border-[var(--line)] px-4 py-3 text-[12px] leading-5 text-[var(--muted)]">
             هذه الزيارة بلا سعر محدد. اكتب قيمتها الآن ليصبح تحصيلها ممكنًا — قبل ذلك لا يُحصَّل منها شيء.
           </p>
           <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">قيمة الزيارة</span>
+            <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">قيمة الزيارة</span>
             <input
               value={priced}
               onChange={(event) => setPriced(event.target.value.replace(/[^0-9.]/g, ""))}
               inputMode="decimal"
               dir="ltr"
               placeholder="0"
-              className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
+              className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
             />
           </label>
           <button
@@ -150,23 +150,23 @@ export function RecordMoney({
           </button>
         </div>
       ) : obligation === null ? (
-        <p className="rounded-xl border border-dashed border-[#e6ebe6] px-4 py-6 text-center text-[12px] text-[#5c6a64]">
+        <p className="rounded-xl border border-dashed border-[var(--line)] px-4 py-6 text-center text-[12px] text-[var(--muted)]">
           لا استحقاق على هذه الزيارة، فلا شيء يُحصَّل أو يُسترجع.
         </p>
       ) : (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2 rounded-xl bg-[var(--brand-tint)] p-3 text-center">
             <div>
-              <p className="text-[12px] font-semibold text-[#5c6a64]">قيمة الزيارة</p>
-              <p className="mt-0.5 text-[14px] font-bold text-[#0b2321]">{dueLabel(obligation.amountMinor, obligation.currency)}</p>
+              <p className="text-[12px] font-semibold text-[var(--muted)]">قيمة الزيارة</p>
+              <p className="mt-0.5 text-[14px] font-bold text-[var(--ink)]">{dueLabel(obligation.amountMinor, obligation.currency)}</p>
             </div>
             <div>
-              <p className="text-[12px] font-semibold text-[#5c6a64]">مدفوع</p>
+              <p className="text-[12px] font-semibold text-[var(--muted)]">مدفوع</p>
               <p className="mt-0.5 text-[14px] font-bold text-[var(--brand)]">{money(obligation.paidMinor, obligation.currency)}</p>
             </div>
             <div>
-              <p className="text-[12px] font-semibold text-[#5c6a64]">المتبقي</p>
-              <p className="mt-0.5 text-[14px] font-bold text-[#b8791a]">{money(obligation.remainingMinor, obligation.currency)}</p>
+              <p className="text-[12px] font-semibold text-[var(--muted)]">المتبقي</p>
+              <p className="mt-0.5 text-[14px] font-bold text-[var(--amber)]">{money(obligation.remainingMinor, obligation.currency)}</p>
             </div>
           </div>
 
@@ -183,7 +183,7 @@ export function RecordMoney({
                 className={
                   mode === option
                     ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
-                    : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] disabled:opacity-40"
+                    : "rounded-xl border border-[var(--line)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] disabled:opacity-40"
                 }
               >
                 {option === "pay" ? "دفعة" : "استرجاع"}
@@ -192,7 +192,7 @@ export function RecordMoney({
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">
+            <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">
               المبلغ (حتى {money(ceiling, obligation.currency)})
             </span>
             <div className="flex items-center gap-2">
@@ -202,12 +202,12 @@ export function RecordMoney({
                 inputMode="decimal"
                 dir="ltr"
                 placeholder={(ceiling / 100).toString()}
-                className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
+                className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
               />
               <button
                 type="button"
                 onClick={() => setAmount((ceiling / 100).toString())}
-                className="shrink-0 rounded-xl border border-[#e6ebe6] px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)]"
+                className="shrink-0 rounded-xl border border-[var(--line)] px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)]"
               >
                 الكل
               </button>
@@ -215,7 +215,7 @@ export function RecordMoney({
           </label>
 
           <div>
-            <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">طريقة الدفع</span>
+            <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">طريقة الدفع</span>
             <div className="flex gap-1.5">
               {(["cash", "card", "transfer"] as const).map((option) => (
                 <button
@@ -225,7 +225,7 @@ export function RecordMoney({
                   className={
                     method === option
                       ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64]"
+                      : "rounded-xl border border-[var(--line)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)]"
                   }
                 >
                   {METHOD_LABEL[option]}
@@ -235,11 +235,11 @@ export function RecordMoney({
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-[#5c6a64]">ملاحظة (اختياري)</span>
+            <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">ملاحظة (اختياري)</span>
             <input
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
+              className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
             />
           </label>
 

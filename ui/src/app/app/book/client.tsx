@@ -69,10 +69,10 @@ function Step({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[78px_1fr] items-start gap-3 border-b border-[#eef2ee] py-3 last:border-b-0">
+    <div className="grid grid-cols-[78px_1fr] items-start gap-3 border-b border-[var(--line-soft)] py-3 last:border-b-0">
       <span
         className={`pt-0.5 text-[12px] font-semibold ${
-          active === true ? "text-[#101815]" : value !== null ? "text-[#5c6a64]" : "text-[#b3bcb7]"
+          active === true ? "text-[var(--ink)]" : value !== null ? "text-[var(--muted)]" : "text-[var(--muted-light)]"
         }`}
       >
         <span dir="ltr" className="tabular-nums">{index}.</span> {label}
@@ -80,19 +80,19 @@ function Step({
       <div className="min-w-0">
         {value !== null ? (
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-[12px] font-semibold text-[#26332e]">{value}</span>
+            <span className="text-[12px] font-semibold text-[var(--ink-soft)]">{value}</span>
             {onChange === undefined ? null : (
               <button
                 type="button"
                 onClick={onChange}
-                className="text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--brand)]"
+                className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--brand)]"
               >
                 تغيير
               </button>
             )}
           </div>
         ) : locked === true ? (
-          <p className="pt-0.5 text-[12px] text-[#5c6a64]">{waiting}</p>
+          <p className="pt-0.5 text-[12px] text-[var(--muted)]">{waiting}</p>
         ) : (
           children
         )}
@@ -104,8 +104,8 @@ function Step({
 const chip = (chosen: boolean): string =>
   `rounded-[6px] border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
     chosen
-      ? "border-[#101815] bg-[#eef1ee] text-[#101815]"
-      : "border-[#b9c3bd] bg-white text-[#101815] hover:border-[#101815] hover:bg-[#f7f8f7]"
+      ? "border-[var(--ink)] bg-[var(--line-soft)] text-[var(--ink)]"
+      : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] hover:bg-[var(--wash)]"
   }`;
 
 /**
@@ -373,8 +373,8 @@ export default function BookPage() {
       {/* The patient is the one choice everything else depends on, so he is read first:
           in an RTL screen that is the top of the page, not the column the eye reaches last. */}
             <section className="panel mb-4 p-4 sm:p-5">
-              <h2 className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-[#0b2321]">
-                <UserRound size={15} className="text-[#5c6a64]" />
+              <h2 className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]">
+                <UserRound size={15} className="text-[var(--muted)]" />
                 {patient === null ? "اختر المريض" : "المريض"}
                 {patient === null ? null : (
                   <button
@@ -383,7 +383,7 @@ export default function BookPage() {
                       setPatient(null);
                       setPatientQuery("");
                     }}
-                    className="ms-auto text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--brand)]"
+                    className="ms-auto text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--brand)]"
                   >
                     تغيير
                   </button>
@@ -396,7 +396,7 @@ export default function BookPage() {
                       the phone, so it stands beside the box instead of hiding behind a
                       search that found nothing. */}
                   <div className="mb-2 flex items-baseline justify-between gap-3">
-                    <span className="text-[12px] text-[#5c6a64]">اسم أو رقم الهاتف</span>
+                    <span className="text-[12px] text-[var(--muted)]">اسم أو رقم الهاتف</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -437,7 +437,7 @@ export default function BookPage() {
                   {/* Nothing is listed before the desk asks: the box is the way in, and
                       the line under it says what to type rather than leaving an empty
                       panel that reads as broken. */}
-                  <p className="mt-2 text-[12px] text-[#5c6a64]">
+                  <p className="mt-2 text-[12px] text-[var(--muted)]">
                     {asked ? "النتائج" : "اكتب اسم المريض أو رقم هاتفه كاملًا لعرضه."}
                   </p>
                   <div className="relative mt-1">
@@ -450,22 +450,22 @@ export default function BookPage() {
                         onMouseEnter={() => setPatientCursor(at)}
                         className={`flex w-full items-center gap-2 border-b px-1 py-2 text-start last:border-b-0 ${
                           at === patientCursor
-                            ? "border-[#101815] bg-[#eef1ee]"
-                            : "border-[#f2f5f2] hover:bg-[#f7f8f7]"
+                            ? "border-[var(--ink)] bg-[var(--line-soft)]"
+                            : "border-[var(--wash)] hover:bg-[var(--wash)]"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-[14px] font-semibold text-[#26332e]">{row.name}</p>
-                          <p className="mt-0.5 text-[12px] text-[#5c6a64]" dir="ltr">
+                          <p className="break-words text-[14px] font-semibold text-[var(--ink-soft)]">{row.name}</p>
+                          <p className="mt-0.5 text-[12px] text-[var(--muted)]" dir="ltr">
                             {row.phone ?? ""}
                           </p>
                         </div>
-                        <ChevronLeft size={14} className="shrink-0 text-[#5c6a64]" />
+                        <ChevronLeft size={14} className="shrink-0 text-[var(--muted)]" />
                       </button>
                     ))}
                     {asked && patientsState === "ready" && patientChoices.length === 0 && !adding ? (
-                      <div className="border-b border-[#f2f5f2] px-1 py-3">
-                        <p className="text-[14px] text-[#26332e]">لا يوجد مريض بهذا الاسم أو الرقم.</p>
+                      <div className="border-b border-[var(--wash)] px-1 py-3">
+                        <p className="text-[14px] text-[var(--ink-soft)]">لا يوجد مريض بهذا الاسم أو الرقم.</p>
                         <button
                           type="button"
                           onClick={() => {
@@ -473,20 +473,20 @@ export default function BookPage() {
                             setNewName(patientQuery.trim());
                             setAddFailure(null);
                           }}
-                          className="mt-2 text-[12px] font-semibold text-[#c1412c] hover:underline"
+                          className="mt-2 text-[12px] font-semibold text-[var(--brand)] hover:underline"
                         >
                           أضفه الآن واحجز له
                         </button>
                       </div>
                     ) : null}
                     {adding ? (
-                      <div className="space-y-2 border-b border-[#f2f5f2] px-1 py-3">
-                        <p className="text-[14px] font-semibold text-[#26332e]">مريض جديد</p>
+                      <div className="space-y-2 border-b border-[var(--wash)] px-1 py-3">
+                        <p className="text-[14px] font-semibold text-[var(--ink-soft)]">مريض جديد</p>
                         <input
                           value={newName}
                           onChange={(event) => setNewName(event.target.value)}
                           placeholder="الاسم"
-                          className="h-9 w-full rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[14px] text-[#1c2521] focus:border-[#c1412c] focus:outline-none"
+                          className="h-9 w-full rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[14px] text-[var(--ink-soft)] focus:border-[var(--brand)] focus:outline-none"
                         />
                         <input
                           value={newPhone}
@@ -503,13 +503,13 @@ export default function BookPage() {
                           dir="ltr"
                           inputMode="tel"
                           placeholder="01xxxxxxxxx"
-                          className="h-9 w-full rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[14px] text-[#1c2521] focus:border-[#c1412c] focus:outline-none"
+                          className="h-9 w-full rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[14px] text-[var(--ink-soft)] focus:border-[var(--brand)] focus:outline-none"
                         />
                         {addFailure === null ? null : (
-                          <p className="text-[12px] font-semibold text-[#a3432c]">{addFailure}</p>
+                          <p className="text-[12px] font-semibold text-[var(--alert)]">{addFailure}</p>
                         )}
                         {addNotice === null ? null : (
-                          <p className="text-[12px] text-[#33413b]">{addNotice}</p>
+                          <p className="text-[12px] text-[var(--ink-soft)]">{addNotice}</p>
                         )}
                         <div className="flex gap-2">
                           <button
@@ -526,7 +526,7 @@ export default function BookPage() {
                               setAdding(false);
                               setAddFailure(null);
                             }}
-                            className="rounded-[6px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642]"
+                            className="rounded-[6px] border border-[var(--line-strong)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted-strong)]"
                           >
                             إلغاء
                           </button>
@@ -542,8 +542,8 @@ export default function BookPage() {
                 </>
               ) : (
                 <div className="flex items-baseline gap-2">
-                  <p className="text-[14px] font-semibold text-[#0b2321]">{patient.name}</p>
-                  <p className="text-[12px] text-[#5c6a64]" dir="ltr">
+                  <p className="text-[14px] font-semibold text-[var(--ink)]">{patient.name}</p>
+                  <p className="text-[12px] text-[var(--muted)]" dir="ltr">
                     {patient.phone ?? ""}
                   </p>
                 </div>
@@ -553,7 +553,7 @@ export default function BookPage() {
       <div className="grid items-start gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-7">
           {state === "error" ? (
-            <p className="py-4 text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل كتالوج المركز</p>
+            <p className="py-4 text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل كتالوج المركز</p>
           ) : (
             <div>
               <Step
@@ -628,7 +628,7 @@ export default function BookPage() {
                 }}
               >
                 {doctors.length === 0 ? (
-                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">لا طبيب في هذا التخصص بهذا الفرع.</p>
+                  <p className="pt-0.5 text-[12px] text-[var(--muted)]">لا طبيب في هذا التخصص بهذا الفرع.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {doctors.map((doctor) => (
@@ -666,7 +666,7 @@ export default function BookPage() {
                 }}
               >
                 {services.length === 0 ? (
-                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">لا خدمات منشورة لهذا الطبيب.</p>
+                  <p className="pt-0.5 text-[12px] text-[var(--muted)]">لا خدمات منشورة لهذا الطبيب.</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {services.map((service) => (
@@ -696,15 +696,15 @@ export default function BookPage() {
                 {offeringId === null ? (
                   <Empty icon={<CalendarPlus size={13} />} title="الأوقات تظهر بعد اختيار الخدمة." />
                 ) : slotsState === "loading" ? (
-                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">جارٍ قراءة جدول الطبيب…</p>
+                  <p className="pt-0.5 text-[12px] text-[var(--muted)]">جارٍ قراءة جدول الطبيب…</p>
                 ) : slots.length === 0 ? (
-                  <p className="pt-0.5 text-[12px] text-[#5c6a64]">
+                  <p className="pt-0.5 text-[12px] text-[var(--muted)]">
                     لا أوقات متاحة في الأسبوعين القادمين. جرّب خدمة أو طبيبًا آخر.
                   </p>
                 ) : (
                   <div className="max-h-[300px] space-y-1.5 overflow-y-auto pe-1">
                     {slotId === null ? (
-                      <p className="pb-1 text-[12px] font-semibold text-[#26332e]">اختر وقتًا</p>
+                      <p className="pb-1 text-[12px] font-semibold text-[var(--ink-soft)]">اختر وقتًا</p>
                     ) : null}
                     {slotDays.map((group) => {
                       // A day is two bands, not one wall: the morning above, the afternoon
@@ -713,13 +713,13 @@ export default function BookPage() {
                       const afternoon = group.slots.filter((one) => Number(hourOnly(one.startsAt).slice(0, 2)) >= 12);
 
                       return (
-                        <div key={group.key} className="flex items-start gap-1.5 border-b border-[#f1f4f2] pb-1.5 last:border-0">
-                          <span className="w-[92px] shrink-0 pt-1 text-[12px] text-[#5c6a64]">{group.label}</span>
+                        <div key={group.key} className="flex items-start gap-1.5 border-b border-[var(--line-soft)] pb-1.5 last:border-0">
+                          <span className="w-[92px] shrink-0 pt-1 text-[12px] text-[var(--muted)]">{group.label}</span>
                           <div className="flex flex-1 flex-col gap-1">
                             {[["ص", morning], ["م", afternoon]].map(([mark, list]) =>
                               (list as typeof group.slots).length === 0 ? null : (
                                 <div key={mark as string} className="flex flex-wrap items-center gap-1.5">
-                                  <span className="w-3 text-[12px] text-[#5c6a64]">{mark as string}</span>
+                                  <span className="w-3 text-[12px] text-[var(--muted)]">{mark as string}</span>
                                   {(list as typeof group.slots).map((one) => (
                                     <button
                                       key={one.id}
@@ -746,7 +746,7 @@ export default function BookPage() {
 
         <div className="space-y-4 xl:col-span-5">
           <section className="panel p-4 sm:p-5">
-            <h2 className="mb-2 text-[14px] font-semibold text-[#0b2321]">ملخّص الحجز</h2>
+            <h2 className="mb-2 text-[14px] font-semibold text-[var(--ink)]">ملخّص الحجز</h2>
             <dl className="text-[12px]">
               {([
                 ["المريض", patient === null ? "—" : patient.name],
@@ -759,17 +759,17 @@ export default function BookPage() {
                 .map(([label, value]) => (
                   <div
                     key={label}
-                    className="flex items-baseline justify-between gap-3 border-b border-[#f2f5f2] py-1.5 last:border-b-0"
+                    className="flex items-baseline justify-between gap-3 border-b border-[var(--wash)] py-1.5 last:border-b-0"
                   >
-                    <dt className="text-[12px] text-[#5c6a64]">{label}</dt>
-                    <dd className="font-semibold text-[#26332e]" dir="auto">
+                    <dt className="text-[12px] text-[var(--muted)]">{label}</dt>
+                    <dd className="font-semibold text-[var(--ink-soft)]" dir="auto">
                       {value}
                     </dd>
                   </div>
                 ))}
-              <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2ee] pt-2">
-                <dt className="text-[12px] text-[#5c6a64]">السعر يُثبَّت على الحجز</dt>
-                <dd className="text-[14px] font-bold text-[#101815]">
+              <div className="flex items-baseline justify-between gap-3 border-t border-[var(--line-soft)] pt-2">
+                <dt className="text-[12px] text-[var(--muted)]">السعر يُثبَّت على الحجز</dt>
+                <dd className="text-[14px] font-bold text-[var(--ink)]">
                   {chosen === null ? "—" : price(chosen.priceMinor, chosen.currency)}
                 </dd>
               </div>
@@ -784,7 +784,7 @@ export default function BookPage() {
               <CalendarPlus size={14} />
               {busy ? "جارٍ الحجز…" : "تأكيد الحجز"}
             </button>
-            {missing === null ? null : <p className="mt-1.5 text-[12px] text-[#5c6a64]">{missing}</p>}
+            {missing === null ? null : <p className="mt-1.5 text-[12px] text-[var(--muted)]">{missing}</p>}
           </section>
         </div>
       </div>

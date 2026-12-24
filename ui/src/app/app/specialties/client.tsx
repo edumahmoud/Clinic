@@ -214,13 +214,13 @@ export default function SpecialtiesPage() {
             {busy ? "جارٍ الإضافة…" : "أضف التخصص"}
           </button>
           {failure === null ? null : (
-            <p className="w-full rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]" role="alert">
+            <p className="w-full rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] text-[var(--alert)]" role="alert">
               {failure}
             </p>
           )}
         </form>
       ) : (
-        <p className="panel mb-4 px-4 py-3 text-[12px] text-[#8a6a1f]">
+        <p className="panel mb-4 px-4 py-3 text-[12px] text-[var(--amber)]">
           عرض فقط: إدارة التخصصات تحتاج صلاحية إدارة الخدمات.
         </p>
       )}
@@ -232,7 +232,7 @@ export default function SpecialtiesPage() {
       )}
 
       {state === "loading" ? (
-        <p className="panel py-10 text-center text-[14px] text-[#5c6a64]">جارٍ التحميل…</p>
+        <p className="panel py-10 text-center text-[14px] text-[var(--muted)]">جارٍ التحميل…</p>
       ) : state === "error" ? (
         <div className="panel">
           <EmptyState
@@ -259,18 +259,18 @@ export default function SpecialtiesPage() {
           />
         </div>
       ) : (
-        <div className="panel divide-y divide-[#eef2ee] p-1.5">
+        <div className="panel divide-y divide-[var(--line-soft)] p-1.5">
           {shown.map((row) => (
             <div key={row.id} className="flex flex-wrap items-center gap-3 p-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                 <Stethoscope size={16} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[14px] font-bold text-[#0b2321]">
+                <p className="flex items-center gap-2 text-[14px] font-bold text-[var(--ink)]">
                   {row.name}
                   {row.isActive ? null : <ToneBadge tone="amber">موقوف</ToneBadge>}
                 </p>
-                <p className="mt-0.5 text-[12px] text-[#5c6a64]">
+                <p className="mt-0.5 text-[12px] text-[var(--muted)]">
                   {row.doctorsCount === 0 ? "لا أطباء تحته" : `${row.doctorsCount} طبيب`}
                 </p>
               </div>
@@ -291,7 +291,7 @@ export default function SpecialtiesPage() {
                       setEditFailure(null);
                       setEditing(row);
                     }}
-                    className="grid size-8 place-items-center rounded-lg border border-[#e6ebe6] text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                    className="grid size-8 place-items-center rounded-lg border border-[var(--line)] text-[var(--muted)] hover:bg-[var(--brand-soft)]"
                     aria-label={`تعديل ${row.name}`}
                   >
                     <Pencil size={14} />
@@ -302,7 +302,7 @@ export default function SpecialtiesPage() {
                       setRemoveFailure(null);
                       setRemoving(row);
                     }}
-                    className="grid size-8 place-items-center rounded-lg border border-[#f2d0c8] text-[#a3432c] hover:bg-[#fdf2ee]"
+                    className="grid size-8 place-items-center rounded-lg border border-[var(--alert-line)] text-[var(--alert)] hover:bg-[var(--alert-soft)]"
                     aria-label={`حذف ${row.name}`}
                   >
                     <Trash2 size={14} />
@@ -341,7 +341,7 @@ export default function SpecialtiesPage() {
             onChange={(event) => setEditName(event.target.value)}
           />
           {editFailure === null ? null : (
-            <p className="mt-2 rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]" role="alert">
+            <p className="mt-2 rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] text-[var(--alert)]" role="alert">
               {editFailure}
             </p>
           )}
@@ -362,21 +362,21 @@ export default function SpecialtiesPage() {
               type="button"
               onClick={() => void remove()}
               disabled={removeBusy}
-              className="btn btn-primary btn-sm bg-[#a3432c]"
+              className="btn btn-primary btn-sm bg-[var(--alert)]"
             >
               {removeBusy ? "جارٍ الحذف…" : "احذف نهائيًا"}
             </button>
           </>
         }
       >
-        <p className="text-[14px] leading-6 text-[#5c6a64]">
-          سيُحذف <span className="font-bold text-[#0b2321]">{removing?.name}</span> من قائمة التخصصات.
+        <p className="text-[14px] leading-6 text-[var(--muted)]">
+          سيُحذف <span className="font-bold text-[var(--ink)]">{removing?.name}</span> من قائمة التخصصات.
           {removing !== null && removing.doctorsCount > 0
             ? ` تحته ${removing.doctorsCount} طبيب، فسيتعذّر الحذف.`
             : " لا أطباء تحته الآن."}
         </p>
         {removeFailure === null ? null : (
-          <p className="mt-2 rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]" role="alert">
+          <p className="mt-2 rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] text-[var(--alert)]" role="alert">
             {removeFailure}
           </p>
         )}

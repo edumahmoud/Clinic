@@ -71,10 +71,10 @@ export default function NotificationsPage() {
       {/* Two bands on one plane: what arrived, then what you want to arrive. The head
           says how much of the inbox is unread - a fact, not a description of the screen -
           and carries the one action, which only exists while there is something to mark. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">الإشعارات</h1>
-          <span className="text-[12px] text-[#5c6a64]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">الإشعارات</h1>
+          <span className="text-[12px] text-[var(--muted)]">
             {state === "loading"
               ? "جارٍ التحميل…"
               : unread === 0
@@ -93,9 +93,9 @@ export default function NotificationsPage() {
         ) : null}
       </header>
 
-      <section className="border-b border-[#e3e7e4]">
+      <section className="border-b border-[var(--line)]">
         {items.length === 0 && state === "ready" ? (
-          <p className="py-3 text-[12px] text-[#5c6a64]">لم يرسل النظام شيئًا لهذا الحساب بعد.</p>
+          <p className="py-3 text-[12px] text-[var(--muted)]">لم يرسل النظام شيئًا لهذا الحساب بعد.</p>
         ) : (
           <ul>
             {items.map((item) => {
@@ -105,7 +105,7 @@ export default function NotificationsPage() {
               return (
                 <li
                   key={item.id}
-                  className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[#eef1ef] py-2.5 last:border-b-0"
+                  className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[var(--line-soft)] py-2.5 last:border-b-0"
                 >
                   {/* An unread row is a dot in ink, not a colour: coral belongs to the
                       action above, and a row that shouts louder than the screen's one
@@ -114,33 +114,33 @@ export default function NotificationsPage() {
                       instead, where a column would eat the line. */}
                   <span
                     className={`size-[5px] shrink-0 translate-y-[-2px] rounded-full ${
-                      unreadItem ? "bg-[#101815]" : "bg-transparent"
+                      unreadItem ? "bg-[var(--ink)]" : "bg-transparent"
                     }`}
                     aria-hidden
                   />
-                  <span className="hidden w-[76px] shrink-0 text-[12px] tabular-nums text-[#5c6a64] sm:block">
+                  <span className="hidden w-[76px] shrink-0 text-[12px] tabular-nums text-[var(--muted)] sm:block">
                     {whenShort(item.createdAt)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <p
                         className={`text-[14px] ${
-                          unreadItem ? "font-semibold text-[var(--ink)]" : "text-[#3d4a45]"
+                          unreadItem ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-soft)]"
                         }`}
                       >
                         {words.title}
                       </p>
-                      <span className="shrink-0 text-[12px] tabular-nums text-[#5c6a64] sm:hidden">
+                      <span className="shrink-0 text-[12px] tabular-nums text-[var(--muted)] sm:hidden">
                         {when(item.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[12px] leading-5 text-[#5c6a64]">{words.body}</p>
+                    <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{words.body}</p>
                   </div>
                   {unreadItem ? (
                     <button
                       type="button"
                       onClick={() => void markRead(item.id)}
-                      className="shrink-0 text-[12px] font-semibold text-[#5c6a64] hover:text-[var(--ink)] hover:underline"
+                      className="shrink-0 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] hover:underline"
                     >
                       تعليم كمقروء
                     </button>
@@ -157,23 +157,23 @@ export default function NotificationsPage() {
           a person can read down. */}
       <section className="pt-3">
         <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">تفضيلات التنبيه</h2>
-        <p className="mb-2 text-[12px] text-[#5c6a64]">
+        <p className="mb-2 text-[12px] text-[var(--muted)]">
           لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.
         </p>
 
         {prefState === "error" ? (
-          <p className="border-t border-[#eef1ef] py-2 text-[12px] font-semibold text-[#a3432c]">
+          <p className="border-t border-[var(--line-soft)] py-2 text-[12px] font-semibold text-[var(--alert)]">
             تعذّر تحميل التفضيلات.
           </p>
         ) : (
-          <div className="max-w-[400px] border-t border-[#eef1ef]">
+          <div className="max-w-[400px] border-t border-[var(--line-soft)]">
             {/* A table has a measure: stretched across the shell's width the label sat at
                 one edge and its boxes at the other. The header and every row share one
                 grid, so the channel columns line up by construction. */}
-            <div className="hidden gap-2 border-b border-[#eef1ef] py-1.5 sm:grid sm:grid-cols-[170px_104px_104px]">
-              <span className="text-[12px] text-[#5c6a64]">الحدث</span>
+            <div className="hidden gap-2 border-b border-[var(--line-soft)] py-1.5 sm:grid sm:grid-cols-[170px_104px_104px]">
+              <span className="text-[12px] text-[var(--muted)]">الحدث</span>
               {["in_app", "push"].map((channel) => (
-                <span key={channel} className="text-[12px] text-[#5c6a64]">
+                <span key={channel} className="text-[12px] text-[var(--muted)]">
                   {CHANNEL_LABEL[channel]}
                 </span>
               ))}
@@ -181,7 +181,7 @@ export default function NotificationsPage() {
             {categories.map((category) => (
               <div
                 key={category}
-                className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#eef1ef] py-2 sm:grid sm:grid-cols-[170px_104px_104px]"
+                className="flex min-h-[44px] flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--line-soft)] py-2 sm:grid sm:grid-cols-[170px_104px_104px]"
               >
                 <p className="min-w-0 flex-1 text-[14px] text-[var(--ink)] sm:flex-none sm:truncate">
                   {CATEGORY_LABEL[category] ?? "إشعارات أخرى"}
@@ -193,7 +193,7 @@ export default function NotificationsPage() {
 
                   if (row === undefined) {
                     return (
-                      <span key={channel} className="w-[120px] shrink-0 text-[12px] text-[#5c6a64] sm:w-auto">
+                      <span key={channel} className="w-[120px] shrink-0 text-[12px] text-[var(--muted)] sm:w-auto">
                         —
                       </span>
                     );
@@ -202,7 +202,7 @@ export default function NotificationsPage() {
                   return (
                     <label
                       key={channel}
-                      className="flex w-[120px] shrink-0 cursor-pointer items-center gap-1.5 text-[12px] text-[#3d4a45] sm:w-auto"
+                      className="flex w-[120px] shrink-0 cursor-pointer items-center gap-1.5 text-[12px] text-[var(--ink-soft)] sm:w-auto"
                     >
                       <input
                         type="checkbox"
@@ -215,8 +215,8 @@ export default function NotificationsPage() {
                         aria-hidden
                         className={`flex size-4 shrink-0 items-center justify-center border ${
                           row.enabled
-                            ? "border-[#101815] bg-[#101815] text-white"
-                            : "border-[#c9d1cc] bg-white"
+                            ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                            : "border-[var(--line-strong)] bg-[var(--surface)]"
                         } ${busy ? "opacity-60" : ""}`}
                       >
                         {row.enabled ? (

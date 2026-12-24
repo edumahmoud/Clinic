@@ -124,14 +124,14 @@ export function weekText(week: HoursWeek | null): string {
 /** The week, read-only: one row per day, day on one side, what it is on the other. */
 export function HoursRows({ week }: { week: HoursWeek | null }) {
   return (
-    <div className="border-t border-[#eef1ef]">
+    <div className="border-t border-[var(--line-soft)]">
       {WEEK.map((entry) => {
         const day = week?.[entry.key] ?? undefined;
 
         return (
-          <div key={entry.key} className="flex min-h-9 items-baseline justify-between border-b border-[#eef1ef] py-1.5">
-            <span className="text-[12px] text-[#5c6a64]">{entry.label}</span>
-            <span className={`text-[14px] ${day === undefined ? "text-[#5c6a64]" : "text-[#101815]"}`}>
+          <div key={entry.key} className="flex min-h-9 items-baseline justify-between border-b border-[var(--line-soft)] py-1.5">
+            <span className="text-[12px] text-[var(--muted)]">{entry.label}</span>
+            <span className={`text-[14px] ${day === undefined ? "text-[var(--muted)]" : "text-[var(--ink)]"}`}>
               <DayText day={day} />
             </span>
           </div>
@@ -164,32 +164,32 @@ export function HoursEditor({
   };
 
   return (
-    <div className="border-t border-[#eef1ef]">
+    <div className="border-t border-[var(--line-soft)]">
       {WEEK.map((entry) => {
         const day = week[entry.key];
 
         return (
-          <div key={entry.key} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[#eef1ef] py-1.5">
-            <span className="w-[52px] shrink-0 text-[12px] text-[#5c6a64]">{entry.label}</span>
+          <div key={entry.key} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[var(--line-soft)] py-1.5">
+            <span className="w-[52px] shrink-0 text-[12px] text-[var(--muted)]">{entry.label}</span>
 
             {day === undefined ? (
               <>
-                <span className="text-[12px] text-[#5c6a64]">غير محدد · الحجز يتبع جدول الطبيب</span>
+                <span className="text-[12px] text-[var(--muted)]">غير محدد · الحجز يتبع جدول الطبيب</span>
                 <button
                   type="button"
                   onClick={() => set(entry.key, OPEN)}
-                  className="ms-auto text-[12px] font-semibold text-[#3a4642] hover:underline"
+                  className="ms-auto text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
                 >
                   حدّد ساعات
                 </button>
               </>
             ) : day.closed ? (
               <>
-                <span className="text-[12px] text-[#3a4642]">مغلق</span>
+                <span className="text-[12px] text-[var(--muted-strong)]">مغلق</span>
                 <button
                   type="button"
                   onClick={() => set(entry.key, OPEN)}
-                  className="ms-auto text-[12px] font-semibold text-[#3a4642] hover:underline"
+                  className="ms-auto text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
                 >
                   افتح
                 </button>
@@ -215,9 +215,9 @@ export function HoursEditor({
                         setRefused({ ...refused, [entry.key]: windows.some(backwards) });
                         set(entry.key, { closed: false, windows });
                       }}
-                      className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
+                      className="h-8 w-[58px] rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-1.5 text-center text-[12px] tabular-nums text-[var(--ink)]"
                     />
-                    <span className="text-[12px] text-[#5c6a64]">–</span>
+                    <span className="text-[12px] text-[var(--muted)]">–</span>
                     <input
                       type="text"
                       dir="ltr"
@@ -234,7 +234,7 @@ export function HoursEditor({
                         setRefused({ ...refused, [entry.key]: windows.some(backwards) });
                         set(entry.key, { closed: false, windows });
                       }}
-                      className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
+                      className="h-8 w-[58px] rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-1.5 text-center text-[12px] tabular-nums text-[var(--ink)]"
                     />
                     {day.windows.length > 1 ? (
                       <button
@@ -246,7 +246,7 @@ export function HoursEditor({
                             windows: day.windows.filter((_, at) => at !== index),
                           })
                         }
-                        className="text-[12px] text-[#5c6a64] hover:text-[#101815]"
+                        className="text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
                       >
                         ×
                       </button>
@@ -256,7 +256,7 @@ export function HoursEditor({
                 </span>
 
                 {refused[entry.key] === true ? (
-                  <span className="text-[12px] font-semibold text-[#a3432c]">وقت النهاية يجب أن يكون بعد وقت البداية</span>
+                  <span className="text-[12px] font-semibold text-[var(--alert)]">وقت النهاية يجب أن يكون بعد وقت البداية</span>
                 ) : null}
 
                 <span className="ms-auto flex items-center gap-3">
@@ -269,7 +269,7 @@ export function HoursEditor({
                           windows: [...day.windows, { from: "17:00", to: "21:00" }],
                         })
                       }
-                      className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+                      className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
                     >
                       أضف فترة
                     </button>
@@ -277,7 +277,7 @@ export function HoursEditor({
                   <button
                     type="button"
                     onClick={() => set(entry.key, { closed: true, windows: [] })}
-                    className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+                    className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
                   >
                     أغلق
                   </button>

@@ -121,19 +121,19 @@ export default function LoginPage() {
 
   if (setup === null) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f5f7f3]">
+      <main className="grid min-h-screen place-items-center bg-[var(--wash)]">
         <div className="flex flex-col items-center gap-3">
           <BrandMark />
-          <p className="text-[12px] text-[#5c6a64]">جارٍ التحقق من حالة النظام…</p>
+          <p className="text-[12px] text-[var(--muted)]">جارٍ التحقق من حالة النظام…</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f5f7f3]">
-      <div className="pointer-events-none absolute -left-32 top-24 size-[420px] rounded-full bg-[#d9efe8]/70 blur-[80px]" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 size-[360px] rounded-full bg-[#fbe9d8]/70 blur-[90px]" />
+    <main className="relative min-h-screen overflow-hidden bg-[var(--wash)]">
+      <div className="pointer-events-none absolute -left-32 top-24 size-[420px] rounded-full bg-[#e9e3d6]/70 blur-[80px]" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 size-[360px] rounded-full bg-[#f7efe0]/70 blur-[90px]" />
 
       <div className="relative z-10 grid min-h-screen lg:grid-cols-[1.02fr_.98fr]">
         {/* form — inline start in RTL */}
@@ -142,20 +142,20 @@ export default function LoginPage() {
             <div className="mb-8 flex items-center gap-4">
               <span className="relative grid size-12 shrink-0 place-items-center">
                 <span className="brand-ring absolute inset-0 rounded-[15px]" />
-                <span className="absolute inset-[2.5px] rounded-[13px] bg-[#082a27]" />
+                <span className="absolute inset-[2.5px] rounded-[13px] bg-[#1e2b24]" />
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="relative">
-                  <path d="M12 5v14M5 12h14" stroke="#8ee6d1" strokeWidth="2.4" strokeLinecap="round" />
-                  <circle cx="12" cy="12" r="8.4" stroke="#8ee6d1" strokeWidth="1.1" opacity=".4" />
+                  <path d="M12 5v14M5 12h14" stroke="#a8c6b4" strokeWidth="2.4" strokeLinecap="round" />
+                  <circle cx="12" cy="12" r="8.4" stroke="#a8c6b4" strokeWidth="1.1" opacity=".4" />
                 </svg>
               </span>
               <div className="min-w-0">
-                <p className="text-[19px] font-bold leading-none text-[#0b2321]">ClinicFlow</p>
-                <p className="mt-1 text-[12px] text-[#5c6a64]">منصة إدارة العيادات</p>
+                <p className="text-[19px] font-bold leading-none text-[var(--ink)]">ClinicFlow</p>
+                <p className="mt-1 text-[12px] text-[var(--muted)]">منصة إدارة العيادات</p>
               </div>
             </div>
 
-            <h1 className="text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-[#0b2321]">أهلًا بعودتك</h1>
-            <p className="mt-2 text-[14px] leading-6 text-[#5c6a64]">
+            <h1 className="text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">أهلًا بعودتك</h1>
+            <p className="mt-2 text-[14px] leading-6 text-[var(--muted)]">
               سجّل الدخول لإدارة يوم المركز: المواعيد، الحضور، التحصيل، والسجلات — حسب صلاحياتك.
             </p>
 
@@ -191,7 +191,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute end-3 top-1/2 -translate-y-1/2 text-[#5c6a64] transition hover:text-[var(--brand)]"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-[var(--muted)] transition hover:text-[var(--brand)]"
                     aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                   >
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -200,7 +200,7 @@ export default function LoginPage() {
               </div>
 
               {failure !== null && (
-                <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]">
+                <p className="rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--alert)]">
                   {failure}
                 </p>
               )}
@@ -223,7 +223,7 @@ export default function LoginPage() {
             <div className="dot-pattern absolute inset-0 opacity-40" />
             <div className="absolute -left-20 top-16 size-[380px] rounded-full border border-white/[.08]" />
             <div className="absolute -left-32 top-4 size-[520px] rounded-full border border-white/[.06]" />
-            <div className="absolute -bottom-24 -right-16 size-[420px] rounded-full bg-[#1a8f7c]/25 blur-[80px]" />
+            <div className="absolute -bottom-24 -right-16 size-[420px] rounded-full bg-[#2f6455]/25 blur-[80px]" />
           </div>
           <div className="relative z-10 flex w-full items-center justify-center p-10 xl:p-14">
             {logo === null ? null : (

@@ -130,7 +130,7 @@ function SearchPalette({
   return (
     <Modal open={open} onClose={close} title="بحث سريع" width="max-w-[480px]">
       <div className="relative mb-2">
-        <Search size={15} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[#98a29d]" />
+        <Search size={15} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[var(--muted-light)]" />
         <input
           autoFocus
           value={query}
@@ -206,22 +206,22 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     close: "border-white/15 text-white",
   },
   paper: {
-    aside: "border-e border-[#e3e7e4] bg-[#f7f8f6]",
-    head: "border-[#e3e7e4]",
-    headName: "text-[#101815]",
-    headBranch: "text-[#5c6a64]",
-    headSelect: "border-[#d8ded9] text-[#101815]",
-    logo: "bg-[#fdf0ed] text-[#c1412c]",
-    sectionRule: "bg-[#e3e7e4]",
-    sectionLabel: "text-[#5d6a65]",
-    row: "font-normal text-[#46534e] hover:bg-[#eceeeb] hover:text-[#101815]",
-    rowActive: "bg-[#fdf0ed] font-semibold text-[#101815]",
-    badge: "bg-[#e3e7e4] text-[#26332e]",
-    foot: "border-[#e3e7e4]",
-    footName: "text-[#101815]",
-    footRole: "text-[#5c6a64]",
-    footIcon: "text-[#5c6a64] hover:bg-[#eceeeb] hover:text-[#101815]",
-    close: "border-[#d8ded9] text-[#26332e]",
+    aside: "border-e border-[var(--line)] bg-[var(--wash)]",
+    head: "border-[var(--line)]",
+    headName: "text-[var(--ink)]",
+    headBranch: "text-[var(--muted)]",
+    headSelect: "border-[var(--line-soft)] text-[var(--ink)]",
+    logo: "bg-[var(--brand-soft)] text-[var(--brand)]",
+    sectionRule: "bg-[var(--line)]",
+    sectionLabel: "text-[var(--muted)]",
+    row: "font-normal text-[var(--muted-strong)] hover:bg-[var(--wash)] hover:text-[var(--ink)]",
+    rowActive: "bg-[var(--brand-soft)] font-semibold text-[var(--ink)]",
+    badge: "bg-[var(--line)] text-[var(--ink-soft)]",
+    foot: "border-[var(--line)]",
+    footName: "text-[var(--ink)]",
+    footRole: "text-[var(--muted)]",
+    footIcon: "text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--ink)]",
+    close: "border-[var(--line-soft)] text-[var(--ink-soft)]",
   },
 };
 
@@ -509,7 +509,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {centreMark(branding.name) || "م"}
             </span>
           ) : (
-            <img src={branding.logoUrl} alt="" className="size-7 shrink-0 rounded-[5px] bg-white object-contain" />
+            <img src={branding.logoUrl} alt="" className="size-7 shrink-0 rounded-[5px] bg-[var(--surface)] object-contain" />
           )}
           <span className={`min-w-0 truncate text-[14px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
         </div>
@@ -522,7 +522,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               className={`w-full cursor-pointer appearance-none rounded-[4px] border bg-transparent py-1 pe-2 ps-6 text-[12px] font-semibold outline-none ${tone.headSelect}`}
             >
               {branches.map((branch) => (
-                <option key={branch.id} value={branch.id} className="text-[#101815]">
+                <option key={branch.id} value={branch.id} className="text-[var(--ink)]">
                   {branch.name}
                 </option>
               ))}
@@ -553,7 +553,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           aria-label="إغلاق القائمة"
-          className={`absolute inset-0 bg-[#06201d]/40 transition ${mobileOpen ? "opacity-100" : "opacity-0"}`}
+          className={`absolute inset-0 bg-[var(--ink)]/40 transition ${mobileOpen ? "opacity-100" : "opacity-0"}`}
           onClick={() => setMobileOpen(false)}
         />
         <aside
@@ -589,7 +589,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--ink)] hover:bg-[#f1f4f2] lg:hidden"
+              className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--ink)] hover:bg-[var(--line-soft)] lg:hidden"
               aria-label="فتح القائمة"
             >
               <Menu size={18} />
@@ -602,7 +602,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <select
                     value={branchId}
                     onChange={(event) => setBranch(event.target.value)}
-                    className="max-w-[124px] cursor-pointer appearance-none truncate rounded-[6px] border border-[var(--line-strong)] bg-white py-1 pe-2 ps-6 text-[12px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--brand)] sm:max-w-none"
+                    className="max-w-[124px] cursor-pointer appearance-none truncate rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] py-1 pe-2 ps-6 text-[12px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--brand)] sm:max-w-none"
                     aria-label="اختيار الفرع"
                   >
                     {branches.map((branch) => (
@@ -621,7 +621,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden h-8 w-[240px] items-center gap-2 rounded-[6px] border border-[var(--line-strong)] bg-white px-2.5 text-[12px] text-[var(--muted)] hover:border-[var(--brand)] sm:flex"
+              className="hidden h-8 w-[240px] items-center gap-2 rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--muted)] hover:border-[var(--brand)] sm:flex"
             >
               <Search size={14} className="shrink-0" />
               <span className="truncate">بحث…</span>
@@ -631,7 +631,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setNotifOpen((value) => !value)}
-                className="relative grid size-8 place-items-center rounded-[6px] text-[var(--ink)] hover:bg-[#f1f4f2]"
+                className="relative grid size-8 place-items-center rounded-[6px] text-[var(--ink)] hover:bg-[var(--line-soft)]"
                 aria-label="الإشعارات"
               >
                 <Bell size={17} />
@@ -642,7 +642,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 ) : null}
               </button>
               {notifOpen ? (
-                <div className="absolute end-0 top-10 z-40 w-[320px] rounded-[10px] border border-[var(--line)] bg-white p-1.5 shadow-[var(--shadow-overlay)]">
+                <div className="absolute end-0 top-10 z-40 w-[320px] rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-overlay)]">
                   <div className="flex items-center justify-between px-2 py-1.5">
                     <p className="text-[12px] font-semibold text-[var(--ink)]">الإشعارات</p>
                     <span className="text-[12px] text-[var(--muted)]">{unread} غير مقروء</span>
@@ -652,11 +652,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       const words = notificationText(item.eventType, item.payload);
 
                       return (
-                        <div key={item.id} className="rounded-[6px] px-2 py-1.5 hover:bg-[#f6f8f7]">
+                        <div key={item.id} className="rounded-[6px] px-2 py-1.5 hover:bg-[var(--wash)]">
                           <div className="flex items-start gap-2">
                             <span
                               className={`mt-1.5 size-1.5 shrink-0 rounded-full ${
-                                item.readAt === null ? "bg-[var(--brand)]" : "bg-[#d6dcd8]"
+                                item.readAt === null ? "bg-[var(--brand)]" : "bg-[var(--wash)]"
                               }`}
                             />
                             <div className="min-w-0">
@@ -685,7 +685,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setAccountOpen((value) => !value)}
-                className="flex shrink-0 items-center gap-2 rounded-[6px] px-1 py-1 hover:bg-[#f1f4f2]"
+                className="flex shrink-0 items-center gap-2 rounded-[6px] px-1 py-1 hover:bg-[var(--line-soft)]"
                 aria-label="الحساب"
               >
                 <Avatar name={profile.name} color={profile.color} size={26} initials={profile.initials} photoUrl={account.photoUrl} />
@@ -696,11 +696,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <ChevronDown size={12} className="hidden text-[var(--muted)] sm:block" />
               </button>
               {accountOpen ? (
-                <div className="absolute end-0 top-10 z-40 w-[190px] overflow-hidden rounded-[10px] border border-[var(--line)] bg-white p-1 shadow-[var(--shadow-overlay)]">
+                <div className="absolute end-0 top-10 z-40 w-[190px] overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-1 shadow-[var(--shadow-overlay)]">
                   <Link
                     href="/app/account"
                     onClick={() => setAccountOpen(false)}
-                    className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-[12px] font-medium text-[var(--ink)] hover:bg-[#f4f6f5]"
+                    className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--wash)]"
                   >
                     <UserRound size={14} />
                     حسابي
@@ -712,7 +712,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       logout();
                       router.push("/");
                     }}
-                    className="flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-[12px] font-medium text-[#a03c28] hover:bg-[#fdf3f1]"
+                    className="flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-[12px] font-medium text-[var(--alert)] hover:bg-[var(--alert-soft)]"
                   >
                     <LogOut size={14} />
                     تسجيل الخروج
@@ -727,7 +727,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
           {!isPlatformRole && !account.phoneVerified ? (
-            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[#eadfc6] bg-[#fbf6ea] px-3 py-1.5 text-[12px] text-[#7d5a10]">
+            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[var(--amber-line)] bg-[var(--amber-soft)] px-3 py-1.5 text-[12px] text-[var(--amber)]">
               <span className="font-semibold">رقم موبايلك غير مؤكد.</span>
               <span>{account.phone === null ? "أضفه لتستعيد حسابك وتصلك رموز الدخول." : "أكّده لتستعيد حسابك وتصلك رموز الدخول عليه."}</span>
               <Link href="/verify-phone" className="font-semibold text-[var(--brand)] underline">

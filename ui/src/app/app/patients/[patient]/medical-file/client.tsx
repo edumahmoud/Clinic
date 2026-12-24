@@ -235,7 +235,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                   className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
                     active
                       ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
-                      : "border-[#e2e8e2] bg-white text-[#5c6a64] hover:border-[#cfd9d2]"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--line-soft)]"
                   }`}
                 >
                   {preset.label}
@@ -254,7 +254,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
             </button>
           </div>
         </div>
-        <p className="mt-2.5 flex items-start gap-1.5 text-[12px] leading-5 text-[#5c6a64]">
+        <p className="mt-2.5 flex items-start gap-1.5 text-[12px] leading-5 text-[var(--muted)]">
           <ShieldCheck size={13} className="mt-0.5 shrink-0" />
           للاطلاع على سجلات مقدم خدمة آخر، اكتب الغرض كما وافق عليه المريض. غرض مختلف يعني طلبًا مرفوضًا.
         </p>
@@ -262,8 +262,8 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
 
       {state === "loading" ? (
         <div className="grid gap-4">
-          <div className="panel h-[132px] animate-pulse bg-[#f7f9f6]" />
-          <div className="panel h-[280px] animate-pulse bg-[#f7f9f6]" />
+          <div className="panel h-[132px] animate-pulse bg-[var(--wash)]" />
+          <div className="panel h-[280px] animate-pulse bg-[var(--wash)]" />
         </div>
       ) : null}
 
@@ -272,16 +272,16 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
           <div className="flex items-start gap-3">
             <span
               className={`grid size-10 shrink-0 place-items-center rounded-2xl ${
-                failureKind === "forbidden" ? "bg-[#fdf3e8] text-[#a8681a]" : "bg-[#fdeeea] text-[#a3432c]"
+                failureKind === "forbidden" ? "bg-[var(--amber-soft)] text-[var(--amber)]" : "bg-[var(--alert-soft)] text-[var(--alert)]"
               }`}
             >
               {failureKind === "forbidden" ? <ShieldCheck size={19} /> : <AlertCircle size={19} />}
             </span>
             <div className="min-w-0">
-              <p className="font-bold text-[#0b2321]">
+              <p className="font-bold text-[var(--ink)]">
                 {failureKind === "forbidden" ? "الوصول إلى هذا الملف غير مسموح" : failureKind === "missing" ? "الملف غير موجود" : "تعذّر فتح الملف"}
               </p>
-              <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">{failure}</p>
+              <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">{failure}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => setAttempt((value) => value + 1)} className="btn btn-primary btn-sm">
                   <RefreshCw size={14} /> إعادة المحاولة
@@ -309,8 +309,8 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                 <HeartPulse size={17} />
               </span>
               <div>
-                <h2 className="text-[15px] font-bold text-[#0b2321]">الملف الصحي الثابت</h2>
-                <p className="text-[12px] text-[#5c6a64]">يحدّثه المريض بنفسه من تطبيقه، ويقرأه الطبيب المعالج هنا.</p>
+                <h2 className="text-[15px] font-bold text-[var(--ink)]">الملف الصحي الثابت</h2>
+                <p className="text-[12px] text-[var(--muted)]">يحدّثه المريض بنفسه من تطبيقه، ويقرأه الطبيب المعالج هنا.</p>
               </div>
             </div>
 
@@ -357,9 +357,9 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                 />
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-[#e6ebe6] px-4 py-6 text-center">
-                <p className="text-[14px] font-semibold text-[#26332e]">لم يسجّل المريض بياناته الصحية الثابتة بعد</p>
-                <p className="mt-1 text-[12px] text-[#5c6a64]">تظهر هنا فور تحديثها من تطبيق المريض: فصيلة الدم، الحساسية، الأمراض المزمنة والأدوية.</p>
+              <div className="rounded-xl border border-dashed border-[var(--line)] px-4 py-6 text-center">
+                <p className="text-[14px] font-semibold text-[var(--ink-soft)]">لم يسجّل المريض بياناته الصحية الثابتة بعد</p>
+                <p className="mt-1 text-[12px] text-[var(--muted)]">تظهر هنا فور تحديثها من تطبيق المريض: فصيلة الدم، الحساسية، الأمراض المزمنة والأدوية.</p>
               </div>
             )}
           </section>
@@ -370,10 +370,10 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                 <Stethoscope size={17} />
               </span>
               <div>
-                <h2 className="text-[15px] font-bold text-[#0b2321]">سجل الزيارات</h2>
-                <p className="text-[12px] text-[#5c6a64]">ملاحظة كل زيارة كما كتبها طبيبها وقت الزيارة، مع تصحيحاتها ومرفقاتها.</p>
+                <h2 className="text-[15px] font-bold text-[var(--ink)]">سجل الزيارات</h2>
+                <p className="text-[12px] text-[var(--muted)]">ملاحظة كل زيارة كما كتبها طبيبها وقت الزيارة، مع تصحيحاتها ومرفقاتها.</p>
               </div>
-              <span className="ms-auto rounded-full bg-[#f2f5f2] px-2.5 py-1 text-[12px] font-semibold text-[#5c6a64]">{visitCount} زيارة</span>
+              <span className="ms-auto rounded-full bg-[var(--wash)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted)]">{visitCount} زيارة</span>
             </div>
 
             {file.visits.length === 0 ? (
@@ -383,42 +383,42 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                 body="ستظهر هنا أي زيارة لهذا المريض مع ملاحظاتها السريرية. لا ملاحظة مكتوبة تعني زائرًا بلا سجل سريري."
               />
             ) : (
-              <ol className="relative space-y-4 border-s-2 border-[#eef2ee] ps-5">
+              <ol className="relative space-y-4 border-s-2 border-[var(--line-soft)] ps-5">
                 {file.visits.map((visit) => (
                   <li key={visit.appointment_id} className="relative">
                     <span className="absolute -start-[27px] top-4 size-3 rounded-full border-2 border-white bg-[var(--brand)]" aria-hidden />
-                    <article className="rounded-2xl border border-[#e6ebe6] bg-white p-4">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[#f1f4f1] pb-3">
+                    <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--line-soft)] pb-3">
                         <span className="grid size-8 place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">
                           <UserRound size={15} />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-[12px] font-bold text-[#26332e]">{visit.doctor_name ?? "طبيب غير محدد"}</p>
-                          <p className="text-[12px] text-[#5c6a64]">{dayLabel(visit.starts_at)}</p>
+                          <p className="truncate text-[12px] font-bold text-[var(--ink-soft)]">{visit.doctor_name ?? "طبيب غير محدد"}</p>
+                          <p className="text-[12px] text-[var(--muted)]">{dayLabel(visit.starts_at)}</p>
                         </div>
-                        <span className="ms-auto text-[12px] text-[#5c6a64]">{dateLabel(visit.starts_at)}</span>
+                        <span className="ms-auto text-[12px] text-[var(--muted)]">{dateLabel(visit.starts_at)}</span>
                       </div>
 
                       <div className="mt-3 space-y-2.5">
                         {visit.records.map((record) => (
-                          <div key={record.id} className="rounded-xl bg-[#f7f9f6] p-3.5">
+                          <div key={record.id} className="rounded-xl bg-[var(--wash)] p-3.5">
                             {record.corrects_record_id ? (
-                              <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-[#fdf3e8] px-2 py-0.5 text-[12px] font-semibold text-[#a8681a]">
+                              <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--amber)]">
                                 تصحيح لسجل سابق
                               </span>
                             ) : null}
                             {record.diagnosis ? (
-                              <p className="text-[12px] font-bold text-[#26332e]">
-                                <span className="text-[#5c6a64]">التشخيص: </span>
+                              <p className="text-[12px] font-bold text-[var(--ink-soft)]">
+                                <span className="text-[var(--muted)]">التشخيص: </span>
                                 {record.diagnosis}
                               </p>
                             ) : null}
                             {record.notes ? (
-                              <p className="mt-1.5 whitespace-pre-wrap text-[12px] leading-6 text-[#4c5b55]">{record.notes}</p>
+                              <p className="mt-1.5 whitespace-pre-wrap text-[12px] leading-6 text-[var(--muted-strong)]">{record.notes}</p>
                             ) : null}
                             {record.attachments?.length ? (
-                              <div className="mt-3 border-t border-[#e6ebe6] pt-2.5">
-                                <p className="mb-2 flex items-center gap-1 text-[12px] font-semibold text-[#5c6a64]">
+                              <div className="mt-3 border-t border-[var(--line)] pt-2.5">
+                                <p className="mb-2 flex items-center gap-1 text-[12px] font-semibold text-[var(--muted)]">
                                   <Paperclip size={11} /> المرفقات
                                 </p>
                                 <div className="flex flex-wrap gap-2">
@@ -428,7 +428,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                                       href={attachment.download_url}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="group inline-flex max-w-full items-center gap-2 rounded-xl border border-[#dce8e1] bg-white px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)] transition hover:border-[var(--brand)] hover:bg-[var(--brand-tint)]"
+                                      className="group inline-flex max-w-full items-center gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)] transition hover:border-[var(--brand)] hover:bg-[var(--brand-tint)]"
                                     >
                                       {attachment.mime_type.startsWith("image/") ? (
                                         <FileImage size={14} className="shrink-0" />
@@ -436,18 +436,18 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                                         <FileText size={14} className="shrink-0" />
                                       )}
                                       <span className="truncate">{attachment.filename}</span>
-                                      <span className="shrink-0 text-[12px] font-normal text-[#5c6a64]">{sizeLabel(attachment.byte_size)}</span>
+                                      <span className="shrink-0 text-[12px] font-normal text-[var(--muted)]">{sizeLabel(attachment.byte_size)}</span>
                                       <Download size={13} className="shrink-0" />
                                     </a>
                                   ))}
                                 </div>
                               </div>
                             ) : null}
-                            {record.created_at ? <p className="mt-2.5 text-[12px] text-[#5c6a64]">كُتبت: {dateLabel(record.created_at)}</p> : null}
+                            {record.created_at ? <p className="mt-2.5 text-[12px] text-[var(--muted)]">كُتبت: {dateLabel(record.created_at)}</p> : null}
                           </div>
                         ))}
                         {visit.records.length === 0 ? (
-                          <p className="rounded-xl border border-dashed border-[#e6ebe6] px-3 py-3 text-center text-[12px] text-[#5c6a64]">
+                          <p className="rounded-xl border border-dashed border-[var(--line)] px-3 py-3 text-center text-[12px] text-[var(--muted)]">
                             لا توجد ملاحظة سريرية مسجلة لهذه الزيارة.
                           </p>
                         ) : null}
@@ -459,7 +459,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
             )}
           </section>
 
-          <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[12px] leading-5 text-[#8a6a1f]">
+          <p className="mt-4 rounded-xl border border-[var(--amber-line)] bg-[var(--amber-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--amber)]">
             كل قراءة لهذا الملف تُسجَّل في سجل تدقيق الوصول مع هويتك والغرض والنتيجة. الطبيب الذي ليس له علاقة علاجية بالمريض ولا موافقة منه لا
             يستطيع فتح الملف.
           </p>
@@ -482,16 +482,16 @@ function SummaryTile({
 }) {
   const tones: Record<string, string> = {
     brand: "bg-[var(--brand-soft)] text-[var(--brand)]",
-    sky: "bg-[#e9f1fb] text-[#2c6da3]",
-    violet: "bg-[#efecfb] text-[#6656c9]",
+    sky: "bg-[var(--sky-soft)] text-[var(--sky)]",
+    violet: "bg-[var(--violet-soft)] text-[var(--violet)]",
   };
 
   return (
     <div className="panel flex items-center gap-3.5 p-4">
       <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${tones[tone]}`}>{icon}</span>
       <div>
-        <p className="text-[12px] font-semibold text-[#5c6a64]">{label}</p>
-        <p className="mt-0.5 text-[22px] font-bold leading-none text-[#0b2321]">{value}</p>
+        <p className="text-[12px] font-semibold text-[var(--muted)]">{label}</p>
+        <p className="mt-0.5 text-[22px] font-bold leading-none text-[var(--ink)]">{value}</p>
       </div>
     </div>
   );
@@ -499,9 +499,9 @@ function SummaryTile({
 
 function Fact({ label, value, strong = false }: { label: string; value: React.ReactNode; strong?: boolean }) {
   return (
-    <div className="rounded-xl bg-[#f7f9f6] p-3.5">
-      <p className="text-[12px] font-semibold text-[#5c6a64]">{label}</p>
-      <div className={`mt-1.5 text-[12px] leading-5 ${strong ? "text-[16px] font-bold text-[var(--brand)]" : "font-semibold text-[#26332e]"}`}>
+    <div className="rounded-xl bg-[var(--wash)] p-3.5">
+      <p className="text-[12px] font-semibold text-[var(--muted)]">{label}</p>
+      <div className={`mt-1.5 text-[12px] leading-5 ${strong ? "text-[16px] font-bold text-[var(--brand)]" : "font-semibold text-[var(--ink-soft)]"}`}>
         {typeof value === "string" ? <span className="whitespace-pre-wrap">{value}</span> : value}
       </div>
     </div>
@@ -510,13 +510,13 @@ function Fact({ label, value, strong = false }: { label: string; value: React.Re
 
 function ChipList({ items, tone = "brand" }: { items: string[] | undefined; tone?: "brand" | "coral" }) {
   if (items === undefined || items.length === 0) {
-    return <span className="font-normal text-[#5c6a64]">لا توجد بيانات مسجلة</span>;
+    return <span className="font-normal text-[var(--muted)]">لا توجد بيانات مسجلة</span>;
   }
 
   const colours =
     tone === "coral"
-      ? "border-[#f6d5cd] bg-[#fdf2ee] text-[#a3432c]"
-      : "border-[#dce8e1] bg-white text-[#26332e]";
+      ? "border-[var(--alert-line)] bg-[var(--alert-soft)] text-[var(--alert)]"
+      : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-soft)]";
 
   return (
     <span className="mt-0.5 flex flex-wrap gap-1.5">

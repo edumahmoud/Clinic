@@ -28,7 +28,7 @@ export function DataNotice({
 }) {
   if (state === "error") {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[var(--alert)] ps-2 text-[12px] font-semibold text-[var(--alert)]">
         <span>تعذّر تحميل {what}. ما تراه ليس يومًا فارغًا، بل قراءة فاشلة.</span>
         {onRetry === undefined ? null : (
           <button type="button" onClick={onRetry} className="underline">
@@ -41,7 +41,7 @@ export function DataNotice({
 
   if (state === "stale") {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[#5c6a64] ps-2 text-[12px] font-semibold text-[#3a4642]">
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[var(--muted)] ps-2 text-[12px] font-semibold text-[var(--muted-strong)]">
         <span>
           {what} كما كانت آخر مرة نجح فيها التحديث
           {staleSince === null || staleSince === undefined
@@ -59,7 +59,7 @@ export function DataNotice({
   }
 
   if (state === "no-provider") {
-    return <p className="mb-3 text-[12px] text-[#5c6a64]">لم يُحدَّد مركز بعد، فلا شيء لتقرأه.</p>;
+    return <p className="mb-3 text-[12px] text-[var(--muted)]">لم يُحدَّد مركز بعد، فلا شيء لتقرأه.</p>;
   }
 
   return null;

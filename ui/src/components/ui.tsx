@@ -55,11 +55,11 @@ export function Figures({
   return (
     <div className="mb-4 flex flex-wrap gap-px border-y border-[var(--line)] bg-[var(--line)]">
       {items.map((item) => (
-        <div key={item.label} className="min-w-[calc(50%-1px)] flex-1 bg-white px-3.5 py-2 sm:min-w-[110px]">
+        <div key={item.label} className="min-w-[calc(50%-1px)] flex-1 bg-[var(--surface)] px-3.5 py-2 sm:min-w-[110px]">
           <p className="truncate text-[12px] font-medium text-[var(--muted)]">{item.label}</p>
           <p
             className={`mt-0.5 whitespace-nowrap text-[16px] font-semibold leading-6 ${
-              item.tone === "coral" ? "text-[#a03c28]" : item.tone === "amber" ? "text-[#7d5a10]" : "text-[var(--ink)]"
+              item.tone === "coral" ? "text-[var(--alert)]" : item.tone === "amber" ? "text-[var(--amber)]" : "text-[var(--ink)]"
             }`}
           >
             {item.value}
@@ -226,7 +226,7 @@ export function Modal({
       <button
         type="button"
         aria-label="إغلاق"
-        className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[var(--ink)]/45 backdrop-blur-[2px]"
         onClick={onClose}
       />
       {/* The sheet is three bands: the title stays at the top, the actions stay at the
@@ -234,17 +234,17 @@ export function Modal({
           buttons slide away with the text leaves the person scrolling back up to find out
           what they are looking at, or down to find the button that saves it. */}
       <div
-        className={`relative z-10 flex w-full ${width} max-h-[92vh] flex-col overflow-hidden rounded-t-[26px] bg-white shadow-[0_40px_90px_-30px_rgba(4,25,23,.55)] sm:rounded-[26px]`}
+        className={`relative z-10 flex w-full ${width} max-h-[92vh] flex-col overflow-hidden rounded-t-[26px] bg-[var(--surface)] shadow-[0_40px_90px_-30px_rgba(4,25,23,.55)] sm:rounded-[26px]`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#eef1ef] bg-white px-6 pb-4 pt-6 sm:px-7 sm:pt-7">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--line-soft)] bg-[var(--surface)] px-6 pb-4 pt-6 sm:px-7 sm:pt-7">
           <div>
-            <h2 className="text-[19px] font-bold text-[#0b2321]">{title}</h2>
-            {subtitle ? <p className="mt-1 text-[14px] leading-5 text-[#5c6a64]">{subtitle}</p> : null}
+            <h2 className="text-[19px] font-bold text-[var(--ink)]">{title}</h2>
+            {subtitle ? <p className="mt-1 text-[14px] leading-5 text-[var(--muted)]">{subtitle}</p> : null}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#5c6a64] transition hover:bg-[#f0f4f0]"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:bg-[var(--wash)]"
             aria-label="إغلاق النافذة"
           >
             <X size={17} />
@@ -252,7 +252,7 @@ export function Modal({
         </div>
         <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pb-1 sm:px-7">{children}</div>
         {footer ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[#eef2ee] bg-white px-6 py-4 sm:px-7">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[var(--line-soft)] bg-[var(--surface)] px-6 py-4 sm:px-7">
             {footer}
           </div>
         ) : null}
@@ -284,7 +284,7 @@ export function SearchInput({
 }) {
   return (
     <div className={`relative ${className}`}>
-      <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#5c6a64]" />
+      <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -324,7 +324,7 @@ export function Tabs({
   return (
     // One line that scrolls sideways on a phone: three stacked rows of chips push the
     // content a desk actually needs off the screen.
-    <div className="hide-scrollbar flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e6ebe6] bg-white p-1">
+    <div className="hide-scrollbar flex w-full gap-1 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-1">
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (
@@ -333,14 +333,14 @@ export function Tabs({
             type="button"
             onClick={() => onChange(tab.id)}
             className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[14px] font-semibold transition ${
-              active ? "bg-[var(--brand)] text-white shadow-sm" : "text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+              active ? "bg-[var(--brand)] text-white shadow-sm" : "text-[var(--muted)] hover:bg-[var(--brand-soft)]"
             }`}
           >
             {tab.label}
             {typeof tab.count === "number" ? (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[12px] ${
-                  active ? "bg-white/20 text-white" : "bg-[#eef2ee] text-[#5c6a64]"
+                  active ? "bg-white/20 text-white" : "bg-[var(--line-soft)] text-[var(--muted)]"
                 }`}
               >
                 {tab.count}
@@ -367,8 +367,8 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
       <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">{icon}</div>
-      <p className="text-[15px] font-bold text-[#0b2321]">{title}</p>
-      <p className="mt-1 max-w-[40ch] text-[14px] leading-5 text-[#5c6a64]">{body}</p>
+      <p className="text-[15px] font-bold text-[var(--ink)]">{title}</p>
+      <p className="mt-1 max-w-[40ch] text-[14px] leading-5 text-[var(--muted)]">{body}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -384,13 +384,13 @@ export function EmptyState({
  */
 export function Empty({ icon, title, action }: { icon?: ReactNode; title: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#e2e8e2] bg-[#fafbfa] px-3 py-2.5">
+    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--wash)] px-3 py-2.5">
       {icon === undefined ? null : (
-        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border border-[#e6ebe6] bg-white text-[#5c6a64]">
+        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]">
           {icon}
         </span>
       )}
-      <p className="min-w-0 text-[12px] font-semibold text-[#3c4a44]">{title}</p>
+      <p className="min-w-0 text-[12px] font-semibold text-[var(--muted-strong)]">{title}</p>
       {action === undefined ? null : <div className="ms-auto shrink-0">{action}</div>}
     </div>
   );
@@ -399,13 +399,13 @@ export function Empty({ icon, title, action }: { icon?: ReactNode; title: string
 export function Progress({ value, tone = "green", height = 8 }: { value: number; tone?: string; height?: number }) {
   const colors: Record<string, string> = {
     green: "linear-gradient(90deg,var(--brand),var(--brand))",
-    amber: "linear-gradient(90deg,#f0b429,#8a6a1f)",
-    coral: "linear-gradient(90deg,#ef8a72,#dd6a56)",
-    sky: "linear-gradient(90deg,#60a5df,#2c6da3)",
-    violet: "linear-gradient(90deg,#8b7ae0,#6656c9)",
+    amber: "linear-gradient(90deg,#e0b44f,#8a6524)",
+    coral: "linear-gradient(90deg,#d98a72,#a8432f)",
+    sky: "linear-gradient(90deg,#7aa8c9,#35627f)",
+    violet: "linear-gradient(90deg,#8b7ec2,#5b4b7e)",
   };
   return (
-    <div className="w-full overflow-hidden rounded-full bg-[#eef2ee]" style={{ height }}>
+    <div className="w-full overflow-hidden rounded-full bg-[var(--line-soft)]" style={{ height }}>
       <div
         className="h-full rounded-full"
         style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: colors[tone] ?? colors.green }}
@@ -415,19 +415,19 @@ export function Progress({ value, tone = "green", height = 8 }: { value: number;
 }
 
 export function Divider({ className = "" }: { className?: string }) {
-  return <div className={`h-px w-full bg-[#eef2ee] ${className}`} />;
+  return <div className={`h-px w-full bg-[var(--line-soft)] ${className}`} />;
 }
 
 export function ReadOnlyBanner({ text }: { text?: string }) {
   return (
-    <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3">
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#2c6da3] shadow-sm">
+    <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[#dce6f7] bg-[var(--sky-soft)] px-4 py-3">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--surface)] text-[var(--sky)] shadow-sm">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <rect x="4" y="10" width="16" height="10" rx="2" />
           <path d="M8 10V7a4 4 0 0 1 8 0v3" />
         </svg>
       </span>
-      <p className="text-[14px] font-semibold text-[#2b5c8a]">
+      <p className="text-[14px] font-semibold text-[var(--sky)]">
         {text ?? "وصول للقراءة فقط — هذا الدور لا يملك صلاحية تعديل أو تنفيذ إجراءات مالية."}
       </p>
     </div>

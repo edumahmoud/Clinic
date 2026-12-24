@@ -82,8 +82,8 @@ export default function SchedulePage() {
 
   return (
     <div className="page-enter">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
-        <h1 className="text-[20px] font-semibold text-[#101815]">الجدول الأسبوعي</h1>
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
+        <h1 className="text-[20px] font-semibold text-[var(--ink)]">الجدول الأسبوعي</h1>
         <div className="flex items-center gap-1">
           {[
             { id: "bookings" as const, label: "الحجوزات" },
@@ -95,7 +95,7 @@ export default function SchedulePage() {
               onClick={() => setMode(entry.id)}
               aria-pressed={mode === entry.id}
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
-                mode === entry.id ? "bg-[#eef1ee] text-[#101815]" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+                mode === entry.id ? "bg-[var(--line-soft)] text-[var(--ink)]" : "text-[var(--muted-strong)] hover:bg-[var(--wash)]"
               }`}
             >
               {entry.label}
@@ -112,22 +112,22 @@ export default function SchedulePage() {
             onClick={() => choose(row.id)}
             className={
               row.id === selected
-                ? "rounded-[4px] bg-[#eef1ee] px-2.5 py-1 text-[12px] font-semibold text-[#101815]"
-                : "rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7]"
+                ? "rounded-[4px] bg-[var(--line-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ink)]"
+                : "rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
             }
           >
             {row.name}
           </button>
         ))}
         {catalogueState === "ready" && doctors.length === 0 ? (
-          <span className="text-[12px] font-semibold text-[#a3432c]">لا أطباء في كتالوج المركز.</span>
+          <span className="text-[12px] font-semibold text-[var(--alert)]">لا أطباء في كتالوج المركز.</span>
         ) : null}
       </div>
 
       {missing ? (
         <div className="panel p-6 text-center">
-          <p className="text-[14px] font-bold text-[#0b2321]">لا طبيب بهذا الرقم</p>
-          <p className="mt-1 text-[12px] text-[#5c6a64]">الرقم في العنوان ليس من أطباء هذا المركز. اختر طبيبًا من القائمة أعلاه.</p>
+          <p className="text-[14px] font-bold text-[var(--ink)]">لا طبيب بهذا الرقم</p>
+          <p className="mt-1 text-[12px] text-[var(--muted)]">الرقم في العنوان ليس من أطباء هذا المركز. اختر طبيبًا من القائمة أعلاه.</p>
           <Link href="/app/doctors" className="mt-3 inline-flex text-[12px] font-semibold text-[var(--brand)]">
             كل الأطباء
           </Link>
@@ -161,8 +161,8 @@ export default function SchedulePage() {
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <Avatar name={doctor.name} size={40} />
             <div>
-              <p className="text-[15px] font-bold text-[#0b2321]">{doctor.name}</p>
-              <p className="text-[12px] text-[#5c6a64]">
+              <p className="text-[15px] font-bold text-[var(--ink)]">{doctor.name}</p>
+              <p className="text-[12px] text-[var(--muted)]">
                 {week === null
                   ? "…"
                   : typeof week.durationMinutes === "number"
@@ -171,7 +171,7 @@ export default function SchedulePage() {
               </p>
             </div>
             {state === "error" ? (
-              <span className="ms-auto text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل الأسبوع</span>
+              <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل الأسبوع</span>
             ) : null}
           </div>
 
@@ -184,12 +184,12 @@ export default function SchedulePage() {
           ) : (
             <div className="space-y-4">
               {(week?.branches ?? []).map((branch) => (
-                <div key={branch.branchId} className="rounded-[4px] border border-[#e6ebe6] bg-white p-3.5">
+                <div key={branch.branchId} className="rounded-[4px] border border-[var(--line)] bg-[var(--surface)] p-3.5">
                   <div className="mb-2.5 flex items-center gap-2">
                     <ToneBadge tone="green" dot>
                       {branch.branchName}
                     </ToneBadge>
-                    <span className="text-[12px] text-[#5c6a64]">{branch.days.length} أيام عمل</span>
+                    <span className="text-[12px] text-[var(--muted)]">{branch.days.length} أيام عمل</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-7">
                     {DAYS.map((label, index) => {
@@ -200,23 +200,23 @@ export default function SchedulePage() {
                           key={label}
                           className={
                             day === undefined
-                              ? "rounded-[4px] border border-dashed border-[#eef2ee] px-2 py-2.5 text-center"
-                              : "rounded-[4px] border border-[#e6ebe6] bg-white px-2 py-2.5 text-center"
+                              ? "rounded-[4px] border border-dashed border-[var(--line-soft)] px-2 py-2.5 text-center"
+                              : "rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-2 py-2.5 text-center"
                           }
                         >
-                          <p className={`text-[12px] font-bold ${day === undefined ? "text-[#a6b1ab]" : "text-[#0b2321]"}`}>
+                          <p className={`text-[12px] font-bold ${day === undefined ? "text-[var(--muted-light)]" : "text-[var(--ink)]"}`}>
                             {label}
                           </p>
                           {day === undefined ? (
-                            <p className="mt-1 text-[12px] text-[#a6b1ab]">راحة</p>
+                            <p className="mt-1 text-[12px] text-[var(--muted-light)]">راحة</p>
                           ) : (
                             <>
-                              <p className="mt-1 flex items-center justify-center gap-1 text-[12px] tabular-nums text-[#3a4642]">
+                              <p className="mt-1 flex items-center justify-center gap-1 text-[12px] tabular-nums text-[var(--muted-strong)]">
                                 <Clock3 size={10} />
                                 {day.from} – {day.to}
                               </p>
                               {day.breakFrom === null ? null : (
-                                <p className="mt-0.5 text-[12px] text-[#5c6a64]">
+                                <p className="mt-0.5 text-[12px] text-[var(--muted)]">
                                   راحة {day.breakFrom}–{day.breakTo}
                                 </p>
                               )}
@@ -236,7 +236,7 @@ export default function SchedulePage() {
       <p className="mt-4">
         <Link
           href="/app/doctors"
-          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#5c6a64] hover:text-[#c1412c]"
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--brand)]"
         >
           <Pencil size={11} />
           عدّل الأسبوع من شاشة الأطباء

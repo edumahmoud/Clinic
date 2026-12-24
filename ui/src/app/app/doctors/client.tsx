@@ -603,10 +603,10 @@ export default function DoctorsPage() {
       {/* A list of people is a column, not a canvas: the name and the three actions on
           opposite edges of a 1440 screen are two stray lines, not a row. */}
       <div className="max-w-[900px]">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-[20px] font-semibold text-[#101815]">الأطباء</h1>
-          <span className="text-[12px] tabular-nums text-[#5c6a64]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">الأطباء</h1>
+          <span className="text-[12px] tabular-nums text-[var(--muted)]">
             {state === "loading" ? "جارٍ التحميل" : `${shown.length} طبيب`}
           </span>
         </div>
@@ -621,29 +621,29 @@ export default function DoctorsPage() {
           search box as words, not as buttons competing with the one action above. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <SearchInput value={query} onChange={setQuery} placeholder="اسم الطبيب أو تخصصه…" />
-        <Link href="/app/specialties" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+        <Link href="/app/specialties" className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
           التخصصات
         </Link>
         <button
           type="button"
           onClick={() => setSpecialtyOpen(true)}
-          className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+          className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
         >
           تخصص سريع
         </button>
-        <Link href="/app/services" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+        <Link href="/app/services" className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
           الخدمات والأسعار
         </Link>
       </div>
 
       {state === "error" ? (
-        <p className="mt-3 border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">
+        <p className="mt-3 border-s-2 border-[var(--alert)] ps-2 text-[12px] font-semibold text-[var(--alert)]">
           {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء."}
         </p>
       ) : null}
 
       {shown.length === 0 && state === "ready" ? (
-        <p className="mt-3 border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">
+        <p className="mt-3 border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">
           {query.trim() === ""
             ? "لا أطباء في هذا المركز بعد. أضف طبيبًا برقم نقابته ليظهر هنا ويصبح له ملف."
             : "لا طبيب بهذا الاسم أو التخصص."}
@@ -653,11 +653,11 @@ export default function DoctorsPage() {
           {shown.map((doctor) => (
             <div
               key={doctor.id}
-              className="flex min-h-11 flex-col gap-1 border-b border-[#eef1ef] py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:py-1.5"
+              className="flex min-h-11 flex-col gap-1 border-b border-[var(--line-soft)] py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:py-1.5"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] text-[#101815]">{doctor.name}</p>
-                <p className="mt-0.5 truncate text-[12px] text-[#5c6a64]">
+                <p className="truncate text-[14px] text-[var(--ink)]">{doctor.name}</p>
+                <p className="mt-0.5 truncate text-[12px] text-[var(--muted)]">
                   {doctor.specialty ?? "بلا تخصص مسجّل"}
                   {" · "}
                   {doctor.services === 0 ? "لا خدمة مسجّلة" : counted(doctor.services, SERVICE_COUNT)}
@@ -667,24 +667,24 @@ export default function DoctorsPage() {
               </div>
               {/* On a phone the actions are their own band under a hairline: a word that
                   shares a line with the doctor's facts reads as one of them. */}
-              <div className="flex shrink-0 items-center gap-3 border-t border-[#f4f6f4] pt-1.5 text-[12px] sm:border-0 sm:pt-0">
+              <div className="flex shrink-0 items-center gap-3 border-t border-[var(--wash)] pt-1.5 text-[12px] sm:border-0 sm:pt-0">
                 <button
                   type="button"
                   onClick={() => void openEdit(doctor)}
-                  className="font-semibold text-[#3a4642] hover:underline"
+                  className="font-semibold text-[var(--muted-strong)] hover:underline"
                 >
                   تعديل
                 </button>
                 <button
                   type="button"
                   onClick={() => void openWeek(doctor)}
-                  className="font-semibold text-[#3a4642] hover:underline"
+                  className="font-semibold text-[var(--muted-strong)] hover:underline"
                 >
                   أسبوعه
                 </button>
                 <Link
                   href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
-                  className="font-semibold text-[#3a4642] hover:underline"
+                  className="font-semibold text-[var(--muted-strong)] hover:underline"
                 >
                   جدوله
                 </Link>
@@ -721,9 +721,9 @@ export default function DoctorsPage() {
           {/* What the centre has now: the list the doctor form chooses from, so an empty
               list is visible here rather than discovered inside another form. */}
           <div className="input">
-            <p className="mb-2 text-[12px] font-bold text-[#26332e]">في القائمة الآن: {specialties.length} تخصص</p>
+            <p className="mb-2 text-[12px] font-bold text-[var(--ink-soft)]">في القائمة الآن: {specialties.length} تخصص</p>
             {specialties.length === 0 ? (
-              <p className="text-[12px] text-[#5c6a64]">
+              <p className="text-[12px] text-[var(--muted)]">
                 لا تخصصات بعد. اكتب أول واحد تحت، وكل طبيب يُضاف بعده يُسجَّل تحت واحد منها.
               </p>
             ) : (
@@ -753,9 +753,9 @@ export default function DoctorsPage() {
             onChange={(event) => setNewSpecialty(event.target.value)}
           />
           {specialtyError === null ? (
-            <p className="mt-1 text-[12px] text-[#5c6a64]">الاسم كما يقوله المركز لمرضاه.</p>
+            <p className="mt-1 text-[12px] text-[var(--muted)]">الاسم كما يقوله المركز لمرضاه.</p>
           ) : (
-            <p className="mt-1 text-[12px] text-[#a3432c]">{specialtyError}</p>
+            <p className="mt-1 text-[12px] text-[var(--alert)]">{specialtyError}</p>
           )}
         </div>
         </div>
@@ -780,11 +780,11 @@ export default function DoctorsPage() {
         {editing === null ? null : (
           <div className="grid gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#e6ebe6] bg-white">
+              <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
                 {editPhoto !== null ? (
                   <img src={URL.createObjectURL(editPhoto)} alt="معاينة صورة الطبيب" className="size-14 object-cover" />
                 ) : editRemovePhoto || editing.photoUrl === null ? (
-                  <Stethoscope size={20} className="text-[#b3bdb7]" />
+                  <Stethoscope size={20} className="text-[var(--muted-light)]" />
                 ) : (
                   <img src={proxied(editing.photoUrl) ?? ""} alt={editing.name} className="size-14 object-cover" />
                 )}
@@ -792,7 +792,7 @@ export default function DoctorsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <label
                   htmlFor="edit-doctor-photo"
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-soft)]"
                 >
                   <input
                     id="edit-doctor-photo"
@@ -834,7 +834,7 @@ export default function DoctorsPage() {
                   value={editing.name}
                   onChange={(event) => setEditing({ ...editing, name: event.target.value })}
                 />
-                {editErrors.name === undefined ? null : <p className="mt-1 text-[12px] text-[#a3432c]">{editErrors.name}</p>}
+                {editErrors.name === undefined ? null : <p className="mt-1 text-[12px] text-[var(--alert)]">{editErrors.name}</p>}
               </div>
               <div>
                 <label className="label" htmlFor="edit-doctor-email">
@@ -848,7 +848,7 @@ export default function DoctorsPage() {
                   value={editing.email}
                   onChange={(event) => setEditing({ ...editing, email: event.target.value })}
                 />
-                {editErrors.email === undefined ? null : <p className="mt-1 text-[12px] text-[#a3432c]">{editErrors.email}</p>}
+                {editErrors.email === undefined ? null : <p className="mt-1 text-[12px] text-[var(--alert)]">{editErrors.email}</p>}
               </div>
             </div>
 
@@ -867,7 +867,7 @@ export default function DoctorsPage() {
                   onChange={(event) => setEditing({ ...editing, license: event.target.value })}
                 />
                 {editErrors.license === undefined ? null : (
-                  <p className="mt-1 text-[12px] text-[#a3432c]">{editErrors.license}</p>
+                  <p className="mt-1 text-[12px] text-[var(--alert)]">{editErrors.license}</p>
                 )}
               </div>
               <div>
@@ -896,14 +896,14 @@ export default function DoctorsPage() {
                 «يُحدد لاحقاً» - is editable like any other. */}
             <div className="input">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
+                <p className="text-[12px] font-bold text-[var(--ink-soft)]">خدمات الطبيب وأسعارها</p>
                 <Link href="/app/services" className="text-[12px] font-semibold text-[var(--brand)]">
                   الخدمات والأسعار
                 </Link>
               </div>
 
               {data.services.length === 0 ? (
-                <p className="text-[12px] text-[#5c6a64]">لا خدمات في كتالوج المركز بعد.</p>
+                <p className="text-[12px] text-[var(--muted)]">لا خدمات في كتالوج المركز بعد.</p>
               ) : (
                 <div className="grid gap-1.5">
                   {data.services.map((service) => {
@@ -921,7 +921,7 @@ export default function DoctorsPage() {
                         className={
                           row.checked
                             ? "grid grid-cols-[1fr_104px] items-center gap-2 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)]/40 px-2 py-1.5"
-                            : "grid grid-cols-[1fr_104px] items-center gap-2 rounded-lg border border-[#eef2ee] px-2 py-1.5"
+                            : "grid grid-cols-[1fr_104px] items-center gap-2 rounded-lg border border-[var(--line-soft)] px-2 py-1.5"
                         }
                       >
                         <label className="flex min-w-0 items-center gap-2">
@@ -937,7 +937,7 @@ export default function DoctorsPage() {
                               })
                             }
                           />
-                          <span className="truncate text-[12px] font-semibold text-[#26332e]">{service.nameAr}</span>
+                          <span className="truncate text-[12px] font-semibold text-[var(--ink-soft)]">{service.nameAr}</span>
                         </label>
                         <div className="flex flex-col items-stretch gap-1">
                           <input
@@ -951,7 +951,7 @@ export default function DoctorsPage() {
                               setEditServices({ ...editServices, [service.id]: { ...row, price: event.target.value } })
                             }
                           />
-                          <label className="flex cursor-pointer items-center justify-center gap-1 text-[12px] font-semibold text-[#5c6a64]">
+                          <label className="flex cursor-pointer items-center justify-center gap-1 text-[12px] font-semibold text-[var(--muted)]">
                             <input
                               type="checkbox"
                               className="size-3 accent-[var(--brand)]"
@@ -994,15 +994,15 @@ export default function DoctorsPage() {
         <div className="grid gap-3">
           {/* The face first: it is what the patient sees in the app beside the name. */}
           <div className="flex items-center gap-3">
-            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#e6ebe6] bg-white">
+            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
               {photoPreview === null ? (
-                <Stethoscope size={20} className="text-[#b3bdb7]" />
+                <Stethoscope size={20} className="text-[var(--muted-light)]" />
               ) : (
                 <img src={photoPreview} alt="معاينة صورة الطبيب" className="size-14 object-cover" />
               )}
             </span>
             <div className="min-w-0">
-              <label htmlFor="doctor-photo" className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]">
+              <label htmlFor="doctor-photo" className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-soft)]">
                 <input
                   id="doctor-photo"
                   className="hidden"
@@ -1017,7 +1017,7 @@ export default function DoctorsPage() {
                 <Plus size={14} />
                 <span>{photo === null ? "صورة الطبيب" : "تغيير الصورة"}</span>
               </label>
-              <p className="mt-1 text-[12px] text-[#5c6a64]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
+              <p className="mt-1 text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
             </div>
           </div>
 
@@ -1034,7 +1034,7 @@ export default function DoctorsPage() {
                 onChange={(event) => setName(event.target.value)}
               />
               {fieldErrors.name === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.name}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.name}</p>
               )}
             </div>
             <div>
@@ -1050,7 +1050,7 @@ export default function DoctorsPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
               {fieldErrors.email === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.email}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.email}</p>
               )}
             </div>
           </div>
@@ -1071,9 +1071,9 @@ export default function DoctorsPage() {
                 onChange={(event) => setPhone(event.target.value)}
               />
               {fieldErrors.phone === undefined ? (
-                <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
               ) : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.phone}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.phone}</p>
               )}
             </div>
             <div>
@@ -1091,7 +1091,7 @@ export default function DoctorsPage() {
                 onChange={(event) => setPassword(event.target.value)}
               />
               {fieldErrors.password === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.password}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.password}</p>
               )}
             </div>
           </div>
@@ -1111,7 +1111,7 @@ export default function DoctorsPage() {
                 onChange={(event) => setSyndicate(event.target.value)}
               />
               {fieldErrors.syndicate_number === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.syndicate_number}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.syndicate_number}</p>
               )}
             </div>
             <div>
@@ -1138,13 +1138,13 @@ export default function DoctorsPage() {
                     setSpecialtyError(null);
                     setSpecialtyOpen(true);
                   }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#cfdad4] bg-white px-2.5 py-2 text-[12px] font-semibold text-[#26332e]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-2 text-[12px] font-semibold text-[var(--ink-soft)]"
                 >
                   <Plus size={12} /> تخصص
                 </button>
               </div>
               {specialties.length === 0 ? (
-                <p className="mt-1 text-[12px] text-[#a3432c]">
+                <p className="mt-1 text-[12px] text-[var(--alert)]">
                   لا تخصصات في قائمة المركز بعد. أضف واحدًا من زر «تخصص» ليظهر هنا.
                 </p>
               ) : null}
@@ -1169,7 +1169,7 @@ export default function DoctorsPage() {
               be given a week, and «أضف خدمة جديدة» is here whether or not the centre has any. */}
           <div className="input">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
+              <p className="text-[12px] font-bold text-[var(--ink-soft)]">خدمات الطبيب وأسعارها</p>
               <Link
                 href="/app/services"
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-soft)] px-2 py-1 text-[12px] font-bold text-[var(--brand-dark)]"
@@ -1179,7 +1179,7 @@ export default function DoctorsPage() {
             </div>
 
             {data.services.length === 0 ? (
-              <p className="text-[12px] text-[#5c6a64]">لا خدمات في كتالوج المركز بعد. أضف أول خدمة من هنا.</p>
+              <p className="text-[12px] text-[var(--muted)]">لا خدمات في كتالوج المركز بعد. أضف أول خدمة من هنا.</p>
             ) : (
               <div className="grid gap-1.5">
                 {data.services.map((service) => {
@@ -1193,12 +1193,12 @@ export default function DoctorsPage() {
                       className={
                         chosen
                           ? "grid grid-cols-[32px_1fr_104px] items-center gap-2 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)]/40 px-2 py-1.5"
-                          : "grid grid-cols-[32px_1fr_104px] items-center gap-2 rounded-lg border border-[#eef2ee] px-2 py-1.5"
+                          : "grid grid-cols-[32px_1fr_104px] items-center gap-2 rounded-lg border border-[var(--line-soft)] px-2 py-1.5"
                       }
                     >
-                      <span className="grid size-8 place-items-center overflow-hidden rounded-md bg-[#f4f7f4]">
+                      <span className="grid size-8 place-items-center overflow-hidden rounded-md bg-[var(--wash)]">
                         {service.photoUrl === null ? (
-                          <Sparkles size={14} className="text-[#b3bdb7]" />
+                          <Sparkles size={14} className="text-[var(--muted-light)]" />
                         ) : (
                           <img
                             src={proxied(service.photoUrl) ?? ""}
@@ -1226,7 +1226,7 @@ export default function DoctorsPage() {
                             setPicked(next);
                           }}
                         />
-                        <span className="truncate text-[12px] font-semibold text-[#26332e]">{service.nameAr}</span>
+                        <span className="truncate text-[12px] font-semibold text-[var(--ink-soft)]">{service.nameAr}</span>
                       </label>
                       <div className="flex flex-col items-stretch gap-1">
                         <input
@@ -1245,8 +1245,8 @@ export default function DoctorsPage() {
                         <label
                           className={
                             chosen
-                              ? "flex cursor-pointer items-center justify-center gap-1 text-[12px] font-semibold text-[#5c6a64]"
-                              : "flex items-center justify-center gap-1 text-[12px] font-semibold text-[#b3bdb7]"
+                              ? "flex cursor-pointer items-center justify-center gap-1 text-[12px] font-semibold text-[var(--muted)]"
+                              : "flex items-center justify-center gap-1 text-[12px] font-semibold text-[var(--muted-light)]"
                           }
                         >
                           <input
@@ -1267,7 +1267,7 @@ export default function DoctorsPage() {
 
           </div>
 
-          <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[12px] leading-5 text-[#5c6a64]">
+          <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[12px] leading-5 text-[var(--muted)]">
             الطبيب يُضاف بعضوية في المركز بصلاحية السجلات الطبية، ويظهر في تطبيق المرضى بمجرد إضافته. أسبوعه يُضبط بعد
             الإضافة من زر «أسبوعه».
           </p>
@@ -1297,13 +1297,13 @@ export default function DoctorsPage() {
         }
       >
         {weekState === "loading" ? (
-          <p className="py-8 text-center text-[14px] text-[#5c6a64]">جارٍ تحميل الأسبوع…</p>
+          <p className="py-8 text-center text-[14px] text-[var(--muted)]">جارٍ تحميل الأسبوع…</p>
         ) : weekState === "error" ? (
-          <p className="py-8 text-center text-[14px] text-[#a3432c]">تعذّر تحميل أسبوع هذا الطبيب.</p>
+          <p className="py-8 text-center text-[14px] text-[var(--alert)]">تعذّر تحميل أسبوع هذا الطبيب.</p>
         ) : week !== null && week.branches.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-[14px] font-semibold text-[#0b2321]">الطبيب غير مرتبط بخدمة في أي فرع بعد</p>
-            <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-5 text-[#5c6a64]">
+            <p className="text-[14px] font-semibold text-[var(--ink)]">الطبيب غير مرتبط بخدمة في أي فرع بعد</p>
+            <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-5 text-[var(--muted)]">
               الأسبوع يُحفظ لكل فرع على حدة، ولا فرع لهذا الطبيب حتى تُسند إليه خدمة في فرع. اربط خدمة به من شاشة
               الخدمات والأسعار ثم عُد إلى هنا.
             </p>
@@ -1349,8 +1349,8 @@ export default function DoctorsPage() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-[#e6ebe6]">
-              <div className="hidden grid-cols-[84px_repeat(4,minmax(0,1fr))] gap-2 border-b border-[#eef2ee] bg-[#fafbf9] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] sm:grid">
+            <div className="overflow-hidden rounded-2xl border border-[var(--line)]">
+              <div className="hidden grid-cols-[84px_repeat(4,minmax(0,1fr))] gap-2 border-b border-[var(--line-soft)] bg-[var(--wash)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] sm:grid">
                 <span>اليوم</span>
                 <span>من</span>
                 <span>إلى</span>
@@ -1365,10 +1365,10 @@ export default function DoctorsPage() {
                   <div
                     key={label}
                     className={`grid grid-cols-2 items-center gap-2 px-3 py-2 sm:grid-cols-[84px_repeat(4,minmax(0,1fr))] ${
-                      weekday === 0 ? "" : "border-t border-[#eef2ee]"
+                      weekday === 0 ? "" : "border-t border-[var(--line-soft)]"
                     }`}
                   >
-                    <label className="col-span-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#0b2321] sm:col-span-1">
+                    <label className="col-span-2 flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)] sm:col-span-1">
                       <input type="checkbox" checked={on} onChange={() => toggleDay(weekday)} />
                       {label}
                     </label>
@@ -1416,14 +1416,14 @@ export default function DoctorsPage() {
                         />
                       </>
                     ) : (
-                      <span className="col-span-2 text-[12px] text-[#5c6a64] sm:col-span-4">لا يعمل</span>
+                      <span className="col-span-2 text-[12px] text-[var(--muted)] sm:col-span-4">لا يعمل</span>
                     )}
                   </div>
                 );
               })}
             </div>
 
-            <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[12px] leading-5 text-[#5c6a64]">
+            <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[12px] leading-5 text-[var(--muted)]">
               الحفظ يكتب الأسبوع ويولّد المواعيد المتاحة لخدمات هذا الطبيب في هذا الفرع. الاستراحة تحتاج بداية ونهاية،
               وتقع داخل ساعات اليوم.
             </p>

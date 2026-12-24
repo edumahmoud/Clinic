@@ -346,10 +346,10 @@ export default function TeamPage() {
       {/* Who works here, what they do, how to reach them: one ruled list, the same
           shape as every other list in the console. The panel behind a row holds the
           member's settings, permissions and the switch that stops them. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">فريق المركز</h1>
-          <span className="text-[12px] tabular-nums text-[#5c6a64]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">فريق المركز</h1>
+          <span className="text-[12px] tabular-nums text-[var(--muted)]">
             {state === "loading" ? "جارٍ التحميل" : counted(members.length, MEMBER_COUNT)}
           </span>
         </div>
@@ -360,7 +360,7 @@ export default function TeamPage() {
       </header>
 
       {state === "error" ? (
-        <p className="mt-3 text-[12px] font-semibold text-[#a03c28]">
+        <p className="mt-3 text-[12px] font-semibold text-[var(--alert)]">
           {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق."}
         </p>
       ) : null}
@@ -371,7 +371,7 @@ export default function TeamPage() {
           aria-label="تصفية بالوظيفة"
           value={roleFilter}
           onChange={(event) => setRoleFilter(event.target.value)}
-          className="rounded-[4px] border border-[#dfe4e1] bg-white px-2 py-1.5 text-[12px] text-[#3a4642]"
+          className="rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1.5 text-[12px] text-[var(--muted-strong)]"
         >
           <option value="all">كل الوظائف</option>
           {postsPresent.map((key) => (
@@ -386,16 +386,16 @@ export default function TeamPage() {
         <button
           type="button"
           onClick={() => void openRoles()}
-          className="text-[12px] font-semibold text-[#101815] underline-offset-4 hover:underline"
+          className="text-[12px] font-semibold text-[var(--ink)] underline-offset-4 hover:underline"
         >
           صلاحيات الوظائف
         </button>
       </div>
 
       {state === "loading" ? (
-        <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">جارٍ التحميل…</p>
+        <p className="border-b border-[var(--line-soft)] py-8 text-[14px] text-[var(--muted)]">جارٍ التحميل…</p>
       ) : shown.length === 0 ? (
-        <p className="border-b border-[#eef1ef] py-8 text-[14px] text-[#5c6a64]">لا أعضاء بهذا البحث.</p>
+        <p className="border-b border-[var(--line-soft)] py-8 text-[14px] text-[var(--muted)]">لا أعضاء بهذا البحث.</p>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((member) => (
@@ -403,21 +403,21 @@ export default function TeamPage() {
               <button
                 type="button"
                 onClick={() => openEdit(member)}
-                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[#e3e7e4] bg-white px-3 py-3 text-start transition-colors hover:border-[#101815] focus-visible:border-[#101815] focus-visible:outline-none"
+                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-start transition-colors hover:border-[var(--ink)] focus-visible:border-[var(--ink)] focus-visible:outline-none"
               >
                 <InitialsAvatar name={member.name} photoUrl={member.photoUrl} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className="min-w-0 truncate text-[14px] font-semibold text-[#101815]">{member.name}</span>
+                    <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--ink)]">{member.name}</span>
                     {member.status === "active" ? null : (
-                      <span className="shrink-0 text-[12px] font-semibold text-[#a3432c]">موقوف</span>
+                      <span className="shrink-0 text-[12px] font-semibold text-[var(--alert)]">موقوف</span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[#3a4642]">{postLabel(member)}</span>
-                  <span className="mt-1 block truncate text-[12px] text-[#5c6a64]">
+                  <span className="mt-0.5 block truncate text-[12px] text-[var(--muted-strong)]">{postLabel(member)}</span>
+                  <span className="mt-1 block truncate text-[12px] text-[var(--muted)]">
                     <span dir="ltr">{member.phone ?? "—"}</span>
                   </span>
-                  <span className="block truncate text-[12px] text-[#5c6a64]">
+                  <span className="block truncate text-[12px] text-[var(--muted)]">
                     <span dir="ltr">{member.email}</span>
                   </span>
                 </span>
@@ -439,16 +439,16 @@ export default function TeamPage() {
         }
       >
         {roleDefaults === null ? (
-          <p className="py-6 text-center text-[12px] text-[#5c6a64]">{rolesError ?? "جارٍ التحميل…"}</p>
+          <p className="py-6 text-center text-[12px] text-[var(--muted)]">{rolesError ?? "جارٍ التحميل…"}</p>
         ) : (
           <div className="grid gap-3">
             {rolesError === null ? null : (
-              <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]">{rolesError}</p>
+              <p className="rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] text-[var(--alert)]">{rolesError}</p>
             )}
             {Object.entries(roleDefaults).map(([post, caps]) => (
               <div key={post} className="input">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[12px] font-bold text-[#26332e]">{(POST_WORDS as PostLabelMap)[post] ?? ROLE_LABEL[post as keyof typeof ROLE_LABEL] ?? "وظيفة أخرى"}</p>
+                  <p className="text-[12px] font-bold text-[var(--ink-soft)]">{(POST_WORDS as PostLabelMap)[post] ?? ROLE_LABEL[post as keyof typeof ROLE_LABEL] ?? "وظيفة أخرى"}</p>
                   <button
                     type="button"
                     disabled={rolesBusy}
@@ -474,8 +474,8 @@ export default function TeamPage() {
                         }
                         className={
                           held
-                            ? "rounded-[6px] border border-[#101815] bg-[#101815] px-3 py-1.5 text-[12px] font-semibold text-white"
-                            : "rounded-[6px] border border-[#dfe4e1] bg-white px-3 py-1.5 text-[12px] font-normal text-[#5c6a64] hover:border-[#101815]"
+                            ? "rounded-[6px] border border-[var(--ink)] bg-[var(--ink)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                            : "rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-normal text-[var(--muted)] hover:border-[var(--ink)]"
                         }
                       >
                         {cap.label}
@@ -484,7 +484,7 @@ export default function TeamPage() {
                   })}
                 </div>
                 {post === "supervisor" ? (
-                  <p className="mt-1.5 text-[12px] text-[#5c6a64]">مدير المركز يملك كل الصلاحيات بحكم دوره.</p>
+                  <p className="mt-1.5 text-[12px] text-[var(--muted)]">مدير المركز يملك كل الصلاحيات بحكم دوره.</p>
                 ) : null}
               </div>
             ))}
@@ -522,7 +522,7 @@ export default function TeamPage() {
                 onChange={(event) => setName(event.target.value)}
               />
               {fieldErrors.name === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.name}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.name}</p>
               )}
             </div>
             <div>
@@ -538,7 +538,7 @@ export default function TeamPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
               {fieldErrors.email === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.email}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.email}</p>
               )}
             </div>
           </div>
@@ -559,9 +559,9 @@ export default function TeamPage() {
                 onChange={(event) => setPhone(event.target.value)}
               />
               {fieldErrors.phone === undefined ? (
-                <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
               ) : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.phone}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.phone}</p>
               )}
             </div>
             <div>
@@ -579,7 +579,7 @@ export default function TeamPage() {
                 onChange={(event) => setPassword(event.target.value)}
               />
               {fieldErrors.password === undefined ? null : (
-                <p className="mt-1 text-[12px] leading-5 text-[#a3432c]">{fieldErrors.password}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[var(--alert)]">{fieldErrors.password}</p>
               )}
             </div>
           </div>
@@ -631,8 +631,8 @@ export default function TeamPage() {
                   onClick={() => setGrants((was) => toggle(was, cap.key))}
                   className={
                     grants.includes(cap.key)
-                      ? "rounded-[6px] border border-[#101815] bg-[#101815] px-3 py-1.5 text-[12px] font-semibold text-white"
-                      : "rounded-[6px] border border-[#dfe4e1] bg-white px-3 py-1.5 text-[12px] font-normal text-[#5c6a64] hover:border-[#101815]"
+                      ? "rounded-[6px] border border-[var(--ink)] bg-[var(--ink)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                      : "rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-normal text-[var(--muted)] hover:border-[var(--ink)]"
                   }
                 >
                   {cap.label}
@@ -695,9 +695,9 @@ export default function TeamPage() {
         }
       >
         <div className="grid gap-3">
-          <div className="border-b border-[#eef1ef] pb-2">
-            <p className="truncate text-[14px] font-semibold text-[#101815]">{editing?.name}</p>
-            <p className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
+          <div className="border-b border-[var(--line-soft)] pb-2">
+            <p className="truncate text-[14px] font-semibold text-[var(--ink)]">{editing?.name}</p>
+            <p className="truncate text-[12px] text-[var(--muted)]" dir="ltr">
               {editing?.email}
             </p>
           </div>
@@ -730,13 +730,13 @@ export default function TeamPage() {
               placeholder="+201234567890"
             />
             {editPhoneError === null ? null : (
-              <p className="mt-1 text-[12px] font-semibold text-[#a3432c]">{editPhoneError}</p>
+              <p className="mt-1 text-[12px] font-semibold text-[var(--alert)]">{editPhoneError}</p>
             )}
-            <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">
+            <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
               يسجّل الدخول بهذا الرقم من الآن، والرقم القديم يتوقف فورًا.
             </p>
             {editRefusal === null ? null : (
-              <p className="mt-2 border-s-2 border-[#a3432c] ps-2 text-[12px] leading-5 font-semibold text-[#a3432c]">
+              <p className="mt-2 border-s-2 border-[var(--alert)] ps-2 text-[12px] leading-5 font-semibold text-[var(--alert)]">
                 {editRefusal}
               </p>
             )}
@@ -772,8 +772,8 @@ export default function TeamPage() {
                   onClick={() => setEditGrants((was) => toggle(was, cap.key))}
                   className={
                     editGrants.includes(cap.key)
-                      ? "rounded-[6px] border border-[#101815] bg-[#101815] px-3 py-1.5 text-[12px] font-semibold text-white"
-                      : "rounded-[6px] border border-[#dfe4e1] bg-white px-3 py-1.5 text-[12px] font-normal text-[#5c6a64] hover:border-[#101815]"
+                      ? "rounded-[6px] border border-[var(--ink)] bg-[var(--ink)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                      : "rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-normal text-[var(--muted)] hover:border-[var(--ink)]"
                   }
                 >
                   {cap.label}
@@ -812,13 +812,13 @@ export default function TeamPage() {
         }
       >
         <div className="grid gap-3">
-          <p className="text-[14px] text-[#5c6a64]">
-            كلمة المرور المؤقتة لـ <span className="font-bold text-[#0b2321]">{resetResult?.name}</span>:
+          <p className="text-[14px] text-[var(--muted)]">
+            كلمة المرور المؤقتة لـ <span className="font-bold text-[var(--ink)]">{resetResult?.name}</span>:
           </p>
           <p dir="ltr" className="input">
             {resetResult?.password}
           </p>
-          <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[12px] leading-5 text-[#8a6a1f]">
+          <p className="rounded-xl bg-[var(--amber-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--amber)]">
             لا تحفظها في رسالة أو ملف. الحساب يطلب كلمة جديدة عند أول تسجيل دخول.
           </p>
         </div>

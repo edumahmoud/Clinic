@@ -179,7 +179,7 @@ export default function CallsPage() {
           its screen moves it. */}
       {receptionView ? (
         branchId === "" ? (
-          <p className="mb-3 text-[12px] text-[#8b6a2f]">لا فرع محدَّد، فالقائمة لا تعرف أي زيارة تعرض.</p>
+          <p className="mb-3 text-[12px] text-[var(--amber)]">لا فرع محدَّد، فالقائمة لا تعرف أي زيارة تعرض.</p>
         ) : null
       ) : (
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -187,7 +187,7 @@ export default function CallsPage() {
           <button
             type="button"
             onClick={() => setDay(shiftDay(day, -1))}
-            className="grid size-7 place-items-center text-[#5c6a64] hover:text-[var(--ink)]"
+            className="grid size-7 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
             aria-label="اليوم السابق"
           >
             <ChevronRight size={15} />
@@ -204,7 +204,7 @@ export default function CallsPage() {
           <button
             type="button"
             onClick={() => setDay(shiftDay(day, 1))}
-            className="grid size-7 place-items-center text-[#5c6a64] hover:text-[var(--ink)]"
+            className="grid size-7 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
             aria-label="اليوم التالي"
           >
             <ChevronLeft size={15} />
@@ -233,7 +233,7 @@ export default function CallsPage() {
       </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[#e6ebe6]">
+      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
         {receptionView ? (
           <span className="inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)]">
             <ListChecks size={16} />
@@ -265,7 +265,7 @@ export default function CallsPage() {
             </span>
           </button>
         ))}
-        {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة</span> : null}
+        {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة</span> : null}
       </div>
 
       {rows.length === 0 ? (
@@ -288,7 +288,7 @@ export default function CallsPage() {
         // three answers it can give on the row itself: opening a sheet to find out that a
         // call was already taken is one click the caller does not have.
         <div>
-          <div className="hidden items-center gap-3 border-b border-[#e3e7e4] pb-1.5 text-[12px] text-[#5c6a64] sm:flex">
+          <div className="hidden items-center gap-3 border-b border-[var(--line)] pb-1.5 text-[12px] text-[var(--muted)] sm:flex">
             <span className="w-[64px] shrink-0">الوقت</span>
             <span className="min-w-0 flex-1">المريض</span>
             <span className="w-[96px] shrink-0">الحالة</span>
@@ -300,28 +300,28 @@ export default function CallsPage() {
             const open = visit.confirmation === "booked" && visit.status !== "cancelled";
 
             return (
-              <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[#eef1ef] py-1.5">
-                <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[#101815]">
+              <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
+                <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
                   {time12(visit.time)}
                 </span>
                 <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
-                  <span className="block truncate text-[14px] text-[#101815]">{visit.patientName}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64]">
+                  <span className="block truncate text-[14px] text-[var(--ink)]">{visit.patientName}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
                     {visit.patientPhone} · {visit.serviceName} · {visit.doctorName}
                   </span>
                 </button>
-                <span className="hidden w-[96px] shrink-0 text-[12px] text-[#5c6a64] sm:block">
+                <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
                   {CONFIRMATION_LABEL[visit.confirmation]}
                 </span>
                 {/* Who holds the call: the fact a shared queue lives or dies by. */}
-                <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[#101815]" : "text-[#5c6a64]"}`}>
+                <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
                   {visit.claimedByMe ? "في قائمتك" : heldByOther ? visit.ownerName || "موظف آخر" : "متاحة"}
                 </span>
                 <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
                   {!open ? (
-                    <span className="text-[12px] text-[#5c6a64]">—</span>
+                    <span className="text-[12px] text-[var(--muted)]">—</span>
                   ) : heldByOther ? (
-                    <span className="truncate text-[12px] text-[#5c6a64]">مع {visit.ownerName || "موظف آخر"}</span>
+                    <span className="truncate text-[12px] text-[var(--muted)]">مع {visit.ownerName || "موظف آخر"}</span>
                   ) : (
                     <>
                       {!visit.hasOwner ? (
@@ -329,7 +329,7 @@ export default function CallsPage() {
                           type="button"
                           onClick={() => void take(visit)}
                           disabled={busy === visit.id}
-                          className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
                         >
                           استلام
                         </button>
@@ -338,7 +338,7 @@ export default function CallsPage() {
                         type="button"
                         onClick={() => void answer(visit, "confirmed")}
                         disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
                       >
                         مؤكد
                       </button>
@@ -346,7 +346,7 @@ export default function CallsPage() {
                         type="button"
                         onClick={() => void answer(visit, "not_confirmed")}
                         disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
                       >
                         لم يرد
                       </button>
@@ -354,7 +354,7 @@ export default function CallsPage() {
                         type="button"
                         onClick={() => void answer(visit, "cancel")}
                         disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
                       >
                         إلغاء
                       </button>

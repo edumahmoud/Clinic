@@ -63,10 +63,10 @@ export default function FinancePage() {
       {/* Today's money: three figures from the ledger, then the visits that still owe.
           One ruled list, the amount in ink, and the row's own action quiet - a screen of
           coral buttons would say every row is the primary thing on the page. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[20px] font-semibold text-[#101815]">مالية اليوم</h1>
-          <span className="text-[12px] tabular-nums text-[#5c6a64]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">مالية اليوم</h1>
+          <span className="text-[12px] tabular-nums text-[var(--muted)]">
             {visitsState === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
           </span>
         </div>
@@ -84,14 +84,14 @@ export default function FinancePage() {
 
       {rows.length > 1 ? (
         <section className="mt-4">
-          <h2 className="mb-2 text-[15px] font-semibold text-[#101815]">حسب العملة</h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-[var(--ink)]">حسب العملة</h2>
           {rows.map((row) => (
             <div
               key={row.currency}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#eef1ef] py-2 text-[12px]"
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line-soft)] py-2 text-[12px]"
             >
-              <span className="font-semibold text-[#101815]">{row.currency}</span>
-              <span className="tabular-nums text-[#3a4642]">
+              <span className="font-semibold text-[var(--ink)]">{row.currency}</span>
+              <span className="tabular-nums text-[var(--muted-strong)]">
                 محصّل {money(row.collected, row.currency)} · مسترجع {money(row.refunded, row.currency)} · صافي{" "}
                 {money(row.net, row.currency)}
               </span>
@@ -101,9 +101,9 @@ export default function FinancePage() {
       ) : null}
 
       <section className="mt-6">
-        <h2 className="mb-2 flex items-baseline gap-2 text-[15px] font-semibold text-[#101815]">
+        <h2 className="mb-2 flex items-baseline gap-2 text-[15px] font-semibold text-[var(--ink)]">
           زيارات عليها مستحق
-          <span className="text-[12px] font-normal tabular-nums text-[#5c6a64]">
+          <span className="text-[12px] font-normal tabular-nums text-[var(--muted)]">
             {ledgerState === "error"
               ? ledgerForbidden
                 ? "الأرقام تُعرض لمن يملك صلاحية التقارير"
@@ -113,27 +113,27 @@ export default function FinancePage() {
         </h2>
 
         {owed.length === 0 && visitsState !== "loading" ? (
-          <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">لا مستحقات على زيارات اليوم.</p>
+          <p className="border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">لا مستحقات على زيارات اليوم.</p>
         ) : (
           <ul>
             {owed.map((visit) => (
               <li key={visit.id}>
-                <div className="flex min-h-11 w-full flex-wrap items-center gap-3 border-b border-[#eef1ef] px-2 py-2">
-                  <span className="w-[64px] shrink-0 text-[12px] tabular-nums text-[#3a4642]" dir="ltr">
+                <div className="flex min-h-11 w-full flex-wrap items-center gap-3 border-b border-[var(--line-soft)] px-2 py-2">
+                  <span className="w-[64px] shrink-0 text-[12px] tabular-nums text-[var(--muted-strong)]" dir="ltr">
                     {time12(visit.time)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold text-[#101815]">{visit.patientName}</span>
-                    <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64]">
+                    <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">{visit.patientName}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
                       {visit.serviceName} · {visit.doctorName} · {visit.ref}
                     </span>
                   </span>
-                  <span className="text-[12px] font-semibold tabular-nums text-[#101815]">{dueLabel(visit.dueMinor)}</span>
+                  <span className="text-[12px] font-semibold tabular-nums text-[var(--ink)]">{dueLabel(visit.dueMinor)}</span>
                   {canRecord ? (
                     <button
                       type="button"
                       onClick={() => setRecording(visit)}
-                      className="text-[12px] font-semibold text-[#101815] underline-offset-4 hover:underline"
+                      className="text-[12px] font-semibold text-[var(--ink)] underline-offset-4 hover:underline"
                     >
                       {visit.dueMinor === null ? "حدّد المبلغ" : "تسجيل دفعة"}
                     </button>
@@ -145,12 +145,12 @@ export default function FinancePage() {
         )}
 
         {undetermined === 0 ? null : (
-          <p className="mt-2 text-[12px] text-[#5c6a64]">
+          <p className="mt-2 text-[12px] text-[var(--muted)]">
             و{counted(undetermined, VISIT_COUNT)} بلا مبلغ محدد بعد.
           </p>
         )}
 
-        <p className="mt-3 text-[12px] leading-5 text-[#5c6a64]">
+        <p className="mt-3 text-[12px] leading-5 text-[var(--muted)]">
           تُسجَّل الدفعة على استحقاق الزيارة نفسها.
           {canRecord ? "" : " تسجيل الدفعات لمن يملك صلاحية المالية."}
         </p>

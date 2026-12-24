@@ -161,7 +161,7 @@ export default function VerifyPhoneClient() {
               رقم الموبايل بالصيغة الدولية
             </label>
             <div className="relative">
-              <Phone size={16} className="pointer-events-none absolute start-3 top-3.5 text-[#5c6a64]" />
+              <Phone size={16} className="pointer-events-none absolute start-3 top-3.5 text-[var(--muted)]" />
               <input
                 id="phone"
                 dir="ltr"
@@ -173,11 +173,11 @@ export default function VerifyPhoneClient() {
                 onChange={(event) => setPhone(event.target.value)}
               />
             </div>
-            <p className="mt-1.5 text-[12px] text-[#5c6a64]">مثال: ‎+201001234567‎ — البداية بكود الدولة.</p>
+            <p className="mt-1.5 text-[12px] text-[var(--muted)]">مثال: ‎+201001234567‎ — البداية بكود الدولة.</p>
           </div>
 
           {failure === null ? null : (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--alert)]" role="alert">
               {failure}
             </p>
           )}
@@ -191,12 +191,12 @@ export default function VerifyPhoneClient() {
         </form>
       ) : (
         <form className="space-y-4" onSubmit={(event) => void verify(event)}>
-          <p className="rounded-xl bg-[#f2f7f4] px-3 py-2 text-[12px] leading-5 text-[#4c5b55]">
+          <p className="rounded-xl bg-[var(--wash)] px-3 py-2 text-[12px] leading-5 text-[var(--muted-strong)]">
             أرسلنا رمزًا من ستة أرقام إلى <span dir="ltr" className="font-bold">{phone}</span>. إن لم يصل، راجع الرقم أو اطلب رمزًا آخر بعد دقيقة.
           </p>
 
           {demoCode === null ? null : (
-            <p className="rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[12px] text-[#8a6a1f]">
+            <p className="rounded-xl border border-[var(--amber-line)] bg-[var(--amber-soft)] px-3 py-2 text-[12px] text-[var(--amber)]">
               نسخة تجريبية بلا مزوّد رسائل: الرمز هو <span dir="ltr" className="font-bold">{demoCode}</span>.
             </p>
           )}
@@ -219,7 +219,7 @@ export default function VerifyPhoneClient() {
           </div>
 
           {failure === null ? null : (
-            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] leading-5 text-[#a3432c]" role="alert">
+            <p className="rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--alert)]" role="alert">
               {failure}
             </p>
           )}

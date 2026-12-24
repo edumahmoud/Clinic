@@ -39,17 +39,17 @@ export default function PatientsPage() {
 
   return (
     <div className="page-enter">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
-        <h1 className="text-[20px] font-semibold text-[#101815]">المرضى</h1>
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--line)] pb-3">
+        <h1 className="text-[20px] font-semibold text-[var(--ink)]">المرضى</h1>
         <div className="flex items-baseline gap-4">
-          <p className="text-[12px] text-[#5c6a64] tabular-nums">
+          <p className="text-[12px] text-[var(--muted)] tabular-nums">
             {state === "loading" ? "جارٍ التحميل" : `${total} مريض · ${visits} زيارة`}
           </p>
           <button
             type="button"
             onClick={exportCsv}
             disabled={patients.length === 0}
-            className="rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642] hover:border-[#c8d0cc] hover:bg-[#f7f8f7] disabled:opacity-40"
+            className="rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:border-[var(--line-soft)] hover:bg-[var(--wash)] disabled:opacity-40"
           >
             تصدير
           </button>
@@ -61,22 +61,22 @@ export default function PatientsPage() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="اسم أو رقم هاتف"
-          className="h-9 w-[260px] rounded-[4px] border border-[#dfe4e1] bg-white px-2.5 text-[14px] text-[#1c2521] placeholder:text-[#9aa49f] focus:border-[#c1412c] focus:outline-none"
+          className="h-9 w-[260px] rounded-[4px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[14px] text-[var(--ink-soft)] placeholder:text-[var(--muted-light)] focus:border-[var(--brand)] focus:outline-none"
         />
         {query === "" ? null : (
           <button
             type="button"
             onClick={() => setQuery("")}
-            className="text-[12px] font-semibold text-[#5c6a64] hover:text-[#c1412c]"
+            className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--brand)]"
           >
             مسح
           </button>
         )}
-        {state === "error" ? <p className="text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة.</p> : null}
+        {state === "error" ? <p className="text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة.</p> : null}
       </div>
 
       {state !== "loading" && patients.length === 0 ? (
-        <p className="mt-3 border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">
+        <p className="mt-3 border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">
           {query.trim() === "" ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال." : "لا نتائج لهذا البحث."}
         </p>
       ) : (
@@ -85,15 +85,15 @@ export default function PatientsPage() {
             <li key={patient.id}>
               <Link
                 href={`/app/patients/${patient.id}`}
-                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[#e3e7e4] bg-white px-3 py-3 text-start transition-colors hover:border-[#101815] focus-visible:border-[#101815] focus-visible:outline-none"
+                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-start transition-colors hover:border-[var(--ink)] focus-visible:border-[var(--ink)] focus-visible:outline-none"
               >
                 <InitialsAvatar name={patient.name} photoUrl={null} size={40} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-semibold text-[#101815]">{patient.name}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64]">
+                  <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">{patient.name}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
                     {patient.phone === "" ? "—" : <span dir="ltr">{patient.phone}</span>}
                   </span>
-                  <span className="mt-1 block text-[12px] text-[#5c6a64]">
+                  <span className="mt-1 block text-[12px] text-[var(--muted)]">
                     {patient.visits === 0 ? "لا زيارات بعد" : `${patient.visits} ${patient.visits === 1 ? "زيارة" : "زيارات"}`}
                   </span>
                 </span>

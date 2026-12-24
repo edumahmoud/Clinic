@@ -26,7 +26,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: false,
     patient: false,
-    accent: "#0e5e57",
+    accent: "#2f6455",
   },
   doctor: {
     title: "طبيب",
@@ -35,7 +35,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: false,
     patient: false,
-    accent: "#dd6a56",
+    accent: "#b0563c",
   },
   booking_employee: {
     title: "موظف استقبال",
@@ -44,7 +44,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: false,
     patient: false,
-    accent: "#2c6da3",
+    accent: "#35627f",
   },
   accountant: {
     title: "محاسب المركز",
@@ -53,7 +53,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: true,
     platform: false,
     patient: false,
-    accent: "#6656c9",
+    accent: "#5b4b7e",
   },
   platform_admin: {
     title: "مشرف المنصة",
@@ -62,7 +62,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: true,
     patient: false,
-    accent: "#1c3f5e",
+    accent: "#2b4a63",
   },
   patient: {
     title: "مريض",
@@ -71,7 +71,7 @@ const SHAPES: Record<RoleId, RoleShape> = {
     readOnly: false,
     platform: false,
     patient: true,
-    accent: "#8a6a1f",
+    accent: "#8a6524",
   },
 };
 

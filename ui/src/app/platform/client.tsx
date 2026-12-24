@@ -82,30 +82,30 @@ export default function PlatformOverview() {
       />
 
       <div className="panel p-4 sm:p-5">
-        <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">
+        <h2 className="mb-3 text-[16.5px] font-bold text-[var(--ink)]">
           القائمة
-          <span className="ms-2 text-[12px] font-semibold text-[#5c6a64]">
+          <span className="ms-2 text-[12px] font-semibold text-[var(--muted)]">
             {state === "loading" ? "جارٍ التحميل…" : `${providers.length} مركز`}
           </span>
         </h2>
 
         {state === "error" ? (
-          <p className="py-6 text-center text-[12px] font-semibold text-[#a3432c]">
+          <p className="py-6 text-center text-[12px] font-semibold text-[var(--alert)]">
             تعذّر تحميل المراكز — هذه القائمة تحتاج صلاحية إدارة المنصة.
           </p>
         ) : providers.length === 0 && state === "ready" ? (
-          <p className="py-6 text-center text-[12px] text-[#5c6a64]">لا مراكز مسجّلة على المنصة بعد.</p>
+          <p className="py-6 text-center text-[12px] text-[var(--muted)]">لا مراكز مسجّلة على المنصة بعد.</p>
         ) : (
           <div className="space-y-2">
             {providers.map((provider) => (
-              <div key={provider.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
+              <div key={provider.id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                     <Building2 size={16} />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{provider.displayName}</p>
-                    <p className="truncate text-[12px] text-[#5c6a64]">
+                    <p className="truncate text-[13.5px] font-bold text-[var(--ink)]">{provider.displayName}</p>
+                    <p className="truncate text-[12px] text-[var(--muted)]">
                       {provider.legalName} · {provider.type} · {provider.countryCode}
                     </p>
                   </div>
@@ -118,14 +118,14 @@ export default function PlatformOverview() {
                   </div>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#eef2ee] pt-2.5">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--line-soft)] pt-2.5">
                   {NEXT_STATUS.filter((option) => option.value !== provider.status).map((option) => (
                     <button
                       key={option.value}
                       type="button"
                       disabled={busy === provider.id}
                       onClick={() => void change(provider, option.value)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-60"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted)] hover:bg-[var(--brand-soft)] disabled:opacity-60"
                     >
                       <Check size={11} />
                       {option.label}
