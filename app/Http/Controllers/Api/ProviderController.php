@@ -168,17 +168,21 @@ final class ProviderController extends Controller
 
         $this->audit($request, $provider, 'provider.updated', 'provider', $provider, [], $change);
 
+        // The save answers with the row as it now stands, not with the keys the request
+        // happened to carry. A PATCH that changes only the slogan sends no phone and no
+        // address, and reading the answer out of the change array answered 500 on a save
+        // that had already been written - the worst shape of failure there is.
+        $saved = (array) DB::table('providers')
+            ->where('id', $provider)
+            ->first(['display_name', 'phone', 'address', 'slogan', 'reminder_hours']);
+
         return response()->json([
             'provider_id' => $provider,
-            'display_name' => $change['display_name'],
-            'phone' => $change['phone'],
-            'address' => $change['address'],
-            'slogan' => array_key_exists('slogan', $change)
-                ? $change['slogan']
-                : (DB::table('providers')->where('id', $provider)->value('slogan')),
-            'reminder_hours' => array_key_exists('reminder_hours', $change)
-                ? self::reminderHours($change['reminder_hours'])
-                : self::reminderHours(DB::table('providers')->where('id', $provider)->value('reminder_hours')),
+            'display_name' => $saved['display_name'] ?? null,
+            'phone' => $saved['phone'] ?? null,
+            'address' => $saved['address'] ?? null,
+            'slogan' => $saved['slogan'] ?? null,
+            'reminder_hours' => self::reminderHours($saved['reminder_hours'] ?? null),
             // What the save left behind, in the same two shapes the read returns, so a
             // screen that shows what it just saved shows the truth rather than its own
             // copy of the form.

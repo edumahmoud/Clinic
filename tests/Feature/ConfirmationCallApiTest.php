@@ -96,8 +96,13 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
     }
 
-    public function test_the_supervisor_cannot_make_the_call_by_role(): void
+    public function test_the_supervisor_makes_the_call_by_role(): void
     {
+        // The rule this test used to assert - that the owner's role does not reach the
+        // confirmation call - was reversed on purpose: he is the only person who
+        // administers his centre, and a capability he cannot grant himself must not lock
+        // him out of its daily work. A delegate is still held to the grant, which is the
+        // test below this one.
         $context = $this->context();
 
         $supervisor = $this->makeUser();
@@ -114,8 +119,14 @@ final class ConfirmationCallApiTest extends TestCase
         ]);
         $this->authenticate($supervisor);
 
-        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
-            ->assertForbidden();
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'];
+
+        $this->postJson($base.'/claim')->assertOk();
+        $this->postJson($base.'/confirm-booking')
+            ->assertOk()
+            ->assertJsonPath('confirmation_state', 'confirmed');
+
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
     }
 
     public function test_the_day_list_carries_the_confirmation_state(): void
