@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Scheduling\OpeningHours;
+
 /**
  * One branch, as a patient reads it.
  *
@@ -97,10 +99,10 @@ final class BranchProfile
      */
     private static function normalised(mixed $stored): array
     {
-        $week = \App\Scheduling\OpeningHours::week($stored);
+        $week = OpeningHours::week($stored);
         $days = [];
 
-        foreach (\App\Scheduling\OpeningHours::DAYS as $day) {
+        foreach (OpeningHours::DAYS as $day) {
             $windows = $week[$day] ?? null;
 
             $days[$day] = [
