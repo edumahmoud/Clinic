@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:clinicflow/core/clock.dart';
 
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
@@ -40,6 +41,15 @@ Future<void> _loadFonts() async {
 }
 
 void main() {
+  // The countdown on a booking card is computed, not baked in: the goldens
+  // photograph a fixed moment so the images stay comparable.
+  setUp(() {
+    appNow = () => DateTime(2027, 3, 1, 9);
+  });
+  tearDown(() {
+    appNow = DateTime.now;
+  });
+
   setUpAll(_loadFonts);
 
   testWidgets('golden: the plan, its items and what each one costs', (

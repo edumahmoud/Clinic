@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:clinicflow/core/clock.dart';
 
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/core/widgets/doctor_avatar.dart';
@@ -59,6 +60,15 @@ Future<void> _loadFonts() async {
 }
 
 void main() {
+  // The countdown on a booking card is computed, not baked in: the goldens
+  // photograph a fixed moment so the images stay comparable.
+  setUp(() {
+    appNow = () => DateTime(2027, 3, 1, 9);
+  });
+  tearDown(() {
+    appNow = DateTime.now;
+  });
+
   setUpAll(() async {
     await _loadFonts();
     await initializeDateFormatting();
