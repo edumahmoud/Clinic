@@ -76,7 +76,7 @@ const POSTS: { key: string; label: string; role: string; preset: string; grants:
  * records every change in the audit trail.
  */
 export default function TeamPage() {
-  const { providerId } = useSession();
+  const { providerId, profile } = useSession();
   const { toast } = useToast();
   const [query, setQuery] = useState("");
   const { members, state, forbidden, reload } = useTeam(providerId);
@@ -84,6 +84,9 @@ export default function TeamPage() {
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
+  // The owner may grant any capability in his own centre; everyone else may not grant
+  // more than they hold. The sheet says which of the two it is.
+  const isOwner = profile !== null && profile.roles.includes("provider_supervisor");
   const [busy, setBusy] = useState(false);
 
   const [name, setName] = useState("");
@@ -473,8 +476,8 @@ export default function TeamPage() {
                         }
                         className={
                           held
-                            ? "rounded-[6px] border border-[#101815] bg-[#eef1ee] px-3 py-1.5 text-[12px] font-semibold text-[#101815]"
-                            : "rounded-[6px] border border-[#b9c3bd] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:border-[#101815]"
+                            ? "rounded-[6px] border border-[#101815] bg-[#101815] px-3 py-1.5 text-[12px] font-semibold text-white"
+                            : "rounded-[6px] border border-[#dfe4e1] bg-white px-3 py-1.5 text-[12px] font-normal text-[#5c6a64] hover:border-[#101815]"
                         }
                       >
                         {cap.label}
@@ -630,8 +633,8 @@ export default function TeamPage() {
                   onClick={() => setGrants((was) => toggle(was, cap.key))}
                   className={
                     grants.includes(cap.key)
-                      ? "rounded-[6px] border border-[#101815] bg-[#eef1ee] px-3 py-1.5 text-[12px] font-semibold text-[#101815]"
-                      : "rounded-[6px] border border-[#b9c3bd] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:border-[#101815]"
+                      ? "rounded-[6px] border border-[#101815] bg-[#101815] px-3 py-1.5 text-[12px] font-semibold text-white"
+                      : "rounded-[6px] border border-[#dfe4e1] bg-white px-3 py-1.5 text-[12px] font-normal text-[#5c6a64] hover:border-[#101815]"
                   }
                 >
                   {cap.label}
@@ -649,7 +652,11 @@ export default function TeamPage() {
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={`إعدادات ${editing?.name ?? ""}`}
-        subtitle="الوظيفة والصلاحيات. لا تُمنح صلاحية أوسع من صلاحياتك أنت."
+        subtitle={
+          isOwner
+            ? "الوظيفة والصلاحيات. أنت مدير المركز، فتمنح أي صلاحية فيه."
+            : "الوظيفة والصلاحيات. لا تُمنح صلاحية أوسع من صلاحياتك أنت."
+        }
         footer={
           <>
             <div className="me-auto flex flex-wrap items-center gap-2">
@@ -706,6 +713,17 @@ export default function TeamPage() {
               dir="ltr"
               inputMode="tel"
               value={editPhone}
+              onBlur={() => {
+                const typed = editPhone.trim();
+
+                if (typed === "") return;
+
+                const number = normalisePhone(typed);
+
+                // The manager types 01009988776; the account is kept as +201009988776.
+                // The field shows what will actually be saved, so the two never disagree.
+                if ("value" in number && number.value !== "") setEditPhone(number.value);
+              }}
               onChange={(event) => {
                 setEditPhone(event.target.value);
                 setEditPhoneError(null);
@@ -756,8 +774,8 @@ export default function TeamPage() {
                   onClick={() => setEditGrants((was) => toggle(was, cap.key))}
                   className={
                     editGrants.includes(cap.key)
-                      ? "rounded-[6px] border border-[#101815] bg-[#eef1ee] px-3 py-1.5 text-[12px] font-semibold text-[#101815]"
-                      : "rounded-[6px] border border-[#b9c3bd] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:border-[#101815]"
+                      ? "rounded-[6px] border border-[#101815] bg-[#101815] px-3 py-1.5 text-[12px] font-semibold text-white"
+                      : "rounded-[6px] border border-[#dfe4e1] bg-white px-3 py-1.5 text-[12px] font-normal text-[#5c6a64] hover:border-[#101815]"
                   }
                 >
                   {cap.label}

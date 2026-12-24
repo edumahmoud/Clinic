@@ -273,11 +273,14 @@ export function SearchInput({
   onChange,
   placeholder = "ابحث…",
   className = "w-[220px]",
+  onKeyDown,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** The keyboard path: a picker that needs arrows and enter hands them through here. */
+  onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
     <div className={`relative ${className}`}>
@@ -285,6 +288,7 @@ export function SearchInput({
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={onKeyDown}
         placeholder={placeholder}
         className="input search-input h-9 w-full text-[12px]"
       />

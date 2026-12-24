@@ -120,6 +120,9 @@ export default function BookPage() {
   const { offerings, branches, specialties, state } = useMarketCatalogue(providerId);
 
   const [patientQuery, setPatientQuery] = useState("");
+  // The keyboard path: type, arrow, enter. A receptionist booking a walk-in should never
+  // need the mouse, so the row under the cursor is the row enter takes.
+  const [patientCursor, setPatientCursor] = useState(0);
   const { patients, state: patientsState } = useProviderPatients(providerId, patientQuery);
   const [patient, setPatient] = useState<{ id: string; name: string; phone: string | null } | null>(null);
 
@@ -150,6 +153,12 @@ export default function BookPage() {
     setDoctorId(row.doctorId);
     setOfferingId(row.id);
   }, [offerings, offeringId]);
+
+  // A search answers what was typed; an empty box offers the last few the desk used.
+  const patientChoices = useMemo(
+    () => (patientQuery.trim() === "" ? patients.slice(0, 5) : patients.slice(0, 20)),
+    [patients, patientQuery],
+  );
 
   const inBranch = useMemo(
     () => offerings.filter((row) => branchId === null || row.branchId === branchId),
@@ -311,14 +320,49 @@ export default function BookPage() {
 
               {patient === null ? (
                 <>
-                  <SearchInput value={patientQuery} onChange={setPatientQuery} placeholder="اسم أو رقم هاتف…" className="w-full" />
-                  <div className="mt-2 max-h-[210px] space-y-1 overflow-y-auto">
-                    {patients.map((row) => (
+                  <SearchInput
+                    value={patientQuery}
+                    onChange={(value) => {
+                      setPatientQuery(value);
+                      setPatientCursor(0);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "ArrowDown") {
+                        event.preventDefault();
+                        setPatientCursor((at) => Math.min(at + 1, patientChoices.length - 1));
+                      } else if (event.key === "ArrowUp") {
+                        event.preventDefault();
+                        setPatientCursor((at) => Math.max(at - 1, 0));
+                      } else if (event.key === "Enter") {
+                        const row = patientChoices[patientCursor];
+
+                        if (row !== undefined) {
+                          event.preventDefault();
+                          setPatient({ id: row.id, name: row.name, phone: row.phone });
+                        }
+                      }
+                    }}
+                    placeholder="اسم أو رقم هاتف…"
+                    className="w-full"
+                  />
+                  {/* Before anything is typed the list is a handful of the people this
+                      desk reached for last, not the whole directory: a centre with
+                      hundreds of patients must not open on hundreds of rows. */}
+                  <p className="mt-2 text-[12px] text-[#5c6a64]">
+                    {patientQuery.trim() === "" ? "أحدث المرضى" : "النتائج"}
+                  </p>
+                  <div className="mt-1 max-h-[210px] space-y-1 overflow-y-auto">
+                    {patientChoices.map((row, at) => (
                       <button
                         key={row.id}
                         type="button"
                         onClick={() => setPatient({ id: row.id, name: row.name, phone: row.phone })}
-                        className="flex w-full items-center gap-2 border-b border-[#f2f5f2] px-1 py-2 text-start last:border-b-0 hover:bg-[#f7f8f7]"
+                        onMouseEnter={() => setPatientCursor(at)}
+                        className={`flex w-full items-center gap-2 border-b px-1 py-2 text-start last:border-b-0 ${
+                          at === patientCursor
+                            ? "border-[#101815] bg-[#eef1ee]"
+                            : "border-[#f2f5f2] hover:bg-[#f7f8f7]"
+                        }`}
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[12px] font-semibold text-[#26332e]">{row.name}</p>
@@ -329,7 +373,7 @@ export default function BookPage() {
                         <ChevronLeft size={14} className="shrink-0 text-[#5c6a64]" />
                       </button>
                     ))}
-                    {patientsState === "ready" && patients.length === 0 ? (
+                    {patientsState === "ready" && patientChoices.length === 0 ? (
                       <Empty title="لا مريض بهذا الاسم. المريض الجديد يُسجَّل من مكتب الاستقبال أولًا." />
                     ) : null}
                   </div>
