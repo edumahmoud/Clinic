@@ -656,6 +656,16 @@ function PrescriptionBlock({
           {current.instructions === null || current.instructions === "" ? null : (
             <p className="mt-2 text-[12px]">{current.instructions}</p>
           )}
+          {/* A sheet that leaves the building unsigned is not finished: the stamp is what
+              a pharmacy looks for. On the doctor's side of the page. */}
+          <div className="mt-12 flex items-start justify-between text-[12px]">
+            <div className="w-[240px]">
+              <div className="h-10 border-b border-black" />
+              <p className="mt-1">التوقيع والختم</p>
+              <p className="text-[12px]">{doctorName}</p>
+            </div>
+            <div className="w-[240px]" />
+          </div>
         </div>
       )}
     </div>
