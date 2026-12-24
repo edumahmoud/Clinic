@@ -297,7 +297,14 @@ export default function CallsPage() {
           </div>
           {rows.map((visit) => {
             const heldByOther = visit.hasOwner && !visit.claimedByMe;
-            const open = visit.confirmation === "booked" && visit.status !== "cancelled";
+            // The row's own answer, not the state: a booking the desk took cannot be
+            // confirmed over the phone, and the API says so per row.
+            const openCall = visit.confirmation === "booked" && visit.status !== "cancelled";
+            const canConfirm = typeof visit.can.confirm_booking === "boolean" ? visit.can.confirm_booking : openCall;
+            const canNotConfirmed = typeof visit.can.not_confirmed === "boolean" ? visit.can.not_confirmed : openCall;
+            // Two different questions: the flags say whether this person may ever decide
+            // this booking, the state says whether it is still waiting for a decision.
+            const open = openCall && (canConfirm || canNotConfirmed);
 
             return (
               <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
@@ -334,22 +341,26 @@ export default function CallsPage() {
                           استلام
                         </button>
                       ) : null}
-                      <button
-                        type="button"
-                        onClick={() => void answer(visit, "confirmed")}
-                        disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                      >
-                        مؤكد
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void answer(visit, "not_confirmed")}
-                        disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                      >
-                        لم يرد
-                      </button>
+                      {canConfirm ? (
+                        <button
+                          type="button"
+                          onClick={() => void answer(visit, "confirmed")}
+                          disabled={busy === visit.id}
+                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                        >
+                          مؤكد
+                        </button>
+                      ) : null}
+                      {canNotConfirmed ? (
+                        <button
+                          type="button"
+                          onClick={() => void answer(visit, "not_confirmed")}
+                          disabled={busy === visit.id}
+                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                        >
+                          لم يرد
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => void answer(visit, "cancel")}

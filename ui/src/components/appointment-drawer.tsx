@@ -336,6 +336,14 @@ export function AppointmentDrawer({
   const allow = (action: string, fallback: boolean): boolean =>
     typeof appointment.can[action] === "boolean" ? appointment.can[action] === true : fallback;
 
+  // The phone decision belongs to the bookings the phone line took. The API answers that
+  // per row now (can.confirm_booking / can.not_confirmed, false for a booking the desk
+  // took in person), so the console renders its answer instead of working it out from the
+  // state. The state is only the fallback for a row that carries no `can` yet.
+  const openCall = appointment.confirmation === "booked";
+  const canConfirm = allow("confirm_booking", openCall);
+  const canNotConfirmed = allow("not_confirmed", openCall);
+
   const canStart = isOwner || isOwnVisit;
   const standingIn = isOwner && !isOwnVisit;
 
@@ -478,7 +486,7 @@ export function AppointmentDrawer({
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[var(--ink)]/45 backdrop-blur-[2px]" onClick={onClose} />
 
       <aside className="absolute inset-y-0 left-0 flex w-full max-w-[520px] flex-col overflow-hidden bg-[var(--surface)] shadow-[0_0_70px_-25px_rgba(11,35,33,.45)]">
-        {canCall && appointment.confirmation === "booked" ? (
+        {canCall && openCall && (canConfirm || canNotConfirmed) ? (
           <section className="shrink-0 border-b border-[var(--line-soft)] px-5 py-3">
             <p className="mb-2 text-[14px] font-semibold text-[var(--ink)]">المكالمة</p>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -492,7 +500,7 @@ export function AppointmentDrawer({
                   استلم المكالمة
                 </button>
               )}
-              {heldByOther ? null : (
+              {heldByOther || !canConfirm ? null : (
               <button
                 type="button"
                 disabled={calling}
@@ -506,7 +514,7 @@ export function AppointmentDrawer({
                 مؤكد
               </button>
               )}
-              {heldByOther ? null : (
+              {heldByOther || !canNotConfirmed ? null : (
                 <>
               <button
                 type="button"
