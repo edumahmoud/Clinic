@@ -417,13 +417,61 @@ export function AppointmentDrawer({
   // One coral action on the sheet. While the visit is still محجوز and this person can
   // call, that action is the call decision; the visit's own lifecycle waits its turn.
   const callFirst = canCall && appointment.confirmation === "booked";
-  // A confirmed booking is the one the patient wants on his phone. The sheet offers the
-  // message only when there is a number to open a chat with: no number, no button, rather
-  // than a button that opens an empty chat.
+  // Where the message belongs, per the owner: check-in does not need it, because the
+  // patient is already in the building. It belongs to the visit nobody attended and to
+  // the appointment that is being moved - the two moments a receptionist actually has
+  // something to say to the patient. Elsewhere in the console the message stays put.
   const whatsappReady =
-    appointment.confirmation === "confirmed" &&
-    appointment.status !== "cancelled" &&
-    whatsappDigits(appointment.patientPhone) !== null;
+    appointment.status !== "cancelled" && whatsappDigits(appointment.patientPhone) !== null;
+  const whatsappHere = whatsappReady && (appointment.status === "no_show" || moving);
+
+  // The block itself, rendered only in the two states that own it.
+  const whatsappBlock = whatsappHere ? (
+    <>
+                {whatsappReady && !waOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaText(whatsappMessage(appointment, centre?.nameAr ?? centre?.displayName ?? "", branchPhone));
+                      setWaOpen(true);
+                    }}
+                    className="btn btn-ghost w-full gap-2"
+                  >
+                    <MessageCircle size={16} className="text-[#1f9d55]" strokeWidth={2.2} /> إرسال الموعد على واتساب
+                  </button>
+                ) : null}
+
+                {waOpen ? (
+                  <div className="border border-[var(--line)] bg-[var(--wash)] p-3">
+                    <label className="label" htmlFor="wa-message">
+                      رسالة واتساب
+                    </label>
+                    <textarea
+                      id="wa-message"
+                      className="input min-h-[96px] leading-6"
+                      value={waText}
+                      onChange={(event) => setWaText(event.target.value)}
+                    />
+                    <p className="mt-1.5 text-[12px] text-[var(--muted)]">
+                      سيفتح واتساب على رقم المريض، وأنت من يضغط الإرسال. عدّل الرسالة كما تريد قبل ذلك.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <a
+                        href={whatsappLink(appointment.patientPhone, waText) ?? "#"}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-ghost flex-1 gap-2 bg-[var(--surface)]"
+                      >
+                        <MessageCircle size={16} className="text-[#1f9d55]" strokeWidth={2.2} /> افتح واتساب
+                      </a>
+                      <button type="button" onClick={() => setWaOpen(false)} className="btn btn-ghost">
+                        إلغاء
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+    </>
+  ) : null;
 
   return createPortal(
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="appointment-sheet-title">
@@ -759,6 +807,7 @@ export function AppointmentDrawer({
                   إلغاء
                 </button>
               </div>
+              {whatsappBlock}
             </div>
           ) : (
             <>
@@ -792,48 +841,7 @@ export function AppointmentDrawer({
                 </button>
               ) : null}
 
-              {whatsappReady && !waOpen ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWaText(whatsappMessage(appointment, centre?.nameAr ?? centre?.displayName ?? "", branchPhone));
-                    setWaOpen(true);
-                  }}
-                  className="btn btn-ghost w-full gap-2"
-                >
-                  <MessageCircle size={16} className="text-[#1f9d55]" strokeWidth={2.2} /> إرسال الموعد على واتساب
-                </button>
-              ) : null}
-
-              {waOpen ? (
-                <div className="border border-[var(--line)] bg-[var(--wash)] p-3">
-                  <label className="label" htmlFor="wa-message">
-                    رسالة واتساب
-                  </label>
-                  <textarea
-                    id="wa-message"
-                    className="input min-h-[96px] leading-6"
-                    value={waText}
-                    onChange={(event) => setWaText(event.target.value)}
-                  />
-                  <p className="mt-1.5 text-[12px] text-[var(--muted)]">
-                    سيفتح واتساب على رقم المريض، وأنت من يضغط الإرسال. عدّل الرسالة كما تريد قبل ذلك.
-                  </p>
-                  <div className="mt-2 flex gap-2">
-                    <a
-                      href={whatsappLink(appointment.patientPhone, waText) ?? "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn btn-ghost flex-1 gap-2 bg-[var(--surface)]"
-                    >
-                      <MessageCircle size={16} className="text-[#1f9d55]" strokeWidth={2.2} /> افتح واتساب
-                    </a>
-                    <button type="button" onClick={() => setWaOpen(false)} className="btn btn-ghost">
-                      إلغاء
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+              {whatsappBlock}
 
               {canCall && appointment.confirmation !== "cancelled" && ["confirmed", "checked_in"].includes(appointment.status) ? (
                 <button type="button" disabled={busy} onClick={() => setMoving(true)} className="btn btn-ghost w-full">
