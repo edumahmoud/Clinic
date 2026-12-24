@@ -65,7 +65,7 @@ const EVENT_LABEL: Record<string, string> = {
 
 /** A moment from the API, said as a clock time on the centre's own day. */
 const clock = (iso: string): string =>
-  new Intl.DateTimeFormat("ar-EG", {
+  new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     timeZone: "Africa/Cairo",
     day: "numeric",
     month: "short",
