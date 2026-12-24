@@ -249,6 +249,10 @@ export default function DashboardPage() {
 
   return (
     <div className="page-enter">
+      {/* One content column: the strip, the day line and the two blocks below start and
+          end on the same two edges. A page that lines up by accident stops lining up the
+          moment one block gets a width of its own. */}
+      <div className="max-w-[900px]">
       {/* The day opens on its numbers: no greeting, no date line, no strip about where the
           figures come from, and no button left hanging from the row that carried them. */}
       {/* The figures below are drawn from the day's list: when that read fails or stops
@@ -322,7 +326,7 @@ export default function DashboardPage() {
 
       {/* main grid */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
-        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-12 xl:max-w-[900px]">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-12">
           <div className="mb-1 flex min-w-0 items-baseline gap-3">
             <h2 className="shrink-0 text-[15px] font-semibold text-[#101815]">
               {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
@@ -566,6 +570,7 @@ export default function DashboardPage() {
 
       {/* collect modal */}
       {collecting ? <CollectModal appointment={collecting} onClose={() => setCollecting(null)} /> : null}
+      </div>
     </div>
   );
 }
