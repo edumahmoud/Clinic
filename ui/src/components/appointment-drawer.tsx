@@ -229,7 +229,7 @@ export function AppointmentDrawer({
     setBusy(false);
 
     if (!answer.ok) {
-      setFailure(answer.message ?? "رفض الخادم هذا الانتقال.");
+      setFailure(answer.message ?? "تعذّر هذا الانتقال.");
 
       return;
     }

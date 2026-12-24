@@ -258,7 +258,7 @@ export default function BookPage() {
         "لم يُحجز",
         reason === "slot_taken" || reason === "slot_unavailable"
           ? "الموعد اتاخد من حد تاني. اختر وقتًا غيره."
-          : "رفض الخادم الحجز. راجع الاختيارات والصلاحية.",
+          : "تعذّر الحجز. راجع الاختيارات والصلاحية.",
         "warning",
       );
       reloadSlots();

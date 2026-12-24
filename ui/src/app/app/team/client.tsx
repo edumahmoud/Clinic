@@ -136,7 +136,7 @@ export default function TeamPage() {
       }).catch(() => null);
 
       if (answer === null || !answer.ok) {
-        setRolesError("رفض الخادم الحفظ. تغيير صلاحيات الأدوار لمدير المركز.");
+        setRolesError("تعذّر الحفظ. تغيير صلاحيات الأدوار لمدير المركز.");
 
         return;
       }
@@ -319,7 +319,7 @@ export default function TeamPage() {
       setResetResult({ name: member.name, password });
       toast("أُعيد تعيين كلمة المرور", `${member.name} سيغيّرها عند أول دخول.`, "success");
     } catch (error) {
-      toast("لم تتغيّر كلمة المرور", refusalMessage(error) ?? "رفض الخادم إعادة التعيين.", "warning");
+      toast("لم تتغيّر كلمة المرور", refusalMessage(error) ?? "تعذّرت إعادة التعيين.", "warning");
     } finally {
       setResetBusy(false);
     }
@@ -334,7 +334,7 @@ export default function TeamPage() {
       toast(member.status === "active" ? "أُوقف العضو" : "أُعيد تفعيل العضو", member.name, "success");
       reload();
     } catch {
-      toast("لم يتغيّر", "رفض الخادم التغيير. لا يمكن ترك المركز بلا مدير.", "warning");
+      toast("لم يتغيّر", "تعذّر التغيير. لا يمكن ترك المركز بلا مدير.", "warning");
     } finally {
       setBusy(false);
     }

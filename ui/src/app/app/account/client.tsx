@@ -55,7 +55,7 @@ export default function AccountPage() {
       toast("تم الحفظ", "حدّث الخادم اسم الحساب.", "success");
       reload();
     } catch {
-      toast("لم يُحفظ", "رفض الخادم تعديل الاسم.", "warning");
+      toast("لم يُحفظ", "تعذّر تعديل الاسم.", "warning");
     } finally {
       setBusy(null);
     }

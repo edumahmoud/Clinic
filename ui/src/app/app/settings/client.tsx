@@ -66,6 +66,13 @@ const emptyDraft = (): BranchDraft => ({
  * providers/{provider}/logo`) that takes a file, and it is uploaded from here with a
  * preview before it is sent. Branches are their own two routes, listed and written here.
  */
+/** The console's own two colours, for a centre that has not chosen its own yet. */
+const DEFAULT_BRAND = "#c1412c";
+const DEFAULT_SECONDARY = "#8a6a1f";
+
+const isHex = (value: string | null | undefined): boolean =>
+  typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
+
 export default function SettingsPage() {
   const { providerId, branding, reload, reloadBranding } = useSession();
   const { toast } = useToast();
@@ -78,7 +85,9 @@ export default function SettingsPage() {
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
   const [slogan, setSlogan] = useState("");
-  const [brand, setBrand] = useState("var(--brand)");
+  // The field holds the colour that will be saved, never a CSS variable: the API takes
+  // #rrggbb, and sending it "var(--brand)" is a 422 that looks like a colour bug.
+  const [brand, setBrand] = useState(DEFAULT_BRAND);
   // The second colour is the centre's own choice, not a hue rotated from the first.
   const [secondary, setSecondary] = useState("#8a6a1f");
   // The centre's week. Null until the read comes back, so a form that never loaded a
@@ -102,8 +111,8 @@ export default function SettingsPage() {
     setNameAr(centre.nameAr ?? "");
     setNameEn(centre.nameEn ?? "");
     setSlogan(centre.slogan ?? "");
-    setBrand(centre.brandColour ?? "var(--brand)");
-    setSecondary(centre.secondaryColour ?? "#8a6a1f");
+    setBrand(isHex(centre.brandColour) ? (centre.brandColour as string) : DEFAULT_BRAND);
+    setSecondary(isHex(centre.secondaryColour) ? (centre.secondaryColour as string) : DEFAULT_SECONDARY);
     setCentreHours(centre.hours);
   }, [
     centre?.id,
@@ -172,8 +181,8 @@ export default function SettingsPage() {
         name_ar: nameAr.trim() === "" ? null : nameAr.trim(),
         name_en: nameEn.trim() === "" ? null : nameEn.trim(),
         slogan: slogan.trim(),
-        brand_color: brand,
-        secondary_color: secondary,
+        brand_color: isHex(brand) ? brand : DEFAULT_BRAND,
+        secondary_color: isHex(secondary) ? secondary : DEFAULT_SECONDARY,
         // Only a week that was actually read is written back.
         ...(centreHours === null ? {} : { hours: centreHours }),
       });
@@ -187,7 +196,7 @@ export default function SettingsPage() {
         const answer = await fetch(`/api/proxy/providers/${providerId}/logo`, { method: "POST", body: form }).catch(() => null);
 
         if (answer === null || !answer.ok) {
-          toast("حُفظت البيانات، ولم يُرفع الشعار", "رفض الخادم الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت.", "warning");
+          toast("حُفظت البيانات، ولم يُرفع الشعار", "تعذّر رفع الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت.", "warning");
         } else {
           setLogo(null);
         }
@@ -200,7 +209,7 @@ export default function SettingsPage() {
       await reloadBranding();
       await reload();
     } catch {
-      toast("لم يُحفظ", "رفض الخادم التعديل. تأكد أنك مدير المركز.", "warning");
+      toast("لم يُحفظ", "تعذّر حفظ التعديل. تأكد أنك مدير المركز.", "warning");
     } finally {
       setBusy(false);
     }
@@ -267,7 +276,7 @@ export default function SettingsPage() {
       setDraft(null);
       reloadCentre();
     } catch {
-      toast("لم يُحفظ الفرع", "رفض الخادم التعديل. تأكد أنك مدير المركز وأن الكود غير مستخدم.", "warning");
+      toast("لم يُحفظ الفرع", "تعذّر حفظ التعديل. تأكد أنك مدير المركز وأن الكود غير مستخدم.", "warning");
     } finally {
       setBranchBusy(false);
     }
@@ -284,7 +293,7 @@ export default function SettingsPage() {
       toast(next === "active" ? "فُعّل الفرع" : "أُوقف الفرع", next === "active" ? "يمكن الحجز فيه من جديد." : "لن يظهر للحجز حتى يُفعَّل.", "success");
       reloadCentre();
     } catch {
-      toast("لم يتغيّر الفرع", "رفض الخادم التعديل.", "warning");
+      toast("لم يتغيّر الفرع", "تعذّر حفظ التعديل.", "warning");
     } finally {
       setBranchBusy(false);
     }

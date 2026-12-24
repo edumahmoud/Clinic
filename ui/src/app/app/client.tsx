@@ -169,7 +169,7 @@ export default function DashboardPage() {
     if (!answer.ok) {
       toast(
         "لم تُسجَّل الخطوة",
-        answer.message ?? (answer.status === 403 ? "هذا الإجراء ليس من صلاحيتك على هذه الزيارة." : "رفض الخادم الانتقال."),
+        answer.message ?? (answer.status === 403 ? "هذا الإجراء ليس من صلاحيتك على هذه الزيارة." : "تعذّر الانتقال."),
         "warning",
       );
 

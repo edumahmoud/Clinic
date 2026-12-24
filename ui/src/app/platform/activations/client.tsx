@@ -27,7 +27,7 @@ export default function PlatformActivations() {
       toast(status === "active" ? "تم التفعيل" : "تم الإغلاق", name, "success");
       reload();
     } catch {
-      toast("لم يتغيّر", "رفض الخادم القرار.", "warning");
+      toast("لم يتغيّر", "تعذّر تسجيل القرار.", "warning");
     } finally {
       setBusy(null);
     }

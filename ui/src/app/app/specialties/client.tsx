@@ -151,7 +151,7 @@ export default function SpecialtiesPage() {
       toast(row.isActive ? "أُوقف التخصص" : "أُعيد تفعيل التخصص", row.name, "success");
       await load();
     } catch (error) {
-      toast("لم يتغيّر", refusalMessage(error) ?? "رفض الخادم التغيير.", "warning");
+      toast("لم يتغيّر", refusalMessage(error) ?? "تعذّر التغيير.", "warning");
     }
   };
 
@@ -372,7 +372,7 @@ export default function SpecialtiesPage() {
         <p className="text-[14px] leading-6 text-[#5c6a64]">
           سيُحذف <span className="font-bold text-[#0b2321]">{removing?.name}</span> من قائمة التخصصات.
           {removing !== null && removing.doctorsCount > 0
-            ? ` تحته ${removing.doctorsCount} طبيب، فسيرفض الخادم الحذف.`
+            ? ` تحته ${removing.doctorsCount} طبيب، فسيتعذّر الحذف.`
             : " لا أطباء تحته الآن."}
         </p>
         {removeFailure === null ? null : (

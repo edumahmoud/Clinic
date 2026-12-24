@@ -149,7 +149,7 @@ export default function CallsPage() {
       }
       reload();
     } catch {
-      toast("لم يُسجَّل", "رفض الخادم الإجراء. راجع صلاحية الحجز.", "warning");
+      toast("لم يُسجَّل", "تعذّر تنفيذ الإجراء. راجع صلاحية الحجز.", "warning");
       reload();
     } finally {
       setBusy(null);

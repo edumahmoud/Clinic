@@ -129,7 +129,7 @@ export default function BranchesPage() {
       setDraft(null);
       reload();
     } catch {
-      toast("لم يُحفظ الفرع", "رفض الخادم التعديل. تأكد أنك مدير المركز وأن الكود غير مستخدم.", "warning");
+      toast("لم يُحفظ الفرع", "تعذّر حفظ التعديل. تأكد أنك مدير المركز وأن الكود غير مستخدم.", "warning");
     } finally {
       setBusy(false);
     }
@@ -144,7 +144,7 @@ export default function BranchesPage() {
       toast(done[0], done[1], "success");
       reload();
     } catch {
-      toast("لم يُحفظ التغيير", "رفض الخادم التعديل. راجع صلاحيتك في المركز.", "warning");
+      toast("لم يُحفظ التغيير", "تعذّر حفظ التعديل. راجع صلاحيتك في المركز.", "warning");
     } finally {
       setBusy(false);
     }

@@ -64,7 +64,7 @@ export function RecordMoney({
       );
       onDone();
     } catch {
-      toast("لم تُسجَّل", "رفض الخادم العملية. راجع الصلاحية والمبلغ.", "warning");
+      toast("لم تُسجَّل", "تعذّرت العملية. راجع الصلاحية والمبلغ.", "warning");
     } finally {
       setBusy(false);
     }
@@ -94,7 +94,7 @@ export function RecordMoney({
       setPriced("");
       onDone();
     } catch {
-      toast("لم يُحفظ المبلغ", "رفض الخادم التحديد. راجع صلاحية المالية.", "warning");
+      toast("لم يُحفظ المبلغ", "تعذّر تحديد المبلغ. راجع صلاحية المالية.", "warning");
     } finally {
       setBusy(false);
     }

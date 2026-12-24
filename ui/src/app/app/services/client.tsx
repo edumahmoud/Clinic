@@ -256,7 +256,7 @@ export default function ServicesPage() {
       setEditing(null);
       reload();
     } catch {
-      toast("لم يُحفظ", "رفض الخادم التعديل. الأسعار لمن يملك صلاحية الفريق.", "warning");
+      toast("لم يُحفظ", "تعذّر حفظ التعديل. الأسعار لمن يملك صلاحية الفريق.", "warning");
     } finally {
       setBusy(false);
     }

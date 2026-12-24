@@ -49,7 +49,7 @@ export default function PlatformProviders() {
       toast("تم التحديث", `${provider.displayName}: ${STATUS_LABEL[status] ?? status}`, "success");
       reload();
     } catch {
-      toast("لم يتغيّر", "رفض الخادم تغيير حالة المركز.", "warning");
+      toast("لم يتغيّر", "تعذّر تغيير حالة المركز.", "warning");
     } finally {
       setBusy(null);
     }
