@@ -228,6 +228,14 @@ return [
         'collapse' => 'Collapse the menu',
         'expand' => 'Expand the menu',
     ],
+    'team' => [
+        // A doctor who exists but cannot take a visit yet: the row says what is missing
+        // rather than letting the manager find out at the first patient.
+        'doctor_ready' => 'Ready for visits.',
+        'doctor_needs_license' => 'Hired, but not able to take visits yet: add the syndicate number.',
+        'doctor_needs_offering' => 'Hired, but not able to take visits yet: add a service this doctor offers.',
+        'doctor_needs_license_and_offering' => 'Hired, but not able to take visits yet: add the syndicate number and a service this doctor offers.',
+    ],
     'team_stats' => [
         'doctors' => 'Doctors',
         'doctors_foot' => ':active active',

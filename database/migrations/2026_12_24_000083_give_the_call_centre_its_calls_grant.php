@@ -22,6 +22,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // The table carries the vocabulary as a check constraint, so the new grant has to
+        // be in it before a single row can name it.
+        DB::statement('ALTER TABLE provider_capability_assignments DROP CHECK provider_capability_assignments_capability_chk');
+        DB::statement("ALTER TABLE provider_capability_assignments ADD CONSTRAINT provider_capability_assignments_capability_chk CHECK (capability IN ('finance','collection','clinical','staff','reports','operations','booking','calls'))");
+
         $members = DB::table('provider_memberships')
             ->where('post', 'call_center')
             ->where('status', 'active')
@@ -60,6 +65,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        // The constraint stays as it is: it names the vocabulary the code now uses, and a
+        // down that removed `calls` from it would refuse the grants the code writes.
+
         DB::table('provider_capability_assignments')
             ->where('capability', 'calls')
             ->where('source', 'role_default')

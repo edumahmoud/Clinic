@@ -140,6 +140,7 @@ final class ProviderStaff
                 'u.phone',
                 'd.license_number',
                 'd.id as doctor_profile_id',
+                'd.verification_status as doctor_verification_status',
                 'm.job_title',
                 'm.post',
                 'sp.name as specialty',
@@ -154,6 +155,23 @@ final class ProviderStaff
         $roles = $this->activeGrants($providerId, 'provider_role_assignments', 'role', $ids);
         $capabilities = $this->activeGrants($providerId, 'provider_capability_assignments', 'capability', $ids);
 
+        // Which doctors the centre has a service for. A visit's doctor comes from the
+        // offering, so a doctor with no offering has nowhere for a visit to land - the
+        // second half of "hired but not working", and the one a manager cannot see.
+        $profileIds = $memberships
+            ->map(static fn (object $row): ?string => ((array) $row)['doctor_profile_id'] === null ? null : (string) ((array) $row)['doctor_profile_id'])
+            ->filter()
+            ->values()
+            ->all();
+
+        $withOffering = $profileIds === [] ? [] : DB::table('offerings')
+            ->where('provider_id', $providerId)
+            ->whereIn('doctor_profile_id', $profileIds)
+            ->distinct()
+            ->pluck('doctor_profile_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
         // Who holds grants written for them by name rather than taken from the job: the
         // screen says so, because those are the ones a change to the job will not touch.
         $overrides = DB::table('provider_capability_assignments')
@@ -166,7 +184,7 @@ final class ProviderStaff
             ->map(static fn ($id): string => (string) $id)
             ->all();
 
-        return $memberships->map(function (object $row) use ($providerId, $roles, $capabilities, $overrides): array {
+        return $memberships->map(function (object $row) use ($providerId, $roles, $capabilities, $overrides, $withOffering): array {
             /** @var array<string, mixed> $member */
             $member = (array) $row;
             $id = (string) $member['id'];
@@ -182,6 +200,11 @@ final class ProviderStaff
                     'phone' => $member['phone'] === null ? null : (string) $member['phone'],
                 ],
                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
+                // A doctor who cannot take a visit yet, and what is missing. Said on the
+                // row rather than discovered at the first patient: hired is not working.
+                'can_take_visits' => $this->canTakeVisits($member, $withOffering),
+                'needs' => $this->doctorNeeds($member, $withOffering),
+                'readiness' => $this->readinessSentence($member, $withOffering),
                 // The doctor's own row, so the clinic can open their week from the team list.
                 'doctor_profile_id' => $member['doctor_profile_id'] === null ? null : (string) $member['doctor_profile_id'],
                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
@@ -205,6 +228,66 @@ final class ProviderStaff
                 'ends_at' => $member['ends_at'],
             ];
         })->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $member
+     * @param  array<int, string>  $withOffering
+     * @return array<int, string>
+     */
+    private function doctorNeeds(array $member, array $withOffering): array
+    {
+        if (($member['doctor_profile_id'] ?? null) === null) {
+            return [];
+        }
+
+        $needs = [];
+
+        if (($member['license_number'] ?? null) === null || (string) $member['license_number'] === '') {
+            $needs[] = 'license';
+        }
+
+        if (! in_array((string) $member['doctor_profile_id'], $withOffering, true)) {
+            $needs[] = 'offering';
+        }
+
+        return $needs;
+    }
+
+    /**
+     * @param  array<string, mixed>  $member
+     * @param  array<int, string>  $withOffering
+     */
+    private function canTakeVisits(array $member, array $withOffering): ?bool
+    {
+        if (($member['doctor_profile_id'] ?? null) === null) {
+            return null;
+        }
+
+        return $this->doctorNeeds($member, $withOffering) === [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $member
+     * @param  array<int, string>  $withOffering
+     */
+    private function readinessSentence(array $member, array $withOffering): ?string
+    {
+        if (($member['doctor_profile_id'] ?? null) === null) {
+            return null;
+        }
+
+        $needs = $this->doctorNeeds($member, $withOffering);
+
+        if ($needs === []) {
+            return (string) __('app.team.doctor_ready');
+        }
+
+        if (count($needs) === 2) {
+            return (string) __('app.team.doctor_needs_license_and_offering');
+        }
+
+        return (string) __('app.team.'.($needs[0] === 'license' ? 'doctor_needs_license' : 'doctor_needs_offering'));
     }
 
     /**

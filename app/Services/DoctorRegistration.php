@@ -27,15 +27,28 @@ final class DoctorRegistration
     private const NUMBER_ATTEMPTS = 5;
 
     /**
+     * A profile with the licence, or one waiting for it.
+     *
+     * A centre may hire a doctor before the syndicate's paperwork reaches it, so the
+     * profile exists either way: without the number it is `pending`, and the centre can
+     * see that the doctor is hired but not yet able to take visits. The number is what
+     * makes it `verified`, and `verified` is what the clinical and consent rules read.
+     *
      * @return array{id: string, verification_status: string}
      */
-    public function register(string $userId, string $licenseNumber, ?string $licenseAuthority = null): array
+    public function register(string $userId, ?string $licenseNumber, ?string $licenseAuthority = null): array
     {
-        $licenseNumber = trim($licenseNumber);
+        $licenseNumber = $licenseNumber === null ? null : trim($licenseNumber);
 
-        if (preg_match('/^[0-9]{4,60}$/', $licenseNumber) !== 1) {
+        if ($licenseNumber === '') {
+            $licenseNumber = null;
+        }
+
+        if ($licenseNumber !== null && preg_match('/^[0-9]{4,60}$/', $licenseNumber) !== 1) {
             throw new InvalidArgumentException('The licence number must be 4 to 60 digits.');
         }
+
+        $status = $licenseNumber === null ? 'pending' : 'verified';
 
         $profileId = (string) Str::uuid();
         $now = now();
@@ -60,8 +73,8 @@ final class DoctorRegistration
                     'reference' => $reference,
                     'license_number' => $licenseNumber,
                     'license_authority' => $licenseAuthority,
-                    'verification_status' => 'verified',
-                    'verified_at' => $now,
+                    'verification_status' => $status,
+                    'verified_at' => $licenseNumber === null ? null : $now,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -80,7 +93,7 @@ final class DoctorRegistration
 
         return [
             'id' => $profileId,
-            'verification_status' => 'verified',
+            'verification_status' => $status,
         ];
     }
 }

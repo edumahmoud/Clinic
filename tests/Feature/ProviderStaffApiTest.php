@@ -580,6 +580,54 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame(['booking', 'collection', 'operations'], $deskHeld);
     }
 
+    public function test_a_doctor_hired_without_a_licence_is_hired_and_not_yet_working(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        // Hired before the syndicate's paperwork arrives: the hire must succeed, and the
+        // answer must say the doctor exists but cannot take a visit yet.
+        $waiting = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Dr Waiting',
+            'email' => 'waiting.doctor@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'role' => 'doctor',
+            'preset' => 'doctor',
+        ])->assertCreated();
+
+        $this->assertNotNull($waiting->json('doctor_profile_id'), 'the doctor has no profile at all');
+        $this->assertFalse((bool) $waiting->json('can_take_visits'));
+        $needs = array_values((array) $waiting->json('needs'));
+        sort($needs);
+        $this->assertSame(['license', 'offering'], $needs);
+        $this->assertNotSame('', (string) $waiting->json('readiness'));
+
+        $profile = (string) DB::table('doctor_profiles')->where('id', (string) $waiting->json('doctor_profile_id'))->value('id');
+        $this->assertSame('pending', (string) DB::table('doctor_profiles')->where('id', $profile)->value('verification_status'));
+
+        // With the number, the only thing still owed is a service to be booked for.
+        $licensed = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Dr Licensed',
+            'email' => 'licensed.doctor@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'role' => 'doctor',
+            'preset' => 'doctor',
+            'syndicate_number' => '44556677',
+        ])->assertCreated();
+
+        $this->assertSame(['offering'], array_values((array) $licensed->json('needs')));
+        $this->assertFalse((bool) $licensed->json('can_take_visits'));
+        $licensedProfile = (string) DB::table('doctor_profiles')->where('id', (string) $licensed->json('doctor_profile_id'))->value('id');
+        $this->assertSame('verified', (string) DB::table('doctor_profiles')->where('id', $licensedProfile)->value('verification_status'));
+
+        // The team list says the same thing about the same doctor, not only the hire answer.
+        $team = $this->getJson('/api/v1/providers/'.$provider.'/members')->assertOk();
+        $row = collect((array) $team->json('data'))
+            ->first(fn ($member): bool => (string) (($member['user']['email'] ?? '') === 'waiting.doctor@clinic.test'));
+        $this->assertNotNull($row, 'the doctor is not on the team list');
+        $this->assertFalse((bool) $row['can_take_visits']);
+    }
+
     public function test_the_supervisor_role_cannot_have_its_capabilities_rewritten(): void
     {
         $provider = $this->makeProvider();

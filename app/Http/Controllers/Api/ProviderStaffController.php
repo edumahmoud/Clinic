@@ -291,8 +291,12 @@ final class ProviderStaffController extends Controller
             ? trim($data['syndicate_number'])
             : '';
 
-        if ($license !== '' && DB::table('doctor_profiles')->where('user_id', $userId)->doesntExist()) {
-            (new DoctorRegistration)->register($userId, $license);
+        // The profile is created either way: a doctor hired before the syndicate number
+        // arrives still exists, and the team list says what is still owed. Without the
+        // number the profile is `pending`, which the clinical rules refuse - the same
+        // refusal the doctor would meet at their first visit, said early instead.
+        if (DB::table('doctor_profiles')->where('user_id', $userId)->doesntExist()) {
+            (new DoctorRegistration)->register($userId, $license === '' ? null : $license);
         }
 
         $profileId = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
@@ -300,6 +304,8 @@ final class ProviderStaffController extends Controller
         if (! is_string($profileId)) {
             return;
         }
+
+        $profileVerified = (string) DB::table('doctor_profiles')->where('id', $profileId)->value('verification_status') === 'verified';
 
         $specialty = isset($data['specialty_id']) && is_string($data['specialty_id']) ? $data['specialty_id'] : null;
 
@@ -320,7 +326,7 @@ final class ProviderStaffController extends Controller
                 ->where('id', $existing)
                 ->update([
                     'status' => 'active',
-                    'verification_status' => 'verified',
+                    'verification_status' => $profileVerified ? 'verified' : 'pending',
                     'specialty_id' => $specialty,
                     'updated_at' => $now,
                 ]);
@@ -335,7 +341,7 @@ final class ProviderStaffController extends Controller
             'branch_id' => null,
             'specialty_id' => $specialty,
             'status' => 'active',
-            'verification_status' => 'verified',
+            'verification_status' => $profileVerified ? 'verified' : 'pending',
             'starts_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
