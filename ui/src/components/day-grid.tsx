@@ -172,7 +172,7 @@ export function DayGrid({
                           key={visit.id}
                           type="button"
                           onClick={() => onVisit(visit)}
-                          className="absolute inset-x-2 overflow-hidden rounded-[3px] border border-dashed border-[#dfe4e1] bg-[#f7f8f7] px-1.5 py-1 text-start"
+                          className="absolute inset-x-2 overflow-hidden border-s-2 border-s-[#c3cac6] px-1.5 py-1 text-start"
                           style={{ top, height: tall }}
                         >
                           <p className="truncate text-[11px] text-[#6b7772] line-through">{visit.patientName}</p>
@@ -200,7 +200,7 @@ export function DayGrid({
                       key={visit.id}
                       type="button"
                       onClick={() => onVisit(visit)}
-                      className="absolute inset-x-1 overflow-hidden rounded-[3px] border border-[#e3e7e4] border-s-2 border-s-[#101815] bg-white px-1.5 py-1 text-start hover:bg-[#fafbfa]"
+                      className="absolute inset-x-1 overflow-hidden border-s-2 border-s-[#101815] px-1.5 py-1 text-start hover:bg-[#f7f8f7]"
                       style={{ top, height: tall }}
                     >
                       <p className="flex items-center gap-1 text-[11.5px] font-semibold text-[#101815]">
