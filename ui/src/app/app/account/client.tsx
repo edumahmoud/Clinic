@@ -2,12 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { send, useAccount } from "@/lib/centre";
 import { CAPABILITY_COUNT, counted } from "@/lib/count";
+
+/** The letters a square slot shows when there is no picture: two, or one for a name with no second word. */
+const initialsOf = (name: string): string => {
+  const parts = name.replace(/^د\.\s*/, "").split(/\s+/).filter(Boolean);
+
+  return parts.length > 1 ? (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "") : (parts[0]?.slice(0, 2) ?? "");
+};
 
 /**
  * The signed-in account.
@@ -140,16 +146,17 @@ export default function AccountPage() {
         {/* Who the account is. The picture is the only thing here that can be wrong in a
             way the reader sees, so it shows what the server holds, not what was picked. */}
         <section className="border-b border-[#e3e7e4] py-3">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[#e3e7e4]">
+          {/* One group: the picture, the name, and the control that changes the picture
+              with the note that says what it accepts. The slot is a square in both
+              states - a photo, or the letters - so it does not change shape the day
+              someone uploads one, and the letters sit in a neutral tint: coral is for
+              the screen's state or its one action, and a placeholder is neither. */}
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[#e3e7e4] bg-[#f2f5f3] text-[12px] font-semibold text-[var(--ink)]">
               {photoPreview !== null || account?.photoUrl ? (
-                <img
-                  src={photoPreview ?? (account?.photoUrl ?? "")}
-                  alt=""
-                  className="size-full object-cover"
-                />
+                <img src={photoPreview ?? (account?.photoUrl ?? "")} alt="" className="size-full object-cover" />
               ) : (
-                <Avatar name={account?.name ?? "?"} color="var(--brand)" size={38} />
+                initialsOf(account?.name ?? "")
               )}
             </span>
             <div className="min-w-0 flex-1">
@@ -163,46 +170,46 @@ export default function AccountPage() {
                   </>
                 )}
               </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              <label
-                htmlFor="account-photo"
-                className={`cursor-pointer text-[12px] font-semibold text-[var(--ink)] hover:underline ${
-                  busy === "photo" ? "opacity-60" : ""
-                }`}
-              >
-                <input
-                  id="account-photo"
-                  className="hidden"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  disabled={busy === "photo"}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-
-                    if (file === null) return;
-
-                    setPhotoPreview(URL.createObjectURL(file));
-                    void uploadPhoto(file);
-                  }}
-                />
-                <span>
-                  {busy === "photo" ? "جارٍ الرفع…" : account?.photoUrl ? "تغيير الصورة" : "أضف صورتك"}
-                </span>
-              </label>
-              {account?.photoUrl ? (
-                <button
-                  type="button"
-                  disabled={busy === "photo"}
-                  onClick={() => void removePhoto()}
-                  className="text-[12px] font-semibold text-[#6b7772] hover:text-[var(--ink)]"
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <label
+                  htmlFor="account-photo"
+                  className={`cursor-pointer text-[12px] font-semibold text-[var(--ink)] hover:underline ${
+                    busy === "photo" ? "opacity-60" : ""
+                  }`}
                 >
-                  إزالة
-                </button>
-              ) : null}
+                  <input
+                    id="account-photo"
+                    className="hidden"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={busy === "photo"}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+
+                      if (file === null) return;
+
+                      setPhotoPreview(URL.createObjectURL(file));
+                      void uploadPhoto(file);
+                    }}
+                  />
+                  <span>
+                    {busy === "photo" ? "جارٍ الرفع…" : account?.photoUrl ? "تغيير الصورة" : "أضف صورتك"}
+                  </span>
+                </label>
+                {account?.photoUrl ? (
+                  <button
+                    type="button"
+                    disabled={busy === "photo"}
+                    onClick={() => void removePhoto()}
+                    className="text-[12px] font-semibold text-[#6b7772] hover:text-[var(--ink)]"
+                  >
+                    إزالة
+                  </button>
+                ) : null}
+                <span className="text-[11px] text-[#8b9690]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+              </div>
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-[#8b9690]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
           {state === "error" ? (
             <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات الحساب.</p>
           ) : null}
