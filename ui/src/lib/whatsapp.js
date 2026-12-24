@@ -51,12 +51,25 @@ export function daypart(hour24) {
   return hour < 12 ? "صباحاً" : "مساءً";
 }
 
-/** The hour on a twelve-hour clock, as a word in the sentence: ٣، ١٢، ١. */
-export function hourWord(hour24) {
-  const hour = ((hour24 % 24) + 24) % 24;
-  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+/**
+ * The visit's clock, said in the message's own words.
+ *
+ * `time12` is the console's one formatter for a visit's time, and this reads it rather than
+ * formatting again: the digits stay exactly as the day list prints them, «:00» is dropped
+ * because «٩ صباحاً» is how a person says nine, and the marker becomes the word - so the
+ * message and the list can never disagree about the same visit.
+ *
+ * @param {string} twelve e.g. «٩:٠٠ ص» or «١٢:٣٠ م»
+ * @returns {{clock: string, part: string}}
+ */
+export function clockWords(twelve) {
+  const said = String(twelve ?? "").trim();
+  const marker = /\s*([صم])\s*$/.exec(said)?.[1];
+  // The console prints tabular numerals in Latin digits; the message is written in the
+  // numerals the rest of it uses, so the digits are translated here and nowhere else.
+  const digits = arabicDigits(said.replace(/\s*[صم]\s*$/, "").replace(/:00$/, ""));
 
-  return arabicDigits(twelve);
+  return { clock: digits, part: marker === "م" ? "مساءً" : marker === "ص" ? "صباحاً" : "" };
 }
 
 /** The first name, because the message greets a person and not a file. */
@@ -71,7 +84,8 @@ export function firstName(fullName) {
  *   patientName: string,
  *   centreName: string,
  *   day: string,
- *   hour24: number,
+ *   clock: string,
+ *   part: string,
  *   doctorName: string,
  *   serviceName: string,
  *   branchName: string,
@@ -86,7 +100,8 @@ export function confirmationMessage({
   patientName,
   centreName,
   day,
-  hour24,
+  clock,
+  part,
   doctorName,
   serviceName,
   branchName,
@@ -105,7 +120,7 @@ export function confirmationMessage({
     `أهلاً ${firstName(patientName)}،`,
     `موعدك في ${centreName} اتأكد.`,
     "",
-    `${day} — الساعة ${hourWord(hour24)} ${daypart(hour24)}`,
+    `${day} — الساعة ${clock}${part === "" ? "" : ` ${part}`}`,
     who,
     // The branch's own name may already say «فرع»: the line says it once.
     branchName === "" ? "" : /^فرع/.test(branchName) ? branchName : `فرع ${branchName}`,

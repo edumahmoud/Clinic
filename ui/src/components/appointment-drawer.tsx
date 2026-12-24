@@ -10,7 +10,7 @@ import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
 import { cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
-import { confirmationMessage } from "@/lib/whatsapp.js";
+import { clockWords, confirmationMessage } from "@/lib/whatsapp.js";
 import { refusalMessage } from "@/lib/validation";
 
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
@@ -103,6 +103,9 @@ const whatsappMessage = (visit: Visit, centreName: string, branchPhone: string):
   // The row carries the branch's own date and clock, not a timestamp: the instant is
   // built from them so the weekday and the hour are the branch's, not the browser's.
   const starts = new Date(`${visit.date}T${visit.time.length === 5 ? `${visit.time}:00` : visit.time}`);
+  // The message's clock is the console's clock: the same formatter the day list uses, read
+  // once here so a half-past visit cannot print as a whole hour.
+  const { clock, part } = clockWords(time12(visit.time));
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: visit.timezone }).format(starts),
   );
@@ -122,7 +125,8 @@ const whatsappMessage = (visit: Visit, centreName: string, branchPhone: string):
       .filter((part) => part.type !== "literal")
       .map((part) => part.value)
       .join(" "),
-    hour24: hour,
+    clock,
+    part,
     doctorName: visit.doctorName,
     serviceName: visit.serviceName,
     branchName: visit.branchName,

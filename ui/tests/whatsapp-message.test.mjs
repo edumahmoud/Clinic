@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { arabicDigits, confirmationMessage, daypart, hourWord, phoneToken } from "../src/lib/whatsapp.js";
+import { arabicDigits, clockWords, confirmationMessage, phoneToken } from "../src/lib/whatsapp.js";
 
 /**
  * The message the owner approved, held to his own text.
@@ -17,7 +17,8 @@ const visit = {
   patientName: "فاطمة علي زكي",
   centreName: "مركز إتقان لطب الأسنان",
   day: "الخميس ٥ فبراير",
-  hour24: 15,
+  clock: "٣",
+  part: "مساءً",
   doctorName: "د. سارة عبد الرحمن",
   serviceName: "حشو ضرس",
   branchName: "طامية",
@@ -53,13 +54,18 @@ test("the greeting is the first name, and the centre is named in a sentence", ()
   assert.ok(said.includes("موعدك في مركز إتقان لطب الأسنان اتأكد."));
 });
 
-test("the hour is the number and one of two words, cut at noon", () => {
-  assert.equal(`${hourWord(15)} ${daypart(15)}`, "٣ مساءً");
-  assert.equal(`${hourWord(9)} ${daypart(9)}`, "٩ صباحاً");
-  assert.equal(`${hourWord(11)} ${daypart(11)}`, "١١ صباحاً");
-  assert.equal(`${hourWord(12)} ${daypart(12)}`, "١٢ مساءً");
-  assert.equal(`${hourWord(0)} ${daypart(0)}`, "١٢ صباحاً");
-  assert.equal(`${hourWord(21)} ${daypart(21)}`, "٩ مساءً");
+test("the clock keeps its minutes when it has any, and loses :00 when it has none", () => {
+  // `time12` prints Latin tabular digits; the message writes Arabic-Indic ones.
+  assert.deepEqual(clockWords("9:00 ص"), { clock: "٩", part: "صباحاً" });
+  assert.deepEqual(clockWords("12:30 م"), { clock: "١٢:٣٠", part: "مساءً" });
+  assert.deepEqual(clockWords("3:00 م"), { clock: "٣", part: "مساءً" });
+});
+
+test("a half-past visit never prints as a whole hour", () => {
+  const said = confirmationMessage({ ...visit, clock: "١٢:٣٠", part: "مساءً" });
+
+  assert.ok(said.includes("الساعة ١٢:٣٠ مساءً"));
+  assert.ok(!said.includes("الساعة ١٢ مساءً"));
 });
 
 test("numbers are Arabic-Indic except the one you dial", () => {
