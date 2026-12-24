@@ -303,9 +303,10 @@ export default function ServicesPage() {
             {query.trim() === "" ? "لا خدمات في الكتالوج بعد." : "لا خدمة بهذا الاسم أو الرمز."}
           </p>
         ) : (
-          <div className="mt-4">
-            {/* A price list needs its columns named once: a row of numbers with nothing
-                over them makes him guess which is which. */}
+          <div className="mt-4 max-w-[620px]">
+            {/* The columns sit next to each other inside a capped column: spread to the
+                edges of a wide window, a row reads as three separate words. And a price
+                list needs its columns named once, or a row of numbers makes him guess. */}
             <div className="grid grid-cols-[1fr_150px_110px] items-baseline gap-x-3 border-b border-[#e3e7e4] pb-1 text-[11px] font-semibold text-[#6b7772]">
               <span>الطبيب</span>
               <span>الفرع</span>
@@ -333,20 +334,27 @@ export default function ServicesPage() {
                 // line is worse than the missing fact.
                 agreed((offering) => MODE_LABEL[offering.bookingMode] ?? ""),
                 agreed((offering) => POLICY_LABEL[offering.collectionPolicy] ?? ""),
-                shared === null ? null : priceText(shared.priceMinor, shared.currency),
               ].filter((value): value is string => value !== null && value !== "");
 
               return (
                 <div key={service.id} className="border-b border-[#eef1ef] py-2.5">
                   {/* The service is not one of the doctor columns: it has its own two
-                      lines, so its duration cannot read as a branch. */}
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <p className="text-[13px] font-semibold text-[#101815]">{service.nameAr}</p>
-                    <span className="text-[11px] tabular-nums text-[#8b9690]">{service.code}</span>
+                      lines, so its duration cannot read as a branch - but its price is
+                      still a price, and sits under the heading that names one. */}
+                  <div className="grid grid-cols-[1fr_150px_110px] items-baseline gap-x-3">
+                    <div className="col-span-2 min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <p className="text-[13px] font-semibold text-[#101815]">{service.nameAr}</p>
+                        <span className="text-[11px] tabular-nums text-[#8b9690]">{service.code}</span>
+                      </div>
+                      {serviceFacts.length === 0 ? null : (
+                        <p className="mt-0.5 text-[11px] text-[#6b7772]">{serviceFacts.join(" · ")}</p>
+                      )}
+                    </div>
+                    <span className="text-start text-[13px] font-semibold tabular-nums text-[#101815]">
+                      {shared === null ? "" : priceText(shared.priceMinor, shared.currency)}
+                    </span>
                   </div>
-                  {serviceFacts.length === 0 ? null : (
-                    <p className="mt-0.5 text-[11px] text-[#6b7772]">{serviceFacts.join(" · ")}</p>
-                  )}
 
                   {offerings.length === 0 ? (
                     <p className="mt-1 text-[12px] text-[#8b9690]">لا سعر معروض لهذه الخدمة بعد.</p>
