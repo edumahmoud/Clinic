@@ -17,8 +17,10 @@ import type { Visit } from "@/lib/visits";
  * afterwards.
  */
 
-/** Six hues that stay apart on a white plane and survive a projector. */
-const DOCTOR_COLOURS = ["#c9452f", "#1f6f5c", "#2c5d8f", "#7a4d8f", "#8a6b1f", "#2f6f7a"];
+/**
+ * A visit block is neutral. Who the doctor is comes from the column, and coral is reserved
+ * for the one live state, so a coloured block could never be mistaken for "in the clinic".
+ */
 
 const ROW_HEIGHT = 48;
 
@@ -95,9 +97,6 @@ export function DayGrid({
   /** Which column a visit belongs to: its day in week mode, its doctor in the day view. */
   const columnOf = (visit: Visit): string => (week ? visit.date : visit.doctorId);
 
-  const colour = (doctorId: string): string =>
-    DOCTOR_COLOURS[Math.max(0, columns.findIndex((column) => column.id === doctorId)) % DOCTOR_COLOURS.length];
-
   const live = visits.filter((visit) => visit.status !== "cancelled" && visit.status !== "no_show");
   const dropped = visits.filter((visit) => visit.status === "cancelled" || visit.status === "no_show");
 
@@ -105,7 +104,7 @@ export function DayGrid({
   const offset = (minutes: number): number => ((minutes - start) / 30) * ROW_HEIGHT;
 
   return (
-    <div className="overflow-hidden rounded-[4px] border border-[#e3e7e4] bg-white">
+    <div className="overflow-hidden border border-[#e3e7e4] bg-white">
       {/* One scroll box for both axes: on a phone the columns move sideways under a
           pinned time axis, and the header moves with them. */}
       <div className="max-h-[70vh] overflow-auto">
@@ -115,9 +114,6 @@ export function DayGrid({
         {columns.map((column) => (
           <div key={column.id} className="w-[148px] shrink-0 border-e border-[#e3e7e4] px-2.5 py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-[#101815]">
-              {week ? null : (
-                <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: colour(column.id) }} />
-              )}
               {column.name}
             </p>
             <p className="mt-0.5 text-[11px] text-[#6b7772] tabular-nums">
@@ -136,7 +132,7 @@ export function DayGrid({
             {rows.map((minutes) => (
               <div key={minutes} className="relative border-b border-[#f2f5f2]" style={{ height: ROW_HEIGHT }}>
                 {minutes % 60 === 0 ? (
-                  <span className="absolute -top-2 end-1.5 text-[11px] text-[#3a4642] tabular-nums">{label(minutes / 60)}</span>
+                  <span className="absolute top-0.5 end-1.5 text-[11px] text-[#3a4642] tabular-nums">{label(minutes / 60)}</span>
                 ) : null}
               </div>
             ))}
@@ -204,13 +200,8 @@ export function DayGrid({
                       key={visit.id}
                       type="button"
                       onClick={() => onVisit(visit)}
-                      className="absolute inset-x-1 overflow-hidden rounded-[3px] px-1.5 py-1 text-start"
-                      style={{
-                        top,
-                        height: tall,
-                        borderInlineStart: `3px solid ${colour(visit.doctorId)}`,
-                        backgroundColor: `color-mix(in srgb, ${colour(visit.doctorId)} 7%, white)`,
-                      }}
+                      className="absolute inset-x-1 overflow-hidden rounded-[3px] border border-[#e3e7e4] border-s-2 border-s-[#101815] bg-white px-1.5 py-1 text-start hover:bg-[#fafbfa]"
+                      style={{ top, height: tall }}
                     >
                       <p className="flex items-center gap-1 text-[11.5px] font-semibold text-[#101815]">
                         <span
@@ -229,7 +220,7 @@ export function DayGrid({
                       </p>
                       {tall < 40 ? null : (
                         <p className="truncate text-[10.5px] text-[#6b7772]">
-                          {time12(visit.time)} · {visit.serviceName}
+                          {time12(visit.time)} · {week ? visit.doctorName : visit.serviceName}
                         </p>
                       )}
                       {tall < 76 ? null : (
@@ -261,10 +252,10 @@ export function DayGrid({
                 key={visit.id}
                 type="button"
                 onClick={() => onVisit(visit)}
-                className="mb-1.5 block w-full rounded-[3px] border border-[#e3e7e4] bg-white px-1.5 py-1 text-start"
+                className="block w-full border-b border-[#eef1ef] px-1.5 py-1.5 text-start last:border-b-0 hover:bg-white"
               >
-                <p className="truncate text-[11px] font-semibold text-[#101815]">{visit.patientName}</p>
-                <p className="truncate text-[10px] text-[#6b7772]">
+                <p className="truncate text-[11px] text-[#3a4642]">{visit.patientName}</p>
+                <p className="truncate text-[10px] text-[#9aa49f]">
                   {time12(visit.time)} · {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
                 </p>
               </button>
