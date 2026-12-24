@@ -97,10 +97,14 @@ export function DayGrid({
 
   return (
     <div className="overflow-hidden rounded-[4px] border border-[#e3e7e4] bg-white">
-      <div className="flex items-stretch border-b border-[#e3e7e4]">
-        <div className="w-[64px] shrink-0 border-e border-[#e3e7e4]" />
+      {/* One scroll box for both axes: on a phone the columns move sideways under a
+          pinned time axis, and the header moves with them. */}
+      <div className="max-h-[70vh] overflow-auto">
+        <div className="min-w-max lg:min-w-0">
+          <div className="sticky top-0 z-20 flex items-stretch border-b border-[#e3e7e4] bg-white">
+            <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[#e3e7e4] bg-white" />
         {columns.map((column) => (
-          <div key={column.id} className="min-w-0 flex-1 border-e border-[#e3e7e4] px-2.5 py-2 last:border-e-0">
+          <div key={column.id} className="w-[148px] shrink-0 border-e border-[#e3e7e4] px-2.5 py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-[#101815]">
               <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: colour(column.id) }} />
               {column.name}
@@ -116,9 +120,8 @@ export function DayGrid({
         </div>
       </div>
 
-      <div className="relative max-h-[560px] overflow-y-auto">
-        <div className="flex items-stretch">
-          <div className="w-[64px] shrink-0 border-e border-[#e3e7e4]">
+        <div className="relative flex items-stretch">
+          <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[#e3e7e4] bg-white">
             {rows.map((minutes) => (
               <div key={minutes} className="relative border-b border-[#f2f5f2]" style={{ height: ROW_HEIGHT }}>
                 {minutes % 60 === 0 ? (
@@ -131,7 +134,7 @@ export function DayGrid({
           {columns.map((column) => (
             <div
               key={column.id}
-              className="relative min-w-0 flex-1 border-e border-[#e3e7e4] last:border-e-0"
+              className="relative w-[148px] shrink-0 border-e border-[#e3e7e4] last:border-e-0 lg:w-auto lg:min-w-0 lg:flex-1"
               style={{ height }}
             >
               {rows.map((minutes) => (
@@ -224,6 +227,7 @@ export function DayGrid({
               </button>
             ))}
           </div>
+        </div>
         </div>
       </div>
     </div>
