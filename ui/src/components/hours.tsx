@@ -186,6 +186,7 @@ export function HoursEditor({
                       maxLength={5}
                       value={window.from}
                       placeholder="09:00"
+                      onBlur={() => setRefused({ ...refused, [entry.key]: false })}
                       onChange={(event) => {
                         const windows = day.windows.map((row, at) =>
                           at === index ? { ...row, from: cleanClock(event.target.value) } : row,
@@ -210,6 +211,7 @@ export function HoursEditor({
                       maxLength={5}
                       value={window.to}
                       placeholder="17:00"
+                      onBlur={() => setRefused({ ...refused, [entry.key]: false })}
                       onChange={(event) => {
                         const windows = day.windows.map((row, at) =>
                           at === index ? { ...row, to: cleanClock(event.target.value) } : row,

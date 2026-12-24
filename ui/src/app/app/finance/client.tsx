@@ -3,13 +3,13 @@
 import { Landmark, Receipt, TrendingDown, Wallet } from "lucide-react";
 import { useState } from "react";
 import { DataNotice } from "@/components/data-notice";
-import { Figures, Modal, PageHeader } from "@/components/ui";
+import { Figures } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { RecordMoney } from "@/components/money";
 import { useLedgerToday } from "@/lib/reports";
 import { useTodayVisits, type Visit } from "@/lib/visits";
-import { dueLabel, money, time12 } from "@/lib/format";
+import { counted, dueLabel, money, time12, VISIT_COUNT } from "@/lib/format";
 
 /**
  * Today's money, from the ledger the reports read.
@@ -42,11 +42,17 @@ export default function FinancePage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="المالية"
-        title="مالية اليوم"
-        subtitle="ما دخل الخزينة اليوم وما زال مستحقًا — من دفتر الحسابات ومن استحقاق كل زيارة."
-      />
+      {/* Today's money: three figures from the ledger, then the visits that still owe.
+          One ruled list, the amount in ink, and the row's own action quiet - a screen of
+          coral buttons would say every row is the primary thing on the page. */}
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[20px] font-semibold text-[#101815]">مالية اليوم</h1>
+          <span className="text-[12px] tabular-nums text-[#6b7772]">
+            {visitsState === "loading" ? "جارٍ التحميل" : counted(owed.length, VISIT_COUNT)}
+          </span>
+        </div>
+      </header>
 
       <DataNotice state={visitsState} staleSince={staleSince} onRetry={reload} what="زيارات اليوم" />
 
@@ -67,73 +73,77 @@ export default function FinancePage() {
           {
             label: "مستحق على زيارات اليوم",
             value: visitsState === "loading" ? "…" : money(owedTotal),
-            tone: owedTotal > 0 ? "amber" : undefined,
           },
         ]}
       />
 
       {rows.length > 1 ? (
-        <div className="mt-4 panel p-5">
-          <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">حسب العملة</h2>
-          <div className="space-y-2">
-            {rows.map((row) => (
-              <div key={row.currency} className="flex items-center justify-between rounded-xl border border-[#eef2ee] px-3 py-2 text-[12px]">
-                <span className="font-bold text-[#26332e]">{row.currency}</span>
-                <span className="text-[#77837d]">
-                  محصّل {money(row.collected, row.currency)} · مسترجع {money(row.refunded, row.currency)} · صافي {money(row.net, row.currency)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <section className="mt-4">
+          <h2 className="mb-2 text-[15px] font-semibold text-[#101815]">حسب العملة</h2>
+          {rows.map((row) => (
+            <div
+              key={row.currency}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[#eef1ef] py-2 text-[12px]"
+            >
+              <span className="font-semibold text-[#101815]">{row.currency}</span>
+              <span className="tabular-nums text-[#3a4642]">
+                محصّل {money(row.collected, row.currency)} · مسترجع {money(row.refunded, row.currency)} · صافي{" "}
+                {money(row.net, row.currency)}
+              </span>
+            </div>
+          ))}
+        </section>
       ) : null}
 
-      <div className="mt-4 panel p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[16.5px] font-bold text-[#0b2321]">زيارات عليها مستحق</h2>
-          <span className="text-[11px] font-semibold text-[#8b9690]">
+      <section className="mt-6">
+        <h2 className="mb-2 flex items-baseline gap-2 text-[15px] font-semibold text-[#101815]">
+          زيارات عليها مستحق
+          <span className="text-[12px] font-normal tabular-nums text-[#6b7772]">
             {ledgerState === "error"
               ? ledgerForbidden
                 ? "الأرقام تُعرض لمن يملك صلاحية التقارير"
                 : "تعذّر تحميل دفتر الحسابات"
-              : `${owed.length} زيارة`}
+              : counted(owed.length, VISIT_COUNT)}
           </span>
-        </div>
+        </h2>
 
-        <div className="space-y-1.5">
-          {owed.map((visit) => (
-            <div key={visit.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-transparent px-2 py-2 hover:border-[#e6ebe6] hover:bg-[#fafcf9]">
-              <div className="w-[70px] shrink-0 border-e border-[#eef2ee] pe-2 text-center">
-                <p className="whitespace-nowrap text-[12px] font-bold text-[#0b2321]">{time12(visit.time)}</p>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12.5px] font-bold text-[#26332e]">{visit.patientName}</p>
-                <p className="mt-0.5 truncate text-[10.5px] text-[#8b9690]">
-                  {visit.serviceName} · {visit.doctorName} · {visit.ref}
-                </p>
-              </div>
-              <span className="text-[12px] font-bold text-[#b8791a]">{dueLabel(visit.dueMinor)}</span>
-              {canRecord ? (
-                <button
-                  type="button"
-                  onClick={() => setRecording(visit)}
-                  className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)]"
-                >
-                  {visit.dueMinor === null ? "حدّد المبلغ" : "تسجيل دفعة"}
-                </button>
-              ) : null}
-            </div>
-          ))}
-          {owed.length === 0 && visitsState !== "loading" ? (
-            <p className="py-8 text-center text-[13px] text-[#8b9690]">لا مستحقات على زيارات اليوم.</p>
-          ) : null}
-        </div>
+        {owed.length === 0 && visitsState !== "loading" ? (
+          <p className="border-b border-[#eef1ef] py-6 text-[13px] text-[#6b7772]">لا مستحقات على زيارات اليوم.</p>
+        ) : (
+          <ul>
+            {owed.map((visit) => (
+              <li key={visit.id}>
+                <div className="flex min-h-11 w-full flex-wrap items-center gap-3 border-b border-[#eef1ef] px-2 py-2">
+                  <span className="w-[64px] shrink-0 text-[12px] tabular-nums text-[#3a4642]" dir="ltr">
+                    {time12(visit.time)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold text-[#101815]">{visit.patientName}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-[#6b7772]">
+                      {visit.serviceName} · {visit.doctorName} · {visit.ref}
+                    </span>
+                  </span>
+                  <span className="text-[12px] font-semibold tabular-nums text-[#101815]">{dueLabel(visit.dueMinor)}</span>
+                  {canRecord ? (
+                    <button
+                      type="button"
+                      onClick={() => setRecording(visit)}
+                      className="text-[12px] font-semibold text-[#101815] underline-offset-4 hover:underline"
+                    >
+                      {visit.dueMinor === null ? "حدّد المبلغ" : "تسجيل دفعة"}
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
-        <p className="mt-4 text-[11.5px] leading-5 text-[var(--muted)]">
-          الدفعة تُسجَّل على استحقاق الزيارة نفسه، وكل محاولة تحمل مفتاحًا واحدًا فلا تتكرر مرتين لو تكرر الضغط.
+        <p className="mt-3 text-[11.5px] leading-5 text-[#6b7772]">
+          تُسجَّل الدفعة على استحقاق الزيارة نفسها.
           {canRecord ? "" : " تسجيل الدفعات لمن يملك صلاحية المالية."}
         </p>
-      </div>
+      </section>
 
       {recording === null ? null : (
         <RecordMoney
