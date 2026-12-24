@@ -4,7 +4,11 @@ name: pint-diff
 # the run log. It never pushes. Deleted before the branch is merged.
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - feat/opening-hours
+    paths:
+      - clinicflow-pint.json
 
 permissions:
   contents: read
