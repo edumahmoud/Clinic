@@ -3,7 +3,7 @@
 import { Pencil, CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Figures, Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
@@ -629,7 +629,6 @@ export default function DoctorsPage() {
         }
       />
 
-      <Figures items={[{ label: "أطباء المركز", value: rows.length }]} />
       {state === "error" ? (
         <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
           {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء."}
@@ -638,9 +637,9 @@ export default function DoctorsPage() {
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الطبيب أو تخصصه…" />}>
-          <h2 className="text-[16.5px] font-bold text-[#0b2321]">
-            القائمة
-            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+            الأطباء
+            <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
               {state === "loading" ? "جارٍ التحميل…" : `${shown.length} معروض`}
             </span>
           </h2>
@@ -657,7 +656,7 @@ export default function DoctorsPage() {
             {shown.map((doctor) => (
               <div key={doctor.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                 <div className="flex items-start gap-3">
-                  <Avatar name={doctor.name} color="var(--brand)" size={42} photoUrl={proxied(doctor.photoUrl)} />
+                  <Avatar name={doctor.name} size={42} photoUrl={proxied(doctor.photoUrl)} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{doctor.name}</p>
                     <p className="mt-0.5 text-[11.5px] text-[#77837d]">

@@ -564,7 +564,10 @@ export default function DashboardPage() {
               <p className="text-[11.5px] text-[#8b9690]">لا إشعارات اليوم.</p>
             ) : null}
           </div>
-          <Link href="/app/notifications" className="mt-4 flex items-center justify-center gap-1 rounded-xl border border-[#e6ebe6] py-2 text-[11.5px] font-bold text-[var(--brand)] transition hover:bg-[var(--brand-soft)]">
+          <Link
+            href="/app/notifications"
+            className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
+          >
             كل التنبيهات <ChevronLeft size={13} />
           </Link>
         </section>

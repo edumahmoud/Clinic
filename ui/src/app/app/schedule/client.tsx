@@ -111,7 +111,7 @@ export default function SchedulePage() {
       {doctor === undefined ? null : (
         <div className="panel p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <Avatar name={doctor.name} color="var(--brand)" size={40} />
+            <Avatar name={doctor.name} size={40} />
             <div>
               <p className="text-[15px] font-bold text-[#0b2321]">{doctor.name}</p>
               <p className="text-[11.5px] text-[#77837d]">

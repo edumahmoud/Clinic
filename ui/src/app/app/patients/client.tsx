@@ -82,7 +82,7 @@ export default function PatientsPage() {
                 <tr key={patient.id}>
                   <td>
                     <Link href={`/app/patients/${patient.id}`} className="flex items-center gap-2.5">
-                      <Avatar name={patient.name} color="var(--brand)" size={28} />
+                      <Avatar name={patient.name} size={28} />
                       <span className="truncate text-[12.5px] font-semibold text-[var(--ink)]">{patient.name}</span>
                     </Link>
                   </td>
