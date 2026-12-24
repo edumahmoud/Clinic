@@ -248,6 +248,136 @@ final class AppointmentLifecycleApiTest extends TestCase
             ->assertJsonPath('status', 'no_show');
     }
 
+    public function test_the_whole_chain_from_the_patients_booking_to_the_desk_collecting(): void
+    {
+        $context = $this->context();
+
+        // 1. The patient books from the app: a booking, not a confirmation.
+        $this->actingAsPatient($context);
+
+        $booked = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'chain-1']);
+
+        $booked->assertCreated();
+        $visit = (string) $booked->json('appointment_id');
+
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+
+        // 2. The call centre rings and the patient says they are coming.
+        $operator = $this->makeUser();
+        $operatorMembership = $this->makeMembership($context['provider'], $operator);
+        $this->makeCapabilityGrant($context['provider'], $operatorMembership, 'booking');
+        $this->authenticate($operator);
+
+        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$visit;
+
+        $this->postJson($base.'/claim')->assertOk();
+        $this->postJson($base.'/confirm-booking')
+            ->assertOk()
+            ->assertJsonPath('confirmation_state', 'confirmed');
+
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
+        $this->assertSame($operator, (string) DB::table('appointments')->where('id', $visit)->value('confirmation_owner_user_id'));
+
+        // 3. That time no longer suits, and the call centre moves it.
+        $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-02 10:00:00');
+
+        $moved = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$visit.'/reschedule', [
+            'slot_id' => $newSlot,
+        ]);
+
+        $moved->assertCreated();
+        $movedVisit = (string) $moved->json('appointment_id');
+
+        $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $newSlot)->value('status'));
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $movedVisit)->value('confirmation_state'));
+        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $visit)->value('status'));
+        $this->assertSame(
+            'provider',
+            (string) DB::table('appointment_status_history')->where('appointment_id', $visit)->orderByDesc('created_at')->value('actor_role'),
+        );
+
+        // The released time can be taken again; the held one cannot.
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $this->makePatient(),
+        ], ['Idempotency-Key' => 'chain-2'])->assertCreated();
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $newSlot,
+            'patient_id' => $this->makePatient(),
+        ], ['Idempotency-Key' => 'chain-3'])->assertStatus(409);
+
+        // 4. Reception arrives the patient and takes the money.
+        $this->actingAsMember($context);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$movedVisit.'/check-in')
+            ->assertOk()
+            ->assertJsonPath('status', 'checked_in');
+
+        (new ObligationService)->record(
+            $context['provider'],
+            $this->obligationFor($movedVisit),
+            ObligationService::PAYMENT,
+            25000,
+            'cash',
+            $context['member'],
+            'chain-cash-'.$movedVisit,
+        );
+
+        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('appointment_id', $movedVisit)->value('state'));
+        $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $movedVisit)->value('status'));
+    }
+
+    public function test_a_patients_own_move_never_makes_the_new_visit_confirmed(): void
+    {
+        $context = $this->context();
+
+        $this->actingAsPatient($context);
+
+        $booked = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'chain-4']);
+
+        $booked->assertCreated();
+        $visit = (string) $booked->json('appointment_id');
+
+        $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 10:00:00');
+
+        $moved = $this->postJson('/api/v1/appointments/'.$visit.'/reschedule', ['slot_id' => $newSlot]);
+
+        $moved->assertCreated();
+        $movedVisit = (string) $moved->json('appointment_id');
+
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $movedVisit)->value('confirmation_state'));
+        $this->assertNull(DB::table('appointments')->where('id', $movedVisit)->value('confirmation_owner_user_id'));
+        $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $newSlot)->value('status'));
+    }
+
+    public function test_the_desk_cannot_confirm_a_visit_without_the_booking_grant(): void
+    {
+        $context = $this->context();
+        $visit = $this->book($context, $context['slot'], $context['patient']);
+
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+        $this->authenticate($desk);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$visit.'/claim')
+            ->assertForbidden();
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$visit.'/confirm-booking')
+            ->assertForbidden();
+
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
+    }
+
     /**
      * The visit's own doctor, signed in.
      *
