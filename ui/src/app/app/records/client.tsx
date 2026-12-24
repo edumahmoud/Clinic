@@ -9,6 +9,8 @@ import {
   correctPrescription,
   useMedicalOrders,
   useMedicalRecord,
+  useCentre,
+  useCatalogue,
   usePrescriptions,
   writeMedicalRecord,
   writePrescription,
@@ -16,7 +18,7 @@ import {
   type PrescriptionBody,
 } from "@/lib/centre";
 import { time12 } from "@/lib/format";
-import { useTodayVisits } from "@/lib/visits";
+import { useProviderPatient, useTodayVisits } from "@/lib/visits";
 
 const ORDER_LABEL: Record<string, string> = {
   lab: "تحليل",
@@ -232,7 +234,19 @@ export default function RecordsPage() {
                 </div>
               )}
 
-              <PrescriptionBlock providerId={providerId} appointmentId={visit.id} ownVisit={ownVisit} />
+              <PrescriptionBlock
+                providerId={providerId}
+                appointmentId={visit.id}
+                ownVisit={ownVisit}
+                patientId={visit.patientId}
+                patientName={visit.patientName}
+                doctorId={visit.doctorId}
+                doctorName={visit.doctorName}
+                visitRef={visit.ref}
+                visitDate={visit.date}
+                visitTime={visit.time}
+                diagnosis={record?.diagnosis ?? null}
+              />
 
               <div className="mt-4 max-w-[680px]">
                 <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">ما طلبه الطبيب</p>
@@ -364,12 +378,50 @@ function PrescriptionBlock({
   providerId,
   appointmentId,
   ownVisit,
+  patientId,
+  patientName,
+  doctorId,
+  doctorName,
+  visitRef,
+  visitDate,
+  visitTime,
+  diagnosis,
 }: {
   providerId: string | null;
   appointmentId: string;
   ownVisit: boolean;
+  patientId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  visitRef: string;
+  visitDate: string;
+  visitTime: string;
+  diagnosis: string | null;
 }) {
   const { current, chain, reload } = usePrescriptions(providerId, appointmentId);
+  // What a pharmacy needs on the sheet: whose script it is, how old they are, who wrote
+  // it and where. Read from the API the console already has, and each part printed only
+  // when the API answered it.
+  const { patient } = useProviderPatient(providerId, patientId);
+  const { centre } = useCentre(providerId);
+  const { data: catalogue } = useCatalogue(providerId);
+  const specialty = catalogue.doctors.find((one) => one.id === doctorId)?.specialty ?? "";
+
+  const age = ((): string => {
+    const born = patient?.dateOfBirth;
+
+    if (born === undefined || born === null || born === "") return "";
+
+    const then = new Date(born.replace(" ", "T"));
+    const now = new Date();
+    let years = now.getFullYear() - then.getFullYear();
+    const beforeBirthday = now.getMonth() < then.getMonth() || (now.getMonth() === then.getMonth() && now.getDate() < then.getDate());
+
+    if (beforeBirthday) years -= 1;
+
+    return years > 0 && years < 130 ? `${years} سنة` : "";
+  })();
   const [mode, setMode] = useState<"new" | "correct" | null>(null);
   const [lines, setLines] = useState<ReturnType<typeof emptyLine>[]>([emptyLine()]);
   const [instructions, setInstructions] = useState("");
@@ -456,6 +508,17 @@ function PrescriptionBlock({
 
       {current !== null && mode === null ? (
         <div>
+          {/* The screen names its columns the way the print does: a value with no header
+              makes the reader remember the order. */}
+          <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] pb-1 text-[12px] text-[#5c6a64]">
+            <span className="min-w-[150px] flex-1">الدواء</span>
+            <span className="w-[86px]">الجرعة</span>
+            <span className="w-[96px]">التكرار</span>
+            <span className="w-[80px]">المدة</span>
+            <span className="w-[64px]">الكمية</span>
+            <span className="w-[76px]">الطريق</span>
+            <span className="min-w-[120px] flex-1">تعليمات</span>
+          </div>
           {current.lines.map((line) => (
             <div key={`${current.id}-${line.position}`} className="flex items-baseline gap-2 border-b border-[#f4f6f4] py-1.5 text-[12px]">
               <span className="min-w-[150px] flex-1 text-[14px] text-[#101815]">{line.drugName}</span>
@@ -544,10 +607,30 @@ function PrescriptionBlock({
           and this block is what the printer sees. */}
       {current === null ? null : (
         <div className="rx-print hidden">
-          <p className="text-[16px] font-bold">روشتة طبية</p>
-          <p className="text-[12px]">
-            {current.lines.length} دواء · {new Date(current.createdAt.replace(" ", "T")).toLocaleDateString("ar-EG")}
-          </p>
+          {/* A sheet that leaves the screen and goes to a pharmacy has to say whose script
+              it is and who wrote it, or it cannot be filled. */}
+          <div className="flex items-start justify-between border-b-2 border-black pb-2">
+            <div>
+              {/* The Arabic name is the one the centre calls itself on its own paper. */}
+              <p className="text-[18px] font-bold">{centre?.nameAr ?? centre?.displayName ?? ""}</p>
+              {centre?.phone === null || centre?.phone === undefined || centre?.phone === "" ? null : (
+                <p className="text-[12px]">
+                  <span dir="ltr">{centre.phone}</span>
+                </p>
+              )}
+            </div>
+            <p className="text-[16px] font-bold">روشتة طبية</p>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-[12px]">
+            <p>المريض: {patientName}</p>
+            {age === "" ? null : <p>السن: {age}</p>}
+            <p>رقم الزيارة: {visitRef}</p>
+            <p>الطبيب: {doctorName}{specialty === "" ? "" : ` — ${specialty}`}</p>
+            <p>
+              تاريخ الزيارة: <span dir="ltr">{visitDate}</span> · <span dir="ltr">{visitTime}</span>
+            </p>
+            {diagnosis === null || diagnosis === "" ? null : <p>التشخيص: {diagnosis}</p>}
+          </div>
           <table className="mt-3 w-full border-collapse text-[12px]">
             <thead>
               <tr>
