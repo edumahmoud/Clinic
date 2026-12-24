@@ -382,7 +382,7 @@ export function Empty({ icon, title, action }: { icon?: ReactNode; title: string
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#e2e8e2] bg-[#fafbfa] px-3 py-2.5">
       {icon === undefined ? null : (
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#eef2ee] bg-white text-[var(--brand)]">
+        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border border-[#e6ebe6] bg-white text-[#8b9690]">
           {icon}
         </span>
       )}

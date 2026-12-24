@@ -179,7 +179,7 @@ export default function CallsPage() {
           its screen moves it. */}
       {receptionView ? (
         branchId === "" ? (
-          <p className="mb-3 text-[11.5px] font-semibold text-[#b8791a]">اختر فرعًا من الأعلى لعرض زياراته المؤكدة.</p>
+          <p className="mb-3 text-[12px] text-[#8b6a2f]">لا فرع محدَّد، فالقائمة لا تعرف أي زيارة تعرض.</p>
         ) : null
       ) : (
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">

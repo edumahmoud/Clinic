@@ -87,7 +87,7 @@ export default function ReportsPage() {
               onClick={() => setRange(item.id)}
               aria-pressed={item.id === range}
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
-                item.id === range ? "bg-[#101815] text-white" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+                item.id === range ? "bg-[#eef1ee] text-[#101815]" : "text-[#3a4642] hover:bg-[#f2f4f3]"
               }`}
             >
               {item.label}

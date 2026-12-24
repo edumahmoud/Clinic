@@ -644,7 +644,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <select
                     value={branchId}
                     onChange={(event) => setBranch(event.target.value)}
-                    className="cursor-pointer appearance-none rounded-[6px] border border-[var(--line-strong)] bg-white py-1 pe-2 ps-6 text-[12px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                    className="max-w-[124px] cursor-pointer appearance-none truncate rounded-[6px] border border-[var(--line-strong)] bg-white py-1 pe-2 ps-6 text-[12px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--brand)] sm:max-w-none"
                     aria-label="اختيار الفرع"
                   >
                     {branches.map((branch) => (
@@ -727,7 +727,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setAccountOpen((value) => !value)}
-                className="flex items-center gap-2 rounded-[6px] px-1 py-1 hover:bg-[#f1f4f2]"
+                className="flex shrink-0 items-center gap-2 rounded-[6px] px-1 py-1 hover:bg-[#f1f4f2]"
                 aria-label="الحساب"
               >
                 <Avatar name={profile.name} color={profile.color} size={26} initials={profile.initials} photoUrl={account.photoUrl} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Check, ChevronLeft, Stethoscope, Wallet } from "lucide-react";
+import { Check, ChevronLeft, Stethoscope, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -295,15 +295,15 @@ export default function DashboardPage() {
         {showVisitStats ? (
           <Figure label={isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"} value={number(scoped.length)} />
         ) : null}
-        {showVisitStats ? <Figure label="في الانتظار الآن" value={number(waiting)} /> : null}
+        {showVisitStats && waiting > 0 ? <Figure label="في الانتظار الآن" value={number(waiting)} /> : null}
         {showMoney ? <Figure label="إيراد اليوم" value={money(revenue)} /> : null}
-        {extraClinical ? <Figure label="سجلات اليوم" value={number(completed)} /> : null}
-        {extraCollect ? <Figure label="محصّل اليوم" value={money(revenue)} /> : null}
-        {isAccountant ? <Figure label="إيصالات اليوم" value={number(paidCount)} /> : null}
-        {isAccountant ? (
+        {extraClinical && completed > 0 ? <Figure label="سجلات اليوم" value={number(completed)} /> : null}
+        {extraCollect && revenue > 0 ? <Figure label="محصّل اليوم" value={money(revenue)} /> : null}
+        {isAccountant && paidCount > 0 ? <Figure label="إيصالات اليوم" value={number(paidCount)} /> : null}
+        {isAccountant && revenue + pendingAmount > 0 ? (
           <Figure label="نسبة التحصيل" value={percent((revenue / Math.max(1, revenue + pendingAmount)) * 100)} />
         ) : null}
-        {showOps || showMoney ? (
+        {(showOps || showMoney) && (isAccountant ? pendingAmount > 0 : scoped.length > 0) ? (
           <Figure
             label={isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}
             value={isAccountant ? money(pendingAmount) : percent(attendance)}
@@ -413,7 +413,7 @@ export default function DashboardPage() {
           </div>
 
           {timeline.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-[#8b9690]">لا مواعيد في هذا النطاق.</div>
+            <Empty title="لا مواعيد في هذا النطاق." />
           ) : null}
           {scoped.length > timeline.length ? (
             <Link
@@ -525,11 +525,10 @@ export default function DashboardPage() {
         ) : null}
 
         <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-4">
-          <div className="mb-1 flex items-baseline justify-between">
+          <div className="mb-1">
             <h2 className="text-[15px] font-semibold text-[#101815]">
               {showAudit ? "آخر النشاطات" : "تنبيهات اليوم"}
             </h2>
-            <Activity size={14} className="text-[#8b9690]" />
           </div>
           <div>
             {showAudit

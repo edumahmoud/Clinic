@@ -77,6 +77,10 @@ export function BranchLine({
           {branch.addressLine === null || branch.addressLine === "" ? null : (
             <span className="truncate">{branch.addressLine}</span>
           )}
+        </p>
+        {/* Today is a fact about the branch, not a clause in its address: «اليوم غير محدد»
+            inside the address sentence read as if the street were unknown. */}
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[var(--muted)]">
           <span>اليوم <DayText day={today} /></span>
           {branch.latitude === null || branch.longitude === null ? (
             <span>بلا دبوس على الخريطة</span>

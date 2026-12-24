@@ -95,7 +95,7 @@ export default function SchedulePage() {
               onClick={() => setMode(entry.id)}
               aria-pressed={mode === entry.id}
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
-                mode === entry.id ? "bg-[#101815] text-white" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+                mode === entry.id ? "bg-[#eef1ee] text-[#101815]" : "text-[#3a4642] hover:bg-[#f2f4f3]"
               }`}
             >
               {entry.label}
@@ -112,7 +112,7 @@ export default function SchedulePage() {
             onClick={() => choose(row.id)}
             className={
               row.id === selected
-                ? "rounded-[4px] bg-[#c9452f] px-2.5 py-1 text-[12px] font-semibold text-white"
+                ? "rounded-[4px] bg-[#eef1ee] px-2.5 py-1 text-[12px] font-semibold text-[#101815]"
                 : "rounded-[4px] border border-[#dfe4e1] px-2.5 py-1 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7]"
             }
           >
@@ -184,7 +184,7 @@ export default function SchedulePage() {
           ) : (
             <div className="space-y-4">
               {(week?.branches ?? []).map((branch) => (
-                <div key={branch.branchId} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
+                <div key={branch.branchId} className="rounded-[4px] border border-[#e6ebe6] bg-white p-3.5">
                   <div className="mb-2.5 flex items-center gap-2">
                     <ToneBadge tone="green" dot>
                       {branch.branchName}
@@ -200,8 +200,8 @@ export default function SchedulePage() {
                           key={label}
                           className={
                             day === undefined
-                              ? "rounded-xl border border-dashed border-[#e6ebe6] px-2 py-2.5 text-center"
-                              : "rounded-xl bg-[var(--brand-soft)] px-2 py-2.5 text-center"
+                              ? "rounded-[4px] border border-dashed border-[#eef2ee] px-2 py-2.5 text-center"
+                              : "rounded-[4px] border border-[#e6ebe6] bg-white px-2 py-2.5 text-center"
                           }
                         >
                           <p className={`text-[11.5px] font-bold ${day === undefined ? "text-[#a6b1ab]" : "text-[#0b2321]"}`}>
@@ -211,7 +211,7 @@ export default function SchedulePage() {
                             <p className="mt-1 text-[10.5px] text-[#a6b1ab]">راحة</p>
                           ) : (
                             <>
-                              <p className="mt-1 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[var(--brand)]">
+                              <p className="mt-1 flex items-center justify-center gap-1 text-[10.5px] tabular-nums text-[#3a4642]">
                                 <Clock3 size={10} />
                                 {day.from} – {day.to}
                               </p>

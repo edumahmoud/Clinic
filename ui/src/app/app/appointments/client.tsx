@@ -71,15 +71,6 @@ const nowMinutes = (): number => {
   return hour * 60 + minute;
 };
 
-const FILTERS = [
-  { id: "all", label: "الكل" },
-  { id: "upcoming", label: "قادمة" },
-  { id: "checked_in", label: "حاضر" },
-  { id: "in_progress", label: "في العيادة" },
-  { id: "completed", label: "مكتملة" },
-  { id: "pending_approval", label: "بانتظار الموافقة" },
-];
-
 export default function AppointmentsPage() {
   const { profile, branchId, providerId } = useSession();
   const catalogue = useCatalogue(providerId);
@@ -113,7 +104,7 @@ export default function AppointmentsPage() {
 
   const filtered = scoped.filter((item) => {
     if (filter === "upcoming") {
-      if (!["confirmed", "pending_approval"].includes(item.status)) return false;
+      if (item.status !== "confirmed") return false;
     } else if (filter !== "all" && item.status !== filter) return false;
     const needle = query.trim();
 
@@ -128,7 +119,6 @@ export default function AppointmentsPage() {
       <PageHeader
         eyebrow="المواعيد"
         title="إدارة المواعيد"
-        subtitle="كل زيارات المركز في مكان واحد — ابحث، صفِّ، وعدّل الحالة حسب الصلاحية."
         actions={
           <>
             <button type="button" onClick={() => exportCsv(filtered)} className="btn btn-ghost">
@@ -166,7 +156,7 @@ export default function AppointmentsPage() {
               aria-pressed={confirmation === entry.id}
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
                 confirmation === entry.id
-                  ? "bg-[#c9452f] text-white"
+                  ? "bg-[#eef1ee] text-[#101815]"
                   : "text-[#3a4642] hover:bg-[#f2f4f3]"
               }`}
             >
@@ -215,7 +205,7 @@ export default function AppointmentsPage() {
             onClick={() => setRange(entry.id)}
             aria-pressed={range === entry.id}
             className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
-              range === entry.id ? "bg-[#101815] text-white" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+              range === entry.id ? "bg-[#eef1ee] text-[#101815]" : "text-[#3a4642] hover:bg-[#f2f4f3]"
             }`}
           >
             {entry.label}
