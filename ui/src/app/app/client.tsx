@@ -1,16 +1,16 @@
 "use client";
 
-import { Activity, Check, ChevronLeft, FileHeart, Stethoscope, UserCheck, Wallet } from "lucide-react";
+import { Activity, Check, ChevronLeft, Stethoscope, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Empty, Progress, StatusBadge, ToneBadge } from "@/components/ui";
+import { Empty } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { RevenueAreaChart, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
-import { currencyLabel, dueLabel, end12, money, number, percent, time12 } from "@/lib/format";
+import { currencyLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
   lastSevenDays,
@@ -74,14 +74,11 @@ const clock = (iso: string): string =>
 
 /** One figure in the day's summary strip: a label above, a number below, a hairline
  *  between it and the next. */
-function Figure({ label, value, tone }: { label: string; value: string; tone?: "green" | "amber" | "coral" }) {
-  const colour =
-    tone === "coral" ? "text-[#a03c28]" : tone === "amber" ? "text-[#7d5a10]" : "text-[var(--ink)]";
-
+function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 flex-1 bg-white px-4 py-2.5">
-      <p className="truncate text-[11px] font-medium text-[var(--muted)]">{label}</p>
-      <p className={`mt-0.5 whitespace-nowrap text-[16px] font-semibold leading-6 ${colour}`}>{value}</p>
+      <p className="truncate text-[12px] font-normal text-[#6b7772]">{label}</p>
+      <p className="mt-0.5 whitespace-nowrap text-[20px] font-semibold leading-7 tabular-nums text-[#101815]">{value}</p>
     </div>
   );
 }
@@ -248,7 +245,7 @@ export default function DashboardPage() {
       {/* The day opens on its numbers: no greeting, no date line, no strip about where the
           figures come from, and no button left hanging from the row that carried them. */}
       {visitsState === "error" ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#f0d9d2] bg-[#fcece8] px-3 py-2 text-[11.5px] font-semibold text-[#a3432c]">
+        <div className="mb-3 flex flex-wrap items-center gap-2 border-s-2 border-[#a3432c] ps-2 text-[12px] font-semibold text-[#a3432c]">
           <span>تعذّر تحميل مواعيد اليوم.</span>
           <button type="button" onClick={reloadVisits} className="underline">
             إعادة المحاولة
@@ -257,7 +254,7 @@ export default function DashboardPage() {
       ) : null}
 
       {profile.readOnly ? (
-        <div className="mb-5 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3 text-[13px] font-semibold text-[#2b5c8a]">
+        <div className="mb-4 border-s-2 border-[#6b7772] ps-2 text-[12px] font-semibold text-[#3a4642]">
           وصول قراءة فقط: يمكنك مراجعة الأرقام والتقارير، لكن أزرار التنفيذ معطّلة لهذا الدور.
         </div>
       ) : null}
@@ -265,7 +262,7 @@ export default function DashboardPage() {
       {firstRun !== null ? (
         // One line of steps, not four cards: the checklist is a reminder of what is
         // missing, and it should cost the day's work one row, not the top of the screen.
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-[var(--line)] bg-white px-3 py-2">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-[#e3e7e4] py-2">
           <span className="text-[12px] font-semibold text-[var(--ink)]">جهّز مركزك</span>
           <span className="text-[11px] text-[var(--muted)]">
             {firstRun.done} من {firstRun.steps.length}
@@ -297,7 +294,7 @@ export default function DashboardPage() {
       {/* The day's figures, on one line: a label, the number, and nothing else. A card
           per number turned the screen into a wall of boxes and pushed the visits, which
           are what the desk actually works on, below the fold. */}
-      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)] sm:flex sm:flex-wrap">
+      <div className="mb-4 grid grid-cols-2 gap-px border-y border-[#e3e7e4] bg-[#e3e7e4] sm:flex sm:flex-wrap">
         {showVisitStats ? (
           <Figure label={isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"} value={number(scoped.length)} />
         ) : null}
@@ -313,121 +310,110 @@ export default function DashboardPage() {
           <Figure
             label={isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}
             value={isAccountant ? money(pendingAmount) : percent(attendance)}
-            tone={isAccountant ? "amber" : attendance < 80 ? "coral" : "green"}
           />
         ) : null}
       </div>
 
       {/* main grid */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
-        <section className="panel p-5 xl:col-span-8">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="truncate text-[16.5px] font-bold text-[#0b2321]">
-                {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
-              </h2>
-              <p className="mt-0.5 text-[11.5px] text-[#8b9690]">
-                {isDoctor ? "مرتبة حسب موعد الزيارة" : isBooking ? `فرع ${branchName(branchId)}` : "كل الفروع"}
-              </p>
-            </div>
-            <Link href="/app/appointments" className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-bold text-[var(--brand)] hover:underline">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+          <div className="mb-1 flex min-w-0 items-baseline gap-3">
+            <h2 className="shrink-0 text-[15px] font-semibold text-[#101815]">
+              {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
+            </h2>
+            <span className="min-w-0 truncate text-[12px] text-[#6b7772]">
+              {isDoctor ? "مرتبة حسب موعد الزيارة" : isBooking ? `فرع ${branchName(branchId)}` : "كل الفروع"}
+            </span>
+            <Link href="/app/appointments" className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]">
               عرض الكل <ChevronLeft size={14} />
             </Link>
           </div>
 
-          <div className="space-y-2">
+          <div>
             {timeline.map((item) => {
               const patientName = item.patientName;
               const doctorName = item.doctorName;
               const serviceName = item.serviceName;
               const due = item.dueMinor;
               return (
-                <div
-                  key={item.id}
-                  className="group flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-transparent px-2.5 py-2.5 transition hover:border-[#e6ebe6] hover:bg-[#fafcf9] sm:min-h-[58px] sm:flex-nowrap sm:gap-x-2 xl:gap-x-3"
-                >
+                <div key={item.id} className="flex min-h-11 items-center gap-3 border-b border-[#eef1ef] py-1.5">
                   {/* The hour has a column of its own and never wraps into the name. */}
-                  <div className="order-2 w-[86px] shrink-0 whitespace-nowrap text-[12px] font-bold text-[#0b2321] sm:order-none sm:w-[80px] sm:border-e sm:border-[#eef2ee] sm:pe-2 sm:text-[13px] xl:w-[86px]">
+                  <span className="w-[54px] shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#101815] sm:w-[72px]">
                     {time12(item.time)}
-                    <span className="ms-1 text-[10px] font-normal text-[#9aa59f]">· {item.duration} د</span>
-                  </div>
-                  <div className="order-1 shrink-0 sm:order-none">
-                    <Avatar name={patientName} size={36} />
-                  </div>
-                  {/* The code has its own narrow column, so every name starts on the same
-                      line down the table instead of shifting with the reference. */}
-                  <span className="hidden w-[54px] shrink-0 font-mono text-[10.5px] text-[#9aa59f] xl:block">
-                    {item.ref}
                   </span>
-                  <div className="order-3 min-w-0 flex-1 basis-[150px] sm:order-none">
-                    <p className="truncate text-[13px] font-bold text-[#1d2b27] sm:text-[13.5px]">{patientName}</p>
-                    <p className="mt-0.5 truncate text-[11.5px] text-[#77837d]">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] text-[#101815]">{patientName}</p>
+                    <p className="mt-0.5 truncate text-[12px] text-[#6b7772]">
                       {serviceName} · {doctorName}
                     </p>
+                    {/* On the phone the state takes its own line: there is no column to
+                        spare for it, and the row still has to say it. */}
+                    <span
+                      className={`mt-0.5 block text-[12px] sm:hidden ${
+                        item.status === "in_progress" || item.status === "checked_in"
+                          ? "font-semibold text-[#c9452f]"
+                          : "text-[#6b7772]"
+                      }`}
+                    >
+                      {visitState(item.status).label}
+                    </span>
                   </div>
-                  <div className="order-5 shrink-0 sm:order-none sm:w-[80px] xl:w-[88px]">
-                    <StatusBadge status={item.status} />
-                  </div>
-                  <div className="order-6 shrink-0 text-end sm:order-none sm:w-[70px] xl:w-[80px]">
-                    {due === null ? (
-                      // The desk has not set this visit's price: nothing owed, nothing
-                      // settled, and the row says so rather than claiming a zero.
-                      <span className="text-[11px] font-medium text-[#8b9690]">يُحدد لاحقاً</span>
-                    ) : due > 0 ? (
-                      // The amount is a figure, not a warning: it is said in the row's own
-                      // ink, and only the buttons carry the second colour.
-                      <span className="text-[12.5px] font-bold text-[#1d2b27]">{money(due)}</span>
-                    ) : (
-                      // Zero due covers a paid visit, a voided charge and one never
-                      // billed. "مدفوع" would be a claim the row cannot support.
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#77837d]">
-                        <Check size={12} strokeWidth={3} /> لا مستحق
-                      </span>
-                    )}
-                  </div>
-                  {/* Every action looks the same: one outline button, whichever it does. */}
-                  <div className="order-7 ms-auto flex shrink-0 items-center gap-1.5 sm:order-none sm:ms-0">
+                  {/* The word is the state; only the visit happening now takes the colour. */}
+                  <span
+                    className={`hidden w-[88px] shrink-0 text-[12px] sm:block ${
+                      item.status === "in_progress" || item.status === "checked_in"
+                        ? "font-semibold text-[#c9452f]"
+                        : "text-[#6b7772]"
+                    }`}
+                  >
+                    {visitState(item.status).label}
+                  </span>
+                  {/* Money only where there is money: an empty cell says nothing owed. */}
+                  <span className="hidden w-[80px] shrink-0 text-end text-[13px] tabular-nums text-[#101815] sm:block">
+                    {due === null ? <span className="text-[12px] text-[#6b7772]">بلا سعر</span> : due > 0 ? money(due) : null}
+                  </span>
+                  <span className="w-[60px] shrink-0 text-end sm:w-[84px]">
                     {isDoctor && showClinical ? (
-                      <Link href="/app/records" className="btn btn-ghost btn-sm">
-                        <FileHeart size={14} /> السجل
+                      <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]">
+                        السجل
                       </Link>
-                    ) : null}
-                    {!profile.readOnly && showOps && item.status === "confirmed" ? (
+                    ) : !profile.readOnly && showOps && item.status === "confirmed" ? (
                       <button
                         type="button"
                         onClick={() => void move(item, "check-in")}
                         disabled={busyVisit === item.id}
-                        className="btn btn-ghost btn-sm"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f] disabled:opacity-40"
                       >
-                        <UserCheck size={14} /> حضور
+                        حضور
                       </button>
-                    ) : null}
-                    {!profile.readOnly && showOps && item.status === "checked_in" ? (
+                    ) : !profile.readOnly && showOps && item.status === "checked_in" ? (
                       <button
                         type="button"
                         onClick={() => void move(item, "start")}
                         disabled={busyVisit === item.id}
-                        className="btn btn-ghost btn-sm"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f] disabled:opacity-40"
                       >
-                        <Stethoscope size={14} /> بدء
+                        بدء
                       </button>
-                    ) : null}
-                    {!profile.readOnly && isDoctor && item.status === "in_progress" ? (
+                    ) : !profile.readOnly && isDoctor && item.status === "in_progress" ? (
                       <button
                         type="button"
                         onClick={() => void move(item, "complete")}
                         disabled={busyVisit === item.id}
-                        className="btn btn-ghost btn-sm"
+                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f] disabled:opacity-40"
                       >
-                        <Check size={14} /> إنهاء
+                        إنهاء
                       </button>
-                    ) : null}
-                    {canCollect(profile) && due !== null && due > 0 && item.status !== "pending_approval" ? (
-                      <button type="button" onClick={() => setCollecting(item)} className="btn btn-ghost btn-sm">
+                    ) : canCollect(profile) && due !== null && due > 0 && item.status !== "pending_approval" ? (
+                      <button
+                        type="button"
+                        onClick={() => setCollecting(item)}
+                        className="text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]"
+                      >
                         تحصيل
                       </button>
                     ) : null}
-                  </div>
+                  </span>
                 </div>
               );
             })}
@@ -439,7 +425,7 @@ export default function DashboardPage() {
           {scoped.length > timeline.length ? (
             <Link
               href="/app/appointments"
-              className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-[#d5ddd7] py-2 text-[11.5px] font-bold text-[var(--brand)] transition hover:bg-[var(--brand-soft)]"
+              className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]"
             >
               عرض كل {number(scoped.length)} موعدًا <ChevronLeft size={13} />
             </Link>
@@ -448,30 +434,25 @@ export default function DashboardPage() {
 
         <div className="flex flex-col gap-4 xl:col-span-4">
           {showOps && approvals.length > 0 ? (
-            <section className="panel p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[16.5px] font-bold text-[#0b2321]">بانتظار موافقتك</h2>
-                <ToneBadge tone="amber">{approvals.length}</ToneBadge>
+            <section className="border-t border-[#e3e7e4] pt-4">
+              <div className="mb-1 flex items-baseline gap-2">
+                <h2 className="text-[15px] font-semibold text-[#101815]">بانتظار موافقتك</h2>
+                <span className="text-[12px] tabular-nums text-[#6b7772]">{approvals.length}</span>
               </div>
-              <div className="space-y-2.5">
+              <div>
                 {approvals.slice(0, 2).map((item) => {
                   const patientName = item.patientName;
                   const doctorName = item.doctorName;
                   return (
-                    <div key={item.id} className="rounded-xl border border-[#eef2ee] p-3">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar name={patientName} size={32} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12.5px] font-bold text-[#26332e]">{patientName}</p>
-                          <p className="truncate text-[10.5px] text-[#8b9690]">
-                            {doctorName} · {time12(item.time)}
-                          </p>
-                        </div>
-                        <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                    <div key={item.id} className="flex min-h-11 items-center gap-3 border-b border-[#eef1ef] py-1.5">
+                      <span className="w-[64px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[#6b7772]">
+                        {time12(item.time)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] text-[#101815]">{patientName}</p>
+                        <p className="mt-0.5 truncate text-[12px] text-[#6b7772]">{doctorName}</p>
                       </div>
-                      <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
-                        الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
-                      </p>
+                      <span className="shrink-0 text-[13px] tabular-nums text-[#101815]">{money(item.amountMinor)}</span>
                     </div>
                   );
                 })}
@@ -484,19 +465,17 @@ export default function DashboardPage() {
       {/* lower row */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12">
         {showMoney ? (
-          <section className="panel p-5 xl:col-span-8">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16.5px] font-bold text-[#0b2321]">الإيراد الأسبوعي</h2>
-                <p className="mt-0.5 text-[11.5px] text-[#8b9690]">
+          <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-[15px] font-semibold text-[#101815]">الإيراد الأسبوعي</h2>
+                <p className="text-[12px] text-[#6b7772]">
                   {weekRevenue.currency === ""
                     ? "من دفتر الحسابات"
                     : `من دفتر الحسابات — بـ${currencyLabel(weekRevenue.currency)}`}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-[#fafbf9] px-2.5 py-1.5 text-[11px] font-semibold text-[#4c5b55]">
-                آخر 7 أيام
-              </div>
+              <span className="shrink-0 text-[12px] text-[#6b7772]">آخر 7 أيام</span>
             </div>
             {revenueSeries.every((amount) => amount === 0) ? (
               // Seven zeroes is not a chart: it is the absence of one. A flat line at zero
@@ -523,12 +502,10 @@ export default function DashboardPage() {
         ) : null}
 
         {showOps && !showMoney ? (
-          <section className="panel p-5 xl:col-span-8">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16.5px] font-bold text-[#0b2321]">إيقاع الأسبوع</h2>
-                <p className="mt-0.5 text-[11.5px] text-[#8b9690]">عدد المواعيد المسجلة يوميًا</p>
-              </div>
+          <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+            <div className="mb-2 flex items-baseline gap-2">
+              <h2 className="text-[15px] font-semibold text-[#101815]">إيقاع الأسبوع</h2>
+              <p className="text-[12px] text-[#6b7772]">عدد المواعيد المسجلة يوميًا</p>
             </div>
             {weekSeries.every((count) => count === 0) ? (
               <Empty
@@ -551,18 +528,18 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        <section className="panel p-5 xl:col-span-4">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-4">
+          <div className="mb-1 flex items-baseline justify-between">
+            <h2 className="text-[15px] font-semibold text-[#101815]">
               {showAudit ? "آخر النشاطات" : "تنبيهات اليوم"}
             </h2>
-            <Activity size={17} className="text-[#9aa59f]" />
+            <Activity size={14} className="text-[#8b9690]" />
           </div>
-          <div className="space-y-3">
+          <div>
             {showAudit
               ? auditLog.entries.slice(0, 5).map((entry) => (
                   <div key={entry.id} className="flex items-start gap-2.5">
-                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#c9d8d0]" />
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#cfd6d2]" />
                     <div className="min-w-0 flex-1">
                       <p className="text-[12px] font-semibold text-[#26332e]">{AUDIT_LABEL[entry.action] ?? entry.action}</p>
                       <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
@@ -573,7 +550,7 @@ export default function DashboardPage() {
                 ))
               : inbox.items.slice(0, 4).map((item) => (
                   <div key={item.id} className="flex items-start gap-2.5">
-                    <span className={`mt-1.5 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[var(--brand)]" : "bg-[#dfe6e0]"}`} />
+                    <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.readAt === null ? "bg-[#c9452f]" : "bg-[#cfd6d2]"}`} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[12px] font-semibold text-[#26332e]">{EVENT_LABEL[item.eventType] ?? item.eventType}</p>
                       <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{clock(item.createdAt)}</p>
@@ -619,11 +596,11 @@ function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: (
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6">
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-[480px] rounded-t-[26px] bg-white p-6 sm:rounded-[26px] sm:p-7">
+      <div className="relative z-10 w-full max-w-[480px] rounded-t-[4px] bg-white p-6 sm:rounded-[4px] sm:p-7">
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <p className="section-label">تحصيل دفعة</p>
-            <h2 className="mt-1 text-[19px] font-bold text-[#0b2321]">{appointment.patientName}</h2>
+            <p className="text-[12px] text-[#6b7772]">تحصيل دفعة</p>
+            <h2 className="mt-0.5 text-[15px] font-semibold text-[#101815]">{appointment.patientName}</h2>
             <p className="mt-1 text-[12px] text-[#77837d]">
               {appointment.serviceName} · {appointment.doctorName} · {time12(appointment.time)}
             </p>
@@ -633,7 +610,7 @@ function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: (
           </button>
         </div>
 
-        <div className="rounded-2xl bg-[#f5f8f5] p-4">
+        <div className="border-y border-[#e3e7e4] py-3">
           <div className="flex items-center justify-between">
             <span className="text-[12px] text-[#66736d]">المستحق</span>
             <span className="text-[24px] font-bold text-[#0b2321]">{dueLabel(due)}</span>
@@ -644,9 +621,9 @@ function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: (
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] p-3 text-[11.5px] leading-5 text-[#8a6a1f]">
+        <p className="mt-3 border-s-2 border-[#e3e7e4] ps-2 text-[12px] leading-5 text-[#6b7772]">
           تسجيل الدفعة من شاشة المالية، وهي التي تملك دفتر الحسابات. هذه النافذة تعرض المستحق فقط ولا تُسجّل شيئًا.
-        </div>
+        </p>
 
         <div className="mt-5 flex gap-2.5">
           <button type="button" onClick={onClose} className="btn btn-ghost flex-1">
