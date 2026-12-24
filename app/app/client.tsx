@@ -252,7 +252,7 @@ export default function DashboardPage() {
       {/* One content column: the strip, the day line and the two blocks below start and
           end on the same two edges. A page that lines up by accident stops lining up the
           moment one block gets a width of its own. */}
-      <div className="max-w-[900px]">
+      <div>
       {/* The day opens on its numbers: no greeting, no date line, no strip about where the
           figures come from, and no button left hanging from the row that carried them. */}
       {/* The figures below are drawn from the day's list: when that read fails or stops
