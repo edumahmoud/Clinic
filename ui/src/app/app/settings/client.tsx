@@ -325,13 +325,19 @@ export default function SettingsPage() {
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
                 <div className="flex items-center gap-3">
                   {/* The saved logo, or the frame it will land in: a logo field with
-                      nothing in it is the one place a person cannot see what is saved. */}
-                  <span className="grid size-10 shrink-0 place-items-center overflow-hidden border border-[#e3e7e4]">
+                      nothing in it is the one place a person cannot see what is saved.
+                      56px of height, width following the picture, so the mark is legible
+                      and not just present. */}
+                  <span
+                    className={`flex h-14 shrink-0 items-center justify-center overflow-hidden border border-[#e3e7e4] ${
+                      logoPreview === null && (branding.logoUrl ?? null) === null ? "w-14" : ""
+                    }`}
+                  >
                     {logoPreview === null && (branding.logoUrl ?? null) === null ? null : (
                       <img
                         src={(logoPreview ?? branding.logoUrl) as string}
                         alt=""
-                        className="size-10 object-contain"
+                        className="h-full w-auto object-contain"
                       />
                     )}
                   </span>
