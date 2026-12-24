@@ -487,33 +487,9 @@ export default function SettingsPage() {
         subtitle="الاسم كما يراه الفريق، والعنوان الذي يذهب إليه المريض."
         width="max-w-[520px]"
         footer={
+          // One primary and one cancel. Stopping a branch is destructive and belongs at
+          // the foot of the body, behind a rule, not a slip away from حفظ الفرع.
           <div className="flex items-center justify-end gap-2">
-            {/* Stopping a branch lives with the branch it stops, not in the row where a
-                stray tap could take the clinic's own branch offline. A primary branch
-                answers the attempt with the reason instead of doing it. */}
-            {draft !== null && draft.id !== null ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const branch = branches.find((row) => row.id === draft.id);
-
-                  if (branch === undefined) return;
-
-                  if (branch.isPrimary && branch.status === "active") {
-                    setStopNote("الفرع الرئيسي لا يُوقف قبل أن يصبح غيره رئيسيًا. اجعل فرعًا آخر رئيسيًا أولًا.");
-
-                    return;
-                  }
-
-                  setStopNote(null);
-                  void toggleBranch(branch);
-                  setDraft(null);
-                }}
-                className="me-auto text-[12px] font-semibold text-[#6b7772] hover:text-[#a3432c]"
-              >
-                {branches.find((row) => row.id === draft.id)?.status === "active" ? "إيقاف الفرع" : "تشغيل الفرع"}
-              </button>
-            ) : null}
             <button type="button" onClick={() => setDraft(null)} className="btn btn-ghost btn-sm">
               إلغاء
             </button>
@@ -655,6 +631,35 @@ export default function SettingsPage() {
                 </button>
               ) : null}
             </div>
+
+            {/* The end of the branch's own page, past a rule: the one thing here that
+                takes the branch out of the patient's choice. A primary branch answers
+                the attempt with the reason instead of doing it. */}
+            {draft.id === null ? null : (
+              <div className="border-t border-[#eef2ee] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const branch = branches.find((row) => row.id === draft.id);
+
+                    if (branch === undefined) return;
+
+                    if (branch.isPrimary && branch.status === "active") {
+                      setStopNote("الفرع الرئيسي لا يُوقف قبل أن يصبح غيره رئيسيًا. اجعل فرعًا آخر رئيسيًا أولًا.");
+
+                      return;
+                    }
+
+                    setStopNote(null);
+                    void toggleBranch(branch);
+                    setDraft(null);
+                  }}
+                  className="text-[12px] font-semibold text-[#6b7772] hover:text-[#a3432c]"
+                >
+                  {branches.find((row) => row.id === draft.id)?.status === "active" ? "إيقاف الفرع" : "تشغيل الفرع"}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Modal>
