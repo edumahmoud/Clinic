@@ -83,6 +83,63 @@ final class BookingConfirmationTest extends TestCase
         $this->assertNull(BookingConfirmation::waLink('12345', 'x'));
     }
 
+    public function test_the_message_reads_exactly_as_he_approved_it(): void
+    {
+        app()->setLocale('ar');
+
+        $text = BookingConfirmation::message([
+            'name' => 'منى',
+            'centre' => 'مركز طامية',
+            'doctor' => 'د. أحمد',
+            'service' => 'كشف',
+            'day' => 'الاثنين ٥ يناير',
+            'time' => '3:00',
+            'period' => (string) __('app.confirmation.period_evening'),
+            'price' => '600 EGP',
+            'reference' => '6',
+            'branch' => 'طامية',
+            'phone' => '0842610100',
+        ]);
+
+        // The approved text, character for character. Two words for the part of day and
+        // one boundary at noon: three o'clock in the afternoon reads «٣ مساءً».
+        $expected = implode("\n", [
+            'أهلاً منى،',
+            'موعدك في مركز طامية اتأكد.',
+            '',
+            'الاثنين ٥ يناير — الساعة ٣:٠٠ مساءً',
+            'د. أحمد · كشف',
+            'فرع طامية',
+            '',
+            'سعر الخدمة: ٦٠٠ EGP',
+            'رقم الحجز: ٦',
+            'للاستفسار: 0842610100',
+            '',
+            'وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.',
+        ]);
+
+        $this->assertSame($expected, $text);
+
+        // And the other side of noon, the same shape with the other word.
+        $morning = BookingConfirmation::message([
+            'name' => 'منى',
+            'centre' => 'مركز طامية',
+            'doctor' => 'د. أحمد',
+            'service' => 'كشف',
+            'day' => 'الاثنين ٥ يناير',
+            'time' => '11:00',
+            'period' => (string) __('app.confirmation.period_morning'),
+            'price' => '600 EGP',
+            'reference' => '6',
+            'branch' => 'طامية',
+            'phone' => '0842610100',
+        ]);
+
+        $this->assertStringContainsString('الساعة ١١:٠٠ صباحاً', $morning);
+        $this->assertStringNotContainsString('العصر', $morning);
+        $this->assertStringNotContainsString('الصبح', $morning);
+    }
+
     public function test_the_branch_number_prints_as_one_token_of_western_digits(): void
     {
         app()->setLocale('ar');

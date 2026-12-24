@@ -636,8 +636,8 @@ return [
         'reference' => 'Booking reference: {reference}',
         'contact' => 'For enquiries: {phone}',
         'arrival' => 'Please arrive 15 to 30 minutes before your appointment.',
+        // Two words and one boundary, noon, the same as the Arabic.
         'period_morning' => 'in the morning',
-        'period_afternoon' => 'in the afternoon',
         'period_evening' => 'in the evening',
         'name' => 'Name',
         'doctor' => 'Doctor',

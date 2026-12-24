@@ -198,14 +198,16 @@ final class BookingConfirmation
         return str_replace($marker, $values['phone'], $text);
     }
 
-    /** The part of the day the clock falls in: morning, afternoon, evening. */
+    /**
+     * The part of the day the clock falls in: morning before noon, evening from noon on.
+     *
+     * Two words, one boundary. A finer set - afternoon, sunset, night - was written first
+     * and he dropped it: a person reading a booking wants to know it is before or after
+     * noon, and «الساعة ٣ مساءً» is how anyone would say three o'clock in the afternoon.
+     */
     private static function period(int $hour): string
     {
-        if ($hour < 12) {
-            return 'morning';
-        }
-
-        return $hour < 17 ? 'afternoon' : 'evening';
+        return $hour < 12 ? 'morning' : 'evening';
     }
 
     /** The first word of the name: what a message greets a person by. */
