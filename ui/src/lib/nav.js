@@ -52,6 +52,18 @@ export function navLabel(item, profile) {
 export const CALL_VIEW_CAPABILITIES = ["calls"];
 export const CALL_CLAIM_CAPABILITIES = ["calls"];
 
+/**
+ * Whether this member works the queue rather than reading it.
+ *
+ * `calls` is the grant. Until the API sends it, the phone line is the member who books
+ * without taking arrivals, which is the rule this screen had before the grant existed.
+ */
+export function worksCalls(profile) {
+  const has = (one) => profile?.capabilities?.includes(one) === true;
+
+  return has("calls") || (has("booking") && !has("operations"));
+}
+
 export function canCapability(profile, capability) {
   if (profile.roles.includes("provider_supervisor")) return true;
   return profile.capabilities.includes(capability);
@@ -78,8 +90,10 @@ export function canScreen(profile, screen) {
       return supervisor || has("booking");
     case "calls":
       // The queue is its own grant: the door books too, and a screen must never depend on
-      // what a member does not hold.
-      return supervisor || has("calls");
+      // what a member does not hold. Until the API sends `calls`, the old shape still
+      // answers for the phone line - booking without operations - so a console ahead of
+      // its API does not lock the call centre out of its own screen.
+      return supervisor || has("calls") || (has("booking") && !has("operations"));
     // Operations: the door - arrivals, no-shows, the walk-in patient.
     case "desk":
       return supervisor || has("operations");

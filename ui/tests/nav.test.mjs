@@ -43,3 +43,18 @@ test("an employee without it does not", () => {
 test("a doctor never sees the team section", () => {
   assert.equal(canScreen(profile(["doctor"], ["clinical"]), "team"), false);
 });
+
+test("the calls queue opens for the phone line with or without the new grant", () => {
+  // Before the API sends `calls`: the phone line is the member who books without taking
+  // arrivals, and the queue must still open for them.
+  const beforeTheGrant = profile(["booking_employee"], ["booking"]);
+  assert.equal(canScreen(beforeTheGrant, "calls"), true);
+  assert.equal(visibleNav(beforeTheGrant).some((one) => one.key === "calls"), true);
+
+  // After it lands: the grant decides, and the door still does not get the queue.
+  const withTheGrant = profile(["booking_employee"], ["booking", "calls"]);
+  assert.equal(canScreen(withTheGrant, "calls"), true);
+
+  const door = profile(["booking_employee"], ["booking", "operations", "collection"]);
+  assert.equal(canScreen(door, "calls"), false);
+});

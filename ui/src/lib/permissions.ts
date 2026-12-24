@@ -74,6 +74,7 @@ export interface NavItem {
 
 import {
   CALL_CLAIM_CAPABILITIES as CALL_CLAIM_CAPABILITIES_RULE,
+  worksCalls as worksCallsRule,
   CALL_VIEW_CAPABILITIES as CALL_VIEW_CAPABILITIES_RULE,
   canCapability as canCapabilityRule,
   canScreen as canScreenRule,
@@ -84,6 +85,9 @@ import {
 
 export const CALL_VIEW_CAPABILITIES: Capability[] = CALL_VIEW_CAPABILITIES_RULE as Capability[];
 export const CALL_CLAIM_CAPABILITIES: Capability[] = CALL_CLAIM_CAPABILITIES_RULE as Capability[];
+
+/** Works the calls queue: the `calls` grant, or the phone line before the API sends it. */
+export const worksCalls = (profile: RoleProfile): boolean => worksCallsRule(profile) as boolean;
 
 export interface NavItem {
   key: ScreenKey;

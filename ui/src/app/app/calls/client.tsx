@@ -12,7 +12,7 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
 import { dayLabel, money, time12 } from "@/lib/format";
-import { CALL_CLAIM_CAPABILITIES } from "@/lib/permissions";
+import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
 import { useDayVisits, type Visit } from "@/lib/visits";
@@ -64,7 +64,7 @@ export default function CallsPage() {
 
   // The capabilities the list names are the API's own strings; the profile holds the
   // same set, so the check is a membership test rather than a typed capability call.
-  const mayAct = CALL_CLAIM_CAPABILITIES.some((one) => profile?.capabilities.includes(one) === true);
+  const mayAct = profile !== null && worksCalls(profile);
 
   // Reception reads this screen and does not work it: one list, today's confirmed visits,
   // with the unconfirmed ones marked beside their state. It never sees the shared queue,
