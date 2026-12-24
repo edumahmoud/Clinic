@@ -535,6 +535,14 @@ export interface PatientVisit {
   id: string;
   startsAt: string;
   status: AppointmentStatus;
+  /**
+   * The call centre's decision, when the endpoint sends it.
+   *
+   * A visit is محجوز until the phone line decides مؤكد or لم يرد or ملغي; the status is
+   * the visit's own state on the day. The patient endpoint does not send this field yet,
+   * so the row falls back to the status rather than inventing a confirmation.
+   */
+  confirmation?: "booked" | "confirmed" | "not_confirmed" | "cancelled";
   reference: string;
   doctorName: string;
   serviceName: string;
@@ -607,6 +615,7 @@ export function useProviderPatient(
             id: string;
             starts_at: string;
             status: string;
+            confirmation_state?: string | null;
             booking_reference: string | null;
             doctor_name: string | null;
             service_name: string | null;
@@ -644,6 +653,13 @@ export function useProviderPatient(
             id: visit.id,
             startsAt: visit.starts_at,
             status: statusOf(visit.status),
+            confirmation:
+              visit.confirmation_state === "confirmed" ||
+              visit.confirmation_state === "not_confirmed" ||
+              visit.confirmation_state === "cancelled" ||
+              visit.confirmation_state === "booked"
+                ? visit.confirmation_state
+                : undefined,
             reference: visit.booking_reference ?? "",
             doctorName: visit.doctor_name ?? "",
             serviceName: visit.service_name ?? "",

@@ -3,7 +3,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { STATUS_LABEL } from "@/lib/format";
+import { visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 
 export function PageHeader({
@@ -70,12 +70,23 @@ export function Figures({
   );
 }
 
-export function StatusBadge({ status, dot = false }: { status: AppointmentStatus; dot?: boolean }) {
+export function StatusBadge({
+  status,
+  confirmation,
+  dot = false,
+}: {
+  status: AppointmentStatus;
+  confirmation?: string;
+  dot?: boolean;
+}) {
   // The word carries the meaning and the tint only reinforces it: a row that shouts in
-  // colour for every state has nothing left to shout with when one goes wrong.
+  // colour for every state has nothing left to shout with when one goes wrong. A live
+  // visit takes its word from the call centre's decision, never from the status alone.
+  const view = visitState(status, confirmation);
+
   return (
-    <ToneBadge tone={STATUS_TONE[status] ?? "gray"} dot={dot}>
-      {STATUS_LABEL[status]}
+    <ToneBadge tone={view.tone} dot={dot}>
+      {view.label}
     </ToneBadge>
   );
 }
