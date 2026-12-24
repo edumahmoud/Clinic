@@ -87,6 +87,33 @@ final class CatalogueWriteApiTest extends TestCase
         $this->assertSame($count, DB::table('appointment_slots')->where('offering_id', $offeringId)->count());
     }
 
+    public function test_an_offering_carries_the_service_name_it_sells(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile();
+        $service = $this->makeService($provider);
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $this->authenticate($this->supervisorFor($provider));
+
+        $catalogue = $this->getJson('/api/v1/providers/'.$provider.'/services')->assertOk();
+
+        // The screen prints the service by name. An offering that carries only an id
+        // leaves it printing the word «خدمة» over every row.
+        $row = collect((array) $catalogue->json('offerings'))->firstWhere('id', $offering);
+
+        $this->assertNotNull($row, 'the offering is not in the catalogue read');
+        $this->assertSame('استشارة', $row['service_name_ar']);
+        $this->assertSame('Consultation', $row['service_name_en']);
+        $this->assertSame('CONSULT', $row['service_code']);
+        // No category was made for this service, so the field is null rather than absent:
+        // a client can tell "not filed" from "the endpoint forgot to send it".
+        $this->assertArrayHasKey('category_id', $row);
+        $this->assertNull($row['category_id']);
+        $this->assertArrayHasKey('category_name', $row);
+    }
+
     public function test_another_provider_and_a_plain_member_cannot_write(): void
     {
         $provider = $this->makeProvider();

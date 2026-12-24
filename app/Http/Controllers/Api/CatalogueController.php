@@ -20,25 +20,63 @@ final class CatalogueController extends Controller
 {
     public function index(string $provider): JsonResponse
     {
-        $services = DB::table('provider_services')
-            ->where('provider_id', $provider)
-            ->where('status', 'active')
-            ->orderBy('name_en')
-            ->get()
+        $services = DB::table('provider_services as s')
+            ->leftJoin('service_categories as c', function ($join) use ($provider): void {
+                $join->on('c.id', '=', 's.category_id')->where('c.provider_id', '=', $provider);
+            })
+            ->where('s.provider_id', $provider)
+            ->where('s.status', 'active')
+            ->orderBy('s.name_en')
+            ->get([
+                's.id',
+                's.service_code',
+                's.name_ar',
+                's.name_en',
+                's.default_duration_minutes',
+                's.category_id',
+                'c.name as category_name',
+            ])
             ->map(static fn (object $row): array => [
                 'id' => (string) ((array) $row)['id'],
                 'service_code' => (string) ((array) $row)['service_code'],
                 'name_ar' => (string) ((array) $row)['name_ar'],
                 'name_en' => (string) ((array) $row)['name_en'],
                 'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
+                // The clinic's own grouping, when it made one: null is a service the
+                // centre has not filed, not a name the endpoint failed to send.
+                'category_id' => ((array) $row)['category_id'] === null ? null : (string) ((array) $row)['category_id'],
+                'category_name' => ((array) $row)['category_name'] === null ? null : (string) ((array) $row)['category_name'],
                 'photo_url' => ServicePhoto::urlFor((string) ((array) $row)['id']),
             ]);
 
-        $offerings = DB::table('doctor_service_branches')
-            ->where('provider_id', $provider)
-            ->where('status', 'active')
-            ->orderBy('created_at')
-            ->get()
+        // An offering is a service sold for a doctor at a branch, and the screen reads it
+        // as one row: without the service's own names it had nothing to print but the word
+        // «خدمة». The names travel with the row, in both languages, so a screen never has
+        // to join the catalogue itself to say what is being sold.
+        $offerings = DB::table('doctor_service_branches as o')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', function ($join) use ($provider): void {
+                $join->on('c.id', '=', 's.category_id')->where('c.provider_id', '=', $provider);
+            })
+            ->where('o.provider_id', $provider)
+            ->where('o.status', 'active')
+            ->orderBy('o.created_at')
+            ->get([
+                'o.id',
+                'o.provider_service_id',
+                'o.doctor_profile_id',
+                'o.branch_id',
+                'o.booking_mode',
+                'o.duration_minutes',
+                'o.price_minor',
+                'o.currency',
+                'o.collection_policy',
+                's.service_code',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+                's.category_id',
+                'c.name as category_name',
+            ])
             ->map(static function (object $row): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
@@ -46,6 +84,11 @@ final class CatalogueController extends Controller
                 return [
                     'id' => (string) $offering['id'],
                     'service_id' => (string) $offering['provider_service_id'],
+                    'service_code' => $offering['service_code'] === null ? null : (string) $offering['service_code'],
+                    'service_name_ar' => $offering['service_name_ar'] === null ? null : (string) $offering['service_name_ar'],
+                    'service_name_en' => $offering['service_name_en'] === null ? null : (string) $offering['service_name_en'],
+                    'category_id' => $offering['category_id'] === null ? null : (string) $offering['category_id'],
+                    'category_name' => $offering['category_name'] === null ? null : (string) $offering['category_name'],
                     'doctor_profile_id' => (string) $offering['doctor_profile_id'],
                     'branch_id' => $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
                     'booking_mode' => (string) $offering['booking_mode'],
