@@ -64,4 +64,6 @@ return [
     'membership_not_found' => 'That membership is not in this centre.',
     'license_not_doctor' => 'A licence number belongs to a doctor, and the role you picked is not one.',
     'license_taken' => 'That licence number is already on another doctor.',
+    'prescription_exists' => 'This visit already has a prescription. Correct it instead of writing a second one.',
+    'prescription_not_found' => 'This visit has no prescription yet.',
 ];

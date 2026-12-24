@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
+use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\MeDoctorDiaryController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
@@ -459,6 +460,20 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('gate:G-05')
                 ->name('providers.medical-record.correct');
 
+            // The prescription the visit produces: written once by the visit's own
+            // doctor, amended by appending, read by that doctor and by the patient.
+            // Writing is clinical entry, so it sits behind the same gate as the note.
+            Route::post('providers/{provider}/appointments/{appointment}/prescriptions', [PrescriptionController::class, 'store'])
+                ->middleware('gate:G-05')
+                ->name('providers.prescriptions.store');
+            Route::get('providers/{provider}/appointments/{appointment}/prescriptions', [PrescriptionController::class, 'index'])
+                ->name('providers.prescriptions.index');
+            Route::post('providers/{provider}/prescriptions/{prescription}/corrections', [PrescriptionController::class, 'correct'])
+                ->middleware('gate:G-05')
+                ->name('providers.prescriptions.correct');
+            Route::get('providers/{provider}/prescriptions/{prescription}', [PrescriptionController::class, 'show'])
+                ->name('providers.prescriptions.show');
+
             // The receipt for one visit: the same numbers the counter prints, for the
             // app that draws its own. Money is the gate, on the visit's branch.
             Route::get('providers/{provider}/appointments/{appointment}/receipt', [ReceiptController::class, 'show'])
@@ -739,6 +754,8 @@ Route::prefix('v1')->group(function (): void {
         // against them, and what each one costs and still owes. Read-only.
         Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
             ->name('me.treatment-plans.index');
+        Route::get('me/appointments/{appointment}/prescriptions', [PrescriptionController::class, 'forPatient'])
+            ->name('me.appointments.prescriptions');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
             ->name('me.appointments.medical-record');
         Route::get('me/appointments/{appointment}/orders', [MedicalOrderController::class, 'forPatient'])

@@ -316,8 +316,6 @@ final class MedicalRecordAttachments
 
         $crossProviderConsent = $purpose !== null
             && $access->hasActiveCrossProviderConsent($receivingProviderId, $patientId, $actorId, $purpose);
-        $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $actorId)->value('id');
-
         $rows = DB::table('medical_record_attachments as attachment')
             ->join('medical_records as record', function ($join): void {
                 $join->on('record.provider_id', '=', 'attachment.provider_id')
@@ -329,11 +327,11 @@ final class MedicalRecordAttachments
             })
             ->where('appointment.patient_id', $patientId)
             ->whereNull('attachment.deleted_at')
-            ->when(! $crossProviderConsent, function ($query) use ($receivingProviderId, $doctorProfileId): void {
+            // The same rule the file itself follows: a doctor reading a patient at their
+            // own centre reads the whole record, so a colleague's note is not a note whose
+            // attachments answer 404.
+            ->when(! $crossProviderConsent, function ($query) use ($receivingProviderId): void {
                 $query->where('appointment.provider_id', $receivingProviderId);
-                if (is_string($doctorProfileId)) {
-                    $query->where('appointment.doctor_profile_id', $doctorProfileId);
-                }
             })
             ->orderBy('attachment.created_at')
             ->get([

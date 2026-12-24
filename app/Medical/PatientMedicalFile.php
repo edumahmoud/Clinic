@@ -44,7 +44,11 @@ final class PatientMedicalFile
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
             ->when($providerId !== null && ! $crossProviderConsent, fn ($query) => $query->where('a.provider_id', $providerId))
             ->where('a.patient_id', $patientId)
-            ->when($doctorProfileId !== null && ! $crossProviderConsent, fn ($query) => $query->where('a.doctor_profile_id', $doctorProfileId))
+            // The file a doctor opens at their own centre is the centre's whole file: the
+            // visits of every colleague, not only their own. Opening it at all is the rule
+            // in ClinicalAccess and does not change here - this is what the doctor sees
+            // once it is open. Hiding a colleague's visits from a doctor who may read the
+            // same patient's file helped nobody, and made the history a lie.
             ->orderByDesc('a.starts_at')
             ->get([
                 'a.id as appointment_id',
