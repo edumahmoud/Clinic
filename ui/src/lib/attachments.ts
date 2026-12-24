@@ -28,6 +28,16 @@ export const ATTACHMENT_MAX_BYTES = 52428800;
 /** What a body through the API can still carry, for a deployment without the signed route. */
 const LEGACY_MAX_BYTES = 4194304;
 export const ATTACHMENT_MAX_LABEL = "٥٠ ميجا";
+/** What a server without the signed route can carry: the old request-body ceiling. */
+export const ATTACHMENT_FALLBACK_LABEL = "٤ ميجابايت";
+
+// Set once a server answers the signing call with 404/405: this deployment does not have
+// the signed route, so the screen stops promising a limit it cannot honour.
+let signedRouteMissing = false;
+
+export function signedUploadUnavailable(): boolean {
+  return signedRouteMissing;
+}
 export const ATTACHMENT_ACCEPT = "application/pdf,image/jpeg,image/png";
 export const ATTACHMENT_TYPES_LABEL = "PDF أو JPG أو PNG";
 
@@ -117,7 +127,7 @@ export async function uploadAttachment(
     if (file.size > LEGACY_MAX_BYTES) {
       return {
         ok: false,
-        message: `«${file.name}» أكبر من ٤ ميجابايت، والرفع المباشر إلى التخزين غير متاح على هذا الخادم بعد.`,
+        message: `«${file.name}» أكبر من ${ATTACHMENT_FALLBACK_LABEL}، والرفع المباشر إلى التخزين غير متاح على هذا الخادم بعد.`,
       };
     }
 
@@ -148,7 +158,11 @@ async function askToSign(
 
   // The signed route is newer than this console: a 404 or 405 means this server does not
   // have it, which is not the file's fault and is not a refusal either.
-  if (answer !== null && (answer.status === 404 || answer.status === 405)) return "not_signed_yet";
+  if (answer !== null && (answer.status === 404 || answer.status === 405)) {
+    signedRouteMissing = true;
+
+    return "not_signed_yet";
+  }
   if (answer === null) return { ok: false, message: `تعذّر رفع «${file.name}»: تعذّر الوصول إلى الخادم.` };
 
   const body = (await answer.json().catch(() => null)) as SignedAnswer | null;

@@ -4,12 +4,14 @@ import { useRef, useState } from "react";
 import { AlertCircle, Download, FileImage, FileText, Loader2, Paperclip, Trash2 } from "lucide-react";
 import {
   ATTACHMENT_ACCEPT,
+  ATTACHMENT_FALLBACK_LABEL,
   ATTACHMENT_MAX_LABEL,
   ATTACHMENT_TYPES_LABEL,
   attachmentProblem,
   attachmentSize,
   attachmentWhen,
   deleteAttachment,
+  signedUploadUnavailable,
   uploadAttachment,
   type Attachment,
 } from "@/lib/attachments";
@@ -182,7 +184,9 @@ export function RecordAttachments({
 
       {canAdd ? (
         <p className="mt-1.5 text-[12px] text-[var(--muted)]">
-          المقبول: {ATTACHMENT_TYPES_LABEL}، وبحد أقصى {ATTACHMENT_MAX_LABEL} للملف. الملف يُرفع إلى التخزين مباشرة.
+          {signedUploadUnavailable()
+            ? `المقبول: ${ATTACHMENT_TYPES_LABEL}، وبحد أقصى ${ATTACHMENT_FALLBACK_LABEL} للملف على هذا الخادم.`
+            : `المقبول: ${ATTACHMENT_TYPES_LABEL}، وبحد أقصى ${ATTACHMENT_MAX_LABEL} للملف. الملف يُرفع إلى التخزين مباشرة.`}
         </p>
       ) : null}
     </div>
