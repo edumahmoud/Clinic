@@ -162,7 +162,7 @@ final class ClinicalReadAcrossTheCentreTest extends TestCase
         $id = (string) Str::uuid();
         $path = 'medical-records/'.$context['provider'].'/'.$context['record'].'/'.$id.'.pdf';
 
-        \Illuminate\Support\Facades\Storage::disk('local')->put($path, $bytes);
+        Storage::disk('local')->put($path, $bytes);
         DB::table('medical_record_attachments')->insert([
             'id' => $id,
             'provider_id' => $context['provider'],
