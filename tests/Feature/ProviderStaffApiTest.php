@@ -655,6 +655,47 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame(['collection', 'operations'], $held);
     }
 
+    public function test_saving_the_same_member_twice_does_not_copy_their_grants(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $supervisor = $this->supervisorFor($provider);
+        $doctor = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $doctor)->value('email');
+
+        $this->authenticate($supervisor);
+
+        // Hired at a branch, so the hire writes its grants at that branch.
+        $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $doctor,
+            'email' => $email,
+            'role' => 'doctor',
+            'branch_id' => $branch,
+            'capabilities' => ['clinical'],
+        ])->assertCreated();
+
+        $membershipId = (string) $created->json('membership_id');
+
+        // The screen's own save: the same body, twice.
+        $body = ['role' => 'doctor', 'post' => 'doctor', 'capabilities' => ['clinical']];
+
+        $first = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, $body)->assertOk();
+        $second = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, $body)->assertOk();
+
+        // One role and one capability, not two of each: the save replaces the set.
+        $this->assertSame(['doctor'], array_values((array) $second->json('roles')));
+        $this->assertSame(['clinical'], array_values((array) $second->json('capabilities')));
+
+        $this->assertSame(1, DB::table('provider_role_assignments')
+            ->where('membership_id', $membershipId)->where('status', 'active')->count());
+        $this->assertSame(1, DB::table('provider_capability_assignments')
+            ->where('membership_id', $membershipId)->where('status', 'active')->count());
+
+        // And the second save left the row exactly as the first one did.
+        $this->assertEquals($first->json('roles'), $second->json('roles'));
+        $this->assertEquals($first->json('capabilities'), $second->json('capabilities'));
+    }
+
     public function test_the_centre_owner_may_grant_the_clinical_capability_he_does_not_hold(): void
     {
         $provider = $this->makeProvider();
