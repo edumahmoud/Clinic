@@ -99,10 +99,10 @@ function Step({
 }
 
 const chip = (chosen: boolean): string =>
-  `rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+  `rounded-[6px] border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
     chosen
-      ? "border-[#101815] bg-[#f2f5f2] text-[#101815]"
-      : "border-[#e6ebe6] text-[#5c6a64] hover:bg-[#f7f8f7]"
+      ? "border-[#101815] bg-[#eef1ee] text-[#101815]"
+      : "border-[#b9c3bd] bg-white text-[#101815] hover:border-[#101815] hover:bg-[#f7f8f7]"
   }`;
 
 /**
@@ -267,7 +267,23 @@ export default function BookPage() {
     }
   };
 
-  const missing = patient === null ? "اختر المريض من العمود الجانبي." : slotId === null ? "اختر وقتًا في الخطوة الخامسة." : null;
+  // A dead button has to say which step is missing, in the order the screen asks for
+  // them. "Pick a patient in the side column" on a screen where the patient is already
+  // listed is what cost the manager a morning: the hint has to name the empty step.
+  const missing =
+    patient === null
+      ? "اختر المريض"
+      : branchId === null
+        ? "اختر الفرع"
+        : specialtyName === null
+          ? "اختر التخصص"
+          : doctorId === null
+            ? "اختر الطبيب"
+            : offeringId === null
+              ? "اختر الخدمة"
+              : slotId === null
+                ? "اختر وقتًا"
+                : null;
 
   return (
     <div className="page-enter">
@@ -278,7 +294,7 @@ export default function BookPage() {
             <section className="panel mb-4 p-4 sm:p-5">
               <h2 className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-[#0b2321]">
                 <UserRound size={15} className="text-[#5c6a64]" />
-                المريض
+                {patient === null ? "اختر المريض" : "المريض"}
                 {patient === null ? null : (
                   <button
                     type="button"
@@ -310,7 +326,7 @@ export default function BookPage() {
                             {row.phone ?? ""}
                           </p>
                         </div>
-                        <ChevronLeft size={14} className="text-[#c9d2cd]" />
+                        <ChevronLeft size={14} className="shrink-0 text-[#5c6a64]" />
                       </button>
                     ))}
                     {patientsState === "ready" && patients.length === 0 ? (
@@ -481,6 +497,9 @@ export default function BookPage() {
                   </p>
                 ) : (
                   <div className="max-h-[300px] space-y-1.5 overflow-y-auto pe-1">
+                    {slotId === null ? (
+                      <p className="pb-1 text-[12px] font-semibold text-[#26332e]">اختر وقتًا</p>
+                    ) : null}
                     {slotDays.map((group) => {
                       // A day is two bands, not one wall: the morning above, the afternoon
                       // below, so the eye has a landmark instead of sixty identical pills.
@@ -524,13 +543,13 @@ export default function BookPage() {
             <h2 className="mb-2 text-[14px] font-semibold text-[#0b2321]">ملخّص الحجز</h2>
             <dl className="text-[12px]">
               {([
-                ["الفرع", branchName],
-                ["التخصص", specialtyName],
-                ["الطبيب", doctorName],
-                ["الخدمة", chosen === null ? null : `${chosen.serviceName} · ${chosen.durationMinutes} د`],
-                ["الوقت", slotText],
-              ] as [string, string | null][])
-                .filter(([, value]) => value !== null)
+                ["المريض", patient === null ? "—" : patient.name],
+                ["الفرع", branchName ?? "—"],
+                ["التخصص", specialtyName ?? "—"],
+                ["الطبيب", doctorName ?? "—"],
+                ["الخدمة", chosen === null ? "—" : `${chosen.serviceName} · ${chosen.durationMinutes} د`],
+                ["الوقت", slotText ?? "—"],
+              ] as [string, string][])
                 .map(([label, value]) => (
                   <div
                     key={label}
