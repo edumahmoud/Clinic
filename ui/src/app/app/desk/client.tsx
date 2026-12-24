@@ -19,7 +19,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Avatar, Empty, Figures, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { proxied } from "@/lib/url";
+import { useRouter } from "next/navigation";
 import { branchName, useSession } from "@/components/session";
+import { DayGrid } from "@/components/day-grid";
+import { AppointmentDrawer } from "@/components/appointment-drawer";
+import { canTransition } from "@/lib/permissions";
 import { RecordMoney } from "@/components/money";
 import { canCollect } from "@/lib/permissions";
 import { centreMark, money, time12, todayLabel } from "@/lib/format";
@@ -35,8 +39,22 @@ const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
   { id: "pending_approval", label: "بانتظار الموافقة" },
 ];
 
+const nowMinutes = (): number => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+  const [hour, minute] = parts.split(":").map(Number);
+
+  return hour * 60 + minute;
+};
+
 export default function DeskPage() {
   const { profile, branchId, providerId, providerName } = useSession();
+  const router = useRouter();
+  const [selected, setSelected] = useState<Visit | null>(null);
   const { branding } = useSession();
   const { toast } = useToast();
   const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
@@ -160,122 +178,26 @@ export default function DeskPage() {
       />
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
-        <section className="panel p-5 xl:col-span-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-[16.5px] font-bold text-[#0b2321]">قائمة اليوم</h2>
-              <span className="chip chip-gray">{filtered.length}</span>
-            </div>
-            <SearchInput value={query} onChange={setQuery} placeholder="ابحث عن مريض…" />
+        <section className="xl:col-span-8">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-[#101815]">اليوم</h2>
+            <p className="text-[12px] text-[#6b7772] tabular-nums">
+              {scoped.length} موعد · {waitingNow.length} في الانتظار
+            </p>
           </div>
+          <DayGrid
+            doctors={[]}
+            visits={scoped}
+            timezone="Africa/Cairo"
+            now={nowMinutes()}
+            onEmpty={(doctorId, minutes) => {
+              const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+              const minute = String(minutes % 60).padStart(2, "0");
 
-          <Tabs
-            tabs={FILTERS.map((item) => ({
-              id: item.id,
-              label: item.label,
-              count: item.id === "all" ? scoped.length : scoped.filter((entry) => entry.status === item.id).length,
-            }))}
-            value={filter}
-            onChange={(id) => setFilter(id as "all" | AppointmentStatus)}
+              router.push(`/app/book?doctor=${doctorId}&time=${hour}:${minute}`);
+            }}
+            onVisit={(visit) => setSelected(visit)}
           />
-
-          <div className="mt-3 space-y-1.5">
-            {filtered.map((item) => {
-              const due = item.dueMinor;
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center gap-3 rounded-xl border border-transparent px-2 py-2.5 transition hover:border-[#e6ebe6] hover:bg-[#fafcf9] xl:flex-nowrap"
-                >
-                  <div className="hidden w-[58px] shrink-0 border-e border-[#eef2ee] pe-2 text-center sm:block">
-                    <p className="text-[12.5px] font-bold text-[#0b2321]">{time12(item.time)}</p>
-                    <p className="text-[10px] text-[#9aa59f]">{item.duration} د</p>
-                  </div>
-                  <Avatar name={item.patientName} size={36} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-[13px] font-bold text-[#1d2b27]">{item.patientName}</p>
-                      <span className="text-[10px] text-[#9aa59f] sm:hidden">{time12(item.time)}</span>
-                      <span className="sm:hidden"><StatusBadge status={item.status} confirmation={item.confirmation} /></span>
-                      {/* What the call centre heard, where the desk works the row. */}
-                      {item.confirmation === "not_confirmed" ? (
-                        <span className="rounded-md bg-[#fdf8ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#b8791a]">غير مؤكد</span>
-                      ) : item.confirmation === "confirmed" ? (
-                        <span className="rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand)]">مؤكد</span>
-                      ) : (
-                        <span className="rounded-md bg-[#f1f4f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#8b9690]">لم يُتصل</span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-[#77837d]">
-                      {item.serviceName} · {item.doctorName}
-                    </p>
-                    <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due !== null && due > 0 ? "text-[#b8791a]" : "text-[var(--brand)]"}`}>
-                      {!item.hasObligation
-                        ? "بلا استحقاق"
-                        : due === null
-                          ? "يُحدد لاحقاً"
-                          : due > 0
-                            ? `مستحق ${money(due)}`
-                            : "مسدد"}
-                    </p>
-                  </div>
-                  <span className="hidden sm:block"><StatusBadge status={item.status} confirmation={item.confirmation} /></span>
-                  <div className="hidden w-[70px] text-end sm:block">
-                    {/* Zero owed means paid, voided, or never billed - three different
-                        facts. The obligation is what tells them apart, so the row reads
-                        "بلا استحقاق" when there is none rather than claiming it is paid. */}
-                    {!item.hasObligation ? (
-                      <span className="text-[10.5px] font-semibold text-[#8b9690]">بلا استحقاق</span>
-                    ) : due === null ? (
-                      <span className="text-[10.5px] font-semibold text-[#8b9690]">يُحدد لاحقاً</span>
-                    ) : due > 0 ? (
-                      <span className="text-[11px] font-bold text-[#b8791a]">{money(due)}</span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--brand)]">
-                        <Check size={11} strokeWidth={3} /> مسدد
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-                    {item.status === "confirmed" ? (
-                      <button type="button" onClick={() => void move(item, "check-in")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
-                        <UserCheck size={14} /> حضور
-                      </button>
-                    ) : null}
-                    {item.status === "checked_in" ? (
-                      <>
-                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-primary btn-sm">
-                          <Stethoscope size={14} /> بدء
-                        </button>
-                        {canCollect(profile) && due !== null && due > 0 ? (
-                          <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm">
-                            <Wallet size={14} /> تحصيل
-                          </button>
-                        ) : null}
-                        {canCollect(profile) && due === null ? (
-                          // No price yet: the desk sets it, then collects.
-                          <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm">
-                            <Wallet size={14} /> حدّد المبلغ
-                          </button>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {item.status === "in_progress" ? (
-                      <button type="button" onClick={() => void move(item, "complete")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
-                        <Check size={14} /> إنهاء
-                      </button>
-                    ) : null}
-                    {item.status === "pending_approval" ? (
-                      <span className="text-[10.5px] leading-4 text-[#8b9690]">صف قديم — يحتاج مراجعة</span>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-            {filtered.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-[#8b9690]">لا مواعيد مطابقة لهذا العرض.</p>
-            ) : null}
-          </div>
         </section>
 
         <div className="flex flex-col gap-4 xl:col-span-4">
@@ -365,6 +287,15 @@ export default function DeskPage() {
           }}
         />
       ) : null}
+      {selected === null ? null : (
+        <AppointmentDrawer
+          appointment={selected}
+          onClose={() => setSelected(null)}
+          onMove={reloadVisits}
+          providerId={providerId}
+          readOnly={!canTransition(profile)}
+        />
+      )}
     </div>
   );
 }
