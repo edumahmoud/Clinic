@@ -14,6 +14,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
 use App\Payments\ObligationService;
+use App\Scheduling\OpeningHours;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -702,6 +704,10 @@ final class ProviderAppointmentController extends Controller
             'status' => (string) $row['status'],
             // The confirmation call's own answer: booked until the call centre decides.
             'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
+            // The clinic's hours can move under a booking that already exists. This is
+            // the marker the desk and the call centre work from; it never blocks a read
+            // and never cancels anything.
+            'outside_hours' => $this->outsideHours($row),
             'confirmation_updated_at' => ($row['confirmation_updated_at'] ?? null) === null
                 ? null
                 : (string) $row['confirmation_updated_at'],

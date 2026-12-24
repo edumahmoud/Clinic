@@ -44,7 +44,13 @@ final class BranchProfile
             'address_line' => $line,
             'city' => $city,
             'phone' => $branch['phone'] ?? null,
+            // The week as the platform has always returned it: one string per day.
             'opening_hours' => self::hours($hours),
+            // The same week, normalised: every day of the seven is named, with whether
+            // it is closed and the windows it is open for. A midday break is simply two
+            // windows, which a single string cannot say. Both are returned so a caller
+            // reading the string keeps working while the console reads this one.
+            'hours' => self::normalised($hours),
             'latitude' => isset($branch['latitude']) ? (float) $branch['latitude'] : null,
             'longitude' => isset($branch['longitude']) ? (float) $branch['longitude'] : null,
             'timezone' => $branch['timezone'] ?? null,
@@ -79,6 +85,31 @@ final class BranchProfile
         }
 
         return $hours;
+    }
+
+    /**
+     * The week with every day named, so a screen never has to guess which days are
+     * missing: `['sat' => ['closed' => false, 'windows' => [['from' => '09:00',
+     * 'to' => '17:00']]], ...]`. A day the clinic never wrote is `closed => false` with
+     * no windows, which is "not said", not "shut".
+     *
+     * @return array<string, array{closed: bool, windows: list<array{from: string, to: string}>}>
+     */
+    private static function normalised(mixed $stored): array
+    {
+        $week = \App\Scheduling\OpeningHours::week($stored);
+        $days = [];
+
+        foreach (\App\Scheduling\OpeningHours::DAYS as $day) {
+            $windows = $week[$day] ?? null;
+
+            $days[$day] = [
+                'closed' => $windows === [],
+                'windows' => $windows ?? [],
+            ];
+        }
+
+        return $days;
     }
 
     /** One day, whichever of the two shapes it arrived in. */
