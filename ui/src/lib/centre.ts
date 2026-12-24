@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { parseHours, type HoursWeek } from "@/components/hours";
 import type { LoadState } from "@/lib/visits";
 import { proxied } from "@/lib/url";
 import { ApiFailure } from "@/lib/validation";
@@ -554,6 +555,8 @@ export interface CentreSettings {
   phone: string | null;
   address: string | null;
   status: string;
+  /** The centre's week: the default every branch follows unless it sets its own. */
+  hours: HoursWeek | null;
   branches: BranchRow[];
 }
 
@@ -579,6 +582,10 @@ export function useCentre(providerId: string | null): {
       address: string | null;
       status: string;
       branches?: number;
+      // The centre's week: the new `hours` object, and the old string beside it. A read
+      // that carries neither is a centre that never set one.
+      hours?: unknown;
+      opening_hours?: unknown;
     };
   }>(providerId === null ? null : `providers/${providerId}`);
   const branchRead = useOne<{
@@ -593,6 +600,8 @@ export function useCentre(providerId: string | null): {
       is_primary?: boolean;
       latitude?: number | null;
       longitude?: number | null;
+      hours?: unknown;
+      opening_hours?: unknown;
     }[];
   }>(providerId === null ? null : `providers/${providerId}/branches`);
 
@@ -612,6 +621,7 @@ export function useCentre(providerId: string | null): {
             phone: data.provider.phone,
             address: data.provider.address,
             status: data.provider.status,
+            hours: parseHours(data.provider.hours ?? data.provider.opening_hours),
             branches: (branchRead.data?.data ?? []).map((row) => ({
               id: row.id,
               name: row.name,
@@ -623,6 +633,7 @@ export function useCentre(providerId: string | null): {
               isPrimary: row.is_primary === true,
               latitude: typeof row.latitude === "number" ? row.latitude : null,
               longitude: typeof row.longitude === "number" ? row.longitude : null,
+              hours: parseHours(row.hours ?? row.opening_hours),
             })),
           },
     state,
@@ -648,6 +659,8 @@ export interface BranchRow {
   /** The pin, or null until the centre places the branch on the map. */
   latitude: number | null;
   longitude: number | null;
+  /** The branch's own week, or null when it never set one and follows the centre. */
+  hours: HoursWeek | null;
 }
 
 /* ── the audit trail, which is the only real activity feed ─────────────────── */
