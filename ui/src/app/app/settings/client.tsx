@@ -9,7 +9,7 @@ import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
-import { HoursEditor, weekText, type HoursWeek } from "@/components/hours";
+import { HoursEditor, HoursRows, type HoursWeek } from "@/components/hours";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "نشط",
@@ -377,10 +377,7 @@ export default function SettingsPage() {
               {/* The centre's week. Every branch that has not set its own follows this
                   one, so it is the default and the screen says so. */}
               <div>
-                <div className="mb-1 flex items-baseline justify-between gap-2">
-                  <span className="text-[11.5px] font-semibold text-[#77837d]">ساعات عمل المركز</span>
-                  <span className="text-[11px] text-[#8b9690]">يفتح عليها كل فرع لم يحدد ساعاته</span>
-                </div>
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">ساعات عمل المركز</span>
                 {centreHours === null ? (
                   <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#8b9690]">
                     {state === "loading" ? "جارٍ تحميل الساعات…" : "لم يحدد المركز ساعات بعد."}
@@ -457,6 +454,7 @@ export default function SettingsPage() {
                   branch={branch}
                   mayWrite
                   busy={branchBusy}
+                  centreHours={centre?.hours ?? null}
                   onEdit={() =>
                     setDraft({
                       id: branch.id,
@@ -613,11 +611,10 @@ export default function SettingsPage() {
                 )}
               </div>
               {draft.hours === null ? (
-                <p className="border-t border-[#eef1ef] py-2 text-[12px] text-[#6b7772]">
-                  {centre?.hours === null || centre?.hours === undefined
-                    ? "لا ساعات للمركز بعد، وهذا الفرع يتبعها."
-                    : `يفتح على ساعات المركز: ${weekText(centre.hours)}.`}
-                </p>
+                // Following the centre shows the centre's week, not the branch's old one:
+                // a label that says "follows the centre" over the branch's own hours is
+                // the screen contradicting itself.
+                <HoursRows week={centre?.hours ?? null} />
               ) : (
                 <HoursEditor week={draft.hours} onChange={(hours) => setDraft({ ...draft, hours })} />
               )}
