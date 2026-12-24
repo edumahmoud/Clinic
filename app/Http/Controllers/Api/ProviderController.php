@@ -88,6 +88,9 @@ final class ProviderController extends Controller
             // {open, close, break_start, break_end}; App\Scheduling\OpeningHours is the
             // one place that reads either, so the shape is not re-decided here.
             'opening_hours' => ['sometimes', 'nullable', 'array'],
+            // The console sends the week as `hours`, the same name the read returns.
+            // Both are accepted; `hours` is what the screen actually writes.
+            'hours' => ['sometimes', 'nullable', 'array'],
         ]);
 
         $change = [
@@ -111,13 +114,27 @@ final class ProviderController extends Controller
             $change['slogan'] = is_string($slogan) && trim($slogan) !== '' ? trim($slogan) : null;
         }
 
-        // The column arrives with a migration; a deployment that reaches production
-        // first must not fail a save that carries the week, and must not pretend to
-        // store it either - so it is ignored until there is somewhere to put it.
-        if (array_key_exists('opening_hours', $data) && OpeningHours::centreWeekExists()) {
-            $change['opening_hours'] = $data['opening_hours'] === null
+        // The week arrives as `hours` from the console and as `opening_hours` from
+        // anything older; both mean the same column.
+        $weekSent = array_key_exists('hours', $data) || array_key_exists('opening_hours', $data);
+        $week = array_key_exists('hours', $data)
+            ? $data['hours']
+            : ($data['opening_hours'] ?? null);
+
+        // A save that carries the week must not be answered with success when there
+        // is nowhere to put it: the desk would set the clinic's hours, be told they
+        // were saved, and lose them. Refuse the whole save and say why.
+        if ($weekSent && ! OpeningHours::centreWeekExists()) {
+            abort(response()->json([
+                'message' => 'Opening hours cannot be saved yet: the database has no column for them.',
+                'reason' => 'hours_unavailable',
+            ], 422));
+        }
+
+        if ($weekSent) {
+            $change['opening_hours'] = $week === null
                 ? null
-                : json_encode($data['opening_hours'], JSON_UNESCAPED_UNICODE);
+                : json_encode($week, JSON_UNESCAPED_UNICODE);
         }
 
         if (array_key_exists('reminder_hours', $data)) {

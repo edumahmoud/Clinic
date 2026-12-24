@@ -39,10 +39,13 @@ final class ProviderCatalogueController extends Controller
             'address_line' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
             'opening_hours' => ['nullable', 'array'],
-            // A day is a string ("09:00-17:00", "closed") or an object with open, close
-            // and an optional break. Both are accepted so a console that has not been
-            // updated yet keeps working, and both are read by OpeningHours.
+            // A day is a string ("09:00-17:00", "closed"), an object with open, close
+            // and an optional break, or the console's shape with its own list of
+            // windows. All are accepted so a console that has not been updated yet
+            // keeps working, and all are read by OpeningHours.
             'opening_hours.*' => ['nullable'],
+            'hours' => ['nullable', 'array'],
+            'hours.*' => ['nullable'],
             'city' => ['nullable', 'string', 'max:120'],
             'country_code' => ['nullable', 'string', 'size:2'],
             'timezone' => ['nullable', 'string', 'max:64'],
@@ -54,6 +57,11 @@ final class ProviderCatalogueController extends Controller
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
+
+        // `hours` is the console's name for the same column.
+        if (! array_key_exists('opening_hours', $data) && array_key_exists('hours', $data)) {
+            $data['opening_hours'] = $data['hours'];
+        }
 
         return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
             $branchId = $this->catalogue->createBranch($provider, $data);
@@ -73,6 +81,9 @@ final class ProviderCatalogueController extends Controller
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'opening_hours' => ['sometimes', 'nullable', 'array'],
             'opening_hours.*' => ['sometimes', 'nullable'],
+            // The console sends a branch's week as `hours`, the name the read returns.
+            'hours' => ['sometimes', 'nullable', 'array'],
+            'hours.*' => ['sometimes', 'nullable'],
             'city' => ['sometimes', 'nullable', 'string', 'max:120'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'timezone' => ['sometimes', 'string', 'max:64'],
@@ -83,6 +94,11 @@ final class ProviderCatalogueController extends Controller
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
+
+        // `hours` is the console's name for the same column.
+        if (! array_key_exists('opening_hours', $data) && array_key_exists('hours', $data)) {
+            $data['opening_hours'] = $data['hours'];
+        }
 
         return $this->attempt(function () use ($request, $provider, $branch, $data): JsonResponse {
             $before = $this->snapshot('branches', $provider, $branch, self::BRANCH_COLUMNS);

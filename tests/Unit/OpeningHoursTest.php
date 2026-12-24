@@ -50,6 +50,28 @@ final class OpeningHoursTest extends TestCase
         );
     }
 
+    public function test_the_consoles_own_shape_is_read_as_the_windows_it_names(): void
+    {
+        // What the console writes: a day with a closed flag and its own list of
+        // windows. Reading this as an unknown object would make every day of the
+        // clinic's week look shut, which is the one answer nobody typed.
+        $this->assertSame(
+            [
+                ['from' => '09:00', 'to' => '13:00'],
+                ['from' => '14:00', 'to' => '17:00'],
+            ],
+            OpeningHours::day([
+                'closed' => false,
+                'windows' => [
+                    ['from' => '09:00', 'to' => '13:00'],
+                    ['from' => '14:00', 'to' => '17:00'],
+                ],
+            ]),
+        );
+
+        $this->assertSame([], OpeningHours::day(['closed' => true, 'windows' => []]));
+    }
+
     public function test_a_week_reads_every_shape_it_holds(): void
     {
         $week = OpeningHours::week(json_encode([
