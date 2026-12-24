@@ -103,6 +103,7 @@ class Offering {
     this.doctorCardColor,
     this.branchAddress,
     this.branchHours,
+    this.branchWindows,
     this.branchPhone,
     this.branchOpeningHours,
     this.branchLat,
@@ -150,6 +151,13 @@ class Offering {
   /// The branch's week as the API sends it inside the offering: a day to its
   /// hours. A day it names with nothing is closed.
   final Map<String, String>? branchHours;
+
+  /// The same week in the normalised shape, a day to the windows it is open.
+  ///
+  /// The flat string per day cannot say a midday break: a branch open 09:00 to
+  /// 17:00 with a break at one reads as one long day. The normalised shape
+  /// carries the windows themselves, so a day with a break shows both.
+  final Map<String, List<String>>? branchWindows;
   final String? branchPhone;
   final String? branchOpeningHours;
   final double? branchLat;
@@ -208,6 +216,7 @@ class Offering {
         _nestedText(json, 'branch', 'phone'),
     branchOpeningHours: json['branch_opening_hours'] as String?,
     branchHours: _nestedHours(json),
+    branchWindows: _nestedWindows(json),
     // The pin travels inside the offering's own `branch` object; a flat
     // `branch_lat` is what an older API sent, and is still read if it comes.
     branchLat:
@@ -237,6 +246,7 @@ class Offering {
     if (doctorCardColor != null) 'doctor_card_color': doctorCardColor,
     if (branchAddress != null) 'branch_address': branchAddress,
     if (branchHours != null) 'branch_hours': branchHours,
+    if (branchWindows != null) 'branch_windows': branchWindows,
     if (branchPhone != null) 'branch_phone': branchPhone,
     if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
     if (branchLat != null) 'branch_lat': branchLat,
@@ -395,6 +405,47 @@ Map<String, String>? _nestedHours(Map<String, dynamic> json) {
   final out = <String, String>{};
   raw.forEach((Object? day, Object? value) {
     out['$day'] = '${value ?? ''}'.trim();
+  });
+  return out.isEmpty ? null : out;
+}
+
+/// The branch's week in the normalised shape, inside the nested `branch`
+/// object: a day to the windows it is open. A day nobody wrote comes back with
+/// no windows, which is "not said", not "shut", and is left out here so the
+/// flat string keeps answering for it.
+Map<String, List<String>>? _nestedWindows(Map<String, dynamic> json) {
+  final Object? branch = json['branch'];
+  if (branch is! Map) {
+    return null;
+  }
+  final Object? raw = branch['hours'];
+  if (raw is! Map) {
+    return null;
+  }
+  final out = <String, List<String>>{};
+  raw.forEach((Object? day, Object? value) {
+    if (value is! Map) {
+      return;
+    }
+    final Object? windows = value['windows'];
+    if (windows is! List) {
+      return;
+    }
+    final List<String> windowsOfDay = <String>[];
+    for (final Object? window in windows) {
+      if (window is! Map) {
+        continue;
+      }
+      final String from = '${window['from'] ?? ''}'.trim();
+      final String to = '${window['to'] ?? ''}'.trim();
+      if (from.isEmpty || to.isEmpty) {
+        continue;
+      }
+      windowsOfDay.add('$from – $to');
+    }
+    if (windowsOfDay.isNotEmpty) {
+      out['$day'] = windowsOfDay;
+    }
   });
   return out.isEmpty ? null : out;
 }
