@@ -551,6 +551,35 @@ final class ProviderAppointmentController extends Controller
     }
 
     /**
+     * The statuses the request asked for.
+     *
+     * A visit has one state, and a queue is a question about several of them at once:
+     * the desk's list is what has not ended and has not gone in to the doctor. One value
+     * still works exactly as before; a comma-separated list or an array asks the same
+     * question about a set, so the console does not have to make four requests and stitch
+     * them together - which is how two screens end up disagreeing about one visit.
+     *
+     * @return array<int, string>
+     */
+    private function statusFilter(Request $request): array
+    {
+        $raw = $request->query('status');
+
+        $values = match (true) {
+            is_array($raw) => $raw,
+            is_string($raw) => explode(',', $raw),
+            default => [],
+        };
+
+        $clean = array_map(
+            static fn ($one): string => is_string($one) ? trim($one) : '',
+            $values,
+        );
+
+        return array_values(array_unique(array_filter($clean, static fn (string $one): bool => $one !== '')));
+    }
+
+    /**
      * The rows this member may read, with the filters the request asked for.
      *
      * One place, because the day list and its revision must answer about exactly the
@@ -558,7 +587,7 @@ final class ProviderAppointmentController extends Controller
      */
     private function readableQuery(Request $request, string $provider): Builder
     {
-        $status = $request->query('status');
+        $statuses = $this->statusFilter($request);
         $doctor = $request->query('doctor');
         $from = $request->query('from');
         $to = $request->query('to');
@@ -650,7 +679,7 @@ final class ProviderAppointmentController extends Controller
                 is_string($patient) && Str::isUuid($patient),
                 static fn (Builder $query): Builder => $query->where('a.patient_id', $patient)
             )
-            ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
+            ->when($statuses !== [], static fn (Builder $query): Builder => $query->whereIn('a.status', $statuses))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
             ->when(

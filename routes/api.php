@@ -436,8 +436,10 @@ Route::prefix('v1')->group(function (): void {
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
 
-            // The clinical note of one visit: the appointment doctor writes and
-            // corrects it, staff with the clinical capability read it.
+            // The clinical note of one visit: the appointment doctor writes and corrects
+            // it, and the appointment's doctor or its patient reads it. No capability
+            // grants this - ClinicalAccess decides from the visit itself, and a manager
+            // holding every capability in the product is refused here on purpose.
             // G-05: clinical entry waits for the clinical lead's approval of the typed
             // facts, terminology and amendment rules. Reading is not clinical entry.
             Route::post('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'store'])
