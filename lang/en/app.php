@@ -622,13 +622,28 @@ return [
     ],
     'centre_fallback' => 'The centre',
     'confirmation' => [
+        // The message the desk sends a patient when a booking is confirmed. One sentence
+        // per fact, in the order a person reads them, and the same shape in both
+        // languages: the console builds its WhatsApp link from these keys and the API
+        // builds the same text, so the two cannot drift.
         'title' => 'Booking confirmed',
+        'greeting' => 'Hello {name},',
+        'confirmed' => 'Your appointment at {centre} is confirmed.',
+        'when' => '{day} — at {time} {period}',
+        'with' => '{doctor} · {service}',
+        'at' => 'Branch {branch}',
+        'price' => 'Service price: {price}',
+        'reference' => 'Booking reference: {reference}',
+        'contact' => 'For enquiries: {phone}',
+        'arrival' => 'Please arrive 15 to 30 minutes before your appointment.',
+        'period_morning' => 'in the morning',
+        'period_afternoon' => 'in the afternoon',
+        'period_evening' => 'in the evening',
         'name' => 'Name',
         'doctor' => 'Doctor',
         'day' => 'Day',
         'time' => 'Time',
-        'price' => 'Price',
-        'reference' => 'Booking reference',
+        'price_label' => 'Price',
         'branch' => 'Branch',
         'send' => 'Send on WhatsApp',
         'copy' => 'Copy the message',
