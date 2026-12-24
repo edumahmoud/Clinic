@@ -73,3 +73,40 @@ export function normalisePhone(raw, country = DEFAULT_COUNTRY) {
 
   return { error: 'الرقم غير مكتمل. اكتبه كما تكتبه عادةً، مثل 01012345678.' };
 }
+
+/**
+ * The number as WhatsApp Web wants it: digits only, country code, no plus.
+ *
+ * `wa.me` opens a chat for a full international number and silently fails to match a
+ * local one, so the same reading of what was typed is used here as everywhere else.
+ *
+ * @param {string} raw what the record holds
+ * @returns {string | null} digits for wa.me, or null when there is no usable number
+ */
+export function whatsappDigits(raw) {
+  const number = normalisePhone(raw);
+
+  if ('error' in number || number.value === '') return null;
+
+  return number.value.replace(/^\+/, '');
+}
+
+/**
+ * The chat itself, with the message already in the box.
+ *
+ * The message is his to edit before he presses send, so it is passed through as text and
+ * never assumed: an empty message opens the chat and nothing else.
+ *
+ * @param {string} raw the patient's number as the record holds it
+ * @param {string} text the message he will see in his own WhatsApp
+ * @returns {string | null} a wa.me link, or null when there is no number to open
+ */
+export function whatsappLink(raw, text) {
+  const digits = whatsappDigits(raw);
+
+  if (digits === null) return null;
+
+  const said = String(text ?? '').trim();
+
+  return said === '' ? `https://wa.me/${digits}` : `https://wa.me/${digits}?text=${encodeURIComponent(said)}`;
+}

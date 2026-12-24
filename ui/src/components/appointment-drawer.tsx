@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarClock, CalendarDays, Check, Clock3, MapPin, Phone, Stethoscope, User2, UserCheck, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Check, Clock3, MapPin, MessageCircle, Phone, Stethoscope, User2, UserCheck, X } from "lucide-react";
 import { StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
-import { cancelBooking, claimCall, confirmBooking, rescheduleVisit, takeOverClaim, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { whatsappDigits, whatsappLink } from "@/lib/phone";
 import { refusalMessage } from "@/lib/validation";
 
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
@@ -81,6 +82,22 @@ const slotStamp = (startsAt: string): string => {
 };
 
 /**
+ * The message he sends from his own WhatsApp.
+ *
+ * Written from the visit itself and nothing else - who, where, which day, what time, which
+ * doctor - because that is what the patient is being told. It arrives in the compose box as
+ * a draft he can change, so it is short and plain rather than finished prose.
+ */
+const whatsappMessage = (visit: Visit): string => {
+  const where = visit.branchName === "" ? "" : ` في ${visit.branchName}`;
+  // The record may already carry the title; the sentence adds it once either way.
+  const named = visit.doctorName.replace(/^د\.?\s*/, "");
+  const doctor = named === "" ? "" : ` مع د. ${named}`;
+
+  return `أهلاً ${visit.patientName}، موعدك${where} يوم ${dayLabel(visit.date, visit.timezone)} الساعة ${time12(visit.time)}${doctor}. للاستفسار أو تغيير الموعد كلمنا على نفس الرقم.`;
+};
+
+/**
  * One visit, as a side sheet.
  *
  * It wears the same three bands as every dialog in the app: the reference stays at the
@@ -109,6 +126,13 @@ export function AppointmentDrawer({
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [calling, setCalling] = useState(false);
+  // Giving the call back: the row returns to the queue everyone sees, so the list is
+  // reloaded rather than patched here.
+  const [releasing, setReleasing] = useState(false);
+  const [released, setReleased] = useState(false);
+  // WhatsApp: composed here, opened there, and sent by his own thumb.
+  const [waOpen, setWaOpen] = useState(false);
+  const [waText, setWaText] = useState("");
   // Moving a visit: the picker is the same availability read the booking screen makes,
   // scoped to this visit's own doctor, service and branch.
   const [moving, setMoving] = useState(false);
@@ -328,9 +352,32 @@ export function AppointmentDrawer({
       setCalling(false);
     }
   };
+  const release = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    setReleasing(true);
+    setFailure(null);
+    try {
+      await releaseCall(providerId, appointment.id);
+      setReleased(true);
+      onMove();
+    } catch (error) {
+      setFailure(refusalMessage(error) ?? "تعذّر إفراج المكالمة. حدّث الصفحة وحاول مرة أخرى.");
+    } finally {
+      setReleasing(false);
+    }
+  };
+
   // One coral action on the sheet. While the visit is still محجوز and this person can
   // call, that action is the call decision; the visit's own lifecycle waits its turn.
   const callFirst = canCall && appointment.confirmation === "booked";
+  // A confirmed booking is the one the patient wants on his phone. The sheet offers the
+  // message only when there is a number to open a chat with: no number, no button, rather
+  // than a button that opens an empty chat.
+  const whatsappReady =
+    appointment.confirmation === "confirmed" &&
+    appointment.status !== "cancelled" &&
+    whatsappDigits(appointment.patientPhone) !== null;
 
   return createPortal(
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="appointment-sheet-title">
@@ -385,6 +432,16 @@ export function AppointmentDrawer({
               </button>
                 </>
               )}
+              {appointment.claimedByMe && !released ? (
+                <button
+                  type="button"
+                  disabled={calling || releasing}
+                  onClick={() => void release()}
+                  className="rounded-[4px] border border-[#dfe4e1] px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:bg-[#f7f8f7] disabled:opacity-40"
+                >
+                  {releasing ? "جارٍ الإفراج…" : "إفراج عن المكالمة"}
+                </button>
+              ) : null}
               {heldByOther && canStaff ? (
                 <button
                   type="button"
@@ -397,11 +454,13 @@ export function AppointmentDrawer({
               ) : null}
             </div>
             <p className="mt-1.5 text-[12px] text-[#5c6a64]">
-              {appointment.claimedByMe
-                ? "المكالمة في قائمتك"
-                : heldByOther
-                  ? `المكالمة عند ${owner}`
-                  : "لم تُسند إلى أحد"}
+              {released
+                ? "رجعت المكالمة إلى الطابور المشترك."
+                : appointment.claimedByMe
+                  ? "المكالمة في قائمتك"
+                  : heldByOther
+                    ? `المكالمة عند ${owner}`
+                    : "لم تُسند إلى أحد"}
             </p>
           </section>
         ) : null}
@@ -663,6 +722,49 @@ export function AppointmentDrawer({
                 <button type="button" disabled={busy} onClick={() => setReasonOpen(true)} className="btn btn-ghost w-full">
                   <X size={15} /> لم يحضر
                 </button>
+              ) : null}
+
+              {whatsappReady && !waOpen ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaText(whatsappMessage(appointment));
+                    setWaOpen(true);
+                  }}
+                  className="btn w-full gap-2 bg-[#25d366] font-semibold text-[#0b1f14] hover:bg-[#1fbf5b]"
+                >
+                  <MessageCircle size={15} /> إرسال الموعد على واتساب
+                </button>
+              ) : null}
+
+              {waOpen ? (
+                <div className="rounded-[6px] border border-[#e6ebe6] p-3">
+                  <label className="label" htmlFor="wa-message">
+                    رسالة واتساب
+                  </label>
+                  <textarea
+                    id="wa-message"
+                    className="input min-h-[96px] leading-6"
+                    value={waText}
+                    onChange={(event) => setWaText(event.target.value)}
+                  />
+                  <p className="mt-1.5 text-[12px] text-[#5c6a64]">
+                    سيفتح واتساب على رقم المريض، وأنت من يضغط الإرسال. عدّل الرسالة كما تريد قبل ذلك.
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <a
+                      href={whatsappLink(appointment.patientPhone, waText) ?? "#"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn flex-1 gap-2 bg-[#25d366] font-semibold text-[#0b1f14] hover:bg-[#1fbf5b]"
+                    >
+                      <MessageCircle size={15} /> افتح واتساب
+                    </a>
+                    <button type="button" onClick={() => setWaOpen(false)} className="btn btn-ghost">
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
               ) : null}
 
               {canCall && appointment.confirmation !== "cancelled" && ["confirmed", "checked_in"].includes(appointment.status) ? (

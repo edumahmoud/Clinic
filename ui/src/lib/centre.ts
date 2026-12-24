@@ -1167,6 +1167,17 @@ export const takeOverClaim = async (
 ): Promise<{ previous_owner_user_id?: string }> =>
   send(`providers/${providerId}/appointments/${appointmentId}/claim/takeover`, "POST");
 
+/**
+ * Gives a claimed call back to the shared queue.
+ *
+ * DELETE .../claim: the holder hands the call back, and a member with the staff
+ * capability can free one whose holder has gone home. Nothing about the confirmation
+ * changes - the visit stays محجوز - only who owns the call, so the row returns to the
+ * queue everyone sees. The refusals are the API's own: not_claimed, claim_taken.
+ */
+export const releaseCall = async (providerId: string, appointmentId: string): Promise<{ ok?: boolean }> =>
+  send(`providers/${providerId}/appointments/${appointmentId}/claim`, "DELETE");
+
 export const cancelBooking = async (
   appointmentId: string,
   reason: string,
