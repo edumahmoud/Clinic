@@ -152,7 +152,7 @@ export function MapPin({
             style={{ left: pin.x, top: pin.y }}
           >
             <svg width="26" height="34" viewBox="0 0 26 34" aria-hidden="true">
-              <path d="M13 33C13 33 25 20.6 25 13A12 12 0 1 0 1 13c0 7.6 12 20 12 20Z" fill="#C9452F" stroke="#ffffff" strokeWidth="1.5" />
+              <path d="M13 33C13 33 25 20.6 25 13A12 12 0 1 0 1 13c0 7.6 12 20 12 20Z" fill="#101815" stroke="#ffffff" strokeWidth="1.5" />
               <circle cx="13" cy="13" r="4.4" fill="#ffffff" />
             </svg>
           </span>
