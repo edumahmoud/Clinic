@@ -31,7 +31,7 @@ export function price(minor: number | null, currency?: string): string {
 
 /** Today, said the way the centre's screens say it, in the centre's own timezone. */
 export function todayLabel(timeZone = "Africa/Cairo"): string {
-  return new Intl.DateTimeFormat("ar-EG", {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     timeZone,
     weekday: "long",
     day: "numeric",
@@ -46,7 +46,7 @@ export function dayLabel(iso: string, timeZone = "Africa/Cairo"): string {
 
   if (Number.isNaN(at.getTime())) return iso;
 
-  return new Intl.DateTimeFormat("ar-EG", { timeZone, day: "numeric", month: "long" }).format(at);
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone, day: "numeric", month: "long" }).format(at);
 }
 
 export function number(value: number): string {
