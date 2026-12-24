@@ -38,6 +38,28 @@ final class ProviderPatientPageApiTest extends TestCase
         $response->assertJsonPath('medical_file_allowed', false);
     }
 
+    public function test_the_next_visit_is_the_nearest_one_still_to_come_not_the_furthest(): void
+    {
+        $context = $this->context();
+
+        // The page's own fixture visit sits in February. A far booking, a near one and
+        // one that already happened are added: the tile must name the near one.
+        $near = now()->addDays(10)->format('Y-m-d H:i:00');
+        $far = now()->addDays(200)->format('Y-m-d H:i:00');
+
+        $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $context['patient'], null, $far);
+        $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $context['patient'], null, $near);
+        $past = $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $context['patient'], null, now()->subDays(10)->format('Y-m-d H:i:00'));
+        DB::table('appointments')->where('id', $past)->update(['status' => 'completed']);
+
+        $this->authenticate($this->supervisorFor($context['provider']));
+        $response = $this->getJson($this->path($context))->assertOk();
+
+        $response->assertJsonPath('stats.visits', 4);
+        $response->assertJsonPath('stats.completed', 1);
+        $response->assertJsonPath('stats.next_visit_at', $near);
+    }
+
     public function test_reception_with_the_operations_grant_reads_the_page(): void
     {
         $context = $this->context();

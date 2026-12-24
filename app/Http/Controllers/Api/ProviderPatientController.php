@@ -237,8 +237,15 @@ final class ProviderPatientController extends Controller
                 'b.timezone as branch_timezone',
             ]);
 
-        $upcoming = $visits->first(static fn (object $visit): bool => in_array((string) $visit->status, ['confirmed', 'checked_in', 'in_progress', 'pending_approval', 'awaiting_payment'], true)
-            && strtotime((string) $visit->starts_at) >= now()->getTimestamp());
+        // The soonest visit still to come, not the furthest. The list is newest first, so
+        // the nearest one is the last match rather than the first: a patient booked again
+        // next week and again in March was shown March on the tile that says "the next
+        // visit", and the desk rang about the wrong day.
+        $upcoming = $visits
+            ->filter(static fn (object $visit): bool => in_array((string) $visit->status, ['confirmed', 'checked_in', 'in_progress', 'pending_approval', 'awaiting_payment'], true)
+                && strtotime((string) $visit->starts_at) >= now()->getTimestamp())
+            ->sortBy(static fn (object $visit): int => (int) strtotime((string) $visit->starts_at))
+            ->first();
 
         $medicalFileAllowed = false;
 
