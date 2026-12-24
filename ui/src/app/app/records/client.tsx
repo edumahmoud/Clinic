@@ -4,7 +4,7 @@ import { VISIT_COUNT, counted, visitState } from "@/lib/format";
 import { useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
-import { useMedicalOrders, useMedicalRecord } from "@/lib/centre";
+import { correctMedicalRecord, useMedicalOrders, useMedicalRecord, writeMedicalRecord } from "@/lib/centre";
 import { time12 } from "@/lib/format";
 import { useTodayVisits } from "@/lib/visits";
 
@@ -29,14 +29,53 @@ const ORDER_TONE: Record<string, "sky" | "violet" | "amber"> = {
  * (gate G-05), so this screen reads and does not offer a form it could not save.
  */
 export default function RecordsPage() {
-  const { providerId, branchId } = useSession();
+  const { providerId, branchId, profile } = useSession();
   const { visits, state, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [selected, setSelected] = useState<string | null>(null);
 
   const current = selected ?? visits.find((visit) => visit.status === "completed")?.id ?? visits[0]?.id ?? null;
-  const { record, history, state: recordState } = useMedicalRecord(providerId, current);
+  const { record, history, state: recordState, reload: reloadRecord } = useMedicalRecord(providerId, current);
+  // A note is the visit's own doctor's to write, and the API is the one that decides: the
+  // console keys off the visit's doctor being the signed-in one, and shows the server's
+  // own sentence when it refuses. There is no gate switch to pre-check here.
+  const [form, setForm] = useState<"new" | "correct" | null>(null);
+  const [diagnosis, setDiagnosis] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const { orders } = useMedicalOrders(providerId, current);
   const visit = visits.find((row) => row.id === current);
+  const ownVisit = visit !== undefined && profile?.doctorProfileId !== null && profile?.doctorProfileId !== undefined && visit.doctorId === profile.doctorProfileId;
+
+  const save = async (): Promise<void> => {
+    if (providerId === null || current === null) return;
+    if (diagnosis.trim() === "" && notes.trim() === "") {
+      setFailure("اكتب التشخيص أو الملاحظة قبل الحفظ.");
+
+      return;
+    }
+
+    setSaving(true);
+    setFailure(null);
+
+    try {
+      if (form === "correct" && record !== null) {
+        await correctMedicalRecord(providerId, record.id, { diagnosis: diagnosis.trim(), notes: notes.trim() });
+      } else {
+        await writeMedicalRecord(providerId, current, { diagnosis: diagnosis.trim(), notes: notes.trim() });
+      }
+
+      setForm(null);
+      setDiagnosis("");
+      setNotes("");
+      reloadRecord();
+    } catch (error) {
+      // The API's own Arabic sentence, where the action was.
+      setFailure(error instanceof Error && error.message !== "" ? error.message : "لم تُحفظ الملاحظة.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="page-enter">
@@ -102,11 +141,32 @@ export default function RecordsPage() {
 
               {recordState === "loading" ? (
                 <p className="border-b border-[#eef1ef] py-6 text-[12px] text-[#5c6a64]">جارٍ تحميل الملاحظة…</p>
-              ) : record === null ? (
-                <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">
-                  لا ملاحظة مسجّلة لهذه الزيارة. تُكتب من تطبيق الطبيب بعد الزيارة.
-                </p>
-              ) : (
+              ) : record === null && form !== "new" ? (
+                <div className="flex flex-wrap items-baseline gap-3 border-b border-[#eef1ef] py-6">
+                  <p className="text-[14px] text-[#5c6a64]">لا ملاحظة مسجّلة لهذه الزيارة.</p>
+                  {ownVisit ? (
+                    <button type="button" onClick={() => setForm("new")} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                      اكتب ملاحظة الزيارة
+                    </button>
+                  ) : null}
+                </div>
+              ) : form === "new" ? (
+                <NoteForm
+                  diagnosis={diagnosis}
+                  notes={notes}
+                  onDiagnosis={setDiagnosis}
+                  onNotes={setNotes}
+                  failure={failure}
+                  saving={saving}
+                  label="ملاحظة الزيارة"
+                  action="حفظ الملاحظة"
+                  onCancel={() => {
+                    setForm(null);
+                    setFailure(null);
+                  }}
+                  onSave={() => void save()}
+                />
+              ) : record === null ? null : (
                 <div className="max-w-[680px]">
                   <div className="border-b border-[#eef1ef] py-3">
                     <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">التشخيص</p>
@@ -117,7 +177,40 @@ export default function RecordsPage() {
                     <p className="text-[14px] leading-6 text-[#101815]">{record.notes ?? "لا ملاحظات."}</p>
                   </div>
                   {history.length > 1 ? (
-                    <p className="py-2 text-[12px] text-[#5c6a64]">عُدّلت {history.length - 1} مرة، والمعروض آخر نسخة.</p>
+                    <p className="py-2 text-[12px] text-[#5c6a64]">
+                      عُدّلت {history.length - 1} مرة. الأصل محفوظ كما كُتب، وكل تصحيح يضاف بعده.
+                    </p>
+                  ) : null}
+                  {ownVisit && form !== "correct" ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForm("correct");
+                        setDiagnosis(record.diagnosis ?? "");
+                        setNotes(record.notes ?? "");
+                        setFailure(null);
+                      }}
+                      className="mt-2 text-[12px] font-semibold text-[#3a4642] hover:underline"
+                    >
+                      تصحيح الملاحظة
+                    </button>
+                  ) : null}
+                  {form === "correct" ? (
+                    <NoteForm
+                      diagnosis={diagnosis}
+                      notes={notes}
+                      onDiagnosis={setDiagnosis}
+                      onNotes={setNotes}
+                      failure={failure}
+                      saving={saving}
+                      label="تصحيح"
+                      action="أضف التصحيح"
+                      onCancel={() => {
+                        setForm(null);
+                        setFailure(null);
+                      }}
+                      onSave={() => void save()}
+                    />
                   ) : null}
                 </div>
               )}
@@ -148,6 +241,77 @@ export default function RecordsPage() {
       <p className="mt-6 border-s-2 border-[#dfe4e1] ps-2 text-[12px] leading-5 text-[#3a4642]">
         هذه الشاشة للقراءة. الملاحظات تُكتب من تطبيق الطبيب بعد الزيارة.
       </p>
+    </div>
+  );
+}
+
+/**
+ * The note's own two fields, written once and amended by appending.
+ *
+ * There is no signature on a note and no edit: the API keeps one note per visit and adds
+ * a correction beside it, so the form offers «تصحيح» and never «تعديل».
+ */
+function NoteForm({
+  diagnosis,
+  notes,
+  onDiagnosis,
+  onNotes,
+  failure,
+  saving,
+  label,
+  action,
+  onCancel,
+  onSave,
+}: {
+  diagnosis: string;
+  notes: string;
+  onDiagnosis: (value: string) => void;
+  onNotes: (value: string) => void;
+  failure: string | null;
+  saving: boolean;
+  label: string;
+  action: string;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div className="max-w-[680px] border-b border-[#eef1ef] py-3">
+      <p className="mb-2 text-[12px] font-semibold text-[#5c6a64]">{label}</p>
+      <label className="mb-1 block text-[12px] text-[#5c6a64]" htmlFor="note-diagnosis">
+        التشخيص
+      </label>
+      <input
+        id="note-diagnosis"
+        value={diagnosis}
+        onChange={(event) => onDiagnosis(event.target.value)}
+        maxLength={5000}
+        className="mb-3 w-full border border-[#dfe4e1] px-2.5 py-2 text-[14px] text-[#101815] outline-none focus:border-[#3a4642]"
+      />
+      <label className="mb-1 block text-[12px] text-[#5c6a64]" htmlFor="note-notes">
+        الملاحظات
+      </label>
+      <textarea
+        id="note-notes"
+        value={notes}
+        onChange={(event) => onNotes(event.target.value)}
+        maxLength={5000}
+        rows={5}
+        className="w-full border border-[#dfe4e1] px-2.5 py-2 text-[14px] leading-6 text-[#101815] outline-none focus:border-[#3a4642]"
+      />
+      {failure === null ? null : <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">{failure}</p>}
+      <div className="mt-2 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={saving}
+          className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
+        >
+          {saving ? "جارٍ الحفظ…" : action}
+        </button>
+        <button type="button" onClick={onCancel} className="text-[12px] font-semibold text-[#5c6a64] hover:underline">
+          إلغاء
+        </button>
+      </div>
     </div>
   );
 }

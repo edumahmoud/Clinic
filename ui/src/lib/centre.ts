@@ -349,12 +349,13 @@ export function useMedicalRecord(providerId: string | null, appointmentId: strin
   record: MedicalRecord | null;
   history: MedicalRecord[];
   state: LoadState;
+  reload: () => void;
 } {
   const path =
     providerId === null || appointmentId === null
       ? null
       : `providers/${providerId}/appointments/${appointmentId}/medical-record`;
-  const { data, state } = useOne<{
+  const { data, state, reload } = useOne<{
     current?: { id: string; appointment_id: string; diagnosis: string | null; notes: string | null; created_at: string };
     records?: { id: string; appointment_id: string; diagnosis: string | null; notes: string | null; created_at: string }[];
   }>(path);
@@ -371,6 +372,7 @@ export function useMedicalRecord(providerId: string | null, appointmentId: strin
     record: data?.current === undefined ? null : map(data.current),
     history: (data?.records ?? []).map(map),
     state,
+    reload,
   };
 }
 
@@ -1147,6 +1149,25 @@ export type Confirmation = "confirmed" | "not_confirmed";
  * is the booking route's cancel, so it goes through the same path the patient's
  * cancellation does and frees the slot the same way.
  */
+/**
+ * The visit's note, written once by its own doctor.
+ *
+ * The API keeps one note per visit and answers 409 when one is already there; a change is
+ * an amendment appended to the chain, never an edit of what was written. So there is no
+ * update call here - only a write and a correction.
+ */
+export const writeMedicalRecord = async (
+  providerId: string,
+  appointmentId: string,
+  body: { diagnosis: string; notes: string },
+): Promise<unknown> => send(`providers/${providerId}/appointments/${appointmentId}/medical-record`, "POST", body);
+
+export const correctMedicalRecord = async (
+  providerId: string,
+  recordId: string,
+  body: { diagnosis: string; notes: string },
+): Promise<unknown> => send(`providers/${providerId}/medical-records/${recordId}/corrections`, "POST", body);
+
 export const confirmBooking = async (
   providerId: string,
   appointmentId: string,
