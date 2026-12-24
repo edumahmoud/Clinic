@@ -169,6 +169,88 @@ final class OpeningHours
     }
 
     /**
+     * The week, as `['sat' => '09:00-17:00']`.
+     *
+     * The contract is a flat string per day, and that is what the catalogue writes. A
+     * row that carries an object per day - `{"open": "09:00", "close": "17:00"}` - is
+     * still a week, and reading it as one is the difference between a card and a 500:
+     * casting an array to a string is a fatal error, not a value.
+     *
+     * @return array<string, string>|null
+     */
+    public static function legacy(mixed $stored): ?array
+    {
+        if (is_string($stored) && $stored !== '') {
+            $decoded = json_decode($stored, true);
+            $stored = is_array($decoded) ? $decoded : null;
+        }
+
+        if (! is_array($stored)) {
+            return null;
+        }
+
+        $hours = [];
+
+        foreach ($stored as $day => $value) {
+            $hours[(string) $day] = self::dayText($value);
+        }
+
+        return $hours;
+    }
+
+    /**
+     * The week with every day named, so a screen never has to guess which days are
+     * missing: `['sat' => ['closed' => false, 'windows' => [['from' => '09:00',
+     * 'to' => '17:00']]], ...]`. A day the clinic never wrote is `closed => false` with
+     * no windows, which is "not said", not "shut".
+     *
+     * @return array<string, array{closed: bool, windows: list<array{from: string, to: string}>}>
+     */
+    public static function normalised(mixed $stored): array
+    {
+        $week = self::week($stored);
+        $days = [];
+
+        foreach (self::DAYS as $day) {
+            $windows = $week[$day] ?? null;
+
+            $days[$day] = [
+                'closed' => $windows === [],
+                'windows' => $windows ?? [],
+            ];
+        }
+
+        return $days;
+    }
+
+    /** One day, whichever of the two shapes it arrived in, as text. */
+    private static function dayText(mixed $value): string
+    {
+        if (is_array($value)) {
+            $open = $value['open'] ?? null;
+            $close = $value['close'] ?? null;
+
+            if (is_string($open) && is_string($close) && $open !== '' && $close !== '') {
+                return $open.'-'.$close;
+            }
+
+            // Any other shape still answers as text: a card with an odd line beats a
+            // screen that does not open.
+            $parts = [];
+
+            foreach ($value as $part) {
+                if (is_scalar($part)) {
+                    $parts[] = (string) $part;
+                }
+            }
+
+            return implode(' ', $parts);
+        }
+
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
      * The week two stored values add up to: the centre's default, with the branch's own
      * days on top of it. Split out so a caller that already holds both values, as a list
      * that read its branches in one query does, gets the same answer without asking the
