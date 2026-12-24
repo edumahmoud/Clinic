@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppointmentStatus } from "@/lib/types";
 import { shiftDay, todayInBranch, visitDay } from "@/lib/days";
+import { proxied } from "@/lib/url";
 
 /**
  * One row of `GET /providers/{provider}/appointments`, in the shape the screens draw.
@@ -16,6 +17,8 @@ export interface Visit {
   ref: string;
   patientId: string;
   patientName: string;
+  /** The patient's picture on this visit, when the API sends one: the drawer draws it. */
+  patientPhotoUrl: string | null;
   patientPhone: string;
   doctorId: string;
   doctorName: string;
@@ -80,6 +83,7 @@ interface ApiVisit {
   id: string;
   patient_id: string;
   patient_name: string | null;
+  patient_photo_url?: string | null;
   patient_phone: string | null;
   doctor_profile_id: string;
   doctor_name: string | null;
@@ -160,6 +164,7 @@ const mapVisit = (row: ApiVisit): Visit => {
     ref: row.booking_reference ?? "",
     patientId: row.patient_id,
     patientName: row.patient_name ?? "",
+    patientPhotoUrl: patientPhoto(row.patient_photo_url),
     patientPhone: row.patient_phone ?? "",
     doctorId: row.doctor_profile_id,
     doctorName: row.doctor_name ?? "",
@@ -669,7 +674,20 @@ export interface PatientRow {
   name: string;
   phone: string;
   visits: number;
+  /** The patient's picture, when the centre has one; null draws the initials. */
+  photoUrl: string | null;
 }
+
+/**
+ * A patient's picture, as the API hands it.
+ *
+ * The address is minted by the API at read time and served on its own origin, so it
+ * comes through the proxy that carries the session - the console never builds it and
+ * never stores one, which is what made a stored address expire ten minutes after an
+ * upload.
+ */
+const patientPhoto = (path: string | null | undefined): string | null =>
+  typeof path === "string" && path !== "" ? proxied(path) : null;
 
 /** One visit row on the patient's own page, as the centre recorded it. */
 export interface PatientVisit {
@@ -705,6 +723,7 @@ export interface PatientPage {
     nextVisitAt: string | null;
   };
   medicalFileAllowed: boolean;
+  photoUrl: string | null;
   visits: PatientVisit[];
 }
 
@@ -743,7 +762,14 @@ export function useProviderPatient(
           { cache: "no-store" },
         );
         const body = (await answer.json().catch(() => ({}))) as {
-          patient?: { id: string; name: string; phone: string | null; date_of_birth: string | null; since: string | null };
+          patient?: {
+            id: string;
+            name: string;
+            phone: string | null;
+            date_of_birth: string | null;
+            since: string | null;
+            photo_url?: string | null;
+          };
           stats?: {
             visits?: number;
             completed?: number;
@@ -790,6 +816,7 @@ export function useProviderPatient(
             nextVisitAt: body.stats?.next_visit_at ?? null,
           },
           medicalFileAllowed: body.medical_file_allowed === true,
+          photoUrl: patientPhoto(body.patient.photo_url),
           visits: (body.visits ?? []).map((visit) => ({
             id: visit.id,
             startsAt: visit.starts_at,
@@ -868,7 +895,13 @@ export function useProviderPatients(
         try {
           const search = query.trim() === "" ? "" : `&q=${encodeURIComponent(query.trim())}`;
           const body = await get<{
-            data?: { patient_id: string; display_name: string; phone: string | null; appointment_count: number }[];
+            data?: {
+              patient_id: string;
+              display_name: string;
+              phone: string | null;
+              appointment_count: number;
+              photo_url?: string | null;
+            }[];
             meta?: { total?: number };
           }>(`providers/${providerId}/patients?per_page=100${search}`);
 
@@ -880,6 +913,7 @@ export function useProviderPatients(
               name: row.display_name,
               phone: row.phone ?? "",
               visits: row.appointment_count,
+              photoUrl: patientPhoto(row.photo_url),
             })),
           );
           setTotal(body.meta?.total ?? (body.data ?? []).length);

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock, CalendarDays, Check, Clock3, MapPin, MessageCircle, Phone, Stethoscope, User2, UserCheck, X } from "lucide-react";
 import { StatusBadge } from "@/components/ui";
+import { InitialsAvatar } from "@/components/initials-avatar";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
@@ -589,8 +590,11 @@ export function AppointmentDrawer({
 
         <div className="hide-scrollbar min-h-0 flex-1 divide-y divide-[var(--line-soft)] overflow-y-auto px-5">
           <div className="py-4">
-            <div>
-              <div className="min-w-0">
+            <div className="flex items-start gap-3">
+              {/* The patient's picture beside their name, when the API sends one: the
+                  drawer is where the desk and the doctor meet the person. */}
+              <InitialsAvatar name={appointment.patientName} photoUrl={appointment.patientPhotoUrl} size={36} />
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold text-[var(--ink)]">
                   {appointment.patientName === "" ? "مريض بلا اسم" : appointment.patientName}
                 </p>

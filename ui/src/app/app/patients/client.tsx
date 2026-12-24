@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { InitialsAvatar } from "@/components/initials-avatar";
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { useProviderPatients } from "@/lib/visits";
@@ -89,6 +90,7 @@ export default function PatientsPage() {
                 href={`/app/patients/${patient.id}`}
                 className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] px-1 py-2 transition-colors hover:bg-[var(--wash)] focus-visible:outline-none"
               >
+                <InitialsAvatar name={patient.name} photoUrl={patient.photoUrl} size={28} />
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--ink)]">{patient.name}</span>
                 <span className="w-[150px] shrink-0 text-[12px] tabular-nums text-[var(--muted)]" dir="ltr">
                   {patient.phone === "" ? "—" : patient.phone}
