@@ -289,23 +289,23 @@ class _Hours extends StatelessWidget {
   Widget _line(L10n l10n, String day, String text, {bool subtle = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
+      // The day keeps its own width and the hours take the rest, so two windows
+      // still sit on one line and four wrap onto a second rather than being
+      // truncated or shrunk.
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Expanded(
-            child: Text(
-              l10n.t('day.$day'),
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
-            ),
+          Text(
+            l10n.t('day.$day'),
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Flexible(
+          Expanded(
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
                 text,
                 textAlign: TextAlign.end,
-                // A day with four windows takes a second line: the row wraps
-                // rather than truncating a time or shrinking the text.
                 softWrap: true,
                 style: TextStyle(
                   fontSize: 13,
