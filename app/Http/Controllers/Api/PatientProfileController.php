@@ -32,7 +32,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PatientProfileController extends Controller
 {
-    /** How long a picture link lives: long enough to draw a page, short enough to matter. */
     public function __construct(
         private readonly PatientLogin $login,
         private readonly PatientProfile $profiles,
@@ -339,7 +338,6 @@ final class PatientProfileController extends Controller
             'Cache-Control' => 'private, max-age='.(PatientPhoto::LINK_MINUTES * 60),
         ]);
     }
-
 
     private function user(Request $request): User
     {
