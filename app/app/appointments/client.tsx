@@ -79,7 +79,6 @@ const FILTERS = [
   { id: "checked_in", label: "حاضر" },
   { id: "in_progress", label: "في العيادة" },
   { id: "completed", label: "مكتملة" },
-  { id: "pending_approval", label: "بانتظار الموافقة" },
 ];
 
 export default function AppointmentsPage() {
@@ -115,7 +114,7 @@ export default function AppointmentsPage() {
 
   const filtered = scoped.filter((item) => {
     if (filter === "upcoming") {
-      if (!["confirmed", "pending_approval"].includes(item.status)) return false;
+      if (item.status !== "confirmed") return false;
     } else if (filter !== "all" && item.status !== filter) return false;
     const needle = query.trim();
 
@@ -164,10 +163,10 @@ export default function AppointmentsPage() {
               type="button"
               onClick={() => setConfirmation(entry.id)}
               aria-pressed={confirmation === entry.id}
+              // A selected filter is not a live state and not the screen's action: coral
+              // is spent on one thing, and this is not it.
               className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
-                confirmation === entry.id
-                  ? "bg-[#c9452f] text-white"
-                  : "text-[#3a4642] hover:bg-[#f2f4f3]"
+                confirmation === entry.id ? "bg-[#101815] text-white" : "text-[#3a4642] hover:bg-[#f2f4f3]"
               }`}
             >
               {entry.label} {entry.count}
