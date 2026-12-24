@@ -19,6 +19,15 @@ const dayName = (days: number): string =>
     new Date(Date.now() + days * 86_400_000),
   );
 
+/** The hour alone, 24-hour: the band above it already says ص or م. */
+const hourOnly = (iso: string): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso.replace(" ", "T") + "Z"));
+
 const clock = (iso: string): string =>
   time12(
     new Intl.DateTimeFormat("en-GB", {
@@ -475,8 +484,8 @@ export default function BookPage() {
                     {slotDays.map((group) => {
                       // A day is two bands, not one wall: the morning above, the afternoon
                       // below, so the eye has a landmark instead of sixty identical pills.
-                      const morning = group.slots.filter((one) => Number(clock(one.startsAt).slice(0, 2)) < 12);
-                      const afternoon = group.slots.filter((one) => Number(clock(one.startsAt).slice(0, 2)) >= 12);
+                      const morning = group.slots.filter((one) => Number(hourOnly(one.startsAt).slice(0, 2)) < 12);
+                      const afternoon = group.slots.filter((one) => Number(hourOnly(one.startsAt).slice(0, 2)) >= 12);
 
                       return (
                         <div key={group.key} className="flex items-start gap-1.5 border-b border-[#f1f4f2] pb-1.5 last:border-0">
@@ -493,7 +502,7 @@ export default function BookPage() {
                                       onClick={() => setSlotId(one.id)}
                                       className={chip(slotId === one.id)}
                                     >
-                                      {clock(one.startsAt)}
+                                      {hourOnly(one.startsAt)}
                                     </button>
                                   ))}
                                 </div>
