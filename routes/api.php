@@ -393,6 +393,15 @@ Route::prefix('v1')->group(function (): void {
             // the desk's, starting and completing a visit are the visit's own doctor's.
             // So the route asks only for active membership here, and the controller
             // decides each action by the same rule the row's `can` map is built from.
+            // Taking a booking at the desk is the call centre's own act, and it is not
+            // the patient's door: the provider is in the URL, the branch comes from the
+            // slot, and the grant asked for is the one on that branch. A member the
+            // centre invited has no patient number to prove, so this route carries no
+            // phone gate - the patient's own booking route keeps its.
+            Route::post('providers/{provider}/appointments', [AppointmentController::class, 'storeForProvider'])
+                ->middleware('throttle:bookings')
+                ->name('providers.appointments.store');
+
             // The confirmation call, before the visit: the call centre says whether the
             // patient is coming. Its own route and its own column, because it is not the
             // visit's lifecycle - the visit is still a booking until the desk arrives it.

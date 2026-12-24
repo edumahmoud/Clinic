@@ -381,6 +381,52 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $moved->appointmentId)->value('status'));
     }
 
+    public function test_the_centre_takes_a_booking_without_a_verified_phone(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        DB::table('users')->where('id', $employee)->update(['phone_verified_at' => null]);
+        $this->authenticate($employee);
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-10 09:00:00');
+
+        $booked = $this->withHeaders(['Idempotency-Key' => 'the-desk-took-it'])
+            ->postJson('/api/v1/providers/'.$context['provider'].'/appointments', [
+                'slot_id' => $target,
+                'patient_id' => $context['patient'],
+            ]);
+
+        $booked->assertCreated();
+        $booked->assertJsonPath('status', 'confirmed');
+
+        $id = (string) $booked->json('appointment_id');
+        // Taken by the centre, with the patient on the phone: مؤكد as it is taken.
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('entity_id', $id)->where('action', 'appointment.confirmation.confirmed')->count(),
+        );
+    }
+
+    public function test_the_desk_cannot_take_a_booking(): void
+    {
+        $context = $this->context();
+
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+        $this->authenticate($desk);
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-11 09:00:00');
+
+        $this->withHeaders(['Idempotency-Key' => 'the-desk-tried'])
+            ->postJson('/api/v1/providers/'.$context['provider'].'/appointments', [
+                'slot_id' => $target,
+                'patient_id' => $context['patient'],
+            ])
+            ->assertForbidden();
+    }
+
     public function test_a_booking_the_centre_takes_is_confirmed_as_it_is_taken(): void
     {
         $context = $this->context();

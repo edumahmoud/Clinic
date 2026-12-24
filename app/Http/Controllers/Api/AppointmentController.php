@@ -75,6 +75,64 @@ final class AppointmentController extends Controller
         return $this->respond($result);
     }
 
+    /**
+     * Taking a booking at the desk.
+     *
+     * The patient's own route resolves the provider from the slot and asks for a
+     * number that proved itself, because a patient booking for themselves is the
+     * person the number belongs to. A member of staff has no such number: their right
+     * to take the booking is the grant on the branch the slot belongs to, and it is
+     * asked for here, per branch, exactly as confirming a call asks for it.
+     */
+    public function storeForProvider(CreateAppointmentRequest $request, string $provider): JsonResponse
+    {
+        $user = $this->user($request);
+        $slotId = (string) $request->string('slot_id');
+        $patientId = (string) $request->string('patient_id');
+
+        // The slot has to be this centre's: the provider in the URL is the one the
+        // grant was checked against, so a slot from another centre is not found here.
+        $slot = DB::table('appointment_slots')
+            ->where('provider_id', $provider)
+            ->where('id', $slotId)
+            ->first();
+
+        if ($slot === null) {
+            throw new NotFoundHttpException(__('errors.not_found.slot'));
+        }
+
+        /** @var array<string, mixed> $slotRow */
+        $slotRow = (array) $slot;
+
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless(
+            $access->hasCapability($provider, 'booking', (string) $slotRow['branch_id']),
+            403,
+            'booking_capability_required',
+        );
+
+        $patient = DB::table('patients')->where('id', $patientId)->first();
+
+        if ($patient === null) {
+            throw new NotFoundHttpException(__('errors.not_found.patient'));
+        }
+
+        // The actor is the centre's, so the visit this writes is مؤكد from the moment
+        // it exists: the operator is taking it with the patient on the phone.
+        $result = $this->bookings->book(
+            $provider,
+            $slotId,
+            $patientId,
+            (string) $user->id,
+            $request->idempotencyKey(),
+            'console',
+            AppointmentHistory::PROVIDER,
+        );
+
+        return $this->respond($result);
+    }
+
     public function cancel(CancelAppointmentRequest $request, string $appointment): JsonResponse
     {
         $user = $this->user($request);
