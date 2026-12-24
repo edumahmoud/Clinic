@@ -998,6 +998,19 @@ export function useOfferingSlots(
   };
 }
 
+/** A booking the API refused: the reason code, and the sentence the server wrote for it. */
+export class BookingRefused extends Error {
+  readonly reason: string | null;
+  readonly spoken: string | null;
+
+  constructor(reason: string | null, spoken: string | null) {
+    super(spoken ?? reason ?? "refused");
+    this.name = "BookingRefused";
+    this.reason = reason;
+    this.spoken = spoken;
+  }
+}
+
 /** Books one slot for one patient. The API decides; this only carries the request. */
 /** Moves a visit to another slot, from the desk.
  *
@@ -1078,7 +1091,12 @@ export const bookSlot = async (
   const body = text === "" ? {} : (JSON.parse(text) as Record<string, unknown>);
 
   if (!answer.ok) {
-    throw new Error(typeof body.reason === "string" ? body.reason : String(answer.status));
+    // The refusal body carries both: `reason` is the code, `message` is the sentence the
+    // server wrote for the person reading it. Keep both and let the screen choose.
+    throw new BookingRefused(
+      typeof body.reason === "string" ? body.reason : null,
+      typeof body.message === "string" ? body.message : null,
+    );
   }
 
   return body as { appointment_id?: string; booking_reference?: string; status?: string; reason?: string };

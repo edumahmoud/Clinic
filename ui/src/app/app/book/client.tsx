@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Empty, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { bookSlot, createPatient, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { BookingRefused, bookSlot, createPatient, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { bookingRefusal } from "@/lib/booking-refusal";
 import { price, time12 } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
 import { refusalMessage } from "@/lib/validation";
@@ -338,14 +339,10 @@ export default function BookPage() {
       setSlotId(null);
       reloadSlots();
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "";
-      toast(
-        "لم يُحجز",
-        reason === "slot_taken" || reason === "slot_unavailable"
-          ? "الموعد اتاخد من حد تاني. اختر وقتًا غيره."
-          : "تعذّر الحجز. راجع الاختيارات والصلاحية.",
-        "warning",
-      );
+      // The server wrote the sentence for this refusal; print it as it is. Only a
+      // refusal with no words of its own gets the console's own sentence.
+      const refusal = error instanceof BookingRefused ? error : null;
+      toast("لم يُحجز", bookingRefusal(refusal?.reason ?? null, refusal?.spoken ?? null), "warning");
       reloadSlots();
     } finally {
       setBusy(false);
