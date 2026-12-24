@@ -146,7 +146,17 @@ final class MedicalRecordAttachmentController extends Controller
         try {
             return $work();
         } catch (MedicalRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            // The code is what the client branches on; the sentence is what the person
+            // reads, from the same catalogue every other refusal uses.
+            $body = ['reason' => $refused->reason];
+            $key = 'refusals.'.$refused->reason;
+            $sentence = __($key);
+
+            if ($sentence !== $key) {
+                $body['message'] = $sentence;
+            }
+
+            return response()->json($body, $refused->status);
         }
     }
 }

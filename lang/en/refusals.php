@@ -66,4 +66,8 @@ return [
     'license_taken' => 'That licence number is already on another doctor.',
     'prescription_exists' => 'This visit already has a prescription. Correct it instead of writing a second one.',
     'prescription_not_found' => 'This visit has no prescription yet.',
+    'attachment_too_large' => 'The file is larger than 4 MB. Reduce it and upload it again.',
+    'unsupported_attachment_type' => 'An attachment must be an image or a PDF. Change the format and upload it again.',
+    'not_the_record_author' => 'Files are added to a note you wrote, or to a note on your own visit.',
+    'not_allowed_to_read_record' => 'You cannot read this file: you have no treating relationship with this patient.',
 ];

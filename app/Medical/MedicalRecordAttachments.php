@@ -23,7 +23,11 @@ use Illuminate\Support\Str;
  */
 final class MedicalRecordAttachments
 {
-    public const MAX_BYTES = 10485760;
+    // 4 MB, not 10: the API runs as a serverless function on Vercel, which refuses a
+    // request body over 4.5 MB before PHP ever sees it. A limit advertised at 10 MB and
+    // enforced at 4.5 is the worst of both - the person gets a failure with no sentence
+    // and the logs never record it. Anything bigger needs a direct-to-storage upload.
+    public const MAX_BYTES = 4194304;
 
     /** @var array<int, string> */
     public const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
