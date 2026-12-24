@@ -95,7 +95,12 @@ export default function PatientsPage() {
                   </td>
                   <td className="text-[12px] text-[#3d4a45]">{patient.visits}</td>
                   <td className="text-end">
-                    <Link href={`/app/patients/${patient.id}`} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--brand)] hover:underline">
+                    {/* The row is already the link: this is the quiet affordance on the
+                        end of it, not a second primary action per patient. */}
+                    <Link
+                      href={`/app/patients/${patient.id}`}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)] hover:underline"
+                    >
                       الملف <ChevronLeft size={13} />
                     </Link>
                   </td>
