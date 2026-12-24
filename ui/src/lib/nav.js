@@ -65,7 +65,12 @@ export function canScreen(profile, screen) {
   const has = (one) => canCapability(profile, one);
 
   switch (screen) {
+    // The dashboard is the day at a glance: visits, money, notices. The desks do not
+    // work from it - the phone line works the calls page and the door works the desk -
+    // so neither is offered the entry, and the root sends each to its own screen rather
+    // than to an empty shell. The clinical, money and staff roles keep it.
     case "dashboard":
+      return supervisor || has("clinical") || has("finance") || has("reports") || has("staff");
     case "notifications":
     case "account":
       return true;
@@ -73,8 +78,10 @@ export function canScreen(profile, screen) {
     case "book":
       return supervisor || has("booking");
     case "calls":
-      // Worked by the phone line; the desk reads its day on its own screen.
-      return supervisor || has("booking");
+      // Worked by the phone line and by it alone. The door also books, so the grant that
+      // tells the two desks apart is `operations`: a member who takes arrivals works the
+      // desk screen and does not read the calls queue.
+      return supervisor || (has("booking") && !has("operations"));
     // Operations: the door - arrivals, no-shows, the walk-in patient.
     case "desk":
       return supervisor || has("operations");
@@ -111,7 +118,29 @@ export function canScreen(profile, screen) {
   }
 }
 
-/** The sidebar an account sees: the same rules the screens ask about. */
+/**
+ * Where an account lands: the screen it actually works from.
+ *
+ * A role that cannot open the dashboard is not sent there to be refused; the root takes
+ * it to its own front door. The booking-only phone line lands on the calls it is about
+ * to make.
+ */
+export function landingFor(profile) {
+  if (canScreen(profile, "dashboard")) return "/app";
+  // A desk's front door is the screen it stands at: the door works the desk, the phone
+  // line works the calls.
+  return canScreen(profile, "desk") ? "/app/desk" : "/app/calls";
+}
+
+/**
+ * The sidebar an account sees: the same rules the screens ask about, with the screen the
+ * role lands on at the top. The first entry is the one the person works from, so the rail
+ * reads as their day and not as a list they have to search.
+ */
 export function visibleNav(profile) {
-  return NAV_ITEMS.filter((item) => canScreen(profile, item.key));
+  const items = NAV_ITEMS.filter((item) => canScreen(profile, item.key));
+  const home = landingFor(profile);
+  const at = items.findIndex((item) => item.href === home);
+
+  return at <= 0 ? items : [items[at], ...items.slice(0, at), ...items.slice(at + 1)];
 }

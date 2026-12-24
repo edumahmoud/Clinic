@@ -96,7 +96,7 @@ export default function CallsPage() {
 
     return receptionView
       ? visits.filter((visit) => inBranch(visit) && (visit.confirmation === "confirmed" || visit.confirmation === "not_confirmed"))
-      : visits.filter((visit) => !visit.hasOwner || visit.claimedByMe);
+      : visits.filter(inBranch);
   }, [visits, receptionView, branchId]);
 
   const queue = visible.filter((visit) => !visit.hasOwner && visit.confirmation === "booked");
@@ -280,16 +280,91 @@ export default function CallsPage() {
             )
           }
         />
+      ) : receptionView ? (
+        // The desk reads the day as a timetable: it wants to see where the gaps are.
+        <DayGrid doctors={[]} visits={rows} timezone="Africa/Cairo" now={-1} onVisit={(visit) => setSelected(visit)} />
       ) : (
-      <div>
-        <DayGrid
-          doctors={[]}
-          visits={rows}
-          timezone="Africa/Cairo"
-          now={-1}
-          onVisit={(visit) => setSelected(visit)}
-        />
-      </div>
+        // The phone line reads a list of calls, in the order they will be made, with the
+        // three answers it can give on the row itself: opening a sheet to find out that a
+        // call was already taken is one click the caller does not have.
+        <div>
+          <div className="hidden items-center gap-3 border-b border-[#e3e7e4] pb-1.5 text-[12px] text-[#5c6a64] sm:flex">
+            <span className="w-[64px] shrink-0">الوقت</span>
+            <span className="min-w-0 flex-1">المريض</span>
+            <span className="w-[96px] shrink-0">الحالة</span>
+            <span className="w-[112px] shrink-0">المكالمة</span>
+            <span className="w-[188px] shrink-0 text-end">إجراء</span>
+          </div>
+          {rows.map((visit) => {
+            const heldByOther = visit.hasOwner && !visit.claimedByMe;
+            const open = visit.confirmation === "booked" && visit.status !== "cancelled";
+
+            return (
+              <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[#eef1ef] py-1.5">
+                <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[#101815]">
+                  {time12(visit.time)}
+                </span>
+                <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
+                  <span className="block truncate text-[14px] text-[#101815]">{visit.patientName}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64]">
+                    {visit.patientPhone} · {visit.serviceName} · {visit.doctorName}
+                  </span>
+                </button>
+                <span className="hidden w-[96px] shrink-0 text-[12px] text-[#5c6a64] sm:block">
+                  {CONFIRMATION_LABEL[visit.confirmation]}
+                </span>
+                {/* Who holds the call: the fact a shared queue lives or dies by. */}
+                <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[#101815]" : "text-[#5c6a64]"}`}>
+                  {visit.claimedByMe ? "في قائمتك" : heldByOther ? visit.ownerName || "موظف آخر" : "متاحة"}
+                </span>
+                <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
+                  {!open ? (
+                    <span className="text-[12px] text-[#5c6a64]">—</span>
+                  ) : heldByOther ? (
+                    <span className="truncate text-[12px] text-[#5c6a64]">مع {visit.ownerName || "موظف آخر"}</span>
+                  ) : (
+                    <>
+                      {!visit.hasOwner ? (
+                        <button
+                          type="button"
+                          onClick={() => void take(visit)}
+                          disabled={busy === visit.id}
+                          className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                        >
+                          استلام
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => void answer(visit, "confirmed")}
+                        disabled={busy === visit.id}
+                        className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                      >
+                        مؤكد
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void answer(visit, "not_confirmed")}
+                        disabled={busy === visit.id}
+                        className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                      >
+                        لم يرد
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void answer(visit, "cancel")}
+                        disabled={busy === visit.id}
+                        className="whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:underline disabled:opacity-40"
+                      >
+                        إلغاء
+                      </button>
+                    </>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {selected === null ? null : (

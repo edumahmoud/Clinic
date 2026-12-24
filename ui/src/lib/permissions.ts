@@ -80,6 +80,7 @@ import {
   CALL_VIEW_CAPABILITIES as CALL_VIEW_CAPABILITIES_RULE,
   canCapability as canCapabilityRule,
   canScreen as canScreenRule,
+  landingFor as landingForRule,
   visibleNav as visibleNavRule,
 } from "./nav.js";
 
@@ -100,6 +101,8 @@ export const canScreen = (profile: RoleProfile, screen: ScreenKey): boolean => c
 
 export const visibleNav = (profile: RoleProfile): NavItem[] => visibleNavRule(profile) as NavItem[];
 
+export const landingFor = (profile: RoleProfile): string => landingForRule(profile) as string;
+
 export function isReadOnlyScreen(profile: RoleProfile, screen: ScreenKey): boolean {
   if (profile.roles.includes("provider_supervisor")) return false;
   if (profile.roles.includes("accountant")) return screen === "finance" || screen === "reports";
@@ -116,6 +119,20 @@ export function canTransition(profile: RoleProfile): boolean {
 
 export function canCollect(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "collection");
+}
+
+/**
+ * Whether this member may write money: record a payment, a refund, a void, or set the
+ * price a visit owes.
+ *
+ * Every one of those routes asks the API for `finance` - `provider.capability:finance`
+ * sits on the obligation read as well as on pay, refund and void - so `collection` alone
+ * cannot record a pound. The console offers the action only where the API would take it;
+ * a collection-only member still sees what is owed, because that number is on the visit
+ * row they already read.
+ */
+export function canRecordMoney(profile: RoleProfile): boolean {
+  return !profile.readOnly && canCapability(profile, "finance");
 }
 
 export function canWriteClinical(profile: RoleProfile): boolean {

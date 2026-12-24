@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { proxied } from "@/lib/url";
 import { useSession } from "@/components/session";
+import { landingFor } from "@/lib/permissions";
 import { BrandMark } from "@/components/door";
 import { brandVariables } from "@/lib/palette";
 import { PHONE_KEY } from "@/lib/onboarding-key";
@@ -16,7 +17,7 @@ import { signInFailure } from "@/lib/sign-in-message";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { signIn, mounted, signedIn } = useSession();
+  const { signIn, mounted, signedIn, profile } = useSession();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -72,8 +73,8 @@ export default function LoginPage() {
     };
   }, [router]);
   useEffect(() => {
-    if (mounted && signedIn) router.replace("/app");
-  }, [mounted, signedIn, router]);
+    if (mounted && signedIn) router.replace(profile === null ? "/app" : landingFor(profile));
+  }, [mounted, signedIn, profile, router]);
 
   const enter = async (event: React.FormEvent) => {
     event.preventDefault();

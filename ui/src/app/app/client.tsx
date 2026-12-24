@@ -10,7 +10,7 @@ import { useToast } from "@/components/toast";
 import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
-import { canCapability, canCollect, canManageStaff, ROLE_LABEL } from "@/lib/permissions";
+import { canCapability, canManageStaff, canRecordMoney, ROLE_LABEL } from "@/lib/permissions";
 import { actionLabel, notificationText } from "@/lib/labels";
 import { currencyLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
@@ -145,14 +145,12 @@ export default function DashboardPage() {
   // the two numbers its screen leads with, and money is not its business at all.
   const showVisitStats = showOps || showClinical || isBooking;
   const extraClinical = showClinical && !showMoney;
-  const extraCollect = canCollect(profile) && !showMoney;
   const accountantExtras = isAccountant ? 2 : 0;
   const kpiCount =
     (showVisitStats ? 2 : 0) +
     (showMoney ? 2 : 0) +
     (showOps && !showMoney ? 1 : 0) +
     (extraClinical ? 1 : 0) +
-    (extraCollect ? 1 : 0) +
     accountantExtras;
   const kpiCols = kpiCount <= 2 ? "xl:grid-cols-2" : kpiCount === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4";
 
@@ -321,7 +319,6 @@ export default function DashboardPage() {
         {showVisitStats && waiting > 0 ? <Figure label="في الانتظار الآن" value={number(waiting)} /> : null}
         {showMoney ? <Figure label="إيراد اليوم" value={money(revenue)} /> : null}
         {extraClinical && completed > 0 ? <Figure label="سجلات اليوم" value={number(completed)} /> : null}
-        {extraCollect && revenue > 0 ? <Figure label="محصّل اليوم" value={money(revenue)} /> : null}
         {isAccountant && paidCount > 0 ? <Figure label="إيصالات اليوم" value={number(paidCount)} /> : null}
         {isAccountant && revenue + pendingAmount > 0 ? (
           <Figure label="نسبة التحصيل" value={percent((revenue / Math.max(1, revenue + pendingAmount)) * 100)} />
@@ -360,7 +357,9 @@ export default function DashboardPage() {
             <span className="w-[54px] shrink-0 sm:w-[72px]">الوقت</span>
             <span className="min-w-0 flex-1">المريض</span>
             <span className="w-[88px] shrink-0">الحالة</span>
-            <span className="w-[80px] shrink-0 text-end">المستحق</span>
+            {/* Money is not the doctor's business: his queue carries the visit, not the
+                bill, and the column is not drawn for him at all. */}
+            {isDoctor ? null : <span className="w-[80px] shrink-0 text-end">المستحق</span>}
             <span className="w-[60px] shrink-0 text-end sm:w-[84px]">إجراء</span>
           </div>
           <div>
@@ -399,9 +398,11 @@ export default function DashboardPage() {
                     {item.status === "in_progress" ? "عند الدكتور" : visitState(item.status, item.confirmation).label}
                   </span>
                   {/* Money only where there is money: an empty cell says nothing owed. */}
-                  <span className="hidden w-[80px] shrink-0 text-end text-[14px] tabular-nums text-[#101815] sm:block">
-                    {due === null ? <span className="text-[12px] text-[#5c6a64]">بلا سعر</span> : due > 0 ? money(due) : null}
-                  </span>
+                  {isDoctor ? null : (
+                    <span className="hidden w-[80px] shrink-0 text-end text-[14px] tabular-nums text-[#101815] sm:block">
+                      {due === null ? <span className="text-[12px] text-[#5c6a64]">بلا سعر</span> : due > 0 ? money(due) : null}
+                    </span>
+                  )}
                   <span className="w-[60px] shrink-0 text-end sm:w-[84px]">
                     {isDoctor && showClinical ? (
                       <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
@@ -438,7 +439,7 @@ export default function DashboardPage() {
                       >
                         إنهاء
                       </button>
-                    ) : canCollect(profile) && item.billed !== false && due !== null && due > 0 && item.status !== "pending_approval" ? (
+                    ) : canRecordMoney(profile) && item.billed !== false && due !== null && due > 0 && item.status !== "pending_approval" ? (
                       <button
                         type="button"
                         onClick={() => setCollecting(item)}
@@ -575,7 +576,10 @@ export default function DashboardPage() {
               {showAudit ? "آخر النشاطات" : "تنبيهات اليوم"}
             </h2>
           </div>
-          <div>
+          {/* The column has to end inside the fold at 1280x720, because «كل التنبيهات»
+              is the only way to the full list and it may not sit under the fold. The list
+              is capped and scrolls in its own box; the way out stays below it. */}
+          <div className="xl:max-h-[184px] xl:overflow-y-auto">
             {showAudit
               ? auditLog.entries.slice(0, 5).map((entry) => {
                   // A recorded action the console has no Arabic for is a sentence, never the
@@ -598,7 +602,7 @@ export default function DashboardPage() {
                 })
               : [...inbox.items]
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                  .slice(0, 4)
+                  .slice(0, 3)
                   .map((item) => {
                     // The event's own key never reaches the screen: a type this build has
                     // no sentence for reads as «إشعار جديد» with a neutral line, and the

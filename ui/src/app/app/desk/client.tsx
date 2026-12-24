@@ -26,7 +26,7 @@ import { DayGrid } from "@/components/day-grid";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { canTransition } from "@/lib/permissions";
 import { RecordMoney } from "@/components/money";
-import { canCollect } from "@/lib/permissions";
+import { canRecordMoney } from "@/lib/permissions";
 import { centreMark, money, time12, todayLabel } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import { transition, useDayVisits, type Visit } from "@/lib/visits";
@@ -92,7 +92,10 @@ export default function DeskPage() {
 
   // A link may name a visit the desk's own day does not hold (another branch, another day):
   // the sheet opens only for a visit this desk can see, never on a guessed row.
-  const collectVisit = collecting === null ? undefined : scoped.find((item) => item.id === collecting);
+  // The money sheet writes through finance-gated routes, so it opens only for a member
+  // holding finance: a collection-only member would land in a dialog the API refuses.
+  const collectVisit =
+    collecting === null || profile === null || !canRecordMoney(profile) ? undefined : scoped.find((item) => item.id === collecting);
 
   if (!profile) return null;
 
@@ -231,24 +234,32 @@ export default function DeskPage() {
         </section>
 
         <div className="order-1 flex flex-col gap-4 xl:order-2 xl:col-span-4">
-          <section className="border-t border-[#e3e7e4]">
-            <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
-              <h2 className="text-[14px] font-semibold text-[#101815]">الطابور الآن</h2>
-              <p className="text-[12px] text-[#5c6a64] tabular-nums">{waitingNow.length}</p>
-            </div>
-
-            {withDoctor.length > 0 ? (
-              <div className="border-b border-[#eef1ef] px-3 py-2">
-                <p className="mb-1 text-[12px] font-semibold text-[#26332e]">عند الدكتور</p>
+          {/* The room is its own block, not a third row of the queue: the panel below
+              counts what it holds, and a patient with the doctor is no longer in it. */}
+          {withDoctor.length > 0 ? (
+            <section className="border-t border-[#e3e7e4]">
+              <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
+                <h2 className="text-[14px] font-semibold text-[#101815]">عند الدكتور</h2>
+                <p className="text-[12px] text-[#5c6a64]">ليس في الطابور</p>
+              </div>
+              <div className="divide-y divide-[#eef1ef]">
                 {withDoctor.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 py-1">
+                  <div key={item.id} className="flex min-h-11 items-center gap-2 px-3">
                     <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[#c1412c]" />
                     <span className="min-w-0 flex-1 truncate text-[12px] text-[#101815]">{item.patientName}</span>
                     <span className="shrink-0 text-[12px] text-[#5c6a64]">{item.doctorName}</span>
                   </div>
                 ))}
               </div>
-            ) : null}
+            </section>
+          ) : null}
+
+          <section className="border-t border-[#e3e7e4]">
+            <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
+              <h2 className="text-[14px] font-semibold text-[#101815]">الطابور الآن</h2>
+              <p className="text-[12px] text-[#5c6a64] tabular-nums">{waitingNow.length}</p>
+            </div>
+
             {waitingNow.length === 0 ? (
               <p className="px-3 py-3 text-[12px] text-[#5c6a64]">لا أحد في الانتظار الآن.</p>
             ) : (

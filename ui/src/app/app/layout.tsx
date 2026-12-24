@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Shell } from "@/components/shell";
 import { ForbiddenScreen } from "@/components/forbidden";
 import { useSession } from "@/components/session";
-import { canScreen, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
+import { canScreen, landingFor, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
 import type { RoleProfile } from "@/lib/types";
 
 const ROUTES: Record<string, ScreenKey> = {
@@ -46,6 +46,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     // A staff account with no centre has one step left, and it is not this screen.
     if (memberships.length === 0) router.replace("/start");
   }, [mounted, signedIn, memberships.length, router]);
+
+  // The root is a role's own front door, not a dashboard every role must be able to read:
+  // the phone line works the calls page, so `/app` sends it there rather than refusing it.
+  useEffect(() => {
+    if (!mounted || !profile) return;
+    if (pathname === "/app" && !canScreen(profile, "dashboard")) router.replace(landingFor(profile));
+  }, [mounted, profile, pathname, router]);
 
   const key = ROUTES[pathname];
   const allowed = !key || !profile ? true : canScreen(profile, key);
