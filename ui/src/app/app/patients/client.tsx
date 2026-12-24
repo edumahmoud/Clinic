@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { InitialsAvatar } from "@/components/initials-avatar";
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { useProviderPatients } from "@/lib/visits";
@@ -80,22 +79,22 @@ export default function PatientsPage() {
           {query.trim() === "" ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال." : "لا نتائج لهذا البحث."}
         </p>
       ) : (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        /* One surface with rules between the rows, like every other list in the
+           console: a directory of people is a list, and a grid of bordered cards made
+           eight names look like eight things to act on. */
+        <ul className="mt-3 border-t border-[var(--line-soft)]">
           {patients.map((patient) => (
             <li key={patient.id}>
               <Link
                 href={`/app/patients/${patient.id}`}
-                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-start transition-colors hover:border-[var(--ink)] focus-visible:border-[var(--ink)] focus-visible:outline-none"
+                className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] px-1 py-2 transition-colors hover:bg-[var(--wash)] focus-visible:outline-none"
               >
-                <InitialsAvatar name={patient.name} photoUrl={null} size={40} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">{patient.name}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
-                    {patient.phone === "" ? "—" : <span dir="ltr">{patient.phone}</span>}
-                  </span>
-                  <span className="mt-1 block text-[12px] text-[var(--muted)]">
-                    {patient.visits === 0 ? "لا زيارات بعد" : `${patient.visits} ${patient.visits === 1 ? "زيارة" : "زيارات"}`}
-                  </span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--ink)]">{patient.name}</span>
+                <span className="w-[150px] shrink-0 text-[12px] tabular-nums text-[var(--muted)]" dir="ltr">
+                  {patient.phone === "" ? "—" : patient.phone}
+                </span>
+                <span className="w-[86px] shrink-0 text-end text-[12px] text-[var(--muted)]">
+                  {patient.visits === 0 ? "لا زيارات بعد" : `${patient.visits} ${patient.visits === 1 ? "زيارة" : "زيارات"}`}
                 </span>
               </Link>
             </li>
