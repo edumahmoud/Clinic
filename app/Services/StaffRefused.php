@@ -13,8 +13,11 @@ use RuntimeException;
  */
 final class StaffRefused extends RuntimeException
 {
-    public function __construct(public readonly string $reason, public readonly int $status)
-    {
+    public function __construct(
+        public readonly string $reason,
+        public readonly int $status,
+        public readonly ?string $sentence = null,
+    ) {
         parent::__construct($reason);
     }
 }

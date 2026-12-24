@@ -364,7 +364,15 @@ final class ProviderStaffController extends Controller
         try {
             return $work();
         } catch (StaffRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            // A refusal the manager has to act on carries the sentence the screen shows
+            // as it is; the code alone is for the client to branch on, not to explain.
+            $body = ['reason' => $refused->reason];
+
+            if ($refused->sentence !== null) {
+                $body['message'] = $refused->sentence;
+            }
+
+            return response()->json($body, $refused->status);
         }
     }
 }

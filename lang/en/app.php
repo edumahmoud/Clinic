@@ -28,6 +28,10 @@ return [
     'next_step' => 'Next step',
     'open' => 'Open',
     'save' => 'Save',
+    'staff' => [
+        // Said when a manager hands out a number another account already holds.
+        'phone_taken' => 'That number already belongs to another account. Check it, or use a different number.',
+    ],
     'languages' => [
         'ar' => 'العربية',
         'en' => 'English',

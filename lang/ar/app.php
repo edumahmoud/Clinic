@@ -28,6 +28,10 @@ return [
     'next_step' => 'الخطوة التالية',
     'open' => 'فتح',
     'save' => 'حفظ',
+    'staff' => [
+        // Said when a manager hands out a number another account already holds.
+        'phone_taken' => 'هذا الرقم مسجل لحساب آخر. تحقق من الرقم، أو استخدم رقمًا غيره.',
+    ],
     'languages' => [
         'ar' => 'العربية',
         'en' => 'English',

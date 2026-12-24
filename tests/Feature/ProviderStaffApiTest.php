@@ -141,6 +141,71 @@ final class ProviderStaffApiTest extends TestCase
             ->count());
     }
 
+    public function test_a_manager_changes_a_members_number_and_the_old_one_stops_being_a_way_in(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $employee)->value('email');
+
+        DB::table('users')->where('id', $employee)->update([
+            'phone' => '+201000000001',
+            'phone_verified_at' => now(),
+        ]);
+
+        $this->authenticate($supervisor);
+
+        $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $employee,
+            'email' => $email,
+            'role' => 'booking_employee',
+        ]);
+        $created->assertCreated();
+        $membershipId = (string) $created->json('membership_id');
+
+        $updated = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
+            'phone' => '+201000000009',
+        ]);
+
+        $updated->assertOk();
+        $updated->assertJsonPath('user.id', $employee);
+        $updated->assertJsonPath('user.phone', '+201000000009');
+
+        $this->assertSame(0, DB::table('users')->where('phone', '+201000000001')->count());
+        $this->assertSame('+201000000009', (string) DB::table('users')->where('id', $employee)->value('phone'));
+        $this->assertNull(DB::table('users')->where('id', $employee)->value('phone_verified_at'));
+    }
+
+    public function test_a_number_another_account_holds_is_refused_with_a_sentence(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $employee)->value('email');
+
+        $other = $this->makeUser();
+        DB::table('users')->where('id', $other)->update(['phone' => '+201000000002']);
+
+        $this->authenticate($supervisor);
+
+        $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $employee,
+            'email' => $email,
+            'role' => 'booking_employee',
+        ]);
+        $created->assertCreated();
+        $membershipId = (string) $created->json('membership_id');
+
+        $refused = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
+            'phone' => '+201000000002',
+        ]);
+
+        $refused->assertStatus(409);
+        $refused->assertJsonPath('reason', 'phone_taken');
+        $this->assertNotSame('', (string) $refused->json('message'));
+        $this->assertSame('+201000000002', (string) DB::table('users')->where('id', $other)->value('phone'));
+    }
+
     public function test_suspending_a_member_denies_the_next_request(): void
     {
         $provider = $this->makeProvider();

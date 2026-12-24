@@ -426,6 +426,10 @@ final class ProviderStaff
                 $this->updateProfile((string) $membership['user_id'], $profile);
             }
 
+            if (array_key_exists('phone', $attributes)) {
+                $this->changePhone((string) $membership['user_id'], (string) $attributes['phone']);
+            }
+
             if ($capabilities !== null) {
                 DB::table('provider_capability_assignments')
                     ->where('provider_id', $providerId)
@@ -1003,6 +1007,41 @@ final class ProviderStaff
         }
 
         return $id;
+    }
+
+    /**
+     * A new number for a member's own account.
+     *
+     * This is account recovery, not routine editing: the employee lost the phone and
+     * cannot sign in, so a manager changes the number. It is written on the same user
+     * row, so their visits, medical file links and history stay attached and no second
+     * account is made. The old number leaves the row in the same statement that writes
+     * the new one, so it stops being a way in - and stops receiving codes - the moment
+     * this commits. The new number rides unproved: `phone_verified_at` is cleared
+     * because nobody has proved this one yet.
+     */
+    private function changePhone(string $userId, string $phone): void
+    {
+        $taken = DB::table('users')
+            ->where('phone', $phone)
+            ->where('id', '<>', $userId)
+            ->exists();
+
+        if ($taken) {
+            throw new StaffRefused('phone_taken', 409, (string) __('app.staff.phone_taken'));
+        }
+
+        try {
+            DB::table('users')->where('id', $userId)->update([
+                'phone' => $phone,
+                'phone_verified_at' => null,
+                'updated_at' => now(),
+            ]);
+        } catch (QueryException) {
+            // Two managers handed out the same number at once: the unique key refused
+            // the second write, and the second manager is told what to do about it.
+            throw new StaffRefused('phone_taken', 409, (string) __('app.staff.phone_taken'));
+        }
     }
 
     private function resolveBranch(string $providerId, ?string $branchId): ?string

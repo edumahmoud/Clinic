@@ -31,6 +31,10 @@ final class UpdateProviderMemberRequest extends FormRequest
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking'])],
             'name' => ['sometimes', 'string', 'min:2', 'max:255'],
+            // The number the employee signs in with, in the same shape the add path
+            // takes it. Whether another account already holds it is the service's
+            // question, because that refusal has to be a sentence, not a field error.
+            'phone' => ['sometimes', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
             'email' => ['sometimes', 'string', 'email:rfc', 'max:254'],
             'license' => ['sometimes', 'nullable', 'string', 'digits_between:4,60'],
             // The clinic's own speciality list; null files the doctor under none.
