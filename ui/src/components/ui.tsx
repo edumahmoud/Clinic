@@ -357,6 +357,28 @@ export function EmptyState({
   );
 }
 
+/**
+ * A list with nothing in it, said in one line.
+ *
+ * An empty list is not a section of the page: it is a fact about the list. So this sits at
+ * the height of a row, says what is missing in one sentence, and carries the one action that
+ * would fill it. A screen with nothing to show stays short instead of holding a white box
+ * with a sentence floating in the middle of it.
+ */
+export function Empty({ icon, title, action }: { icon?: ReactNode; title: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#e2e8e2] bg-[#fafbfa] px-3 py-2.5">
+      {icon === undefined ? null : (
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#eef2ee] bg-white text-[var(--brand)]">
+          {icon}
+        </span>
+      )}
+      <p className="min-w-0 text-[12.5px] font-semibold text-[#3c4a44]">{title}</p>
+      {action === undefined ? null : <div className="ms-auto shrink-0">{action}</div>}
+    </div>
+  );
+}
+
 export function Progress({ value, tone = "green", height = 8 }: { value: number; tone?: string; height?: number }) {
   const colors: Record<string, string> = {
     green: "linear-gradient(90deg,var(--brand),var(--brand))",
