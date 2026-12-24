@@ -61,6 +61,28 @@ const TONE: Record<string, "green" | "amber" | "coral" | "sky" | "violet" | "gra
   needs_reschedule: "amber",
 };
 
+/**
+ * What the call centre decided, which is not what the visit is doing.
+ *
+ * A booked visit is not a confirmed one: the desk books it, the phone line rings the
+ * patient, and only then is it مؤكد or لم يرد or ملغي. The visit's own status carries
+ * the day (حاضر، في العيادة، مكتمل), so a row that showed the status where the
+ * confirmation belongs claimed a call nobody made.
+ */
+const CONFIRMATION_LABEL: Record<string, string> = {
+  booked: "محجوز",
+  confirmed: "مؤكد",
+  not_confirmed: "لم يرد",
+  cancelled: "ملغي",
+};
+
+const CONFIRMATION_TONE: Record<string, "green" | "amber" | "coral" | "gray"> = {
+  booked: "gray",
+  confirmed: "green",
+  not_confirmed: "amber",
+  cancelled: "coral",
+};
+
 export default function PatientPageClient({ patientId }: { patientId: string }) {
   const { providerId } = useSession();
   const { patient, state, error, reload } = useProviderPatient(providerId, patientId);
@@ -253,15 +275,9 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
             </Link>
           </section>
 
-          <section className="rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] p-4">
-            <p className="flex items-center gap-2 text-[12.5px] font-bold text-[#2b5c8a]">
-              <ShieldCheck size={15} /> حدود الخصوصية
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-[#3b648d]">
-              هذه الصفحة تعرض بيانات الحضور والمواعيد فقط. التشخيص والملاحظات والمرفقات لا تظهر هنا، ولا يفتحها إلا الطبيب
-              المعالج أو من يملك موافقة مكتوبة من المريض.
-            </p>
-          </section>
+          <p className="mt-4 border-t border-[#eef2ee] pt-3 text-[10.5px] leading-4 text-[#9aa59f]">
+            هذه الصفحة تعرض الحضور والمواعيد. التشخيص والملاحظات لا تظهر هنا.
+          </p>
         </aside>
       </div>
     </div>
@@ -270,32 +286,27 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
 
 function VisitRow({ visit, upcoming }: { visit: PatientVisit; upcoming: boolean }) {
   return (
-    <li className="relative rounded-2xl border border-[#e6ebe6] bg-white p-3.5 transition hover:border-[#c9d8d0]">
+    <li className="relative border-b border-[#f1f4f1] py-2 last:border-b-0">
       <span
-        className={`absolute -start-[22px] top-5 size-3 rounded-full border-2 border-white ${
-          upcoming ? "bg-[var(--brand)]" : "bg-[#c9d8d0]"
-        }`}
+        className={`absolute -start-[22px] top-4 size-2 rounded-full ${upcoming ? "bg-[var(--brand)]" : "bg-[#c9d8d0]"}`}
         aria-hidden
       />
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[12.5px] font-bold text-[#0b2321]">{visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#77837d]">
-            <span className="inline-flex items-center gap-1">
-              <Stethoscope size={11} /> {visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}
-            </span>
-            <span>{dayIn(visit.startsAt, visit.timezone)}</span>
-            <span className="font-semibold text-[var(--brand)]">{clockIn(visit.startsAt, visit.timezone)}</span>
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <p className="text-[12.5px] font-semibold text-[#0b2321]">
+            {visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}
           </p>
+          <p className="text-[11px] text-[#77837d]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
+          <p className="text-[11px] text-[#8b9690]">{dayIn(visit.startsAt, visit.timezone)}</p>
+          <p className="text-[11px] font-semibold text-[#3c4a44]">{clockIn(visit.startsAt, visit.timezone)}</p>
+          {visit.reference === "" ? null : (
+            <p className="font-mono text-[10.5px] text-[#9aa59f]">{visit.reference}</p>
+          )}
+          {visit.branchName === "" ? null : <p className="text-[10.5px] text-[#9aa59f]">{visit.branchName}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className={`badge badge-${TONE[visit.status] ?? "gray"}`}>{STATUS_LABEL[visit.status]}</span>
-        </div>
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#f1f4f1] pt-2 text-[10.5px] text-[#8b9690]">
-        {visit.reference !== "" ? <span className="font-mono font-semibold text-[#66736d]">{visit.reference}</span> : null}
-        {visit.branchName !== "" ? <span>{visit.branchName}</span> : null}
-        <span className="ms-auto">{instantIn(visit.startsAt, visit.timezone)}</span>
+        <span className="shrink-0">
+          <StatusBadge status={visit.status} confirmation={visit.confirmation} />
+        </span>
       </div>
     </li>
   );
