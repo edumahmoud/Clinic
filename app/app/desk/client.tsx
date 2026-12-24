@@ -40,7 +40,6 @@ const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
   { id: "checked_in", label: "في الانتظار" },
   { id: "in_progress", label: "في العيادة" },
   { id: "completed", label: "مكتمل" },
-  { id: "pending_approval", label: "بانتظار الموافقة" },
 ];
 
 const nowMinutes = (): number => {
@@ -103,7 +102,6 @@ export default function DeskPage() {
     waiting: scoped.filter((item) => item.status === "checked_in").length,
     active: scoped.filter((item) => item.status === "in_progress").length,
     done: scoped.filter((item) => item.status === "completed").length,
-    approvals: scoped.filter((item) => item.status === "pending_approval").length,
   };
 
   const filtered = scoped.filter((item) => {
@@ -115,7 +113,6 @@ export default function DeskPage() {
   });
 
   const waitingNow = scoped.filter((item) => item.status === "checked_in" || item.status === "in_progress");
-  const approvals = scoped.filter((item) => item.status === "pending_approval");
 
   const [busyVisit, setBusyVisit] = useState<string | null>(null);
 
@@ -200,9 +197,6 @@ export default function DeskPage() {
         <span className="tabular-nums">
           <span className="font-semibold text-[#101815]">{counts.done}</span> مكتمل
         </span>
-        <span className="tabular-nums">
-          <span className="font-semibold text-[#101815]">{counts.approvals}</span> بانتظار الموافقة
-        </span>
       </p>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
@@ -266,34 +260,6 @@ export default function DeskPage() {
               </div>
             )}
           </section>
-
-          {approvals.length > 0 ? (
-            <section className="panel p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[16.5px] font-bold text-[#0b2321]">طلبات الموافقة</h2>
-                <ToneBadge tone="amber">{approvals.length}</ToneBadge>
-              </div>
-              <div className="space-y-2">
-                {approvals.map((item) => (
-                  <div key={item.id} className="rounded-xl border border-[#fbf1dd] bg-[#fffdf8] p-3">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={item.patientName} size={32} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
-                        <p className="truncate text-[10.5px] text-[#8b9690]">{item.doctorName} · {time12(item.time)}</p>
-                      </div>
-                      {item.hasObligation ? (
-                        <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
-                      ) : null}
-                    </div>
-                    <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
-                      الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
 
         </div>
       </div>
