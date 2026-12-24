@@ -323,8 +323,13 @@ export default function DashboardPage() {
       </div>
 
       {/* main grid */}
-      <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
-        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+      <div className="mt-4 grid gap-6 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
+        {/* The day queue is the desk's own tool, so it owns the wide column and
+            everything else - approvals, the week, the day's notices - sits beside it in
+            the narrow one. Nothing may flow under the queue: with one appointment the
+            queue is one row, and a panel beneath it reads as a second queue. */}
+        <div className="min-w-0 xl:col-span-8">
+        <section className="border-t border-[#e3e7e4] pt-4">
           <div className="mb-1 flex min-w-0 items-baseline gap-3">
             <h2 className="shrink-0 text-[15px] font-semibold text-[#101815]">
               {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
@@ -337,6 +342,15 @@ export default function DashboardPage() {
             </Link>
           </div>
 
+          {/* The columns are named once, and every row keeps to those widths, so a single
+              appointment reads as a row of a table rather than a card floating in space. */}
+          <div className="hidden items-center gap-3 border-b border-[#e3e7e4] pb-1.5 text-[12px] text-[#5c6a64] sm:flex">
+            <span className="w-[54px] shrink-0 sm:w-[72px]">الوقت</span>
+            <span className="min-w-0 flex-1">المريض</span>
+            <span className="w-[88px] shrink-0">الحالة</span>
+            <span className="w-[80px] shrink-0 text-end">المستحق</span>
+            <span className="w-[60px] shrink-0 text-end sm:w-[84px]">إجراء</span>
+          </div>
           <div>
             {timeline.map((item) => {
               const patientName = item.patientName;
@@ -428,7 +442,15 @@ export default function DashboardPage() {
           </div>
 
           {timeline.length === 0 ? (
-            <Empty title="لا مواعيد في هذا النطاق." />
+            <div className="flex min-h-[88px] items-center justify-between gap-3 border-b border-[#eef1ef] py-3">
+              <div>
+                <p className="text-[14px] text-[#101815]">لا مواعيد في هذا النطاق.</p>
+                <p className="mt-0.5 text-[12px] text-[#5c6a64]">أول موعد في اليوم يظهر هنا بساعته ومريضه وحالته.</p>
+              </div>
+              <Link href="/app/book" className="btn btn-soft btn-sm shrink-0">
+                احجز موعدًا
+              </Link>
+            </div>
           ) : null}
           {scoped.length > timeline.length ? (
             <Link
@@ -439,8 +461,9 @@ export default function DashboardPage() {
             </Link>
           ) : null}
         </section>
+        </div>
 
-        <div className="flex flex-col gap-4 xl:col-span-4">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-4">
           {showOps && approvals.length > 0 ? (
             <section className="border-t border-[#e3e7e4] pt-4">
               <div className="mb-1 flex items-baseline gap-2">
@@ -467,13 +490,8 @@ export default function DashboardPage() {
               </div>
             </section>
           ) : null}
-        </div>
-      </div>
-
-      {/* lower row */}
-      <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12">
         {showMoney ? (
-          <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+          <section className="border-t border-[#e3e7e4] pt-4">
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <div className="flex items-baseline gap-2">
                 <h2 className="text-[15px] font-semibold text-[#101815]">الإيراد الأسبوعي</h2>
@@ -513,7 +531,7 @@ export default function DashboardPage() {
         ) : null}
 
         {showOps && !showMoney ? (
-          <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+          <section className="border-t border-[#e3e7e4] pt-4">
             <div className="mb-2 flex items-baseline gap-2">
               <h2 className="text-[15px] font-semibold text-[#101815]">إيقاع الأسبوع</h2>
               <p className="text-[12px] text-[#5c6a64]">عدد المواعيد المسجلة يوميًا</p>
@@ -539,7 +557,7 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-4">
+        <section className="border-t border-[#e3e7e4] pt-4">
           <div className="mb-1">
             <h2 className="text-[15px] font-semibold text-[#101815]">
               {showAudit ? "آخر النشاطات" : "تنبيهات اليوم"}
@@ -606,6 +624,7 @@ export default function DashboardPage() {
             كل التنبيهات <ChevronLeft size={13} />
           </Link>
         </section>
+        </div>
       </div>
 
 
