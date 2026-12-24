@@ -115,7 +115,11 @@ export default function SchedulePage() {
             <div>
               <p className="text-[15px] font-bold text-[#0b2321]">{doctor.name}</p>
               <p className="text-[11.5px] text-[#77837d]">
-                {week === null ? "…" : `مدة الزيارة ${week.durationMinutes} دقيقة`}
+                {week === null
+                  ? "…"
+                  : typeof week.durationMinutes === "number"
+                    ? `مدة الزيارة ${week.durationMinutes} دقيقة`
+                    : "الأسبوع المنشور" }
               </p>
             </div>
             {state === "error" ? (
@@ -181,13 +185,13 @@ export default function SchedulePage() {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
-        <span>هذه الشاشة تعرض الأسبوع. تعديله يكتب نفس القواعد التي تُولَّد منها المواعيد.</span>
-        <Link href="/app/doctors" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 font-semibold text-[var(--brand)]">
-          <Pencil size={12} />
+      <p className="mt-4 text-[11.5px] leading-5 text-[#77837d]">
+        هذه الشاشة تعرض الأسبوع. تعديله يكتب نفس القواعد التي تُولَّد منها المواعيد.{" "}
+        <Link href="/app/doctors" className="inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline">
+          <Pencil size={11} />
           عدّل الأسبوع من شاشة الأطباء
         </Link>
-      </div>
+      </p>
     </div>
   );
 }

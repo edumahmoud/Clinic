@@ -678,7 +678,7 @@ export default function DoctorsPage() {
                     <button
                       type="button"
                       onClick={() => void openEdit(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                     >
                       <Pencil size={13} />
                       تعديل
@@ -686,14 +686,14 @@ export default function DoctorsPage() {
                     <button
                       type="button"
                       onClick={() => void openWeek(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                     >
                       <Clock size={13} />
                       أسبوعه
                     </button>
                     <Link
                       href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                     >
                       <CalendarDays size={13} />
                       جدوله
