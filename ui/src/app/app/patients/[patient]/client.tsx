@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { Avatar, EmptyState, Figures, PageHeader, StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { canCapability } from "@/lib/permissions";
+import { isDoctor } from "@/lib/permissions";
 import { STATUS_LABEL } from "@/lib/format";
 import { useProviderPatient, type PatientVisit } from "@/lib/visits";
 
@@ -204,7 +204,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
               <Link href={`/app/patients/${patient.id}/medical-file`} className="btn btn-primary">
                 <FileHeart size={15} /> الملف الطبي الممتد
               </Link>
-            ) : profile !== null && canCapability(profile, "clinical") ? (
+            ) : profile !== null && isDoctor(profile) ? (
               /* Only the clinician is told the clinical file is the treating doctor's.
                  To the desk, the call centre, the accountant or the manager the file is
                  not a door they could ever open, so a locked notice is noise about a

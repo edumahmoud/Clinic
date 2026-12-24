@@ -144,6 +144,18 @@ export function canWriteClinical(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "clinical");
 }
 
+/**
+ * Whether this member practises here as a doctor.
+ *
+ * The manager holds the clinical capability too - they may open a record - but the
+ * clinical file belongs to the treating doctor, and the notice that says so is addressed
+ * to that doctor alone. The console decides it here, once, so a screen does not grow its
+ * own role list.
+ */
+export function isDoctor(profile: RoleProfile): boolean {
+  return profile.roles.includes("doctor");
+}
+
 export function canManageStaff(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "staff");
 }
