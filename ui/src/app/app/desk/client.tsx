@@ -205,7 +205,7 @@ export default function DeskPage() {
         </section>
 
         <div className="order-1 flex flex-col gap-4 xl:order-2 xl:col-span-4">
-          <section className="rounded-[4px] border border-[#e3e7e4] bg-white">
+          <section className="border-t border-[#e3e7e4]">
             <div className="flex items-baseline justify-between border-b border-[#e3e7e4] px-3 py-2">
               <h2 className="text-[13px] font-semibold text-[#101815]">الطابور الآن</h2>
               <p className="text-[12px] text-[#6b7772] tabular-nums">{waitingNow.length}</p>
