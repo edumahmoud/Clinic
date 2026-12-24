@@ -570,17 +570,33 @@ export function AppointmentDrawer({
               <span className="text-[12px] text-[#5c6a64]">سعر الخدمة</span>
               <span className="text-[15px] font-bold text-[#0b2321]">{money(appointment.amountMinor, appointment.currency)}</span>
             </div>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-[12px] text-[#5c6a64]">المتبقي على الزيارة</span>
-              <span className="text-[14px] font-semibold text-[var(--ink)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
-            </div>
-            <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
-              <span className="text-[12px] text-[#5c6a64]">حساب على الزيارة</span>
-              <span className="text-[12px] font-semibold text-[#26332e]">{appointment.hasObligation ? "مسجل" : "لا حساب مسجل"}</span>
-            </div>
-            {appointment.priceUndetermined ? (
-              <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">السعر لم يُحدد بعد، فالمتبقي مجهول لا صفر.</p>
-            ) : null}
+            {appointment.billed === false ? (
+              // No charge was ever raised: the price above is what the service costs, and
+              // there is no remaining balance to read - a zero here would say "paid".
+              <>
+                <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
+                  <span className="text-[12px] text-[#5c6a64]">حساب على الزيارة</span>
+                  <span className="text-[12px] font-semibold text-[#26332e]">لا حساب مسجل</span>
+                </div>
+                <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">
+                  لم يُسجَّل حساب على هذه الزيارة، فلا شيء مستحق عليها. الزيارة المنقولة يحمل حسابها موعدها الجديد.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="text-[12px] text-[#5c6a64]">المتبقي على الزيارة</span>
+                  <span className="text-[14px] font-semibold text-[var(--ink)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
+                  <span className="text-[12px] text-[#5c6a64]">حساب على الزيارة</span>
+                  <span className="text-[12px] font-semibold text-[#26332e]">{appointment.hasObligation ? "مسجل" : "لا حساب مسجل"}</span>
+                </div>
+                {appointment.priceUndetermined ? (
+                  <p className="mt-2 text-[12px] leading-5 text-[#5c6a64]">السعر لم يُحدد بعد، فالمتبقي مجهول لا صفر.</p>
+                ) : null}
+              </>
+            )}
           </div>
 
           <div>

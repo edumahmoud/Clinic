@@ -53,6 +53,15 @@ export interface Visit {
   /** True when the desk has not set this visit's price yet. */
   priceUndetermined: boolean;
   hasObligation: boolean;
+  /**
+   * Whether the API says a charge was raised on this visit.
+   *
+   * True and false are the API's answers; null is the field being absent, which is what
+   * the live API sends today and is not the same thing as false. A moved visit carries its
+   * charge to the new one, so a visit that was moved correctly owes nothing - and a screen
+   * must say that rather than print a zero that reads as paid.
+   */
+  billed: boolean | null;
   currency: string;
   obligationId: string | null;
 }
@@ -94,6 +103,8 @@ interface ApiVisit {
   booking_reference: string | null;
   price_minor: number;
   amount_due_minor: number | null;
+  /** Whether a charge was ever raised on this visit. Absent from the API as it stands. */
+  billed?: boolean | null;
   currency: string;
   obligation_id: string | null;
 }
@@ -172,6 +183,8 @@ const mapVisit = (row: ApiVisit): Visit => {
     dueMinor: typeof row.amount_due_minor === "number" ? Math.max(0, row.amount_due_minor) : null,
     priceUndetermined: typeof row.amount_due_minor !== "number",
     hasObligation: row.obligation_id !== null,
+    // Only a boolean the API actually sent counts; a missing field stays missing.
+    billed: typeof row.billed === "boolean" ? row.billed : null,
     currency: row.currency,
     obligationId: row.obligation_id,
   };

@@ -397,7 +397,7 @@ export default function DashboardPage() {
                       >
                         إنهاء
                       </button>
-                    ) : canCollect(profile) && due !== null && due > 0 && item.status !== "pending_approval" ? (
+                    ) : canCollect(profile) && item.billed !== false && due !== null && due > 0 && item.status !== "pending_approval" ? (
                       <button
                         type="button"
                         onClick={() => setCollecting(item)}
