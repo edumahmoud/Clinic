@@ -47,7 +47,8 @@ const REFUSALS: Record<string, string> = {
   unsupported_attachment_type: `الخادم لا يقبل هذا النوع. المقبول: ${ATTACHMENT_TYPES_LABEL}.`,
   attachment_too_large: "الخادم يرفض أي ملف أكبر من ٤ ميجابايت.",
   not_the_record_author: "المرفقات يضيفها كاتب الملاحظة وحده، لا غيرُه.",
-  storage_not_durable: "التخزين على الخادم غير مهيّأ بعد، فلا تُحفظ الملفات.",
+  // The API's own reason string for a disk that dies with the instance.
+  attachment_storage_not_durable: "التخزين على الخادم غير مهيّأ بعد، فلا تُحفظ الملفات.",
 };
 
 const reasonOf = (body: unknown): string | null => {
