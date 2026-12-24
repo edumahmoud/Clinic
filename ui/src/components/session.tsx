@@ -3,7 +3,7 @@
 import { proxied } from "@/lib/url";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Capability, RoleId, RoleProfile } from "@/lib/types";
-import { profileFor, postLabel } from "@/lib/permissions";
+import { profileFor, postLabel, ROLE_LABEL } from "@/lib/permissions";
 import { initials } from "@/lib/format";
 import type { CentreBranding } from "@/lib/centre";
 
@@ -297,8 +297,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           doctorProfileId:
             (membership as { doctor_profile_id?: string | null } | undefined)?.doctor_profile_id ?? null,
           // The post the API hired this member into says the job; the role id says what
-          // they may do. When the two disagree the post is the one a person reads.
-          title: postLabel((membership as { post?: string | null } | undefined)?.post, role ?? ""),
+          // they may do. The owner is the exception: the centre's own manager is never
+          // labelled with a desk's post, whatever field the record carries.
+          title:
+            role === "provider_supervisor"
+              ? ROLE_LABEL.provider_supervisor
+              : postLabel((membership as { post?: string | null } | undefined)?.post, role ?? ""),
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
             ["finance", "collection", "clinical", "staff", "reports", "operations", "booking"].includes(cap),
           ),

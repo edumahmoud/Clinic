@@ -254,15 +254,11 @@ function NavRow({
         active ? tone.rowActive : tone.row
       }`}
     >
-      {active ? (
-        <span aria-hidden className="absolute inset-y-[6px] start-0 w-[2px] rounded-full bg-[var(--brand)]" />
-      ) : null}
       <Icon size={15} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 ? (
         <span className={`rounded-[4px] px-1 text-[12px] font-semibold leading-5 ${tone.badge}`}>{badge}</span>
       ) : null}
-      {readOnly ? <span className="size-1 rounded-full bg-[#d7a44a]" title="قراءة فقط" /> : null}
     </Link>
   );
 }
