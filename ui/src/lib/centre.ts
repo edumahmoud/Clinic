@@ -994,11 +994,16 @@ export function useOfferingSlots(
  * patient rather than as a second row, which is why the screen can send and then simply
  * continue with whatever came back.
  */
+export type CreatedPatient = {
+  patient?: { id?: string; display_name?: string | null; phone?: string | null };
+  existing?: boolean;
+  requires_link?: boolean;
+};
+
 export const createPatient = async (
   providerId: string,
   body: { display_name: string; phone: string | null },
-): Promise<{ patient_id?: string; id?: string; display_name?: string; phone?: string | null }> =>
-  send(`providers/${providerId}/patients`, "POST", body);
+): Promise<CreatedPatient> => send(`providers/${providerId}/patients`, "POST", body);
 
 export const rescheduleVisit = async (
   providerId: string,

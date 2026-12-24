@@ -132,6 +132,7 @@ export default function BookPage() {
   const [newPhone, setNewPhone] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [addFailure, setAddFailure] = useState<string | null>(null);
+  const [addNotice, setAddNotice] = useState<string | null>(null);
   const { patients, state: patientsState } = useProviderPatients(providerId, patientQuery);
   const [patient, setPatient] = useState<{ id: string; name: string; phone: string | null } | null>(null);
 
@@ -195,15 +196,34 @@ export default function BookPage() {
         display_name: name,
         phone: number.value === "" ? null : number.value,
       });
-      const id = String(answer.patient_id ?? answer.id ?? "");
+      // The number can belong to somebody the platform knows but this centre does not.
+      // That is not a failure and not an add: the desk confirms who it is and links them first.
+      if (answer.requires_link === true) {
+        setAddNotice(
+          "هذا الرقم مسجّل لشخص معروف على المنصة، لكنه ليس من مرضى هذا المركز. تأكيد هويته وربطه خطوة منفصلة عن الإضافة — من ملف المريض.",
+        );
 
-      // The API is idempotent on the number, so this may be a patient the centre already
-      // had: the flow continues with them either way, and says which it was.
-      setPatient({ id, name: answer.display_name ?? name, phone: answer.phone ?? (number.value === "" ? null : number.value) });
+        return;
+      }
+
+      const id = String(answer.patient?.id ?? "");
+      const known = answer.existing === true;
+      const shown = answer.patient?.display_name ?? name;
+
+      if (id === "") {
+        setAddFailure("تعذّر إضافة المريض. حاول مرة أخرى.");
+
+        return;
+      }
+
+      // A second press is safe: the API answers with the record that already exists, and the
+      // flow continues with them and says which it was.
+      setPatient({ id, name: shown, phone: answer.patient?.phone ?? (number.value === "" ? null : number.value) });
       setAdding(false);
+      setAddNotice(null);
       setNewName("");
       setNewPhone("");
-      toast("المريض جاهز", `${answer.display_name ?? name} · أكمل الحجز`, "success");
+      toast(known ? "المريض موجود بالفعل" : "تمت إضافة المريض", `${shown} · أكمل الحجز`, "success");
     } catch (error) {
       setAddFailure(refusalMessage(error) ?? "تعذّر إضافة المريض. حاول مرة أخرى.");
     } finally {
@@ -469,6 +489,9 @@ export default function BookPage() {
                         />
                         {addFailure === null ? null : (
                           <p className="text-[12px] font-semibold text-[#a3432c]">{addFailure}</p>
+                        )}
+                        {addNotice === null ? null : (
+                          <p className="text-[12px] text-[#33413b]">{addNotice}</p>
                         )}
                         <div className="flex gap-2">
                           <button
