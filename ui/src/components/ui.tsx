@@ -234,7 +234,7 @@ export function Modal({
       <div
         className={`relative z-10 flex w-full ${width} max-h-[92vh] flex-col overflow-hidden rounded-t-[26px] bg-white shadow-[0_40px_90px_-30px_rgba(4,25,23,.55)] sm:rounded-[26px]`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-4 pt-6 sm:px-7 sm:pt-7">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#eef1ef] bg-white px-6 pb-4 pt-6 sm:px-7 sm:pt-7">
           <div>
             <h2 className="text-[19px] font-bold text-[#0b2321]">{title}</h2>
             {subtitle ? <p className="mt-1 text-[13px] leading-5 text-[#66736d]">{subtitle}</p> : null}
