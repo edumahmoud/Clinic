@@ -196,7 +196,7 @@ export default function DeskPage() {
                     <div className="flex items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-[#1d2b27]">{item.patientName}</p>
                       <span className="text-[10px] text-[#9aa59f] sm:hidden">{time12(item.time)}</span>
-                      <span className="sm:hidden"><StatusBadge status={item.status} /></span>
+                      <span className="sm:hidden"><StatusBadge status={item.status} confirmation={item.confirmation} /></span>
                       {/* What the call centre heard, where the desk works the row. */}
                       {item.confirmation === "not_confirmed" ? (
                         <span className="rounded-md bg-[#fdf8ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#b8791a]">غير مؤكد</span>
@@ -219,7 +219,7 @@ export default function DeskPage() {
                             : "مسدد"}
                     </p>
                   </div>
-                  <span className="hidden sm:block"><StatusBadge status={item.status} /></span>
+                  <span className="hidden sm:block"><StatusBadge status={item.status} confirmation={item.confirmation} /></span>
                   <div className="hidden w-[70px] text-end sm:block">
                     {/* Zero owed means paid, voided, or never billed - three different
                         facts. The obligation is what tells them apart, so the row reads
@@ -296,7 +296,7 @@ export default function DeskPage() {
                           {item.doctorName} · {time12(item.time)}
                         </p>
                       </div>
-                      <StatusBadge status={item.status} />
+                      <StatusBadge status={item.status} confirmation={item.confirmation} />
                     </div>
                     {item.status === "checked_in" ? (
                       <div className="mt-2.5 flex gap-1.5">
