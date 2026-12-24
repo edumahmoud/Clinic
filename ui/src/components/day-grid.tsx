@@ -25,6 +25,41 @@ import type { Visit } from "@/lib/visits";
 const ROW_HEIGHT = 48;
 
 /** The day never draws less than this, so an empty morning still looks like a morning. */
+/**
+ * A doctor's colour, and the letters that say the same thing.
+ *
+ * A day with two doctors on it cannot be read if every block is the same block: the axis
+ * is the doctor, because that is what the desk scans for - whose patient is this. Colour
+ * alone would fail anyone who cannot tell two of these tints apart, so every block also
+ * carries the doctor's initials, and the tint is always paired with that mark.
+ */
+const DOCTOR_TONES = [
+  { bg: "#eef3f7", edge: "#3f6482", ink: "#1b2a38" },
+  { bg: "#f4f1ea", edge: "#8a6a3c", ink: "#3a2f1f" },
+  { bg: "#edf3ee", edge: "#4a7357", ink: "#1e3326" },
+  { bg: "#f4eef1", edge: "#87496a", ink: "#3a1f2a" },
+  { bg: "#f0eff6", edge: "#5b5687", ink: "#262338" },
+  { bg: "#f6f0eb", edge: "#96543a", ink: "#3a2419" },
+];
+
+/** The same doctor keeps the same tone on every screen, whatever order the day arrives in. */
+export function doctorTone(doctorId: string): { bg: string; edge: string; ink: string } {
+  let sum = 0;
+
+  for (let at = 0; at < doctorId.length; at += 1) sum = (sum + doctorId.charCodeAt(at)) % 997;
+
+  return DOCTOR_TONES[sum % DOCTOR_TONES.length];
+}
+
+/** The doctor's initials, the mark that carries the same information as the colour. */
+export function doctorInitials(name: string): string {
+  const words = name.replace(/^د\.?\s*/, "").split(/\s+/).filter((one) => one !== "");
+
+  if (words.length === 0) return "";
+
+  return words.slice(0, 2).map((one) => one[0]).join("");
+}
+
 const MIN_SPAN = 8 * 60;
 const EARLIEST = 6 * 60;
 const LATEST = 23 * 60;
@@ -98,6 +133,12 @@ export function DayGrid({
   const columnOf = (visit: Visit): string => (week ? visit.date : visit.doctorId);
 
   const live = visits.filter((visit) => visit.status !== "cancelled" && visit.status !== "no_show");
+  // The block's colour and its edge, from the visit's own doctor.
+  const toneOf = (visit: Visit): { backgroundColor: string; borderInlineStartColor: string; ink: string; edge: string } => {
+    const tone = doctorTone(visit.doctorId);
+
+    return { backgroundColor: tone.bg, borderInlineStartColor: tone.edge, ink: tone.ink, edge: tone.edge };
+  };
   const dropped = visits.filter((visit) => visit.status === "cancelled" || visit.status === "no_show");
 
   const height = rows.length * ROW_HEIGHT;
@@ -197,14 +238,25 @@ export function DayGrid({
                       key={visit.id}
                       type="button"
                       onClick={() => onVisit(visit)}
-                      className="absolute inset-x-1 overflow-hidden border-s-2 border-s-[#101815] px-1.5 py-1 text-start hover:bg-[#f7f8f7]"
-                      style={{ top, height: tall }}
+                      className="absolute inset-x-1 overflow-hidden border-s-2 px-1.5 py-1 text-start hover:brightness-[0.98]"
+                      style={{ top, height: tall, ...toneOf(visit) }}
                     >
                       {/* No dot: every block carried one, so it marked nothing. The
                           status is written on the block itself, in words. */}
-                      <p className="truncate text-[12px] font-semibold text-[#101815]">{visit.patientName}</p>
+                      <p className="flex items-baseline gap-1.5 truncate text-[12px] font-semibold" style={{ color: toneOf(visit).ink }}>
+                        <span className="min-w-0 flex-1 truncate">{visit.patientName}</span>
+                        {/* The colour's other half: two letters that say which doctor,
+                            for anyone who cannot separate two tints. */}
+                        <span
+                          aria-hidden
+                          className="shrink-0 rounded-[2px] px-1 text-[10px] font-bold leading-4"
+                          style={{ backgroundColor: toneOf(visit).edge, color: "#ffffff" }}
+                        >
+                          {doctorInitials(visit.doctorName)}
+                        </span>
+                      </p>
                       {tall < 40 ? null : (
-                        <p className="truncate text-[12px] text-[#5c6a64]">
+                        <p className="truncate text-[12px]" style={{ color: toneOf(visit).ink, opacity: 0.75 }}>
                           {time12(visit.time)} · {week ? visit.doctorName : visit.serviceName}
                         </p>
                       )}

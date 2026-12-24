@@ -392,6 +392,23 @@ export default function BookPage() {
 
               {patient === null ? (
                 <>
+                  {/* Adding a patient is the first thing this desk does with a stranger on
+                      the phone, so it stands beside the box instead of hiding behind a
+                      search that found nothing. */}
+                  <div className="mb-2 flex items-baseline justify-between gap-3">
+                    <span className="text-[12px] text-[#5c6a64]">اسم أو رقم الهاتف</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdding(true);
+                        setNewName(patientQuery.trim());
+                        setAddFailure(null);
+                      }}
+                      className="text-[12px] font-semibold text-[var(--brand)] hover:underline"
+                    >
+                      مريض جديد
+                    </button>
+                  </div>
                   <SearchInput
                     value={patientQuery}
                     onChange={(value) => {
