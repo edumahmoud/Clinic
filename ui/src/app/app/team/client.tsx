@@ -148,6 +148,9 @@ export default function TeamPage() {
   };
 
   const [editPost, setEditPost] = useState("reception");
+  const [editPhone, setEditPhone] = useState("");
+  const [editPhoneError, setEditPhoneError] = useState<string | null>(null);
+  const [editRefusal, setEditRefusal] = useState<string | null>(null);
   const [editGrants, setEditGrants] = useState<Capability[]>([]);
   const [roleFilter, setRoleFilter] = useState("all");
 
@@ -182,6 +185,9 @@ export default function TeamPage() {
   };
 
   const openEdit = (member: Member) => {
+    setEditPhone(member.phone ?? "");
+    setEditPhoneError(null);
+    setEditRefusal(null);
     setEditPost(member.post);
     setEditGrants(member.capabilities.filter((one): one is Capability => CAPABILITIES.some((cap) => cap.key === one)));
     setEditing(member);
@@ -254,17 +260,41 @@ export default function TeamPage() {
     setBusy(true);
     try {
       const chosen = POSTS.find((one) => one.key === editPost) ?? POSTS[0];
+      const typed = editPhone.trim();
+      const number = typed === "" ? { value: "" } : normalisePhone(typed);
 
+      if ("error" in number) {
+        setEditPhoneError(number.error);
+        return;
+      }
+
+      const moved = number.value !== "" && number.value !== (editing.phone ?? "");
+
+      setEditPhoneError(null);
+      setEditRefusal(null);
       await updateMember(providerId, editing.membershipId, {
         role: chosen.role,
         post: chosen.key,
         capabilities: editGrants,
+        ...(moved ? { phone: number.value } : {}),
       });
-      toast("حُفظت الإعدادات", `${editing.name} · ${chosen.label}`, "success");
+      toast(
+        moved ? "حُفظت الإعدادات، وتغيّر رقم الدخول" : "حُفظت الإعدادات",
+        moved ? `${editing.name} · يسجّل الدخول بالرقم الجديد من الآن` : `${editing.name} · ${chosen.label}`,
+        "success",
+      );
       setEditing(null);
       reload();
-    } catch {
-      toast("لم تُحفظ", "رفض الخادم التعديل.", "warning");
+    } catch (error) {
+      // A number another account holds is a 409 with a sentence, not a field error: the
+      // manager has to decide whether the number is wrong or the person already has an
+      // account, so it is shown where he can read it and act on it.
+      const said = refusalMessage(error);
+      if (said !== null) {
+        setEditRefusal(said);
+        return;
+      }
+      toast("لم تُحفظ", "تعذّر الحفظ. حاول مرة أخرى.", "warning");
     } finally {
       setBusy(false);
     }
@@ -662,6 +692,35 @@ export default function TeamPage() {
             <p className="truncate text-[12px] text-[#5c6a64]" dir="ltr">
               {editing?.email}
             </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="edit-phone">
+              الموبايل
+            </label>
+            <input
+              id="edit-phone"
+              className="input"
+              dir="ltr"
+              inputMode="tel"
+              value={editPhone}
+              onChange={(event) => {
+                setEditPhone(event.target.value);
+                setEditPhoneError(null);
+                setEditRefusal(null);
+              }}
+              placeholder="+201234567890"
+            />
+            {editPhoneError === null ? null : (
+              <p className="mt-1 text-[12px] font-semibold text-[#a3432c]">{editPhoneError}</p>
+            )}
+            <p className="mt-1 text-[12px] leading-5 text-[#5c6a64]">
+              يسجّل الدخول بهذا الرقم من الآن، والرقم القديم يتوقف فورًا.
+            </p>
+            {editRefusal === null ? null : (
+              <p className="mt-2 border-s-2 border-[#a3432c] ps-2 text-[12px] leading-5 font-semibold text-[#a3432c]">
+                {editRefusal}
+              </p>
+            )}
           </div>
           <div>
             <label className="label" htmlFor="edit-post">

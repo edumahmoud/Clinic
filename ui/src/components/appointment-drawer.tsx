@@ -1,20 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Check, Clock3, MapPin, Phone, Stethoscope, User2, UserCheck, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Check, Clock3, MapPin, Phone, Stethoscope, User2, UserCheck, X } from "lucide-react";
 import { StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
-import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
+import { cancelBooking, claimCall, confirmBooking, rescheduleVisit, takeOverClaim, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { refusalMessage } from "@/lib/validation";
 
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
   booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#b8791a" },
   confirmed: { label: "مؤكد هاتفيًا", note: "المريض أكد حضوره في المكالمة.", tone: "var(--brand)" },
   not_confirmed: { label: "لم يتم التأكيد", note: "تمت المكالمة ولم يؤكد المريض حضوره.", tone: "#a3432c" },
   cancelled: { label: "أُلغي هاتفيًا", note: "المريض ألغى الموعد في المكالمة.", tone: "#a3432c" },
+};
+
+/** The hour and minute alone: the day is the row's own label above it. */
+const hourOnly = (iso: string): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso.replace(" ", "T") + "Z"));
+
+
+const dayHeading = (day: string): string =>
+  new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    timeZone: "Africa/Cairo",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(new Date(`${day}T12:00:00Z`));
+
+const moveChip = (chosen: boolean): string =>
+  `rounded-[6px] border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+    chosen
+      ? "border-[#101815] bg-[#101815] text-white"
+      : "border-[#b9c3bd] bg-white text-[#101815] hover:border-[#101815] hover:bg-[#f7f8f7]"
+  }`;
+
+/** The branch's own clock, to the minute: a time that has gone is not offerable. */
+const cairoNow = (): string => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? "00";
+
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+};
+
+/** A slot's own minute on the branch's clock.
+ *
+ * The API writes slots in UTC and the visit's date and time are the branch's, so the two
+ * are only comparable after the same conversion: without it the picker offers a time that
+ * has already gone and never recognises the visit's own time.
+ */
+const slotStamp = (startsAt: string): string => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(startsAt.replace(" ", "T") + "Z"));
+  const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? "00";
+
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
 };
 
 /**
@@ -46,9 +109,97 @@ export function AppointmentDrawer({
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [calling, setCalling] = useState(false);
+  // Moving a visit: the picker is the same availability read the booking screen makes,
+  // scoped to this visit's own doctor, service and branch.
+  const [moving, setMoving] = useState(false);
+  const [newSlotId, setNewSlotId] = useState<string | null>(null);
+  const [moveBusy, setMoveBusy] = useState(false);
+  const [moveFailure, setMoveFailure] = useState<string | null>(null);
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
+
+  const { offerings } = useMarketCatalogue(providerId);
+  // The offering is the price of one service with one doctor at one branch; a visit is
+  // pinned to the same three, so the picker cannot wander to another doctor.
+  const offeringId = useMemo(() => {
+    // A visit carries the offering it was booked on, which is exactly the row the
+    // availability read wants: the price of that service with that doctor at that branch.
+    // The doctor and branch are checked too, so a stale offering id cannot open times for
+    // a different person's day.
+    const row = offerings.find(
+      (one) =>
+        one.id === appointment.serviceId &&
+        one.doctorId === appointment.doctorId &&
+        one.branchId === appointment.branchId,
+    );
+
+    return row?.id ?? null;
+  }, [offerings, appointment.serviceId, appointment.doctorId, appointment.branchId]);
+
+  const from = appointment.date;
+  const to = useMemo(() => {
+    const start = new Date(`${appointment.date}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() + 13);
+
+    return start.toISOString().slice(0, 10);
+  }, [appointment.date]);
+  const { slots: moveSlots, state: moveSlotsState } = useOfferingSlots(moving ? offeringId : null, from, to);
+
+  // The visit's own time is drawn so the operator can see what they are moving away
+  // from, and it is never pressable: moving a visit to the time it already has is not a
+  // move. Anything already past is not offered at all.
+  const currentStamp = slotStamp(`${appointment.date} ${appointment.time}`);
+
+
+  const moveDays = useMemo(() => {
+    const now = cairoNow();
+    const groups: { key: string; label: string; slots: { id: string; startsAt: string }[] }[] = [];
+
+    for (const slot of [...moveSlots].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+      const stamp = slotStamp(slot.startsAt);
+
+      if (stamp <= now) continue;
+
+      const key = stamp.slice(0, 10);
+      const last = groups[groups.length - 1];
+
+      if (last !== undefined && last.key === key) last.slots.push(slot);
+      else groups.push({ key, label: dayHeading(key), slots: [slot] });
+    }
+
+    return groups;
+  }, [moveSlots, currentStamp]);
+
+  // The columns are the times themselves, in order, taken from every day on offer. A day
+  // with no slot at a time leaves that cell empty rather than shifting the row, so a
+  // glance down a column compares the same time across days.
+  const moveColumns = useMemo(() => {
+    const seen = new Set<string>();
+
+    for (const group of moveDays) for (const slot of group.slots) seen.add(hourOnly(slot.startsAt));
+
+    return [...seen].sort();
+  }, [moveDays]);
+
+  const move = async (): Promise<void> => {
+    if (providerId === null || newSlotId === null) return;
+
+    setMoveBusy(true);
+    setMoveFailure(null);
+    const answer = await rescheduleVisit(providerId, appointment.id, newSlotId);
+    setMoveBusy(false);
+
+    if (!answer.ok) {
+      // A slot taken between opening the picker and pressing leaves the visit where it
+      // was: the sentence says what happened, and nothing here pretends it moved.
+      setMoveFailure(answer.message ?? "تعذّر نقل الموعد. حاول مرة أخرى.");
+      return;
+    }
+
+    onMove();
+    onClose();
+  };
 
   // The sheet belongs to the window: inside a wrapper it would anchor to the wrapper, so
   // it is rendered into the document body. While it is open the page behind it stays put
@@ -108,14 +259,53 @@ export function AppointmentDrawer({
       else await confirmBooking(providerId, appointment.id, what);
 
       onMove();
-    } catch {
-      setFailure("رفض الخادم تسجيل المكالمة. حدّث الصفحة وحاول مرة أخرى.");
+    } catch (error) {
+      // The API's sentence is the one that says who holds the call, so it is shown as it
+      // arrives rather than replaced by a generic line.
+      setFailure(refusalMessage(error) ?? "تعذّر تسجيل المكالمة. حدّث الصفحة وحاول مرة أخرى.");
     } finally {
       setCalling(false);
     }
   };
 
-  const owner = appointment.claimedByMe ? "أنت" : appointment.hasOwner ? "موظف آخر" : "لم يُسند إلى أحد";
+  // A claim held by someone else is not this person's to press: the sheet names the
+  // holder and how long he has had it, and offers one action - the takeover - to whoever
+  // manages the team. Everyone else sees the name and nothing to press.
+  const heldByOther = appointment.hasOwner && !appointment.claimedByMe;
+  const canStaff = profile !== null && profile.capabilities.includes("staff");
+  const heldFor = ((): string | null => {
+    if (appointment.claimedAt === null) return null;
+
+    const taken = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(appointment.claimedAt) ? appointment.claimedAt : `${appointment.claimedAt.replace(" ", "T")}Z`);
+    const minutes = Math.max(0, Math.round((Date.now() - taken.getTime()) / 60_000));
+
+    if (minutes < 1) return "منذ لحظات";
+    if (minutes < 60) return `منذ ${minutes} دقيقة`;
+
+    const hours = Math.round(minutes / 60);
+
+    return hours < 24 ? `منذ ${hours} ساعة` : `منذ ${Math.round(hours / 24)} يوم`;
+  })();
+  const owner = appointment.claimedByMe
+    ? "أنت"
+    : heldByOther
+      ? `${appointment.ownerName === "" ? "موظف آخر" : appointment.ownerName}${heldFor === null ? "" : `، ${heldFor}`}`
+      : "لم يُسند إلى أحد";
+
+  const takeOver = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    setCalling(true);
+    setFailure(null);
+    try {
+      await takeOverClaim(providerId, appointment.id);
+      onMove();
+    } catch (error) {
+      setFailure(refusalMessage(error) ?? "تعذّر استلام المكالمة. حدّث الصفحة وحاول مرة أخرى.");
+    } finally {
+      setCalling(false);
+    }
+  };
   // One coral action on the sheet. While the visit is still محجوز and this person can
   // call, that action is the call decision; the visit's own lifecycle waits its turn.
   const callFirst = canCall && appointment.confirmation === "booked";
@@ -139,6 +329,7 @@ export function AppointmentDrawer({
                   استلم المكالمة
                 </button>
               )}
+              {heldByOther ? null : (
               <button
                 type="button"
                 disabled={calling}
@@ -151,6 +342,9 @@ export function AppointmentDrawer({
               >
                 مؤكد
               </button>
+              )}
+              {heldByOther ? null : (
+                <>
               <button
                 type="button"
                 disabled={calling}
@@ -167,9 +361,25 @@ export function AppointmentDrawer({
               >
                 إلغاء
               </button>
+                </>
+              )}
+              {heldByOther && canStaff ? (
+                <button
+                  type="button"
+                  disabled={calling}
+                  onClick={() => void takeOver()}
+                  className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#a93a27] disabled:opacity-40"
+                >
+                  استلام المكالمة من {appointment.ownerName === "" ? "الموظف" : appointment.ownerName}
+                </button>
+              ) : null}
             </div>
-            <p className="mt-1.5 text-[12px] text-[#9aa49f]">
-              {appointment.claimedByMe ? "المكالمة في قائمتك" : appointment.hasOwner ? "المكالمة عند موظف آخر" : "لم تُسند إلى أحد"}
+            <p className="mt-1.5 text-[12px] text-[#5c6a64]">
+              {appointment.claimedByMe
+                ? "المكالمة في قائمتك"
+                : heldByOther
+                  ? `المكالمة عند ${owner}`
+                  : "لم تُسند إلى أحد"}
             </p>
           </section>
         ) : null}
@@ -323,6 +533,84 @@ export function AppointmentDrawer({
             <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[#5c6a64]">
               هذا الدور يقرأ الموعد فقط — لا صلاحية لتعديل الحالة.
             </p>
+          ) : moving ? (
+            <div className="space-y-2">
+              <p className="text-[14px] font-semibold text-[#101815]">تغيير الموعد</p>
+              <p className="text-[12px] leading-5 text-[#5c6a64]">
+                الوقت فقط يتغيّر، بنفس الطبيب والخدمة والفرع. لطبيب آخر، احجز موعدًا جديدًا.
+              </p>
+              <p className="text-[12px] font-semibold text-[#26332e]">
+                الوقت الحالي: {time12(appointment.time)} · {dayLabel(appointment.date, appointment.timezone)}
+              </p>
+              {offeringId === null ? (
+                <p className="text-[12px] font-semibold text-[#a3432c]">
+                  لا سعر منشور لهذه الخدمة مع هذا الطبيب، فلا يمكن عرض الأوقات.
+                </p>
+              ) : moveSlots.length === 0 ? (
+                <p className="text-[12px] text-[#5c6a64]">
+                  {moveSlotsState === "loading" ? "جارٍ قراءة جدول الطبيب…" : "لا أوقات متاحة في الأسبوعين القادمين."}
+                </p>
+              ) : (
+                <div className="max-h-[220px] space-y-1 overflow-y-auto pe-1">
+                  {moveDays.map((group) => (
+                    <div key={group.key} className="flex items-start gap-1.5 border-b border-[#f1f4f2] pb-1.5 last:border-0">
+                      <span className="w-[92px] shrink-0 pt-1 text-[12px] text-[#5c6a64]">{group.label}</span>
+                      <div
+                        className="grid flex-1 gap-1.5"
+                        style={{ gridTemplateColumns: `repeat(${Math.max(1, moveColumns.length)}, minmax(0, 1fr))` }}
+                      >
+                        {moveColumns.map((column) => {
+                          const one = group.slots.find((slot) => hourOnly(slot.startsAt) === column);
+
+                          return one === undefined ? (
+                            <span key={column} />
+                          ) : (
+                            <button
+                              key={one.id}
+                              type="button"
+                              onClick={() => setNewSlotId(one.id)}
+                              className={moveChip(newSlotId === one.id)}
+                            >
+                              {column}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {newSlotId === null && moveSlots.length > 0 ? (
+                <p className="text-[12px] font-semibold text-[#26332e]">اختر وقتًا جديدًا</p>
+              ) : null}
+              <p className="text-[12px] leading-5 text-[#5c6a64]">الزيارة تبقى مؤكدة بعد النقل، والوقت القديم يُحرَّر.</p>
+              {moveFailure === null ? null : (
+                <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12px] text-[#a3432c]" role="alert">
+                  {moveFailure}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={moveBusy || newSlotId === null}
+                  onClick={() => void move()}
+                  className="btn btn-primary flex-1 disabled:opacity-40"
+                >
+                  <CalendarClock size={15} /> {moveBusy ? "جارٍ النقل…" : "نقل الموعد"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoving(false);
+                    setNewSlotId(null);
+                    setMoveFailure(null);
+                  }}
+                  className="btn btn-ghost"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </div>
           ) : (
             <>
               {appointment.status === "confirmed" ? (
@@ -344,6 +632,12 @@ export function AppointmentDrawer({
               {appointment.status === "confirmed" && !reasonOpen ? (
                 <button type="button" disabled={busy} onClick={() => setReasonOpen(true)} className="btn btn-ghost w-full">
                   <X size={15} /> لم يحضر
+                </button>
+              ) : null}
+
+              {canCall && appointment.confirmation !== "cancelled" && ["confirmed", "checked_in"].includes(appointment.status) ? (
+                <button type="button" disabled={busy} onClick={() => setMoving(true)} className="btn btn-ghost w-full">
+                  <CalendarClock size={15} /> تغيير الموعد
                 </button>
               ) : null}
 

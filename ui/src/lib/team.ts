@@ -60,6 +60,9 @@ export const updateMember = async (
     email?: string;
     license?: string;
     specialty_id?: string | null;
+    // The employee's login identity. The API writes it on their own user row, in the
+    // same E.164 shape the add path takes, and refuses a number another account holds.
+    phone?: string;
   },
 ): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}`, "PATCH", body);
 

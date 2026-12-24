@@ -981,6 +981,47 @@ export function useOfferingSlots(
 }
 
 /** Books one slot for one patient. The API decides; this only carries the request. */
+/** Moves a visit to another slot, from the desk.
+ *
+ * The staff route, not the patient's: it needs the booking capability on the visit's own
+ * branch, it releases the old slot, and the visit comes back confirmed. A refusal keeps
+ * its sentence - a slot taken between opening the picker and pressing is a 409 with a
+ * reason, and the visit stays exactly where it was.
+ */
+export const rescheduleVisit = async (
+  providerId: string,
+  appointmentId: string,
+  slotId: string,
+): Promise<{ ok: boolean; status: number; message: string | null }> => {
+  const answer = await fetch(`/api/proxy/providers/${providerId}/appointments/${appointmentId}/reschedule`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key":
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    },
+    body: JSON.stringify({ slot_id: slotId }),
+  });
+
+  const text = await answer.text();
+  let body: Record<string, unknown> = {};
+
+  try {
+    body = text === "" ? {} : (JSON.parse(text) as Record<string, unknown>);
+  } catch {
+    body = {};
+  }
+
+  return {
+    ok: answer.ok,
+    status: answer.status,
+    message: typeof body.message === "string" && body.message.trim() !== "" ? body.message : null,
+  };
+};
+
 export const bookSlot = async (
   slotId: string,
   patientId: string,
@@ -1095,6 +1136,19 @@ export const claimCall = async (
   appointmentId: string,
 ): Promise<{ confirmation_owner_user_id?: string; confirmation_claimed_by_me?: boolean }> =>
   send(`providers/${providerId}/appointments/${appointmentId}/claim`, "POST");
+
+/** Takes a colleague's claim over, for a member who manages the team.
+ *
+ * The claim is transferred rather than released: the taker owns the call from that
+ * moment, and the history keeps both. The refusals are the API's own sentences - the
+ * visit is no longer booked (confirmation_already_decided), or the holder changed in
+ * between (claim_taken) - and each one is shown as it arrives.
+ */
+export const takeOverClaim = async (
+  providerId: string,
+  appointmentId: string,
+): Promise<{ previous_owner_user_id?: string }> =>
+  send(`providers/${providerId}/appointments/${appointmentId}/claim/takeover`, "POST");
 
 export const cancelBooking = async (
   appointmentId: string,
