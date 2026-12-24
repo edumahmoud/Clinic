@@ -162,6 +162,69 @@ function SearchPalette({
   );
 }
 
+/**
+ * Two faces of the same rail. Both carry the same structure, rows and rules; only the
+ * surface and the ink change, so the choice is about the shell reading as one piece with
+ * the page or as a separate panel, never about a different navigation.
+ */
+type RailTone = {
+  aside: string;
+  head: string;
+  headName: string;
+  headBranch: string;
+  headSelect: string;
+  logo: string;
+  sectionRule: string;
+  sectionLabel: string;
+  row: string;
+  rowActive: string;
+  badge: string;
+  foot: string;
+  footName: string;
+  footRole: string;
+  footIcon: string;
+  close: string;
+};
+
+const TONES: Record<"rail" | "paper", RailTone> = {
+  rail: {
+    aside: "sidebar-bg",
+    head: "border-white/10",
+    headName: "text-white",
+    headBranch: "text-[#8fada6]",
+    headSelect: "border-white/20 text-white",
+    logo: "bg-white/10 text-white",
+    sectionRule: "bg-white/[.14]",
+    sectionLabel: "text-[#c6d6d1]",
+    row: "font-normal text-[#9db3ac] hover:bg-white/[.05] hover:text-white",
+    rowActive: "bg-white/[.07] font-semibold text-white",
+    badge: "bg-white/15 text-white",
+    foot: "border-white/10",
+    footName: "text-white",
+    footRole: "text-[#8fada6]",
+    footIcon: "text-[#9db3ac] hover:bg-white/10 hover:text-white",
+    close: "border-white/15 text-white",
+  },
+  paper: {
+    aside: "border-e border-[#e3e7e4] bg-[#f7f8f6]",
+    head: "border-[#e3e7e4]",
+    headName: "text-[#101815]",
+    headBranch: "text-[#6b7772]",
+    headSelect: "border-[#d8ded9] text-[#101815]",
+    logo: "bg-[#fdf0ed] text-[#c9452f]",
+    sectionRule: "bg-[#e3e7e4]",
+    sectionLabel: "text-[#5d6a65]",
+    row: "font-normal text-[#46534e] hover:bg-[#eceeeb] hover:text-[#101815]",
+    rowActive: "bg-[#fdf0ed] font-semibold text-[#101815]",
+    badge: "bg-[#e3e7e4] text-[#26332e]",
+    foot: "border-[#e3e7e4]",
+    footName: "text-[#101815]",
+    footRole: "text-[#6b7772]",
+    footIcon: "text-[#6b7772] hover:bg-[#eceeeb] hover:text-[#101815]",
+    close: "border-[#d8ded9] text-[#26332e]",
+  },
+};
+
 /** One line of the sidebar: an icon and a word, nothing wrapped around them. */
 function NavRow({
   href,
@@ -171,6 +234,7 @@ function NavRow({
   badge,
   readOnly,
   onClick,
+  tone,
 }: {
   href: string;
   label: string;
@@ -179,21 +243,24 @@ function NavRow({
   badge?: number;
   readOnly?: boolean;
   onClick?: () => void;
+  tone: RailTone;
 }) {
   return (
     <Link
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-8 items-center gap-2.5 px-2 text-[12.5px] transition-colors ${
-        active ? "bg-white/[.10] font-semibold text-white" : "font-medium text-[#a9c4bd] hover:bg-white/[.06] hover:text-white"
+      className={`relative flex h-[30px] items-center gap-2.5 rounded-[3px] px-2 text-[12.5px] transition-colors ${
+        active ? tone.rowActive : tone.row
       }`}
     >
-      {active ? <span aria-hidden className="absolute inset-y-1 start-0 w-[2px] bg-[var(--brand)]" /> : null}
-      <Icon size={16} strokeWidth={1.9} />
+      {active ? (
+        <span aria-hidden className="absolute inset-y-[6px] start-0 w-[2px] rounded-full bg-[var(--brand)]" />
+      ) : null}
+      <Icon size={15} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 ? (
-        <span className="rounded-[4px] bg-white/15 px-1 text-[10.5px] font-bold leading-4 text-white">{badge}</span>
+        <span className={`rounded-[4px] px-1 text-[10.5px] font-semibold leading-4 ${tone.badge}`}>{badge}</span>
       ) : null}
       {readOnly ? <span className="size-1 rounded-full bg-[#d7a44a]" title="قراءة فقط" /> : null}
     </Link>
@@ -209,6 +276,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  // B is the shipped face of the rail: the shell and the content are one surface. A, the
+  // dark rail, is still reachable at ?nav=rail so the two can be held side by side.
+  const [railTone, setRailTone] = useState<"rail" | "paper">("paper");
   const accountMenu = useRef<HTMLDivElement | null>(null);
   const notifMenu = useRef<HTMLDivElement | null>(null);
 
@@ -282,6 +352,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setAccountOpen(false);
   }, [pathname]);
 
+  // ?nav=paper draws the light rail and ?drawer=1 opens the phone drawer, so either face
+  // can be rendered and reviewed from one running build. Both go once one is chosen.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const face = params.get("nav");
+
+    if (face === "paper" || face === "rail") setRailTone(face);
+    if (params.get("drawer") === "1") setMobileOpen(true);
+  }, []);
+
+  const tone = TONES[railTone];
+
   // A menu closes when the person looks away from it: a click or a tap anywhere else, or
   // Escape. A menu that stays open until its own button is pressed again sits on top of
   // the page underneath it.
@@ -353,9 +435,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     memberships.find((one) => one.branch_name !== null)?.branch_name ??
     "";
 
-  const navBody = (onNavigate?: () => void) =>
+  const navBody = (tone: RailTone, onNavigate?: () => void) =>
     isPlatformRole ? (
-      <div className="grid gap-0.5">
+      <div className="grid gap-px">
         {PLATFORM_NAV.map((item) => {
           const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
 
@@ -367,13 +449,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               Icon={item.icon}
               active={active}
               onClick={onNavigate}
+              tone={tone}
             />
           );
         })}
       </div>
     ) : (
-      <div className="grid gap-4">
-        {GROUPS.map((group) => {
+      <div>
+        {GROUPS.map((group, index) => {
           // The order inside an area is the order of the day, so it comes from the
           // group's own list rather than from the order the nav catalogue happens to
           // declare its items in.
@@ -383,10 +466,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           if (items.length === 0) return null;
 
+          // An area is a break in the rail, not a smaller line of text: a rule across
+          // the full width, air above it, and a name that carries more weight than any
+          // row under it. Nineteen equal rows is what the grouping has to answer.
           return (
-            <div key={group.label}>
-              <p className="mb-1 px-2 text-[10.5px] font-medium text-[#7f9c94]">{group.label}</p>
-              <div className="grid gap-0.5">
+            <section key={group.label} className={index === 0 ? "" : "mt-3.5"}>
+              {index === 0 ? null : <div className={`mb-2 h-px w-full ${tone.sectionRule}`} />}
+              <p className={`mb-1.5 px-2 text-[11px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
+              <div className="grid gap-px">
                 {items.map((item) => (
                   <NavRow
                     key={item.key}
@@ -397,55 +484,82 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     badge={item.key === "notifications" ? unread : undefined}
                     readOnly={isReadOnlyScreen(profile, item.key)}
                     onClick={onNavigate}
+                    tone={tone}
                   />
                 ))}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>
     );
 
-  // The centre says who it is once, at the head of the sidebar: mark and name on one
-  // line. A slogan is marketing copy inside a working tool and does not go here.
-  const centreHead = isPlatformRole ? (
-    <div className="mb-4 flex items-center gap-2 px-2">
-      <span className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-white/10 text-white">
-        <ShieldCheck size={15} />
-      </span>
-      <span className="truncate text-[12.5px] font-semibold text-white">إدارة المنصة</span>
-    </div>
-  ) : (
-    <div className="mb-5 flex items-center gap-2 px-2">
-      {branding.logoUrl === null ? (
-        <span className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-white/10 text-[11px] font-bold text-white">
-          {centreMark(branding.name) || "م"}
+  // The centre says who it is once, at the head of the rail: mark, name and the branch
+  // it is working in, on three tight lines. A slogan is marketing copy inside a working
+  // tool and does not go here.
+  const railHead = (tone: RailTone) =>
+    isPlatformRole ? (
+      <div className={`mb-3 flex items-center gap-2 border-b pb-3 ${tone.head}`}>
+        <span className={`grid size-7 shrink-0 place-items-center rounded-[5px] ${tone.logo}`}>
+          <ShieldCheck size={15} />
         </span>
-      ) : (
-        <img src={branding.logoUrl} alt="" className="size-7 shrink-0 rounded-[6px] bg-white object-contain" />
-      )}
-      <span className="truncate text-[12.5px] font-semibold text-white">{branding.name ?? "المركز"}</span>
-    </div>
-  );
+        <span className={`truncate text-[13px] font-semibold ${tone.headName}`}>إدارة المنصة</span>
+      </div>
+    ) : (
+      <div className={`mb-3 border-b pb-2.5 ${tone.head}`}>
+        <div className="flex items-center gap-2">
+          {branding.logoUrl === null ? (
+            <span className={`grid size-7 shrink-0 place-items-center rounded-[5px] text-[11px] font-bold ${tone.logo}`}>
+              {centreMark(branding.name) || "م"}
+            </span>
+          ) : (
+            <img src={branding.logoUrl} alt="" className="size-7 shrink-0 rounded-[5px] bg-white object-contain" />
+          )}
+          <span className={`truncate text-[13px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
+        </div>
+        {branches.length > 1 ? (
+          <div className="relative mt-2">
+            <select
+              value={branchId}
+              onChange={(event) => setBranch(event.target.value)}
+              aria-label="اختيار الفرع"
+              className={`w-full cursor-pointer appearance-none rounded-[4px] border bg-transparent py-1 pe-2 ps-6 text-[11.5px] font-semibold outline-none ${tone.headSelect}`}
+            >
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id} className="text-[#101815]">
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={12} className={`pointer-events-none absolute start-1.5 top-1/2 -translate-y-1/2 ${tone.headBranch}`} />
+          </div>
+        ) : (
+          <p className={`mt-1.5 flex items-center gap-1 truncate text-[11px] ${tone.headBranch}`}>
+            <MapPin size={11} className="shrink-0" />
+            <span className="truncate">{branchLabel === "" ? "كل الفروع" : branchLabel}</span>
+          </p>
+        )}
+      </div>
+    );
 
-  const sidebarFoot = (
-    <div className="mt-auto border-t border-white/10 pt-3">
+  const railFoot = (tone: RailTone) => (
+    <div className={`mt-auto border-t pt-2.5 ${tone.foot}`}>
       <div className="flex items-center gap-2 px-1">
         <Avatar
           name={profile.name}
           color={profile.color}
-          size={28}
+          size={26}
           initials={profile.initials}
           photoUrl={account.photoUrl}
         />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[12px] font-semibold text-white">{profile.name}</p>
-          <p className="truncate text-[10.5px] text-[#8fada6]">{ROLE_LABEL[profile.id]}</p>
+          <p className={`truncate text-[12px] font-semibold ${tone.footName}`}>{profile.name}</p>
+          <p className={`truncate text-[10.5px] ${tone.footRole}`}>{ROLE_LABEL[profile.id]}</p>
         </div>
         <Link
           href={isPlatformRole ? "/platform/settings" : "/app/account"}
           aria-label="حسابي"
-          className="grid size-7 place-items-center rounded-[6px] text-[#a9c4bd] hover:bg-white/10 hover:text-white"
+          className={`grid size-7 place-items-center rounded-[5px] ${tone.footIcon}`}
         >
           <UserRound size={15} />
         </Link>
@@ -456,7 +570,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             logout();
             router.push("/");
           }}
-          className="grid size-7 place-items-center rounded-[6px] text-[#a9c4bd] hover:bg-white/10 hover:text-white"
+          className={`grid size-7 place-items-center rounded-[5px] ${tone.footIcon}`}
         >
           <LogOut size={15} />
         </button>
@@ -467,10 +581,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[var(--bg)]">
       {/* desktop sidebar */}
-      <aside className="sidebar-bg fixed inset-y-0 right-0 z-40 hidden w-[232px] flex-col overflow-y-auto px-2.5 py-4 lg:flex">
-        {centreHead}
-        <nav className="min-h-0 flex-1">{navBody()}</nav>
-        {sidebarFoot}
+      <aside
+        className={`fixed inset-y-0 right-0 z-40 hidden w-[224px] flex-col overflow-y-auto px-2.5 py-3.5 lg:flex ${tone.aside}`}
+      >
+        {railHead(tone)}
+        <nav className="min-h-0 flex-1">{navBody(tone)}</nav>
+        {railFoot(tone)}
       </aside>
 
       {/* mobile sidebar */}
@@ -482,28 +598,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen(false)}
         />
         <aside
-          className={`sidebar-bg absolute inset-y-0 right-0 flex w-[248px] flex-col overflow-y-auto px-2.5 py-4 transition-transform duration-200 ${
+          className={`absolute inset-y-0 right-0 flex w-[244px] flex-col overflow-y-auto px-2.5 py-3.5 transition-transform duration-200 ${tone.aside} ${
             mobileOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
-          <div className="mb-3 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="grid size-8 place-items-center rounded-[6px] border border-white/15 text-white"
-              aria-label="إغلاق"
-            >
-              <X size={16} />
-            </button>
-            <span className="truncate pe-1 text-[12px] font-semibold text-white">{branding.name ?? ""}</span>
+          <div className={`mb-3 border-b pb-2.5 ${tone.head}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className={`min-w-0 truncate text-[13px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className={`grid size-8 shrink-0 place-items-center rounded-[5px] border ${tone.close}`}
+                aria-label="إغلاق"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className={`mt-1.5 flex items-center gap-1 truncate text-[11px] ${tone.headBranch}`}>
+              <MapPin size={11} className="shrink-0" />
+              <span className="truncate">{branchLabel === "" ? "كل الفروع" : branchLabel}</span>
+            </p>
           </div>
-          <nav className="min-h-0 flex-1">{navBody(() => setMobileOpen(false))}</nav>
-          {sidebarFoot}
+          <nav className="min-h-0 flex-1">{navBody(tone, () => setMobileOpen(false))}</nav>
+          {railFoot(tone)}
         </aside>
       </div>
 
       {/* main */}
-      <div className="lg:pr-[232px]">
+      <div className="lg:pr-[224px]">
         <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]">
           <div className="flex h-[52px] items-center gap-3 px-4 lg:px-6">
             <button
@@ -516,7 +638,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </button>
 
             {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
                 <span className="text-[11.5px] text-[var(--muted)]">الفرع</span>
                 <div className="relative">
                   <select

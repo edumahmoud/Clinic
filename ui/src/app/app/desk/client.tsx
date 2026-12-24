@@ -38,7 +38,6 @@ const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
   { id: "checked_in", label: "في الانتظار" },
   { id: "in_progress", label: "في العيادة" },
   { id: "completed", label: "مكتمل" },
-  { id: "pending_approval", label: "بانتظار الموافقة" },
 ];
 
 const nowMinutes = (): number => {
@@ -198,9 +197,6 @@ export default function DeskPage() {
         </span>
         <span className="tabular-nums">
           <span className="font-semibold text-[#101815]">{counts.done}</span> مكتمل
-        </span>
-        <span className="tabular-nums">
-          <span className="font-semibold text-[#101815]">{counts.approvals}</span> بانتظار الموافقة
         </span>
       </p>
 

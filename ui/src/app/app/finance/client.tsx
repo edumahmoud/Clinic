@@ -21,7 +21,7 @@ import { counted, dueLabel, money, time12, VISIT_COUNT } from "@/lib/format";
  * API says is left, never one this screen worked out.
  */
 export default function FinancePage() {
-  const { providerId, profile, branchId } = useSession();
+  const { providerId, profile, branchId, branding } = useSession();
   const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId, branchId);
   const { visits, state: visitsState, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [recording, setRecording] = useState<Visit | null>(null);
@@ -39,6 +39,24 @@ export default function FinancePage() {
   const owed = visits.filter((visit) => visit.dueMinor !== null && visit.dueMinor > 0);
   const owedTotal = owed.reduce((sum, visit) => sum + (visit.dueMinor ?? 0), 0);
   const undetermined = visits.filter((visit) => visit.dueMinor === null).length;
+
+  // A ledger that has loaded and holds nothing is a known zero: nothing has ever been
+  // collected through the product, and the report counts money taken, not money owed.
+  // «—» stays for a figure the screen does not have yet - still loading, refused, or spread
+  // over more than one currency, which the section below breaks down instead of adding up.
+  const ledgerTotal = (key: "collected" | "refunded" | "net"): string => {
+    if (ledgerState !== "ready") return "—";
+
+    const currency = rows[0]?.currency ?? branding.currency ?? "";
+
+    if (rows.length === 0) return money(0, currency);
+    if (rows.some((row) => row.currency !== currency)) return "—";
+
+    return money(
+      rows.reduce((sum, row) => sum + row[key], 0),
+      currency,
+    );
+  };
 
   return (
     <div className="page-enter">
@@ -58,18 +76,9 @@ export default function FinancePage() {
 
       <Figures
         items={[
-          {
-            label: "محصّل اليوم",
-            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.collected, 0), rows[0]?.currency),
-          },
-          {
-            label: "مسترجع اليوم",
-            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.refunded, 0), rows[0]?.currency),
-          },
-          {
-            label: "الصافي",
-            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.net, 0), rows[0]?.currency),
-          },
+          { label: "محصّل اليوم", value: ledgerTotal("collected") },
+          { label: "مسترجع اليوم", value: ledgerTotal("refunded") },
+          { label: "الصافي", value: ledgerTotal("net") },
         ]}
       />
 

@@ -10,7 +10,8 @@ import { useToast } from "@/components/toast";
 import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
-import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
+import { canCapability, canCollect, canManageStaff, ROLE_LABEL } from "@/lib/permissions";
+import { actionLabel } from "@/lib/labels";
 import { currencyLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
@@ -463,11 +464,10 @@ export default function DashboardPage() {
                 <h2 className="text-[15px] font-semibold text-[#101815]">الإيراد الأسبوعي</h2>
                 <p className="text-[12px] text-[#6b7772]">
                   {weekRevenue.currency === ""
-                    ? "من دفتر الحسابات"
-                    : `من دفتر الحسابات — بـ${currencyLabel(weekRevenue.currency)}`}
+                    ? "من دفتر الحسابات — آخر ٧ أيام"
+                    : `من دفتر الحسابات — آخر ٧ أيام، بـ${currencyLabel(weekRevenue.currency)}`}
                 </p>
               </div>
-              <span className="shrink-0 text-[12px] text-[#6b7772]">آخر 7 أيام</span>
             </div>
             {revenueSeries.reduce((sum, amount) => sum + amount, 0) === 0 ? (
               // Seven zeroes is not a chart: it is the absence of one. Words say it, and
@@ -533,17 +533,25 @@ export default function DashboardPage() {
           </div>
           <div>
             {showAudit
-              ? auditLog.entries.slice(0, 5).map((entry) => (
+              ? auditLog.entries.slice(0, 5).map((entry) => {
+                  // A recorded action the console has no Arabic for is a sentence, never the
+                  // key: an English enum set in bold is the heaviest text on the page, and
+                  // it tells the reader nothing they can use.
+                  const words = AUDIT_LABEL[entry.action] ?? actionLabel(entry.action);
+                  const unnamed = !(entry.action in AUDIT_LABEL) && words === "إجراء مسجَّل";
+
+                  return (
                   <div key={entry.id} className="flex items-start gap-2.5">
                     <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#cfd6d2]" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-semibold text-[#26332e]">{AUDIT_LABEL[entry.action] ?? entry.action}</p>
+                      <p className={`text-[12px] ${unnamed ? "font-normal text-[#5d6a65]" : "font-semibold text-[#26332e]"}`}>{words}</p>
                       <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
-                        {ENTITY_LABEL[entry.entityType] ?? entry.entityType} · {entry.actorRole} · {clock(entry.occurredAt)}
+                        {ENTITY_LABEL[entry.entityType] ?? "سجل"} · {(ROLE_LABEL as Record<string, string>)[entry.actorRole] ?? "موظف"} · {clock(entry.occurredAt)}
                       </p>
                     </div>
                   </div>
-                ))
+                  );
+                })
               : inbox.items.slice(0, 4).map((item) => (
                   <div key={item.id} className="flex items-start gap-2.5">
                     <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.readAt === null ? "bg-[#c9452f]" : "bg-[#cfd6d2]"}`} />
