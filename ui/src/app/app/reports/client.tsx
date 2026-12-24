@@ -6,6 +6,7 @@ import { Figures } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useReports } from "@/lib/reports";
 import { APPOINTMENT_COUNT, counted, money } from "@/lib/format";
+import { symbolFor } from "@/lib/currency";
 import { WeekBars } from "@/components/charts";
 
 const RANGES: { id: string; label: string; days: number }[] = [
@@ -149,7 +150,9 @@ export default function ReportsPage() {
           ) : (
             data.revenue.map((row) => (
               <div key={row.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--wash)] py-1.5 text-[12px]">
-                <span className="text-[var(--ink)]">{row.currency}</span>
+                {/* The symbol the amounts beside it already use: a row that says EGP
+                    next to «ج.م 5,700» names the same money twice, in two alphabets. */}
+                <span className="text-[var(--ink)]">{symbolFor(row.currency)}</span>
                 <span className="tabular-nums text-[var(--muted)]">
                   {[
                     row.hasCollected ? `محصّل ${money(row.collected)}` : null,
