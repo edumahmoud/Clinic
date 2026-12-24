@@ -1149,6 +1149,110 @@ export type Confirmation = "confirmed" | "not_confirmed";
  * is the booking route's cancel, so it goes through the same path the patient's
  * cancellation does and frees the slot the same way.
  */
+/* ── the prescription ─────────────────────────────────────────────────────── */
+
+export interface PrescriptionLine {
+  drugName: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+  quantity: string;
+  route: string;
+  instructions: string;
+  position: number;
+}
+
+export interface Prescription {
+  id: string;
+  appointmentId: string;
+  instructions: string | null;
+  lines: PrescriptionLine[];
+  createdAt: string;
+}
+
+/** What the API takes, in its own field names. */
+export interface PrescriptionBody {
+  instructions?: string;
+  lines: {
+    drug_name: string;
+    dose: string;
+    frequency: string;
+    duration: string;
+    quantity: string;
+    route: string;
+    instructions: string;
+    position: number;
+  }[];
+}
+
+const prescriptionOf = (row: {
+  id: string;
+  appointment_id: string;
+  instructions: string | null;
+  created_at: string;
+  lines?: {
+    drug_name: string;
+    dose: string | null;
+    frequency: string | null;
+    duration: string | null;
+    quantity: string | null;
+    route: string | null;
+    instructions: string | null;
+    position: number;
+  }[];
+}): Prescription => ({
+  id: row.id,
+  appointmentId: row.appointment_id,
+  instructions: row.instructions,
+  createdAt: row.created_at,
+  lines: (row.lines ?? [])
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((line) => ({
+      drugName: line.drug_name,
+      dose: line.dose ?? "",
+      frequency: line.frequency ?? "",
+      duration: line.duration ?? "",
+      quantity: line.quantity ?? "",
+      route: line.route ?? "",
+      instructions: line.instructions ?? "",
+      position: line.position,
+    })),
+});
+
+/**
+ * The visit's prescription: one original, then a chain of corrections appended beside it.
+ *
+ * The answer to a write is the whole chain, so the screen re-reads it from the API rather
+ * than adding a row it hopes the server stored.
+ */
+export function usePrescriptions(providerId: string | null, appointmentId: string | null): {
+  current: Prescription | null;
+  chain: Prescription[];
+  state: LoadState;
+  reload: () => void;
+} {
+  const path =
+    providerId === null || appointmentId === null ? null : `providers/${providerId}/appointments/${appointmentId}/prescriptions`;
+  const { data, state, reload } = useOne<{
+    current?: Parameters<typeof prescriptionOf>[0] | null;
+    records?: Parameters<typeof prescriptionOf>[0][];
+  }>(path);
+
+  return {
+    current: data?.current === undefined || data.current === null ? null : prescriptionOf(data.current),
+    chain: (data?.records ?? []).map(prescriptionOf),
+    state,
+    reload,
+  };
+}
+
+export const writePrescription = async (providerId: string, appointmentId: string, body: PrescriptionBody): Promise<unknown> =>
+  send(`providers/${providerId}/appointments/${appointmentId}/prescriptions`, "POST", body);
+
+export const correctPrescription = async (providerId: string, prescriptionId: string, body: PrescriptionBody): Promise<unknown> =>
+  send(`providers/${providerId}/prescriptions/${prescriptionId}/corrections`, "POST", body);
+
 /**
  * The visit's note, written once by its own doctor.
  *

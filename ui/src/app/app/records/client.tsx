@@ -4,7 +4,17 @@ import { VISIT_COUNT, counted, visitState } from "@/lib/format";
 import { useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
-import { correctMedicalRecord, useMedicalOrders, useMedicalRecord, writeMedicalRecord } from "@/lib/centre";
+import {
+  correctMedicalRecord,
+  correctPrescription,
+  useMedicalOrders,
+  useMedicalRecord,
+  usePrescriptions,
+  writeMedicalRecord,
+  writePrescription,
+  type Prescription,
+  type PrescriptionBody,
+} from "@/lib/centre";
 import { time12 } from "@/lib/format";
 import { useTodayVisits } from "@/lib/visits";
 
@@ -222,6 +232,8 @@ export default function RecordsPage() {
                 </div>
               )}
 
+              <PrescriptionBlock providerId={providerId} appointmentId={visit.id} ownVisit={ownVisit} />
+
               <div className="mt-4 max-w-[680px]">
                 <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">ما طلبه الطبيب</p>
                 {orders.length === 0 ? (
@@ -319,6 +331,250 @@ function NoteForm({
           إلغاء
         </button>
       </div>
+    </div>
+  );
+}
+
+const RX_FIELDS: { key: keyof Omit<Prescription["lines"][number], "position">; label: string; width: string }[] = [
+  { key: "drugName", label: "الدواء", width: "min-w-[150px] flex-1" },
+  { key: "dose", label: "الجرعة", width: "w-[86px]" },
+  { key: "frequency", label: "التكرار", width: "w-[96px]" },
+  { key: "duration", label: "المدة", width: "w-[80px]" },
+  { key: "quantity", label: "الكمية", width: "w-[64px]" },
+  { key: "route", label: "الطريق", width: "w-[76px]" },
+  { key: "instructions", label: "تعليمات", width: "min-w-[120px] flex-1" },
+];
+
+const emptyLine = () => ({
+  drugName: "",
+  dose: "",
+  frequency: "",
+  duration: "",
+  quantity: "",
+  route: "",
+  instructions: "",
+});
+
+/**
+ * The visit's prescription: a script of lines, written once by the visit's own doctor and
+ * amended by appending. The print is the same page with a print stylesheet, the way the
+ * receipt prints - not a second document rendered on the server.
+ */
+function PrescriptionBlock({
+  providerId,
+  appointmentId,
+  ownVisit,
+}: {
+  providerId: string | null;
+  appointmentId: string;
+  ownVisit: boolean;
+}) {
+  const { current, chain, reload } = usePrescriptions(providerId, appointmentId);
+  const [mode, setMode] = useState<"new" | "correct" | null>(null);
+  const [lines, setLines] = useState<ReturnType<typeof emptyLine>[]>([emptyLine()]);
+  const [instructions, setInstructions] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const open = (which: "new" | "correct"): void => {
+    setMode(which);
+    setFailure(null);
+
+    if (which === "correct" && current !== null) {
+      setLines(current.lines.length === 0 ? [emptyLine()] : current.lines.map((line) => ({ ...line })));
+      setInstructions(current.instructions ?? "");
+    } else {
+      setLines([emptyLine()]);
+      setInstructions("");
+    }
+  };
+
+  // A line with no drug is not a line: the API has nothing to print for it.
+  const usable = lines.filter((line) => line.drugName.trim() !== "");
+
+  const save = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    const body: PrescriptionBody = {
+      instructions: instructions.trim(),
+      lines: usable.map((line, index) => ({
+        drug_name: line.drugName.trim(),
+        dose: line.dose.trim(),
+        frequency: line.frequency.trim(),
+        duration: line.duration.trim(),
+        quantity: line.quantity.trim(),
+        route: line.route.trim(),
+        instructions: line.instructions.trim(),
+        position: index + 1,
+      })),
+    };
+
+    setSaving(true);
+    setFailure(null);
+
+    try {
+      if (mode === "correct" && current !== null) {
+        await correctPrescription(providerId, current.id, body);
+      } else {
+        await writePrescription(providerId, appointmentId, body);
+      }
+
+      setMode(null);
+      reload();
+    } catch (error) {
+      setFailure(error instanceof Error && error.message !== "" ? error.message : "لم تُحفظ الروشتة.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-4 max-w-[680px]">
+      <div className="mb-1 flex items-baseline gap-3 border-b border-[#e3e7e4] pb-1">
+        <p className="text-[12px] font-semibold text-[#3a4642]">الروشتة</p>
+        {current === null ? null : (
+          <button type="button" onClick={() => window.print()} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+            طباعة
+          </button>
+        )}
+        {current === null && ownVisit && mode === null ? (
+          <button type="button" onClick={() => open("new")} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+            اكتب الروشتة
+          </button>
+        ) : null}
+        {current !== null && ownVisit && mode === null ? (
+          <button type="button" onClick={() => open("correct")} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+            تصحيح الروشتة
+          </button>
+        ) : null}
+        {chain.length > 1 ? <span className="text-[12px] text-[#5c6a64]">عُدّلت {chain.length - 1} مرة</span> : null}
+      </div>
+
+      {current === null && mode === null ? (
+        <p className="py-3 text-[12px] text-[#5c6a64]">لا روشتة على هذه الزيارة.</p>
+      ) : null}
+
+      {current !== null && mode === null ? (
+        <div>
+          {current.lines.map((line) => (
+            <div key={`${current.id}-${line.position}`} className="flex items-baseline gap-2 border-b border-[#f4f6f4] py-1.5 text-[12px]">
+              <span className="min-w-[150px] flex-1 text-[14px] text-[#101815]">{line.drugName}</span>
+              <span className="w-[86px] text-[#5c6a64]">{line.dose}</span>
+              <span className="w-[96px] text-[#5c6a64]">{line.frequency}</span>
+              <span className="w-[80px] text-[#5c6a64]">{line.duration}</span>
+              <span className="w-[64px] tabular-nums text-[#5c6a64]">{line.quantity}</span>
+              <span className="w-[76px] text-[#5c6a64]">{line.route}</span>
+              <span className="min-w-[120px] flex-1 text-[#5c6a64]">{line.instructions}</span>
+            </div>
+          ))}
+          {current.instructions === null || current.instructions === "" ? null : (
+            <p className="py-2 text-[12px] leading-5 text-[#3a4642]">{current.instructions}</p>
+          )}
+        </div>
+      ) : null}
+
+      {mode === null ? null : (
+        <div className="border-b border-[#eef1ef] py-3">
+          <p className="mb-2 border-b border-[#e3e7e4] pb-1 text-[12px] font-semibold text-[#3a4642]">
+            {mode === "correct" ? "الروشتة التي تضيفها" : "روشتة الزيارة"}
+          </p>
+          {lines.map((line, index) => (
+            <div key={index} className="mb-2 flex flex-wrap items-end gap-1.5">
+              {RX_FIELDS.map((field) => (
+                <label key={field.key} className={`${field.width} block`}>
+                  <span className="mb-0.5 block text-[12px] text-[#5c6a64]">{field.label}</span>
+                  <input
+                    value={line[field.key]}
+                    onChange={(event) => {
+                      const next = lines.slice();
+                      next[index] = { ...next[index], [field.key]: event.target.value };
+                      setLines(next);
+                    }}
+                    className="w-full border border-[#dfe4e1] px-2 py-1 text-[12px] text-[#101815] outline-none focus:border-[#3a4642]"
+                  />
+                </label>
+              ))}
+              <button
+                type="button"
+                onClick={() => setLines(lines.filter((_, at) => at !== index))}
+                className="pb-1.5 text-[12px] text-[#5c6a64] hover:text-[#a3432c]"
+                aria-label="احذف السطر"
+              >
+                حذف
+              </button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+            أضف سطرًا
+          </button>
+          <label className="mt-2 block">
+            <span className="mb-0.5 block text-[12px] text-[#5c6a64]">تعليمات الروشتة</span>
+            <textarea
+              value={instructions}
+              onChange={(event) => setInstructions(event.target.value)}
+              rows={2}
+              className="w-full border border-[#dfe4e1] px-2 py-1.5 text-[12px] text-[#101815] outline-none focus:border-[#3a4642]"
+            />
+          </label>
+          {failure === null ? null : <p className="mt-2 text-[12px] font-semibold text-[#a3432c]">{failure}</p>}
+          <div className="mt-2 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={saving || usable.length === 0}
+              className="rounded-[4px] bg-[#c1412c] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
+            >
+              {saving ? "جارٍ الحفظ…" : mode === "correct" ? "أضف التصحيح" : "حفظ الروشتة"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode(null);
+                setFailure(null);
+              }}
+              className="text-[12px] font-semibold text-[#5c6a64] hover:underline"
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* The print is the same page under a print stylesheet: everything else is hidden,
+          and this block is what the printer sees. */}
+      {current === null ? null : (
+        <div className="rx-print hidden">
+          <p className="text-[16px] font-bold">روشتة طبية</p>
+          <p className="text-[12px]">
+            {current.lines.length} دواء · {new Date(current.createdAt.replace(" ", "T")).toLocaleDateString("ar-EG")}
+          </p>
+          <table className="mt-3 w-full border-collapse text-[12px]">
+            <thead>
+              <tr>
+                {RX_FIELDS.map((field) => (
+                  <th key={field.key} className="border-b border-[#101815] p-1 text-start">
+                    {field.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {current.lines.map((line) => (
+                <tr key={line.position}>
+                  {RX_FIELDS.map((field) => (
+                    <td key={field.key} className="border-b border-[#dfe4e1] p-1">
+                      {line[field.key]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {current.instructions === null || current.instructions === "" ? null : (
+            <p className="mt-2 text-[12px]">{current.instructions}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

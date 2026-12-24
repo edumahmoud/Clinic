@@ -420,3 +420,31 @@ body {
 nextjs-portal {
   display: none !important;
 }
+
+/* Printing: one block on the page is the document, everything else is the screen.
+   The prescription prints the way the receipt prints - the same page, a print
+   stylesheet, no second render. */
+@media print {
+  body {
+    background: #fff;
+  }
+
+  body > * {
+    visibility: hidden;
+  }
+
+  .rx-print,
+  .rx-print * {
+    visibility: visible;
+  }
+
+  .rx-print {
+    display: block !important;
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+    color: #000;
+  }
+}
