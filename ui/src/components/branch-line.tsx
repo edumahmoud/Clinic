@@ -56,7 +56,7 @@ export function BranchLine({
   const today = week === null || week === undefined ? undefined : week[todayKey];
 
   return (
-    <div className="flex flex-wrap items-center gap-3 py-3">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-2 text-[13px] font-semibold text-[var(--ink)]">
           {branch.name}
@@ -94,7 +94,9 @@ export function BranchLine({
       </div>
 
       {mayWrite ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-3 text-[12px]">
+        // On a phone the actions are their own band under a rule, never a word sharing a
+        // baseline with the day's hours.
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-[#eef2ee] pt-2 text-[12px] sm:border-0 sm:pt-0">
           <button type="button" onClick={onEdit} className="font-semibold text-[var(--ink)] hover:underline">
             تعديل
           </button>
