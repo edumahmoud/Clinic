@@ -95,10 +95,20 @@ final class ProviderController extends Controller
 
         $change = [
             'display_name' => trim((string) $data['display_name']),
-            'phone' => isset($data['phone']) && trim((string) $data['phone']) !== '' ? trim((string) $data['phone']) : null,
-            'address' => isset($data['address']) && trim((string) $data['address']) !== '' ? trim((string) $data['address']) : null,
             'updated_at' => now(),
         ];
+
+        // A field the save does not carry is a field it is not touching. Writing null for
+        // an absent phone or address erased both: any client that patched one field wiped
+        // the centre's number and street without being asked to.
+        foreach (['phone', 'address'] as $field) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+
+            $value = $data[$field];
+            $change[$field] = is_string($value) && trim($value) !== '' ? trim($value) : null;
+        }
 
         foreach (['name_ar', 'name_en', 'brand_color', 'secondary_color'] as $identity) {
             $value = $data[$identity] ?? null;
