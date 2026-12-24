@@ -1,0 +1,247 @@
+"use client";
+
+/**
+ * The week a place is open.
+ *
+ * The API's own shape: seven keys, each a day that is either shut (`closed: true`), open
+ * with one or more windows, or not said at all. A day nobody wrote is *unset* and
+ * restricts nothing - it is not a closed day - so it says «غير محدد» rather than «مغلق».
+ *
+ * Two windows are the midday break, and they are always both on screen: the phone prints
+ * a branch's day as one string and loses the break, so this is the one place it can be
+ * read. Nothing here is hidden behind a disclosure.
+ */
+
+export type HoursDay = { closed: boolean; windows: { from: string; to: string }[] };
+export type HoursWeek = Partial<Record<string, HoursDay>>;
+
+/** Keeps a clock box to digits and one colon, so a half-typed time never leaves as prose. */
+const cleanClock = (value: string): string => {
+  const digits = value.replace(/[^0-9:]/g, "");
+  const [hour = "", ...rest] = digits.split(":");
+  const minutes = rest.join("").slice(0, 2);
+
+  return rest.length === 0 ? hour.slice(0, 2) : `${hour.slice(0, 2)}:${minutes}`;
+};
+
+export const WEEK: { key: string; label: string }[] = [
+  { key: "sat", label: "السبت" },
+  { key: "sun", label: "الأحد" },
+  { key: "mon", label: "الاثنين" },
+  { key: "tue", label: "الثلاثاء" },
+  { key: "wed", label: "الأربعاء" },
+  { key: "thu", label: "الخميس" },
+  { key: "fri", label: "الجمعة" },
+];
+
+const OPEN: HoursDay = { closed: false, windows: [{ from: "09:00", to: "17:00" }] };
+
+/** One day, as a sentence: «09:00–13:00 · 17:00–21:00», «مغلق», «غير محدد». */
+export function dayText(day: HoursDay | undefined): string {
+  if (day === undefined) return "غير محدد";
+  if (day.closed || day.windows.length === 0) return day.closed ? "مغلق" : "غير محدد";
+
+  return day.windows.map((window) => `${window.from}–${window.to}`).join(" · ");
+}
+
+/** The week as one line, for a list row: the days that differ from nothing, in order. */
+export function weekText(week: HoursWeek | null): string {
+  if (week === null || Object.keys(week).length === 0) return "غير محدد";
+  const open = WEEK.filter((entry) => {
+    const day = week[entry.key];
+
+    return day !== undefined && !day.closed && day.windows.length > 0;
+  });
+
+  if (open.length === 0) return "مغلق";
+
+  return `${open.length} أيام · ${dayText(week[open[0].key])}`;
+}
+
+/** The week, read-only: one row per day, day on one side, what it is on the other. */
+export function HoursRows({ week }: { week: HoursWeek | null }) {
+  return (
+    <div className="border-t border-[#eef1ef]">
+      {WEEK.map((entry) => {
+        const day = week?.[entry.key] ?? undefined;
+
+        return (
+          <div key={entry.key} className="flex min-h-9 items-baseline justify-between border-b border-[#eef1ef] py-1.5">
+            <span className="text-[12px] text-[#6b7772]">{entry.label}</span>
+            <span className={`text-[13px] tabular-nums ${day === undefined ? "text-[#8b9690]" : "text-[#101815]"}`}>
+              {dayText(day)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The week, editable: shut a day, open it, and give it a second window for the break. */
+export function HoursEditor({
+  week,
+  onChange,
+}: {
+  week: HoursWeek;
+  onChange: (week: HoursWeek) => void;
+}) {
+  const set = (key: string, day: HoursDay | undefined): void => {
+    const next: HoursWeek = { ...week };
+
+    if (day === undefined) delete next[key];
+    else next[key] = day;
+
+    onChange(next);
+  };
+
+  return (
+    <div className="border-t border-[#eef1ef]">
+      {WEEK.map((entry) => {
+        const day = week[entry.key];
+
+        return (
+          <div key={entry.key} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[#eef1ef] py-1.5">
+            <span className="w-[52px] shrink-0 text-[12px] text-[#6b7772]">{entry.label}</span>
+
+            {day === undefined ? (
+              <>
+                <span className="text-[12px] text-[#8b9690]">غير محدد</span>
+                <button
+                  type="button"
+                  onClick={() => set(entry.key, OPEN)}
+                  className="ms-auto text-[12px] font-semibold text-[#3a4642] hover:underline"
+                >
+                  حدّد ساعات
+                </button>
+              </>
+            ) : day.closed ? (
+              <>
+                <span className="text-[12px] text-[#3a4642]">مغلق</span>
+                <button
+                  type="button"
+                  onClick={() => set(entry.key, OPEN)}
+                  className="ms-auto text-[12px] font-semibold text-[#3a4642] hover:underline"
+                >
+                  افتح
+                </button>
+              </>
+            ) : (
+              <>
+                {day.windows.map((window, index) => (
+                  <span key={index} className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      inputMode="numeric"
+                      maxLength={5}
+                      value={window.from}
+                      placeholder="09:00"
+                      onChange={(event) => {
+                        const windows = day.windows.map((row, at) =>
+                          at === index ? { ...row, from: cleanClock(event.target.value) } : row,
+                        );
+                        set(entry.key, { closed: false, windows });
+                      }}
+                      className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
+                    />
+                    <span className="text-[12px] text-[#8b9690]">–</span>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      inputMode="numeric"
+                      maxLength={5}
+                      value={window.to}
+                      placeholder="17:00"
+                      onChange={(event) => {
+                        const windows = day.windows.map((row, at) =>
+                          at === index ? { ...row, to: cleanClock(event.target.value) } : row,
+                        );
+                        set(entry.key, { closed: false, windows });
+                      }}
+                      className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
+                    />
+                    {day.windows.length > 1 ? (
+                      <button
+                        type="button"
+                        aria-label="احذف هذه الفترة"
+                        onClick={() =>
+                          set(entry.key, {
+                            closed: false,
+                            windows: day.windows.filter((_, at) => at !== index),
+                          })
+                        }
+                        className="text-[12px] text-[#8b9690] hover:text-[#101815]"
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
+
+                <span className="ms-auto flex items-center gap-3">
+                  {day.windows.length < 2 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        set(entry.key, {
+                          closed: false,
+                          windows: [...day.windows, { from: "17:00", to: "21:00" }],
+                        })
+                      }
+                      className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+                    >
+                      أضف فترة
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => set(entry.key, { closed: true, windows: [] })}
+                    className="text-[12px] font-semibold text-[#3a4642] hover:underline"
+                  >
+                    أغلق
+                  </button>
+                </span>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The API's `hours` (or `opening_hours`) as a week, or null when there is nothing usable. */
+export function parseHours(value: unknown): HoursWeek | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+
+  const source = value as Record<string, unknown>;
+  const week: HoursWeek = {};
+  let seen = 0;
+
+  for (const entry of WEEK) {
+    const raw = source[entry.key];
+
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) continue;
+
+    const day = raw as { closed?: unknown; windows?: unknown };
+    const windows: { from: string; to: string }[] = [];
+
+    if (Array.isArray(day.windows)) {
+      for (const item of day.windows) {
+        if (item === null || typeof item !== "object") continue;
+
+        const window = item as { from?: unknown; to?: unknown };
+
+        if (typeof window.from === "string" && typeof window.to === "string") {
+          windows.push({ from: window.from.slice(0, 5), to: window.to.slice(0, 5) });
+        }
+      }
+    }
+
+    week[entry.key] = { closed: day.closed === true, windows };
+    seen += 1;
+  }
+
+  return seen === 0 ? null : week;
+}
