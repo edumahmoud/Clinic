@@ -748,11 +748,20 @@ final class ProviderAppointmentController extends Controller
             return;
         }
 
+        $columns = ['b.id', 'b.timezone', 'b.opening_hours'];
+
+        // A deployment can reach production before the centre's week has a column
+        // to live in. Reading it then throws, and a thrown query behind a list is
+        // an empty screen with no message, so the join asks for what is there.
+        if (OpeningHours::centreWeekExists()) {
+            $columns[] = 'p.opening_hours as centre_hours';
+        }
+
         $branches = DB::table('branches as b')
             ->join('providers as p', 'p.id', '=', 'b.provider_id')
             ->where('b.provider_id', $providerId)
             ->whereIn('b.id', array_keys($ids))
-            ->get(['b.id', 'b.timezone', 'b.opening_hours', 'p.opening_hours as centre_hours']);
+            ->get($columns);
 
         foreach ($branches as $branch) {
             $stored = (array) $branch;
