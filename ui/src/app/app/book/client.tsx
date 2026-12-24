@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarPlus, Check, UserRound } from "lucide-react";
+import { CalendarPlus, ChevronLeft, UserRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader, SearchInput } from "@/components/ui";
+import { Empty, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { bookSlot, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
@@ -13,6 +13,88 @@ const dayOffset = (days: number): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(
     new Date(Date.now() + days * 86_400_000),
   );
+
+const dayName = (days: number): string =>
+  new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric" }).format(
+    new Date(Date.now() + days * 86_400_000),
+  );
+
+const clock = (iso: string): string =>
+  time12(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date(iso.replace(" ", "T") + "Z")),
+  );
+
+/**
+ * One step of the booking, as a line of the flow.
+ *
+ * A step that is answered shows what was chosen and the way to change it; a step that is
+ * locked says what it is waiting for; only the step being worked shows its control. That
+ * keeps the five answers readable at a glance instead of five rows of chips under five
+ * numbers, where nothing says which one is answered.
+ */
+function Step({
+  index,
+  label,
+  value,
+  locked,
+  active,
+  waiting,
+  onChange,
+  children,
+}: {
+  index: string;
+  label: string;
+  value: string | null;
+  locked?: boolean;
+  active?: boolean;
+  waiting?: string;
+  onChange?: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[78px_1fr] items-start gap-3 border-b border-[#eef2ee] py-3 last:border-b-0">
+      <span
+        className={`pt-0.5 text-[11.5px] font-semibold ${
+          active === true ? "text-[var(--brand)]" : value !== null ? "text-[#5c6a64]" : "text-[#b3bcb7]"
+        }`}
+      >
+        {index}. {label}
+      </span>
+      <div className="min-w-0">
+        {value !== null ? (
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-[12.5px] font-semibold text-[#26332e]">{value}</span>
+            {onChange === undefined ? null : (
+              <button
+                type="button"
+                onClick={onChange}
+                className="text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+              >
+                تغيير
+              </button>
+            )}
+          </div>
+        ) : locked === true ? (
+          <p className="pt-0.5 text-[11.5px] text-[#8b9690]">{waiting}</p>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
+  );
+}
+
+const chip = (chosen: boolean): string =>
+  `rounded-[6px] border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+    chosen
+      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+      : "border-[#e6ebe6] text-[#5c6a64] hover:bg-[#f7f8f7]"
+  }`;
 
 /**
  * Booking for a patient, the way the phone line does it.
@@ -81,7 +163,12 @@ export default function BookPage() {
   const slotDays = useMemo(() => {
     const groups: { key: string; label: string; slots: typeof slots }[] = [];
 
-    for (const slot of slots) {
+    // The list is a timetable, so it is read in time order: the API answers in whatever
+    // order it stored them, and a fortnight of slots came back with the tenth of January
+    // above the fifth. Sorted by the instant itself, never by the label.
+    const ordered = [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+
+    for (const slot of ordered) {
       const at = new Date(slot.startsAt.replace(" ", "T") + "Z");
       const key = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Africa/Cairo",
@@ -89,7 +176,9 @@ export default function BookPage() {
         month: "2-digit",
         day: "2-digit",
       }).format(at);
-      const label = new Intl.DateTimeFormat("ar-EG", {
+      // Latin digits, like the times beside them and like the appointments rail: one row
+      // must not print ٢٧ ديسمبر next to 10:00.
+      const label = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
         timeZone: "Africa/Cairo",
         weekday: "short",
         day: "numeric",
@@ -105,7 +194,7 @@ export default function BookPage() {
       group.slots.push(slot);
     }
 
-    return groups;
+    return groups.sort((a, b) => a.key.localeCompare(b.key));
   }, [slots]);
 
   const reset = () => {
@@ -113,6 +202,31 @@ export default function BookPage() {
     setOfferingId(null);
     setSlotId(null);
   };
+
+  const branchName = branches.find((branch) => branch.id === branchId)?.name ?? null;
+  const doctorName = doctors.find((doctor) => doctor.id === doctorId)?.name ?? null;
+  const slot = slots.find((one) => one.id === slotId) ?? null;
+  const slotText =
+    slot === null
+      ? null
+      : `${clock(slot.startsAt)} · ${new Intl.DateTimeFormat("ar-EG", {
+          timeZone: "Africa/Cairo",
+          weekday: "long",
+          day: "numeric",
+          month: "short",
+        }).format(new Date(slot.startsAt.replace(" ", "T") + "Z"))}`;
+
+  const current = !(branchId !== null)
+    ? 1
+    : specialtyName === null
+      ? 2
+      : doctorId === null
+        ? 3
+        : offeringId === null
+          ? 4
+          : slotId === null
+            ? 5
+            : 6;
 
   const confirm = async () => {
     if (slotId === null || patient === null) return;
@@ -144,59 +258,29 @@ export default function BookPage() {
     }
   };
 
+  const missing = patient === null ? "اختر المريض من العمود الجانبي." : slotId === null ? "اختر وقتًا في الخطوة الخامسة." : null;
+
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="الحجز"
-        title="حجز موعد لمريض"
-        subtitle="فرع، تخصص، طبيب، خدمة، ثم وقت من جدول الطبيب المنشور."
-      />
+      <PageHeader eyebrow="الحجز" title="حجز موعد لمريض" />
 
       <div className="grid items-start gap-4 xl:grid-cols-12 [&>*]:min-w-0">
-        <section className="panel p-4 sm:p-5 xl:col-span-4">
-          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-            <UserRound size={16} className="text-[#9aa59f]" />
-            المريض
-          </h2>
-
-          <SearchInput value={patientQuery} onChange={setPatientQuery} placeholder="اسم أو رقم هاتف…" className="w-full" />
-
-          <div className="mt-2 space-y-1.5">
-            {patients.map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                onClick={() => setPatient({ id: row.id, name: row.name, phone: row.phone })}
-                className={
-                  patient?.id === row.id
-                    ? "flex w-full items-center gap-2 rounded-xl border border-[var(--brand)] bg-[var(--brand-soft)] px-3 py-2 text-start"
-                    : "flex w-full items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2 text-start hover:bg-[var(--brand-tint)]"
-                }
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-bold text-[#26332e]">{row.name}</p>
-                  <p className="truncate text-[10.5px] text-[#8b9690]" dir="ltr">
-                    {row.phone ?? ""}
-                  </p>
-                </div>
-                {patient?.id === row.id ? <Check size={14} className="text-[var(--brand)]" /> : null}
-              </button>
-            ))}
-            {patientsState === "ready" && patients.length === 0 ? (
-              <p className="py-4 text-center text-[11.5px] text-[#8b9690]">
-                لا مريض بهذا الاسم. المريض الجديد يُسجَّل من مكتب الاستقبال أولًا.
-              </p>
-            ) : null}
-          </div>
-        </section>
-
-        <section className="panel p-4 sm:p-5 xl:col-span-8">
+        <section className="panel p-4 sm:p-5 xl:col-span-7">
           {state === "error" ? (
-            <p className="py-6 text-center text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل كتالوج المركز</p>
+            <p className="py-4 text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل كتالوج المركز</p>
           ) : (
-            <div className="space-y-4">
-              <div>
-                <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">١. الفرع</p>
+            <div>
+              <Step
+                index="١"
+                label="الفرع"
+                active={current === 1}
+                value={branchName}
+                onChange={() => {
+                  setBranchId(null);
+                  setSpecialtyName(null);
+                  reset();
+                }}
+              >
                 <div className="flex flex-wrap gap-1.5">
                   {branches.map((branch) => (
                     <button
@@ -207,165 +291,266 @@ export default function BookPage() {
                         setSpecialtyName(null);
                         reset();
                       }}
-                      className={
-                        branchId === branch.id
-                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
-                      }
+                      className={chip(branchId === branch.id)}
                     >
                       {branch.name}
                     </button>
                   ))}
                 </div>
-              </div>
+              </Step>
 
-              <div>
-                <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">٢. التخصص</p>
+              <Step
+                index="٢"
+                label="التخصص"
+                active={current === 2}
+                value={specialtyName}
+                locked={branchId === null}
+                waiting="يُفتح بعد اختيار الفرع."
+                onChange={() => {
+                  setSpecialtyName(null);
+                  reset();
+                }}
+              >
                 <div className="flex flex-wrap gap-1.5">
-                  {branchId === null ? (
-                    <span className="text-[11.5px] text-[var(--muted)]">اختر الفرع أولًا.</span>
-                  ) : null}
                   {specialties.map((specialty) => (
                     <button
                       key={specialty.id}
                       type="button"
-                      disabled={branchId === null}
                       onClick={() => {
                         setSpecialtyName(specialty.name);
                         reset();
                       }}
-                      className={
-                        specialtyName === specialty.name
-                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
-                      }
+                      className={chip(specialtyName === specialty.name)}
                     >
                       {specialty.name}
                     </button>
                   ))}
                 </div>
-              </div>
+              </Step>
 
-              <div>
-                <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">٣. الطبيب</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {doctors.map((doctor) => (
-                    <button
-                      key={doctor.id}
-                      type="button"
-                      disabled={specialtyName === null}
-                      onClick={() => {
-                        setDoctorId(doctor.id);
-                        setOfferingId(null);
-                        setSlotId(null);
-                      }}
-                      className={
-                        doctorId === doctor.id
-                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
-                      }
-                    >
-                      {doctor.name}
-                    </button>
-                  ))}
-                  {specialtyName === null ? (
-                    <span className="text-[11.5px] text-[var(--muted)]">اختر التخصص أولًا.</span>
-                  ) : doctors.length === 0 ? (
-                    <span className="text-[11.5px] text-[var(--muted)]">لا طبيب في هذا التخصص بهذا الفرع.</span>
-                  ) : null}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">٤. الخدمة</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {doctorId === null ? (
-                    <span className="text-[11.5px] text-[var(--muted)]">اختر الطبيب أولًا.</span>
-                  ) : services.length === 0 ? (
-                    <span className="text-[11.5px] text-[var(--muted)]">لا خدمات منشورة لهذا الطبيب.</span>
-                  ) : null}
-                  {services.map((service) => (
-                    <button
-                      key={service.id}
-                      type="button"
-                      disabled={doctorId === null}
-                      onClick={() => {
-                        setOfferingId(service.id);
-                        setSlotId(null);
-                      }}
-                      className={
-                        offeringId === service.id
-                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
-                      }
-                    >
-                      {service.serviceName} · {price(service.priceMinor, service.currency)} · {service.durationMinutes} د
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">٥. الوقت</p>
-                {offeringId === null ? (
-                  <p className="text-[11.5px] text-[#8b9690]">اختر خدمة لعرض الأوقات المتاحة.</p>
-                ) : slotsState === "loading" ? (
-                  <p className="text-[11.5px] text-[#8b9690]">جارٍ قراءة جدول الطبيب…</p>
-                ) : slots.length === 0 ? (
-                  <p className="text-[11.5px] text-[#8b9690]">لا أوقات متاحة في الأسبوعين القادمين. جرّب خدمة أو طبيبًا آخر.</p>
+              <Step
+                index="٣"
+                label="الطبيب"
+                active={current === 3}
+                value={doctorName}
+                locked={specialtyName === null}
+                waiting="يُفتح بعد اختيار التخصص."
+                onChange={() => {
+                  setDoctorId(null);
+                  setOfferingId(null);
+                  setSlotId(null);
+                }}
+              >
+                {doctors.length === 0 ? (
+                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">لا طبيب في هذا التخصص بهذا الفرع.</p>
                 ) : (
-                  <div className="max-h-[260px] space-y-1.5 overflow-y-auto pe-1">
-                    {slotDays.map((group) => (
-                      <div key={group.key} className="flex flex-wrap items-center gap-1.5">
-                        <span className="w-[92px] shrink-0 text-[11px] text-[var(--muted)]">{group.label}</span>
-                        {group.slots.map((slot) => {
-                          const time = new Intl.DateTimeFormat("en-GB", {
-                            timeZone: "Africa/Cairo",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
-                          }).format(new Date(slot.startsAt.replace(" ", "T") + "Z"));
-
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              onClick={() => setSlotId(slot.id)}
-                              className={
-                                slotId === slot.id
-                                  ? "rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11.5px] font-semibold text-white"
-                                  : "rounded-lg border border-[var(--line-strong)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-soft)] hover:bg-[var(--brand-soft)]"
-                              }
-                            >
-                              {time12(time)}
-                            </button>
-                          );
-                        })}
-                      </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {doctors.map((doctor) => (
+                      <button
+                        key={doctor.id}
+                        type="button"
+                        onClick={() => {
+                          setDoctorId(doctor.id);
+                          setOfferingId(null);
+                          setSlotId(null);
+                        }}
+                        className={chip(doctorId === doctor.id)}
+                      >
+                        {doctor.name}
+                      </button>
                     ))}
                   </div>
                 )}
-              </div>
+              </Step>
 
-              <div className="flex flex-wrap items-center gap-2 border-t border-[#eef2ee] pt-3">
-                <div className="min-w-0 flex-1 text-[11.5px] text-[#77837d]">
-                  {patient === null ? "اختر المريض أولًا." : `المريض: ${patient.name}`}
-                  {chosen === null ? "" : ` · ${chosen.serviceName} · ${price(chosen.priceMinor, chosen.currency)}`}
-                </div>
-                <span className="text-[11.5px] text-[var(--muted)]">السعر يُثبَّت على الحجز</span>
-                <button
-                  type="button"
-                  disabled={busy || slotId === null || patient === null}
-                  onClick={() => void confirm()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
-                >
-                  <CalendarPlus size={14} />
-                  {busy ? "جارٍ الحجز…" : "تأكيد الحجز"}
-                </button>
-              </div>
+              <Step
+                index="٤"
+                label="الخدمة"
+                active={current === 4}
+                value={
+                  chosen === null
+                    ? null
+                    : `${chosen.serviceName} · ${price(chosen.priceMinor, chosen.currency)} · ${chosen.durationMinutes} د`
+                }
+                locked={doctorId === null}
+                waiting="يُفتح بعد اختيار الطبيب."
+                onChange={() => {
+                  setOfferingId(null);
+                  setSlotId(null);
+                }}
+              >
+                {services.length === 0 ? (
+                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">لا خدمات منشورة لهذا الطبيب.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {services.map((service) => (
+                      <button
+                        key={service.id}
+                        type="button"
+                        onClick={() => {
+                          setOfferingId(service.id);
+                          setSlotId(null);
+                        }}
+                        className={chip(offeringId === service.id)}
+                      >
+                        {service.serviceName} · {price(service.priceMinor, service.currency)} · {service.durationMinutes} د
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Step>
+
+              <Step
+                index="٥"
+                label="الوقت"
+                active={current === 5}
+                value={slotText}
+                onChange={() => setSlotId(null)}
+              >
+                {offeringId === null ? (
+                  <Empty icon={<CalendarPlus size={13} />} title="الأوقات تظهر بعد اختيار الخدمة." />
+                ) : slotsState === "loading" ? (
+                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">جارٍ قراءة جدول الطبيب…</p>
+                ) : slots.length === 0 ? (
+                  <p className="pt-0.5 text-[11.5px] text-[#8b9690]">
+                    لا أوقات متاحة في الأسبوعين القادمين. جرّب خدمة أو طبيبًا آخر.
+                  </p>
+                ) : (
+                  <div className="max-h-[300px] space-y-1.5 overflow-y-auto pe-1">
+                    {slotDays.map((group) => {
+                      // A day is two bands, not one wall: the morning above, the afternoon
+                      // below, so the eye has a landmark instead of sixty identical pills.
+                      const morning = group.slots.filter((one) => Number(clock(one.startsAt).slice(0, 2)) < 12);
+                      const afternoon = group.slots.filter((one) => Number(clock(one.startsAt).slice(0, 2)) >= 12);
+
+                      return (
+                        <div key={group.key} className="flex items-start gap-1.5 border-b border-[#f1f4f2] pb-1.5 last:border-0">
+                          <span className="w-[92px] shrink-0 pt-1 text-[11px] text-[#8b9690]">{group.label}</span>
+                          <div className="flex flex-1 flex-col gap-1">
+                            {[["ص", morning], ["م", afternoon]].map(([mark, list]) =>
+                              (list as typeof group.slots).length === 0 ? null : (
+                                <div key={mark as string} className="flex flex-wrap items-center gap-1.5">
+                                  <span className="w-3 text-[10.5px] text-[#9aa59f]">{mark as string}</span>
+                                  {(list as typeof group.slots).map((one) => (
+                                    <button
+                                      key={one.id}
+                                      type="button"
+                                      onClick={() => setSlotId(one.id)}
+                                      className={chip(slotId === one.id)}
+                                    >
+                                      {clock(one.startsAt)}
+                                    </button>
+                                  ))}
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </Step>
             </div>
           )}
         </section>
+
+        <div className="space-y-4 xl:col-span-5">
+          <section className="panel p-4 sm:p-5">
+            <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[#0b2321]">
+              <UserRound size={15} className="text-[#9aa59f]" />
+              المريض
+              {patient === null ? null : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPatient(null);
+                    setPatientQuery("");
+                  }}
+                  className="ms-auto text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+                >
+                  تغيير
+                </button>
+              )}
+            </h2>
+
+            {patient === null ? (
+              <>
+                <SearchInput value={patientQuery} onChange={setPatientQuery} placeholder="اسم أو رقم هاتف…" className="w-full" />
+                <div className="mt-2 max-h-[210px] space-y-1 overflow-y-auto">
+                  {patients.map((row) => (
+                    <button
+                      key={row.id}
+                      type="button"
+                      onClick={() => setPatient({ id: row.id, name: row.name, phone: row.phone })}
+                      className="flex w-full items-center gap-2 border-b border-[#f2f5f2] px-1 py-2 text-start last:border-b-0 hover:bg-[#f7f8f7]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{row.name}</p>
+                        <p className="truncate text-[10.5px] text-[#8b9690]" dir="ltr">
+                          {row.phone ?? ""}
+                        </p>
+                      </div>
+                      <ChevronLeft size={14} className="text-[#c9d2cd]" />
+                    </button>
+                  ))}
+                  {patientsState === "ready" && patients.length === 0 ? (
+                    <Empty title="لا مريض بهذا الاسم. المريض الجديد يُسجَّل من مكتب الاستقبال أولًا." />
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <div className="flex items-baseline gap-2">
+                <p className="text-[13px] font-semibold text-[#0b2321]">{patient.name}</p>
+                <p className="text-[11px] text-[#8b9690]" dir="ltr">
+                  {patient.phone ?? ""}
+                </p>
+              </div>
+            )}
+          </section>
+
+          <section className="panel p-4 sm:p-5">
+            <h2 className="mb-2 text-[13px] font-semibold text-[#0b2321]">ملخّص الحجز</h2>
+            <dl className="text-[12px]">
+              {([
+                ["الفرع", branchName],
+                ["التخصص", specialtyName],
+                ["الطبيب", doctorName],
+                ["الخدمة", chosen === null ? null : `${chosen.serviceName} · ${chosen.durationMinutes} د`],
+                ["الوقت", slotText],
+              ] as [string, string | null][])
+                .filter(([, value]) => value !== null)
+                .map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex items-baseline justify-between gap-3 border-b border-[#f2f5f2] py-1.5 last:border-b-0"
+                  >
+                    <dt className="text-[11.5px] text-[#8b9690]">{label}</dt>
+                    <dd className="font-semibold text-[#26332e]" dir="auto">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2ee] pt-2">
+                <dt className="text-[11.5px] text-[#8b9690]">السعر يُثبَّت على الحجز</dt>
+                <dd className="text-[13px] font-bold text-[var(--brand)]">
+                  {chosen === null ? "—" : price(chosen.priceMinor, chosen.currency)}
+                </dd>
+              </div>
+            </dl>
+
+            <button
+              type="button"
+              disabled={busy || slotId === null || patient === null}
+              onClick={() => void confirm()}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
+            >
+              <CalendarPlus size={14} />
+              {busy ? "جارٍ الحجز…" : "تأكيد الحجز"}
+            </button>
+            {missing === null ? null : <p className="mt-1.5 text-[11px] text-[#8b9690]">{missing}</p>}
+          </section>
+        </div>
       </div>
     </div>
   );
