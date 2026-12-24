@@ -1,0 +1,314 @@
+"use client";
+
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarClock,
+  CalendarDays,
+  CheckCircle2,
+  FileHeart,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Stethoscope,
+  UserX,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import { VISIT_COUNT, counted } from "@/lib/format";
+import { Avatar, EmptyState, Figures, PageHeader, StatusBadge } from "@/components/ui";
+import { useSession } from "@/components/session";
+import { STATUS_LABEL } from "@/lib/format";
+import { useProviderPatient, type PatientVisit } from "@/lib/visits";
+
+/** A timestamp written by the API as UTC, printed in the branch's own clock. */
+function instantIn(value: string, timezone: string): string {
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: timezone,
+  }).format(date);
+}
+
+function dayIn(value: string, timezone: string): string {
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "full", timeZone: timezone }).format(date);
+}
+
+function clockIn(value: string, timezone: string): string {
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(date);
+}
+
+const TONE: Record<string, "green" | "amber" | "coral" | "sky" | "violet" | "gray"> = {
+  pending_approval: "amber",
+  awaiting_payment: "amber",
+  confirmed: "sky",
+  checked_in: "violet",
+  in_progress: "coral",
+  completed: "green",
+  cancelled: "gray",
+  no_show: "coral",
+  needs_reschedule: "amber",
+};
+
+/**
+ * What the call centre decided, which is not what the visit is doing.
+ *
+ * A booked visit is not a confirmed one: the desk books it, the phone line rings the
+ * patient, and only then is it مؤكد or لم يرد or ملغي. The visit's own status carries
+ * the day (حاضر، في العيادة، مكتمل), so a row that showed the status where the
+ * confirmation belongs claimed a call nobody made.
+ */
+const CONFIRMATION_LABEL: Record<string, string> = {
+  booked: "محجوز",
+  confirmed: "مؤكد",
+  not_confirmed: "لم يرد",
+  cancelled: "ملغي",
+};
+
+const CONFIRMATION_TONE: Record<string, "green" | "amber" | "coral" | "gray"> = {
+  booked: "gray",
+  confirmed: "green",
+  not_confirmed: "amber",
+  cancelled: "coral",
+};
+
+export default function PatientPageClient({ patientId }: { patientId: string }) {
+  const { providerId } = useSession();
+  const { patient, state, error, reload } = useProviderPatient(providerId, patientId);
+
+  const backLink = (
+    <Link href="/app/patients" className="btn btn-ghost">
+      <ArrowRight size={15} /> المرضى
+    </Link>
+  );
+
+  if (state === "loading" || state === "idle") {
+    return (
+      <div className="page-enter">
+        <PageHeader eyebrow="ملف المريض" title="جارٍ فتح ملف المريض…" actions={backLink} />
+        <div className="grid gap-4">
+          <div className="panel h-[148px] animate-pulse bg-[#f7f9f6]" />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((key) => (
+              <div key={key} className="panel h-[96px] animate-pulse bg-[#f7f9f6]" />
+            ))}
+          </div>
+          <div className="panel h-[260px] animate-pulse bg-[#f7f9f6]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (state === "error" || patient === null) {
+    const forbidden = error === "forbidden";
+    const missing = error === "missing";
+
+    return (
+      <div className="page-enter">
+        <PageHeader eyebrow="ملف المريض" title={forbidden ? "لا صلاحية لعرض هذا الملف" : "ملف المريض"} actions={backLink} />
+        <div className="panel">
+          <EmptyState
+            icon={forbidden ? <ShieldCheck size={20} /> : <AlertCircle size={20} />}
+            title={forbidden ? "دورك لا يملك صلاحية قراءة ملفات المرضى" : missing ? "هذا المريض ليس من مرضى المركز" : "تعذّر تحميل ملف المريض"}
+            body={
+              forbidden
+                ? "قراءة ملف المريض تحتاج صلاحية العمليات أو الحجز أو السجل الطبي. اطلب من مدير المركز منحك الصلاحية إن كان عملك يحتاجها."
+                : missing
+                  ? "الرابط لا يشير إلى مريض له زيارة أو ارتباط موثّق بهذا المركز. تأكد من الرابط أو ابحث عنه في قائمة المرضى."
+                  : "لم يرد الخادم على الطلب. تحقق من الاتصال ثم أعد المحاولة."
+            }
+            action={
+              missing ? (
+                <Link href="/app/patients" className="btn btn-primary">
+                  <Users size={15} /> العودة إلى المرضى
+                </Link>
+              ) : forbidden ? (
+                <Link href="/app" className="btn btn-ghost">
+                  <ArrowRight size={15} /> الرئيسية
+                </Link>
+              ) : (
+                <button type="button" onClick={reload} className="btn btn-primary">
+                  <RefreshCw size={15} /> إعادة المحاولة
+                </button>
+              )
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const { stats } = patient;
+  const nextVisit = patient.visits.find((visit) => visit.startsAt === stats.nextVisitAt) ?? null;
+
+  return (
+    <div className="page-enter">
+      <PageHeader
+        eyebrow="ملف المريض"
+        title={patient.name}
+        subtitle="بيانات المريض التشغيلية وزياراته في هذا المركز. المحتوى السريري يبقى خلف باب الملف الطبي وصلاحياته."
+        actions={
+          <>
+            {backLink}
+            <button type="button" onClick={reload} className="btn btn-ghost" aria-label="تحديث">
+              <RefreshCw size={15} /> تحديث
+            </button>
+          </>
+        }
+      />
+
+      <section className="panel mb-4 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-4 p-5">
+          <Avatar name={patient.name} size={64} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {nextVisit ? <span className="badge badge-green">موعد قادم</span> : <span className="badge badge-gray">لا موعد قادم</span>}
+              <span className="text-[11.5px] text-[#8b9690]">{stats.visits} زيارة في هذا المركز</span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[#66736d]">
+              {patient.phone !== "" ? (
+                <a href={`tel:${patient.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand)] hover:underline">
+                  <Phone size={13} /> <span dir="ltr">{patient.phone}</span>
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-[#8b9690]">
+                  <Phone size={13} /> لا رقم مسجّل
+                </span>
+              )}
+              {patient.dateOfBirth !== null ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays size={13} /> تاريخ الميلاد: <span dir="ltr">{patient.dateOfBirth}</span>
+                </span>
+              ) : null}
+              {patient.since !== null ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={13} /> مسجّل منذ {dayIn(patient.since, "Africa/Cairo")}
+                </span>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {patient.medicalFileAllowed ? (
+              <Link href={`/app/patients/${patient.id}/medical-file`} className="btn btn-primary">
+                <FileHeart size={15} /> الملف الطبي الممتد
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-[#f7f9f6] px-3 py-2 text-[11.5px] font-semibold text-[#77837d]">
+                <ShieldCheck size={14} /> الملف الطبي للطبيب المعالج فقط
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <Figures
+        items={[
+          { label: "زيارات في المركز", value: String(stats.visits) },
+          { label: "زيارات مكتملة", value: String(stats.completed) },
+          { label: "لم يحضر", value: String(stats.noShows), tone: stats.noShows > 0 ? "coral" : undefined },
+          {
+            label: "الزيارة القادمة",
+            value:
+              nextVisit === null
+                ? "—"
+                : `${dayIn(nextVisit.startsAt, nextVisit.timezone)} · ${clockIn(nextVisit.startsAt, nextVisit.timezone)}`,
+          },
+        ]}
+      />
+
+      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+        <section className="panel p-4 sm:p-5 xl:col-span-8">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+              <Stethoscope size={17} className="text-[var(--brand)]" /> سجل الزيارات
+            </h2>
+            <span className="text-[11.5px] font-semibold text-[#8b9690]">{counted(patient.visits.length, VISIT_COUNT)}</span>
+          </div>
+
+          {patient.visits.length === 0 ? (
+            <EmptyState icon={<CalendarDays size={20} />} title="لا زيارات بعد" body="لم يسجّل هذا المركز أي موعد لهذا المريض حتى الآن." />
+          ) : (
+            <ol className="relative space-y-3 border-s-2 border-[#eef2ee] ps-4">
+              {patient.visits.map((visit) => (
+                <VisitRow key={visit.id} visit={visit} upcoming={visit.id === nextVisit?.id} />
+              ))}
+            </ol>
+          )}
+        </section>
+
+        <aside className="space-y-4 xl:col-span-4">
+          <section className="panel p-5">
+            <h2 className="text-[14.5px] font-bold text-[#0b2321]">الموعد القادم</h2>
+            {nextVisit === null ? (
+              <p className="mt-2 rounded-xl bg-[#f7f9f6] px-3 py-3 text-[12px] leading-5 text-[#77837d]">
+                لا يوجد موعد قادم مسجّل لهذا المريض في المركز. يمكن حجز موعد جديد من شاشة الحجز.
+              </p>
+            ) : (
+              <div className="mt-3 rounded-2xl border border-[var(--brand-soft)] bg-[var(--brand-tint)] p-3.5">
+                <p className="text-[13.5px] font-bold text-[#0b2321]">{dayIn(nextVisit.startsAt, nextVisit.timezone)}</p>
+                <p className="mt-1 text-[12.5px] font-semibold text-[var(--brand)]">{clockIn(nextVisit.startsAt, nextVisit.timezone)}</p>
+                <p className="mt-2 text-[11.5px] leading-5 text-[#66736d]">
+                  {nextVisit.serviceName === "" ? "خدمة غير محددة" : nextVisit.serviceName}
+                  {nextVisit.doctorName === "" ? "" : ` · ${nextVisit.doctorName}`}
+                </p>
+                {nextVisit.reference !== "" ? (
+                  <p className="mt-1 font-mono text-[11px] font-semibold text-[#77837d]">{nextVisit.reference}</p>
+                ) : null}
+              </div>
+            )}
+            <Link
+              href="/app/book"
+              className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
+            >
+              <CalendarClock size={14} /> حجز موعد جديد
+            </Link>
+          </section>
+
+          <p className="mt-4 border-t border-[#eef2ee] pt-3 text-[10.5px] leading-4 text-[#9aa59f]">
+            هذه الصفحة تعرض الحضور والمواعيد. التشخيص والملاحظات لا تظهر هنا.
+          </p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function VisitRow({ visit, upcoming }: { visit: PatientVisit; upcoming: boolean }) {
+  return (
+    <li className="relative border-b border-[#f1f4f1] py-2 last:border-b-0">
+      <span
+        className={`absolute -start-[22px] top-4 size-2 rounded-full ${upcoming ? "bg-[var(--brand)]" : "bg-[#c9d8d0]"}`}
+        aria-hidden
+      />
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <p className="text-[12.5px] font-semibold text-[#0b2321]">
+            {visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}
+          </p>
+          <p className="text-[11px] text-[#77837d]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
+          <p className="text-[11px] text-[#8b9690]">{dayIn(visit.startsAt, visit.timezone)}</p>
+          <p className="text-[11px] font-semibold text-[#3c4a44]">{clockIn(visit.startsAt, visit.timezone)}</p>
+          {visit.reference === "" ? null : (
+            <p className="font-mono text-[10.5px] text-[#9aa59f]">{visit.reference}</p>
+          )}
+          {visit.branchName === "" ? null : <p className="text-[10.5px] text-[#9aa59f]">{visit.branchName}</p>}
+        </div>
+        <span className="shrink-0">
+          <StatusBadge status={visit.status} confirmation={visit.confirmation} />
+        </span>
+      </div>
+    </li>
+  );
+}
