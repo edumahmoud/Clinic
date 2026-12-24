@@ -36,8 +36,14 @@ final class ReceiptController extends Controller
             ->where('id', $appointment)
             ->value('branch_id');
 
+        // Whoever takes the money hands over the receipt, so the `collection` grant opens
+        // this too; `finance` stays accepted beside it for the owner and the accountant.
         abort_unless(
-            is_string($branchId) && $access->mayActOnBranch($provider, 'finance', $branchId),
+            is_string($branchId)
+            && (
+                $access->mayActOnBranch($provider, 'collection', $branchId)
+                || $access->mayActOnBranch($provider, 'finance', $branchId)
+            ),
             403,
             'finance_forbidden',
         );

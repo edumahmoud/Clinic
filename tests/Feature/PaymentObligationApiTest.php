@@ -93,6 +93,46 @@ final class PaymentObligationApiTest extends TestCase
         );
     }
 
+    public function test_a_member_holding_only_collection_takes_the_money_end_to_end(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        // The desk's grant is collection: it reads what is owed, takes the money and hands
+        // over the receipt. Refunding, voiding and setting the amount are not its.
+        $membershipId = $this->makeMembership($context['provider'], $context['member']);
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'collection');
+        $this->authenticate($context['member']);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/obligation')
+            ->assertOk();
+
+        $paid = $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 25000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'collection-only-1']
+        );
+
+        $paid->assertCreated()->assertJsonPath('state', 'paid');
+
+        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('id', $obligationId)->value('state'));
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligationId)->count());
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/receipt')
+            ->assertOk();
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/refunds', [
+            'amount_minor' => 25000,
+            'method' => 'cash',
+            'reason' => 'wrong amount',
+        ], ['Idempotency-Key' => 'collection-only-refund'])->assertForbidden();
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/void', [
+            'reason' => 'no show',
+        ])->assertForbidden();
+    }
+
     public function test_a_refund_marks_the_obligation_refunded_with_a_second_entry(): void
     {
         $context = $this->context();
