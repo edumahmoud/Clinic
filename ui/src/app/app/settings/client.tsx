@@ -609,7 +609,7 @@ export default function SettingsPage() {
                     onClick={() => setDraft({ ...draft, hours: null })}
                     className="text-[11.5px] font-semibold text-[#3a4642] hover:underline"
                   >
-                    اتبع ساعات المركز
+                    اجعل الفرع يتبع المركز
                   </button>
                 )}
               </div>
