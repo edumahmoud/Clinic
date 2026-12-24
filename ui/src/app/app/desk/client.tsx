@@ -168,14 +168,20 @@ export default function DeskPage() {
         }
       />
 
-      <Figures
-        items={[
-          { label: "في الانتظار", value: counts.waiting },
-          { label: "في العيادة", value: counts.active },
-          { label: "مكتمل", value: counts.done },
-          { label: "بانتظار الموافقة", value: counts.approvals, tone: counts.approvals > 0 ? "amber" : undefined },
-        ]}
-      />
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#6b7772]">
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.waiting}</span> في الانتظار
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.active}</span> في العيادة
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.done}</span> مكتمل
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.approvals}</span> بانتظار الموافقة
+        </span>
+      </p>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <section className="order-2 xl:order-1 xl:col-span-8">
