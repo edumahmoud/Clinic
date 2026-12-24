@@ -467,8 +467,14 @@ final class ProviderPatientController extends Controller
         abort_unless($user instanceof User, 401);
 
         $access = new ProviderAccess((string) $user->id);
+        // Adding a person is the booking posts' work: the desk registers a walk-in, and
+        // the phone line registers the person it is booking while they are still on the
+        // line. The call centre holds `booking` and not `operations`, so a check on
+        // operations alone refused the one action the phone line cannot work without.
         abort_unless(
-            $access->hasRole($provider, 'provider_supervisor') || $access->hasCapability($provider, 'operations'),
+            $access->hasRole($provider, 'provider_supervisor')
+            || $access->hasCapability($provider, 'operations')
+            || $access->hasCapability($provider, 'booking'),
             403,
             'operations_capability_required',
         );

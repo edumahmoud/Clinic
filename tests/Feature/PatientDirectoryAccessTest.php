@@ -90,6 +90,31 @@ final class PatientDirectoryAccessTest extends TestCase
             ->assertJsonPath('reason', 'patient_directory_forbidden');
     }
 
+    public function test_the_manager_the_call_centre_and_the_desk_can_add_a_patient(): void
+    {
+        $provider = $this->clinic();
+
+        $posts = [
+            ['supervisor', 'provider_supervisor', []],
+            ['call_center', 'booking_employee', ['booking', 'calls']],
+            ['reception', 'booking_employee', ['booking', 'operations', 'collection']],
+        ];
+
+        foreach ($posts as $index => [$post, $role, $capabilities]) {
+            $this->actAs($this->memberAt($provider, $post, $role, $capabilities));
+
+            $this->postJson('/api/v1/providers/'.$provider.'/patients', [
+                'display_name' => 'Walk In '.$post,
+                'phone' => '0100000010'.$index,
+            ])
+                ->assertCreated()
+                ->assertJsonPath('patient.display_name', 'Walk In '.$post)
+                ->assertJsonPath('existing', false);
+        }
+
+        $this->assertSame(4, DB::table('patients')->count());
+    }
+
     /** A centre that has seen one patient, reachable on a known number. */
     private function clinic(): string
     {

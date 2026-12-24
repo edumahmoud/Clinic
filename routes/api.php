@@ -592,7 +592,7 @@ Route::prefix('v1')->group(function (): void {
             // books the visit on it. The record carries no login, so the patient can
             // claim it later from the app; the staff member is the recorded actor.
             Route::post('providers/{provider}/patients', [ProviderPatientController::class, 'store'])
-                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->middleware(['provider.capability:operations,booking', 'throttle:30,1'])
                 ->name('providers.patients.store');
 
             // The explicit link, in two steps. The preview answers with the name and writes
