@@ -723,7 +723,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1320px] overflow-x-clip px-4 pb-12 pt-5 sm:px-6 xl:pb-6">
+        <main className="mx-auto w-full max-w-[1320px] overflow-x-clip px-4 pb-12 pt-5 sm:px-6 xl:pb-0">
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
           {!isPlatformRole && !account.phoneVerified ? (

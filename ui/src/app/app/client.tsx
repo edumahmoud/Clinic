@@ -503,7 +503,10 @@ export default function DashboardPage() {
               </div>
             </section>
           ) : null}
-        {showMoney ? (
+        {/* The week's revenue is a report, and the accountant's home is his queue: a home
+            that has to scroll to reach its own footer is not a home. He reads the week on
+            التقارير, which already carries it. */}
+        {showMoney && !isAccountant ? (
           <section className="border-t border-[#e3e7e4] pt-4">
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <div className="flex items-baseline gap-2">
