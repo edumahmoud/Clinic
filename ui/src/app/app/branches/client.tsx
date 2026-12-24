@@ -187,6 +187,7 @@ export default function BranchesPage() {
               branch={branch}
               mayWrite={mayWrite}
               busy={busy}
+              centreHours={centre?.hours ?? null}
               onEdit={() => setDraft(draftOf(branch))}
               onMakePrimary={() =>
                 void patch(branch, { is_primary: true }, ["صار الفرع الرئيسي", "المركز يُعرف بهذا الفرع الآن."])
