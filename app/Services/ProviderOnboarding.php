@@ -44,6 +44,9 @@ final class ProviderOnboarding
         'staff',
     ];
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     public function register(string $userId, array $attributes): string
     {
         return DB::transaction(function () use ($userId, $attributes): string {
