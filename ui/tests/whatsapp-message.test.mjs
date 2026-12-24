@@ -1,38 +1,77 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { confirmationMessage, phoneToken } from "../src/lib/whatsapp.js";
+import { arabicDigits, confirmationMessage, daypart, hourWord, phoneToken } from "../src/lib/whatsapp.js";
 
 /**
- * The message the desk sends, and the message the system sends, have to agree.
+ * The message the owner approved, held to his own text.
  *
- * Two things it must carry: the branch's number as one local token, and the line asking
- * the patient to come early. And it must never leak a translator placeholder - the text is
- * built from finished strings, so a patient cannot be shown a literal {name} or :name.
+ * The desk sends this by hand from his WhatsApp, so it is not a draft: the greeting, the
+ * centre in a sentence, one line for the day and the hour, one for the doctor and the
+ * service, the branch on its own, then price, reference and phone, and the arrival line
+ * last in his words. Anything that drifts from this is a patient reading something he did
+ * not approve.
  */
 
 const visit = {
-  patientName: "أحمد محمود",
-  branchName: "طامية",
-  branchPhone: "+20842610100",
-  day: "٢٥ ديسمبر",
-  clock: "٢:٣٠ م",
+  patientName: "فاطمة علي زكي",
+  centreName: "مركز إتقان لطب الأسنان",
+  day: "الخميس ٥ فبراير",
+  hour24: 15,
   doctorName: "د. سارة عبد الرحمن",
+  serviceName: "حشو ضرس",
+  branchName: "طامية",
+  priceMinor: 60000,
+  currencyWord: "جنيه",
+  reference: "CF-123456",
+  branchPhone: "+20842610100",
 };
 
-test("a stored number prints as one local token, Western digits, no spaces", () => {
-  assert.equal(phoneToken("+20842610100"), "0842610100");
-  assert.equal(phoneToken("+201012345678"), "01012345678");
-  assert.equal(phoneToken("0842610100"), "0842610100");
-  assert.equal(phoneToken(""), "");
+const APPROVED = [
+  "أهلاً فاطمة،",
+  "موعدك في مركز إتقان لطب الأسنان اتأكد.",
+  "",
+  "الخميس ٥ فبراير — الساعة ٣ العصر",
+  "د. سارة عبد الرحمن · حشو ضرس",
+  "فرع طامية",
+  "",
+  "سعر الخدمة: ٦٠٠ جنيه",
+  "رقم الحجز: CF-123456",
+  "للاستفسار: 0842610100",
+  "",
+  "وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.",
+].join("\n");
+
+test("the message is the approved text, character for character", () => {
+  assert.equal(confirmationMessage(visit), APPROVED);
 });
 
-test("the message carries the branch number and the early-arrival line", () => {
+test("the greeting is the first name, and the centre is named in a sentence", () => {
   const said = confirmationMessage(visit);
 
-  assert.ok(said.includes("0842610100"));
-  assert.ok(said.includes("15 إلى 30 دقيقة"));
-  assert.ok(!/\s/.test("0842610100") || said.includes("0842610100"));
+  assert.ok(said.startsWith("أهلاً فاطمة،\n"));
+  assert.ok(said.includes("موعدك في مركز إتقان لطب الأسنان اتأكد."));
+});
+
+test("the hour is the number and the part of the day, not a clock face", () => {
+  assert.equal(`${hourWord(15)} ${daypart(15)}`, "٣ العصر");
+  assert.equal(`${hourWord(9)} ${daypart(9)}`, "٩ الصبح");
+  assert.equal(`${hourWord(13)} ${daypart(13)}`, "١ الظهر");
+  assert.equal(`${hourWord(21)} ${daypart(21)}`, "٩ بالليل");
+  assert.equal(`${hourWord(0)} ${daypart(0)}`, "١٢ بعد نص الليل");
+});
+
+test("numbers are Arabic-Indic except the one you dial", () => {
+  assert.equal(arabicDigits(600), "٦٠٠");
+  assert.equal(phoneToken("+20842610100"), "0842610100");
+  assert.equal(phoneToken("+201012345678"), "01012345678");
+});
+
+test("the arrival line is his wording, and it is last", () => {
+  const said = confirmationMessage(visit);
+
+  assert.ok(said.trimEnd().endsWith("وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة."));
+  assert.ok(!said.includes("15 إلى 30"));
 });
 
 test("no translator placeholder survives into the message", () => {
@@ -43,15 +82,9 @@ test("no translator placeholder survives into the message", () => {
   assert.ok(!/:[a-z]/i.test(said));
 });
 
-test("the doctor is named once, with or without the title already in the record", () => {
-  assert.ok(confirmationMessage(visit).includes("مع د. سارة عبد الرحمن"));
-  assert.ok(confirmationMessage({ ...visit, doctorName: "سارة عبد الرحمن" }).includes("مع د. سارة عبد الرحمن"));
-  assert.ok(!confirmationMessage(visit).includes("د. د."));
-});
-
-test("a centre with no number still says something true", () => {
+test("a branch with no number drops the line instead of printing an empty one", () => {
   const said = confirmationMessage({ ...visit, branchPhone: "" });
 
-  assert.ok(said.includes("كلمنا على نفس الرقم"));
-  assert.ok(!said.includes("على ."));
+  assert.ok(!said.includes("للاستفسار:"));
+  assert.ok(said.includes("رقم الحجز: CF-123456"));
 });

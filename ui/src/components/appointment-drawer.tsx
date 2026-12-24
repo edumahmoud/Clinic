@@ -92,15 +92,46 @@ const slotStamp = (startsAt: string): string => {
  * doctor - because that is what the patient is being told. It arrives in the compose box as
  * a draft he can change, so it is short and plain rather than finished prose.
  */
-const whatsappMessage = (visit: Visit, branchPhone: string): string =>
-  confirmationMessage({
+/**
+ * The message the owner approved, filled from this visit.
+ *
+ * `day` is the day line he wrote (weekday, then the date in Arabic numerals) and `hour24`
+ * is the visit's own hour in the branch's timezone, because the sentence says the part of
+ * the day rather than a clock face.
+ */
+const whatsappMessage = (visit: Visit, centreName: string, branchPhone: string): string => {
+  // The row carries the branch's own date and clock, not a timestamp: the instant is
+  // built from them so the weekday and the hour are the branch's, not the browser's.
+  const starts = new Date(`${visit.date}T${visit.time.length === 5 ? `${visit.time}:00` : visit.time}`);
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: visit.timezone }).format(starts),
+  );
+
+  return confirmationMessage({
     patientName: visit.patientName,
-    branchName: visit.branchName,
-    branchPhone,
-    day: dayLabel(visit.date, visit.timezone),
-    clock: time12(visit.time),
+    centreName,
+    // His line reads «الخميس ٥ فبراير»: the weekday, then the date, with no comma between
+    // them - so the parts are joined rather than trusting the locale's punctuation.
+    day: new Intl.DateTimeFormat("ar-EG", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: visit.timezone,
+    })
+      .formatToParts(starts)
+      .filter((part) => part.type !== "literal")
+      .map((part) => part.value)
+      .join(" "),
+    hour24: hour,
     doctorName: visit.doctorName,
+    serviceName: visit.serviceName,
+    branchName: visit.branchName,
+    priceMinor: visit.amountMinor,
+    currencyWord: "جنيه",
+    reference: visit.ref,
+    branchPhone,
   });
+};
 
 /**
  * One visit, as a side sheet.
@@ -761,7 +792,7 @@ export function AppointmentDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    setWaText(whatsappMessage(appointment, branchPhone));
+                    setWaText(whatsappMessage(appointment, centre?.nameAr ?? centre?.displayName ?? "", branchPhone));
                     setWaOpen(true);
                   }}
                   className="btn w-full gap-2 bg-[#25d366] font-semibold text-[#0b1f14] hover:bg-[#1fbf5b]"
