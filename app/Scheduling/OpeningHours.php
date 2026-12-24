@@ -6,6 +6,7 @@ namespace App\Scheduling;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * When the clinic is open, as opposed to when a doctor works.
@@ -153,7 +154,9 @@ final class OpeningHours
      */
     public static function forBranch(string $providerId, ?string $branchId): array
     {
-        $provider = DB::table('providers')->where('id', $providerId)->value('opening_hours');
+        $provider = self::centreWeekExists()
+            ? DB::table('providers')->where('id', $providerId)->value('opening_hours')
+            : null;
         $week = self::week($provider);
 
         if ($branchId === null || $branchId === '') {
@@ -166,6 +169,24 @@ final class OpeningHours
             ->value('opening_hours');
 
         return self::merge($provider, $branch);
+    }
+
+    /**
+     * Whether the centre's own week has somewhere to live yet.
+     *
+     * The column is added by a migration, and a deployment can reach production
+     * before that migration runs. Reading a column that is not there is a query
+     * that throws, and a thrown query behind a list is an empty screen with no
+     * message - the desk reads that as a quiet day. So the platform asks once
+     * whether the column exists, and a centre with nowhere to keep a week is a
+     * centre that has not written one down: unset, which already means "does not
+     * restrict anything".
+     */
+    public static function centreWeekExists(): bool
+    {
+        static $exists = null;
+
+        return $exists ??= Schema::hasColumn('providers', 'opening_hours');
     }
 
     /**

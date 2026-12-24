@@ -111,7 +111,10 @@ final class ProviderController extends Controller
             $change['slogan'] = is_string($slogan) && trim($slogan) !== '' ? trim($slogan) : null;
         }
 
-        if (array_key_exists('opening_hours', $data)) {
+        // The column arrives with a migration; a deployment that reaches production
+        // first must not fail a save that carries the week, and must not pretend to
+        // store it either - so it is ignored until there is somewhere to put it.
+        if (array_key_exists('opening_hours', $data) && OpeningHours::centreWeekExists()) {
             $change['opening_hours'] = $data['opening_hours'] === null
                 ? null
                 : json_encode($data['opening_hours'], JSON_UNESCAPED_UNICODE);
@@ -147,9 +150,13 @@ final class ProviderController extends Controller
         ]);
     }
 
-    /** The centre's stored week, as the row holds it. */
+    /** The centre's stored week, as the row holds it, when it has a column to hold it. */
     private static function storedHours(string $provider): mixed
     {
+        if (! OpeningHours::centreWeekExists()) {
+            return null;
+        }
+
         return DB::table('providers')->where('id', $provider)->value('opening_hours');
     }
 
