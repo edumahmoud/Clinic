@@ -244,7 +244,7 @@ export const notificationText = (eventType: string, payload: Payload): Notificat
   if (known === undefined) {
     return {
       title: "إشعار جديد",
-      body: "إشعار من نوع لا تعرفه هذه النسخة من الشاشة. حدّث الصفحة لترى تفاصيله.",
+      body: "حدث جديد على حسابك.",
     };
   }
 
