@@ -1,5 +1,6 @@
-import { POST_LABEL } from "@/lib/permissions";
 "use client";
+
+import { POST_LABEL } from "@/lib/permissions";
 
 import { Copy, KeyRound, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
