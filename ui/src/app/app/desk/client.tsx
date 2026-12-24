@@ -178,12 +178,10 @@ export default function DeskPage() {
       />
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
-        <section className="xl:col-span-8">
+        <section className="order-2 xl:order-1 xl:col-span-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-[#101815]">اليوم</h2>
-            <p className="text-[12px] text-[#6b7772] tabular-nums">
-              {scoped.length} موعد · {waitingNow.length} في الانتظار
-            </p>
+            <p className="text-[12px] text-[#6b7772] tabular-nums">{scoped.length} موعد</p>
           </div>
           <DayGrid
             doctors={[]}
@@ -200,49 +198,45 @@ export default function DeskPage() {
           />
         </section>
 
-        <div className="flex flex-col gap-4 xl:col-span-4">
-          <section className="panel p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[16.5px] font-bold text-[#0b2321]">الانتظار الآن</h2>
-              <ToneBadge tone="violet">{waitingNow.length}</ToneBadge>
+        <div className="order-1 flex flex-col gap-4 xl:order-2 xl:col-span-4">
+          <section className="rounded-[4px] border border-[#e3e7e4] bg-white">
+            <div className="flex items-baseline justify-between border-b border-[#e3e7e4] px-3 py-2">
+              <h2 className="text-[13px] font-semibold text-[#101815]">الطابور الآن</h2>
+              <p className="text-[12px] text-[#6b7772] tabular-nums">{waitingNow.length}</p>
             </div>
-            <div className="space-y-2">
-              {waitingNow.map((item) => {
-                return (
-                  <div key={item.id} className="rounded-xl border border-[#eef2ee] p-3">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={item.patientName} size={34} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
-                        <p className="truncate text-[10.5px] text-[#8b9690]">
+
+            {waitingNow.length === 0 ? (
+              <p className="px-3 py-3 text-[12.5px] text-[#6b7772]">لا أحد في الانتظار الآن.</p>
+            ) : (
+              <div className="divide-y divide-[#eef1ef]">
+                {waitingNow.map((item) => {
+                  const live = item.status === "in_progress";
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelected(item)}
+                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-start hover:bg-[#fafbfa]"
+                    >
+                      <span
+                        aria-hidden
+                        className={`size-1.5 shrink-0 rounded-full ${live ? "bg-[#c9452f]" : "bg-[#c3cbc7]"}`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12.5px] font-semibold text-[#101815]">{item.patientName}</span>
+                        <span className="block truncate text-[11px] text-[#6b7772]">
                           {item.doctorName} · {time12(item.time)}
-                        </p>
-                      </div>
-                      <StatusBadge status={item.status} confirmation={item.confirmation} />
-                    </div>
-                    {item.status === "checked_in" ? (
-                      <div className="mt-2.5 flex gap-1.5">
-                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-ghost btn-sm">
-                          <Stethoscope size={14} /> بدء الزيارة
-                        </button>
-                        {canCollect(profile) ? (
-                          <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm px-2">
-                            <Wallet size={14} />
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <div className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-[#b8791a]">
-                        <Clock3 size={12} /> الزيارة جارية الآن
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {waitingNow.length === 0 ? (
-                <Empty icon={<DoorOpen size={14} />} title="لا أحد في الانتظار الآن" />
-              ) : null}
-            </div>
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-[11px] font-semibold ${live ? "text-[#c9452f]" : "text-[#6b7772]"}`}>
+                        {live ? "في العيادة" : "في الانتظار"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {approvals.length > 0 ? (
