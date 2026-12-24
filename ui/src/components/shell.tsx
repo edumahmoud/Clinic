@@ -69,10 +69,23 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
  * here at all - they have a permanent place in the header, and repeating them pushed
  * the admin area off a laptop screen.
  */
+/**
+ * Four areas, and everything that belongs together sits in one of them.
+ *
+ * The order inside an area is the order of the day: the desk opens the home screen,
+ * then works the queue, the list, the phone. Notifications and the account are not
+ * here at all - they have a permanent place in the header, and repeating them pushed
+ * the admin area off a laptop screen.
+ *
+ * This list is the sidebar. The rules about who may open what live in `lib/nav.js`, and
+ * a key missing from here is a screen nobody can reach: `branches` shipped a route, a
+ * permission and a nav entry in #47, and still had no way in, because this list never
+ * learned about it. Keep the two in step.
+ */
 const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "يوم العمل", keys: ["dashboard", "desk", "appointments", "book", "calls"] },
-  { label: "المرضى والملفات", keys: ["patients", "records"] },
-  { label: "العيادة", keys: ["doctors", "specialties", "services", "schedule", "branches"] },
+  { label: "المرضى", keys: ["patients", "records"] },
+  { label: "العيادة", keys: ["doctors", "schedule", "services", "specialties", "branches"] },
   { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
 ];
 
@@ -172,12 +185,11 @@ function NavRow({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex h-8 items-center gap-2.5 rounded-[6px] px-2 text-[12.5px] transition-colors ${
-        active
-          ? "bg-white/[.10] font-semibold text-white shadow-[inset_-2px_0_0_var(--brand)]"
-          : "font-medium text-[#a9c4bd] hover:bg-white/[.07] hover:text-white"
+      className={`relative flex h-8 items-center gap-2.5 px-2 text-[12.5px] transition-colors ${
+        active ? "bg-white/[.10] font-semibold text-white" : "font-medium text-[#a9c4bd] hover:bg-white/[.06] hover:text-white"
       }`}
     >
+      {active ? <span aria-hidden className="absolute inset-y-1 start-0 w-[2px] bg-[var(--brand)]" /> : null}
       <Icon size={16} strokeWidth={1.9} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 ? (
