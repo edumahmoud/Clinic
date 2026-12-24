@@ -55,8 +55,8 @@ export const CALL_CLAIM_CAPABILITIES = ["calls"];
 /**
  * Whether this member works the queue rather than reading it.
  *
- * `calls` is the grant. Until the API sends it, the phone line is the member who books
- * without taking arrivals, which is the rule this screen had before the grant existed.
+ * `calls` is the grant. The second clause is the same bridge as the one in `canScreen`,
+ * for the same window, and goes with it once the deployed API carries the grant.
  */
 export function worksCalls(profile) {
   const has = (one) => profile?.capabilities?.includes(one) === true;
@@ -90,9 +90,13 @@ export function canScreen(profile, screen) {
       return supervisor || has("booking");
     case "calls":
       // The queue is its own grant: the door books too, and a screen must never depend on
-      // what a member does not hold. Until the API sends `calls`, the old shape still
-      // answers for the phone line - booking without operations - so a console ahead of
-      // its API does not lock the call centre out of its own screen.
+      // what a member does not hold.
+      //
+      // DELETE THE SECOND CLAUSE once the API deployment carries `calls` (it landed in
+      // cbec85fc, and migration 000083 backfilled it onto the existing call-centre
+      // memberships). It is a bridge for the window where this console is new and the
+      // deployed API is still the old one: without it, the phone line would have no
+      // dashboard, no queue and no front door. A shim nobody dates becomes a rule.
       return supervisor || has("calls") || (has("booking") && !has("operations"));
     // Operations: the door - arrivals, no-shows, the walk-in patient.
     case "desk":
