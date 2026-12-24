@@ -62,61 +62,54 @@ export function canScreen(profile, screen) {
   if (profile.patient || profile.platform) return false;
 
   const supervisor = profile.roles.includes("provider_supervisor");
+  const has = (one) => canCapability(profile, one);
 
   switch (screen) {
     case "dashboard":
     case "notifications":
     case "account":
       return true;
-    // Booking for a patient is the one grant that is not a role: the desk's role and
-    // the phone line's role are the same role, so the screen follows the capability.
+    // Booking: books, reads the day, works the calls, finds a patient.
     case "book":
-      return supervisor || canCapability(profile, "booking");
+      return supervisor || has("booking");
     case "calls":
-      return supervisor || CALL_VIEW_CAPABILITIES.some((one) => profile.capabilities.includes(one));
+      // Worked by the phone line; the desk reads its day on its own screen.
+      return supervisor || has("booking");
+    // Operations: the door - arrivals, no-shows, the walk-in patient.
     case "desk":
-      return supervisor || canCapability(profile, "operations");
+      return supervisor || has("operations");
+    // The day list and the patients in it: booking works it, operations opens it, and
+    // clinical is one of the three grants the API names for the patient list.
     case "appointments":
-      return supervisor || canCapability(profile, "operations") || canCapability(profile, "clinical");
     case "patients":
-      return supervisor || canCapability(profile, "operations") || canCapability(profile, "clinical");
+      return supervisor || has("booking") || has("operations") || has("clinical");
+    // The clinical note itself is decided per visit by the API, never by this id; the
+    // section is offered to the grant that names the medical file and shows only what
+    // the API hands back.
     case "records":
-      return supervisor || canCapability(profile, "clinical");
+      return supervisor || has("clinical");
+    // The catalogue and the doctor's week are the `staff` surface, all of it.
     case "doctors":
-      return supervisor || canCapability(profile, "clinical") || canCapability(profile, "operations");
     case "schedule":
-      return supervisor || canCapability(profile, "clinical") || canCapability(profile, "operations");
-    case "specialties":
-      // The list the doctor form reads: the same people who may write the catalogue
-      // maintain it, because a doctor cannot be filed under a name nobody keeps.
-      return supervisor || canCapability(profile, "staff") || canCapability(profile, "clinical");
     case "services":
-      return (
-        supervisor ||
-        canCapability(profile, "staff") ||
-        canCapability(profile, "clinical") ||
-        canCapability(profile, "operations")
-      );
-    case "finance":
-    case "reports":
-      return (
-        supervisor ||
-        profile.roles.includes("accountant") ||
-        canCapability(profile, "reports") ||
-        canCapability(profile, "finance")
-      );
-    case "team":
-      return supervisor || canCapability(profile, "staff");
-    case "settings":
-      return supervisor || canCapability(profile, "staff");
-    // The places the centre books into: the people who may write the catalogue keep them.
+    case "specialties":
     case "branches":
-      return supervisor || canCapability(profile, "staff");
+      return supervisor || has("staff");
+    // Money is the `finance` grant; `collection` alone reaches nothing but the collect
+    // action on a visit row, so it gets no rail entry of its own.
+    case "finance":
+      return supervisor || has("finance");
+    case "reports":
+      return supervisor || has("reports");
+    case "team":
+      return supervisor || has("staff");
+    // The centre's own settings are the owner's alone: no capability opens them.
+    case "settings":
+      return supervisor;
     default:
       return false;
   }
 }
-
 
 /** The sidebar an account sees: the same rules the screens ask about. */
 export function visibleNav(profile) {
