@@ -307,19 +307,13 @@ export default function ServicesPage() {
             {services.map((service) => {
               const offerings = data.offerings.filter((offering) => offering.serviceId === service.id);
 
-              // What every offering of this service agrees on is a fact about the service, and
-              // is written once above them. What differs (which branch, how long, how it is
-              // booked and paid) stays on the offering it belongs to. Reading the same four
-              // facts under four doctor names was noise, not information.
+              // The card says what the service is and what it costs: its code, its name,
+              // and its doctors with their prices. Duration, booking mode and collection
+              // policy are settings, not the service, and they belong in the edit form.
               const agreed = (pick: (offering: CatalogueOffering) => string): string | null => {
                 const values = new Set(offerings.map(pick));
                 return values.size === 1 ? [...values][0] : null;
               };
-              const serviceFacts = [
-                agreed((offering) => `${offering.durationMinutes} دقيقة`),
-                agreed((offering) => MODE_LABEL[offering.bookingMode] ?? offering.bookingMode),
-                agreed((offering) => POLICY_LABEL[offering.collectionPolicy] ?? ""),
-              ].filter((value): value is string => value !== null && value !== "");
 
               return (
                 <div key={service.id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
@@ -327,7 +321,6 @@ export default function ServicesPage() {
                     <p className="text-[13.5px] font-bold text-[var(--ink)]">{service.nameAr}</p>
                     <span className="text-[12px] text-[var(--muted)]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
-                    <span className="ms-auto text-[12px] text-[var(--muted)]">{serviceFacts.join(" · ")}</span>
                   </div>
 
                   {offerings.length === 0 ? (
@@ -336,18 +329,11 @@ export default function ServicesPage() {
                     <div className="mt-2 border-t border-[var(--line-soft)]">
                       {offerings.map((offering) => {
                         // Only what this offering does differently from its siblings.
+                        // Only the branch stays: it is what tells two otherwise identical
+                        // doctor rows apart. Everything else on this line was a setting.
                         const own = [
                           agreed((other) => branchName(other.branchId)) === null
                             ? branchName(offering.branchId)
-                            : null,
-                          agreed((other) => `${other.durationMinutes}`) === null
-                            ? `${offering.durationMinutes} دقيقة`
-                            : null,
-                          agreed((other) => other.bookingMode) === null
-                            ? (MODE_LABEL[offering.bookingMode] ?? offering.bookingMode)
-                            : null,
-                          agreed((other) => other.collectionPolicy) === null
-                            ? (POLICY_LABEL[offering.collectionPolicy] ?? null)
                             : null,
                         ].filter((value): value is string => value !== null && value !== "");
 
