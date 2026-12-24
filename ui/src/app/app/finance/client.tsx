@@ -2,7 +2,7 @@
 
 import { Landmark, Receipt, TrendingDown, Wallet } from "lucide-react";
 import { useState } from "react";
-import { Modal, PageHeader } from "@/components/ui";
+import { Figures, Modal, PageHeader } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { RecordMoney } from "@/components/money";
@@ -47,52 +47,27 @@ export default function FinancePage() {
         subtitle="ما دخل الخزينة اليوم وما زال مستحقًا — من دفتر الحسابات ومن استحقاق كل زيارة."
       />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[
+      <Figures
+        items={[
           {
             label: "محصّل اليوم",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.collected, 0), rows[0]?.currency),
-            icon: Wallet,
-            tone: "var(--brand)",
-            bg: "var(--brand-soft)",
           },
           {
             label: "مسترجع اليوم",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.refunded, 0), rows[0]?.currency),
-            icon: TrendingDown,
-            tone: "#c98a24",
-            bg: "#fbf1dd",
           },
           {
             label: "الصافي",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.net, 0), rows[0]?.currency),
-            icon: Landmark,
-            tone: "var(--brand)",
-            bg: "var(--brand-soft)",
           },
           {
             label: "مستحق على زيارات اليوم",
             value: visitsState === "loading" ? "…" : money(owedTotal),
-            icon: Receipt,
-            tone: "#dd6a56",
-            bg: "#fcece8",
+            tone: owedTotal > 0 ? "amber" : undefined,
           },
-        ].map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <div key={card.label} className="panel flex items-center gap-3 p-4">
-              <span className="grid size-11 place-items-center rounded-2xl" style={{ background: card.bg, color: card.tone }}>
-                <Icon size={19} />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[20px] font-bold leading-none text-[#0b2321]">{card.value}</p>
-                <p className="mt-1 text-[11px] font-semibold text-[#77837d]">{card.label}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+        ]}
+      />
 
       {rows.length > 1 ? (
         <div className="mt-4 panel p-5">
@@ -151,7 +126,7 @@ export default function FinancePage() {
           ) : null}
         </div>
 
-        <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
+        <p className="mt-4 text-[11.5px] leading-5 text-[var(--muted)]">
           الدفعة تُسجَّل على استحقاق الزيارة نفسه، وكل محاولة تحمل مفتاحًا واحدًا فلا تتكرر مرتين لو تكرر الضغط.
           {canRecord ? "" : " تسجيل الدفعات لمن يملك صلاحية المالية."}
         </p>

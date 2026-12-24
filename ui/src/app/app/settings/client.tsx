@@ -1,8 +1,9 @@
 "use client";
 
-import { Building2, Check, ImagePlus, MapPin, Palette, Pencil, Plus, Save, X } from "lucide-react";
+import { BranchLine } from "@/components/branch-line";
+import { ImagePlus, Plus, Save } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Modal, PageHeader, ToneBadge } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
@@ -258,18 +259,11 @@ export default function SettingsPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="إعدادات المركز"
-        title="بيانات المركز"
-        subtitle="الاسم والعنوان كما يظهران للمرضى، والفروع التي يعمل فيها المركز."
-      />
+      <PageHeader title="بيانات المركز" />
 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
-        <section className="panel p-4 sm:p-5 xl:col-span-7">
-          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-            <Building2 size={17} className="text-[#9aa59f]" />
-            الهوية
-          </h2>
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-7">
+          <h2 className="mb-3 text-[13px] font-semibold text-[var(--ink)]">الهوية</h2>
 
           {state === "error" ? (
             <p className="text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات المركز</p>
@@ -280,7 +274,7 @@ export default function SettingsPage() {
                 <input
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -290,7 +284,7 @@ export default function SettingsPage() {
                     value={nameAr}
                     onChange={(event) => setNameAr(event.target.value)}
                     placeholder="كما يظهر في السايدبار والتطبيق"
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                    className="input"
                   />
                 </label>
                 <label className="block">
@@ -299,47 +293,30 @@ export default function SettingsPage() {
                     value={nameEn}
                     onChange={(event) => setNameEn(event.target.value)}
                     dir="ltr"
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                    className="input"
                   />
                 </label>
               </div>
 
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">سطر تعريفي تحت الاسم</span>
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">سطر تعريفي تحت الاسم (اختياري)</span>
                 <input
                   value={slogan}
                   onChange={(event) => setSlogan(event.target.value)}
                   maxLength={160}
                   placeholder="يظهر تحت اسم المركز في الترويسة"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
-                <span className="mt-1 block text-[11px] text-[#9aa59f]">اتركه فارغًا ليختفي السطر من الترويسة.</span>
               </label>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
-                    <Palette size={12} className="me-1 inline" />
-                    اللون الأساسي
-                  </span>
-                  <ColourField
-                    id="centre-brand"
-                    value={brand}
-                    onChange={setBrand}
-                    hint="السايدبار والأزرار والعناوين."
-                  />
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اللون الأساسي</span>
+                  <ColourField id="centre-brand" value={brand} onChange={setBrand} palette />
                 </div>
                 <div>
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
-                    <Palette size={12} className="me-1 inline" />
-                    اللون الثانوي
-                  </span>
-                  <ColourField
-                    id="centre-secondary"
-                    value={secondary}
-                    onChange={setSecondary}
-                    hint="الرسوم والشارات والتفاصيل."
-                  />
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اللون الثانوي</span>
+                  <ColourField id="centre-secondary" value={secondary} onChange={setSecondary} />
                 </div>
               </div>
 
@@ -347,16 +324,12 @@ export default function SettingsPage() {
               <div>
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
                 <div className="flex items-center gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6ebe6] bg-white">
-                    {logoPreview === null ? (
-                      <ImagePlus size={18} className="text-[#b3bdb7]" />
-                    ) : (
-                      <img src={logoPreview} alt="معاينة الشعار" className="size-12 object-contain" />
-                    )}
-                  </span>
+                  {logoPreview === null ? null : (
+                    <img src={logoPreview} alt="معاينة الشعار" className="size-10 shrink-0 object-contain" />
+                  )}
                   <label
                     htmlFor="centre-logo"
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+                    className="flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)] hover:underline"
                   >
                     <input
                       id="centre-logo"
@@ -372,7 +345,6 @@ export default function SettingsPage() {
                     {logo === null ? "PNG · JPG · WebP" : logo.name}
                   </span>
                 </div>
-                <span className="mt-1 block text-[11px] text-[#9aa59f]">يُحفظ مع زر «حفظ التعديل».</span>
               </div>
 
               <label className="block">
@@ -383,7 +355,7 @@ export default function SettingsPage() {
                   dir="ltr"
                   inputMode="tel"
                   placeholder="0222345678"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
                 {phoneError === null ? null : <span className="mt-1 block text-[11px] text-[#a3432c]">{phoneError}</span>}
               </label>
@@ -393,7 +365,7 @@ export default function SettingsPage() {
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                   placeholder="الشارع والحي والمدينة"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                  className="input"
                 />
               </label>
 
@@ -402,32 +374,29 @@ export default function SettingsPage() {
                   type="button"
                   disabled={busy || state === "loading"}
                   onClick={() => void save()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-60"
+                  className="btn btn-primary btn-sm"
                 >
                   <Save size={14} />
                   {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
                 </button>
                 {centre === null ? null : (
-                  <ToneBadge tone={centre.status === "active" ? "green" : "amber"}>
-                    {STATUS_LABEL[centre.status] ?? centre.status}
-                  </ToneBadge>
+                  <span className="text-[12px] text-[var(--muted)]">{STATUS_LABEL[centre.status] ?? centre.status}</span>
                 )}
               </div>
             </div>
           )}
         </section>
 
-        <section className="panel p-4 sm:p-5 xl:col-span-5">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-              <MapPin size={17} className="text-[#9aa59f]" />
+            <h2 className="flex items-baseline gap-2 text-[13px] font-semibold text-[var(--ink)]">
               الفروع
-              <span className="text-[11.5px] font-semibold text-[#8b9690]">{branches.length}</span>
+              <span className="text-[12px] font-normal text-[var(--muted)] tabular-nums">{branches.length}</span>
             </h2>
             <button
               type="button"
               onClick={() => setDraft(emptyDraft())}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[var(--brand)] px-2.5 py-1.5 text-[11.5px] font-bold text-white hover:bg-[var(--brand-dark)]"
+              className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[var(--ink)] hover:underline"
             >
               <Plus size={13} /> إضافة فرع
             </button>
@@ -438,66 +407,31 @@ export default function SettingsPage() {
               لا فروع بعد. أضف أول فرع لتبدأ المواعيد.
             </p>
           ) : (
-            <ul className="space-y-1.5">
+            <div className="divide-y divide-[#eef2ee]">
               {branches.map((branch) => (
-                <li key={branch.id} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 truncate text-[12.5px] font-semibold text-[#26332e]">
-                        {branch.name}
-                        {branch.isPrimary ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--brand-dark)]">
-                            <Check size={10} strokeWidth={3} /> رئيسي
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="truncate text-[10.5px] text-[#8b9690]">
-                        {branch.code}
-                        {branch.city === null ? "" : ` · ${branch.city}`}
-                        {branch.phone === null ? "" : ` · ${branch.phone}`}
-                        {branch.latitude === null || branch.longitude === null
-                          ? " · بلا دبوس على الخريطة"
-                          : ` · 📍 ${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`}
-                      </p>
-                    </div>
-                    <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>
-                      {BRANCH_LABEL[branch.status] ?? branch.status}
-                    </ToneBadge>
-                  </div>
-                  <div className="mt-2 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDraft({
-                          id: branch.id,
-                          code: branch.code,
-                          name: branch.name,
-                          addressLine: branch.addressLine ?? "",
-                          phone: branch.phone ?? "",
-                          city: branch.city ?? "",
-                          isPrimary: branch.isPrimary,
-                          status: branch.status,
-                          latitude: branch.latitude === null || branch.latitude === undefined ? "" : String(branch.latitude),
-                          longitude: branch.longitude === null || branch.longitude === undefined ? "" : String(branch.longitude),
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#26332e] hover:bg-[#f6f9f6]"
-                    >
-                      <Pencil size={11} /> تعديل
-                    </button>
-                    <button
-                      type="button"
-                      disabled={branchBusy}
-                      onClick={() => void toggleBranch(branch)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#8a6a1f] hover:bg-[#fdf8ee] disabled:opacity-50"
-                    >
-                      {branch.status === "active" ? <X size={11} /> : <Check size={11} />}
-                      {branch.status === "active" ? "تعطيل" : "تفعيل"}
-                    </button>
-                  </div>
-                </li>
+                <BranchLine
+                  key={branch.id}
+                  branch={branch}
+                  mayWrite
+                  busy={branchBusy}
+                  onEdit={() =>
+                    setDraft({
+                      id: branch.id,
+                      code: branch.code,
+                      name: branch.name,
+                      addressLine: branch.addressLine ?? "",
+                      phone: branch.phone ?? "",
+                      city: branch.city ?? "",
+                      isPrimary: branch.isPrimary,
+                      status: branch.status,
+                      latitude: branch.latitude === null || branch.latitude === undefined ? "" : String(branch.latitude),
+                      longitude: branch.longitude === null || branch.longitude === undefined ? "" : String(branch.longitude),
+                    })
+                  }
+                  onToggle={() => void toggleBranch(branch)}
+                />
               ))}
-            </ul>
+            </div>
           )}
         </section>
       </div>
@@ -604,7 +538,7 @@ export default function SettingsPage() {
                 <span className="mt-1 block text-[11px] text-[#a3432c]">{branchPhoneError}</span>
               )}
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+            <label className="input">
               <input
                 type="checkbox"
                 checked={draft.isPrimary}

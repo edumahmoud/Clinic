@@ -319,28 +319,30 @@ export default function TeamPage() {
         }
       />
 
-      <div className="mb-4 panel flex items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-          <Users size={19} />
-        </span>
-        <div>
-          <p className="text-[23px] font-bold leading-none text-[#0b2321]">{members.length}</p>
-          <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">عضو في المركز</p>
-        </div>
-        {state === "error" ? (
-          <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">
-            {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق"}
-          </span>
-        ) : null}
-      </div>
+      {state === "error" ? (
+        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
+          {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق."}
+        </p>
+      ) : null}
 
       <ListToolbar
         search={
+          <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+            الأعضاء
+            <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
+              {state === "loading" ? "جارٍ التحميل…" : `${shown.length} من ${members.length}`}
+            </span>
+          </h2>
           <select
             aria-label="تصفية بالوظيفة"
             value={roleFilter}
             onChange={(event) => setRoleFilter(event.target.value)}
-            className="h-9 w-full rounded-xl border border-[#e6ebe6] bg-white px-3 text-[12.5px] font-semibold text-[#5c6a64] outline-none sm:w-auto"
+            className="input"
+            style={{ width: 150 }}
           >
             <option value="all">كل الوظائف</option>
             {postsPresent.map((key) => (
@@ -349,9 +351,7 @@ export default function TeamPage() {
               </option>
             ))}
           </select>
-        }
-      >
-        <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
+        </div>
       </ListToolbar>
 
       <div className="panel divide-y divide-[#eef2ee] p-1.5">
@@ -420,7 +420,7 @@ export default function TeamPage() {
               <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]">{rolesError}</p>
             )}
             {Object.entries(roleDefaults).map(([post, caps]) => (
-              <div key={post} className="rounded-xl border border-[#e6ebe6] p-3">
+              <div key={post} className="input">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="text-[12.5px] font-bold text-[#26332e]">{POST_LABEL[post] ?? post}</p>
                   <button
@@ -748,7 +748,7 @@ export default function TeamPage() {
           <p className="text-[13px] text-[#5c6a64]">
             كلمة المرور المؤقتة لـ <span className="font-bold text-[#0b2321]">{resetResult?.name}</span>:
           </p>
-          <p dir="ltr" className="select-all rounded-xl border border-[#e6ebe6] bg-[#f7faf7] px-4 py-3 text-center font-mono text-[16px] font-bold tracking-wide text-[#0b2321]">
+          <p dir="ltr" className="input">
             {resetResult?.password}
           </p>
           <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">

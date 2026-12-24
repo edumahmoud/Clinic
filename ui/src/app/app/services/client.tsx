@@ -2,7 +2,7 @@
 
 import { ClipboardList, ImagePlus, Pencil, Plus, Tag } from "lucide-react";
 import { useEffect, useState } from "react";
-import { EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { send, updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
@@ -270,26 +270,12 @@ export default function ServicesPage() {
         subtitle="كل خدمة كما هي في كتالوج المركز، ومعها من يقدّمها وبأي سعر."
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <ClipboardList size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{data.services.length}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">خدمة</p>
-          </div>
-        </div>
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Tag size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{data.offerings.length}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">سعر معروض</p>
-          </div>
-        </div>
-      </div>
+      <Figures
+        items={[
+          { label: "سعر معروض", value: data.offerings.filter((offering) => offering.priceMinor !== null).length },
+          { label: "بلا سعر", value: data.offerings.filter((offering) => offering.priceMinor === null).length },
+        ]}
+      />
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الخدمة أو رمزها…" />}>
@@ -321,46 +307,81 @@ export default function ServicesPage() {
             {services.map((service) => {
               const offerings = data.offerings.filter((offering) => offering.serviceId === service.id);
 
+              // What every offering of this service agrees on is a fact about the service, and
+              // is written once above them. What differs (which branch, how long, how it is
+              // booked and paid) stays on the offering it belongs to. Reading the same four
+              // facts under four doctor names was noise, not information.
+              const agreed = (pick: (offering: CatalogueOffering) => string): string | null => {
+                const values = new Set(offerings.map(pick));
+                return values.size === 1 ? [...values][0] : null;
+              };
+              const serviceFacts = [
+                agreed((offering) => `${offering.durationMinutes} دقيقة`),
+                agreed((offering) => MODE_LABEL[offering.bookingMode] ?? offering.bookingMode),
+                agreed((offering) => POLICY_LABEL[offering.collectionPolicy] ?? ""),
+              ].filter((value): value is string => value !== null && value !== "");
+
               return (
                 <div key={service.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-[13.5px] font-bold text-[#0b2321]">{service.nameAr}</p>
                     <span className="text-[11.5px] text-[#8b9690]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
-                    <span className="ms-auto text-[11.5px] font-semibold text-[#77837d]">{service.durationMinutes} دقيقة</span>
+                    <span className="ms-auto text-[11px] text-[#8b9690]">{serviceFacts.join(" · ")}</span>
                   </div>
 
                   {offerings.length === 0 ? (
                     <p className="mt-2 text-[11.5px] text-[#8b9690]">لا سعر معروض لهذه الخدمة بعد.</p>
                   ) : (
-                    <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
-                      {offerings.map((offering) => (
-                        <div key={offering.id} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--brand-tint)] px-2.5 py-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-[12px] font-semibold text-[#26332e]">{doctorName(offering.doctorId)}</p>
-                            <p className="truncate text-[10.5px] text-[#8b9690]">
-                              {branchName(offering.branchId)} · {offering.durationMinutes} دقيقة ·{" "}
-                              {MODE_LABEL[offering.bookingMode] ?? offering.bookingMode}
-                              {POLICY_LABEL[offering.collectionPolicy] ? ` · ${POLICY_LABEL[offering.collectionPolicy]}` : ""}
-                            </p>
+                    <div className="mt-2 border-t border-[#eef2ee]">
+                      {offerings.map((offering) => {
+                        // Only what this offering does differently from its siblings.
+                        const own = [
+                          agreed((other) => branchName(other.branchId)) === null
+                            ? branchName(offering.branchId)
+                            : null,
+                          agreed((other) => `${other.durationMinutes}`) === null
+                            ? `${offering.durationMinutes} دقيقة`
+                            : null,
+                          agreed((other) => other.bookingMode) === null
+                            ? (MODE_LABEL[offering.bookingMode] ?? offering.bookingMode)
+                            : null,
+                          agreed((other) => other.collectionPolicy) === null
+                            ? (POLICY_LABEL[offering.collectionPolicy] ?? null)
+                            : null,
+                        ].filter((value): value is string => value !== null && value !== "");
+
+                        return (
+                          <div
+                            key={offering.id}
+                            className="flex items-center justify-between gap-3 border-b border-[#f2f5f2] py-2 last:border-b-0"
+                          >
+                            <div className="flex min-w-0 items-baseline gap-2">
+                              <p className="shrink-0 text-[12.5px] font-semibold text-[#26332e]">
+                                {doctorName(offering.doctorId)}
+                              </p>
+                              {own.length === 0 ? null : (
+                                <p className="truncate text-[10.5px] text-[#8b9690]">{own.join(" · ")}</p>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="text-[12.5px] font-bold text-[var(--brand)]">
+                                {priceText(offering.priceMinor, offering.currency)}
+                              </span>
+                              {canPrice ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openPrice(offering, service.nameAr)}
+                                  aria-label={`تعديل سعر ${service.nameAr}`}
+                                  className="grid size-6 place-items-center rounded-md text-[#9aa59f] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
+                                >
+                                  <Pencil size={12} />
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="text-[12.5px] font-bold text-[var(--brand)]">
-                              {priceText(offering.priceMinor, offering.currency)}
-                            </span>
-                            {canPrice ? (
-                              <button
-                                type="button"
-                                onClick={() => openPrice(offering, service.nameAr)}
-                                aria-label={`تعديل سعر ${service.nameAr}`}
-                                className="grid size-7 place-items-center rounded-lg text-[var(--brand)] hover:bg-white"
-                              >
-                                <Pencil size={12} />
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -585,7 +606,7 @@ export default function ServicesPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6ebe6] bg-white">
+            <span className="input">
               {serviceForm.photo === null ? (
                 <ImagePlus size={18} className="text-[#b3bdb7]" />
               ) : (

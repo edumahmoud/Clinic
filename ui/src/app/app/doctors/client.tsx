@@ -11,6 +11,7 @@ import { addMember, updateMember } from "@/lib/team";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { proxied } from "@/lib/url";
+import { BRANCH_COUNT, SERVICE_COUNT, counted } from "@/lib/format";
 import {
   readWeek,
   refusalText,
@@ -629,26 +630,17 @@ export default function DoctorsPage() {
         }
       />
 
-      <div className="mb-4 panel flex flex-wrap items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-          <Stethoscope size={19} />
-        </span>
-        <div>
-          <p className="text-[23px] font-bold leading-none text-[#0b2321]">{rows.length}</p>
-          <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">طبيب في المركز</p>
-        </div>
-        {state === "error" ? (
-          <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">
-            {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء"}
-          </span>
-        ) : null}
-      </div>
+      {state === "error" ? (
+        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
+          {forbidden ? "قائمة الأطباء تُعرض لمن يعمل في المركز." : "تعذّر تحميل الأطباء."}
+        </p>
+      ) : null}
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الطبيب أو تخصصه…" />}>
-          <h2 className="text-[16.5px] font-bold text-[#0b2321]">
-            القائمة
-            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+            الأطباء
+            <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
               {state === "loading" ? "جارٍ التحميل…" : `${shown.length} معروض`}
             </span>
           </h2>
@@ -665,12 +657,13 @@ export default function DoctorsPage() {
             {shown.map((doctor) => (
               <div key={doctor.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                 <div className="flex items-start gap-3">
-                  <Avatar name={doctor.name} color="var(--brand)" size={42} photoUrl={proxied(doctor.photoUrl)} />
+                  <Avatar name={doctor.name} size={42} photoUrl={proxied(doctor.photoUrl)} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{doctor.name}</p>
                     <p className="mt-0.5 text-[11.5px] text-[#77837d]">
-                      {doctor.services === 0 ? "لا خدمة مسجّلة" : `${doctor.services} خدمة`}
-                      {doctor.branches > 0 ? ` · ${doctor.branches} فرع` : ""}
+                      {doctor.services === 0 ? "لا خدمة مسجّلة" : counted(doctor.services, SERVICE_COUNT)}
+                      {doctor.branches > 0 ? ` · ${counted(doctor.branches, BRANCH_COUNT)}` : ""}
+                      {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
                     </p>
                   </div>
                   {/* No amount on this card: the price of a visit belongs to the service
@@ -679,15 +672,14 @@ export default function DoctorsPage() {
                       again, and the row above the actions stays one line. */}
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#eef2ee] pt-2.5">
-                  <span className="truncate text-[11px] text-[#8b9690]">
+                  <span className="min-w-0 text-[11px] leading-tight text-[#8b9690]">
                     {doctor.specialty ?? "بلا تخصص مسجّل"}
-                    {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
                   </span>
                   <div className="flex shrink-0 gap-1">
                     <button
                       type="button"
                       onClick={() => void openEdit(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                     >
                       <Pencil size={13} />
                       تعديل
@@ -695,14 +687,14 @@ export default function DoctorsPage() {
                     <button
                       type="button"
                       onClick={() => void openWeek(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                     >
                       <Clock size={13} />
                       أسبوعه
                     </button>
                     <Link
                       href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
                     >
                       <CalendarDays size={13} />
                       جدوله
@@ -739,7 +731,7 @@ export default function DoctorsPage() {
         <div className="grid gap-3">
           {/* What the centre has now: the list the doctor form chooses from, so an empty
               list is visible here rather than discovered inside another form. */}
-          <div className="rounded-xl border border-[#e6ebe6] p-3">
+          <div className="input">
             <p className="mb-2 text-[12px] font-bold text-[#26332e]">في القائمة الآن: {specialties.length} تخصص</p>
             {specialties.length === 0 ? (
               <p className="text-[11.5px] text-[#8b9690]">
@@ -833,7 +825,7 @@ export default function DoctorsPage() {
                       setEditPhoto(null);
                       setEditRemovePhoto(true);
                     }}
-                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#a3432c]"
+                    className="input"
                   >
                     إزالة الصورة
                   </button>
@@ -913,7 +905,7 @@ export default function DoctorsPage() {
                 the list is the catalogue, and a tick is the link. A service attached while
                 the doctor was being created is already ticked here, and its price - or its
                 «يُحدد لاحقاً» - is editable like any other. */}
-            <div className="rounded-xl border border-[#e6ebe6] p-3">
+            <div className="input">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
                 <Link href="/app/services" className="text-[11.5px] font-semibold text-[var(--brand)]">
@@ -1186,7 +1178,7 @@ export default function DoctorsPage() {
 
           {/* The services, in the same step: a doctor with none cannot be booked and cannot
               be given a week, and «أضف خدمة جديدة» is here whether or not the centre has any. */}
-          <div className="rounded-xl border border-[#e6ebe6] p-3">
+          <div className="input">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
               <Link

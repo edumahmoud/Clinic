@@ -140,7 +140,7 @@ export default function RecordsPage() {
                 ) : (
                   <ul className="space-y-1.5">
                     {orders.map((order) => (
-                      <li key={order.id} className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2">
+                      <li key={order.id} className="input">
                         <ToneBadge tone={ORDER_TONE[order.type] ?? "gray"}>{ORDER_LABEL[order.type] ?? order.type}</ToneBadge>
                         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#26332e]">{order.title}</span>
                         <span className="shrink-0 text-[11px] text-[#8b9690]">{order.status === "requested" ? "مطلوب" : order.status}</span>

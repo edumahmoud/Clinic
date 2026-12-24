@@ -142,6 +142,40 @@ export const PAYMENT_STATE_LABEL: Record<string, string> = {
   void: "ملغي",
 };
 
+/**
+ * What a visit's badge says.
+ *
+ * The status column means "the booking is live", not "someone confirmed it": the call
+ * centre's decision is a separate field, and a visit nobody has rung is محجوز, not مؤكد.
+ * Once the day has happened the outcome is what matters, so a completed or missed visit
+ * says so whatever the confirmation says.
+ */
+export function visitState(
+  status: AppointmentStatus,
+  confirmation?: string,
+): { label: string; tone: "green" | "amber" | "coral" | "gray" | "sky" | "violet" | "dark" } {
+  if (status === "completed") return { label: "تمت", tone: "green" };
+  if (status === "no_show") return { label: "لم يحضر", tone: "coral" };
+  if (status === "cancelled") return { label: "ملغي", tone: "gray" };
+  if (status === "checked_in") return { label: "في الانتظار", tone: "violet" };
+  if (status === "in_progress") return { label: "في العيادة", tone: "coral" };
+  if (status === "awaiting_payment") return { label: "بانتظار الدفع", tone: "amber" };
+  if (status === "pending_approval") return { label: "بانتظار الموافقة", tone: "amber" };
+
+  switch (confirmation) {
+    case "booked":
+      return { label: "محجوز", tone: "gray" };
+    case "confirmed":
+      return { label: "مؤكد", tone: "green" };
+    case "not_confirmed":
+      return { label: "لم يرد", tone: "amber" };
+    case "cancelled":
+      return { label: "ملغي", tone: "coral" };
+    default:
+      return { label: STATUS_LABEL[status], tone: (STATUS_TONE[status] ?? "gray") as "green" | "amber" | "coral" | "gray" | "sky" | "violet" | "dark" };
+  }
+}
+
 export function paymentTone(state: string): string {
   switch (state) {
     case "paid":
@@ -160,3 +194,23 @@ export function paymentTone(state: string): string {
 export function relativeDay(iso: string): string {
   return dayLabel(iso.slice(0, 10));
 }
+
+/**
+ * A count with its noun, in the agreement Arabic actually uses.
+ *
+ * One takes the singular, two the dual without a digit, three to ten the plural, and
+ * eleven and over the singular again. «5 خدمة» is not a count, it is a typo a reader
+ * notices before the number.
+ */
+export function counted(
+  value: number,
+  forms: { one: string; two: string; few: string },
+): string {
+  if (value === 1) return forms.one;
+  if (value === 2) return forms.two;
+  if (value >= 3 && value <= 10) return `${value} ${forms.few}`;
+  return `${value} ${forms.one}`;
+}
+
+export const SERVICE_COUNT = { one: "خدمة واحدة", two: "خدمتان", few: "خدمات" };
+export const BRANCH_COUNT = { one: "فرع واحد", two: "فرعان", few: "فروع" };

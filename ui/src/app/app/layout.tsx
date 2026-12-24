@@ -92,6 +92,7 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
     schedule: "الجدول الأسبوعي",
     services: "الخدمات والأسعار",
     specialties: "التخصصات",
+    branches: "الفروع",
     finance: "المالية والتحصيل",
     reports: "التقارير",
     team: "فريق العمل",

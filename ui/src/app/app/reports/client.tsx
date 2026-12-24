@@ -2,7 +2,7 @@
 
 import { CalendarRange, Download, TrendingUp, Users } from "lucide-react";
 import { useState } from "react";
-import { PageHeader, Progress } from "@/components/ui";
+import { Figures, PageHeader, Progress } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useReports } from "@/lib/reports";
 import { money, percent } from "@/lib/format";
@@ -95,28 +95,14 @@ export default function ReportsPage() {
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[
-          { label: "المواعيد", value: state === "loading" ? "…" : String(total), icon: CalendarRange, tone: "var(--brand)", bg: "var(--brand-soft)" },
-          { label: "مكتملة", value: String(status.completed ?? 0), icon: TrendingUp, tone: "var(--brand)", bg: "var(--brand-soft)" },
-          { label: "لم يحضر", value: String(noShow), icon: Users, tone: "#c98a24", bg: "#fbf1dd" },
-          { label: "ملغاة", value: String(cancelled), icon: Users, tone: "#dd6a56", bg: "#fcece8" },
-        ].map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <div key={card.label} className="panel flex items-center gap-3 p-4">
-              <span className="grid size-11 place-items-center rounded-2xl" style={{ background: card.bg, color: card.tone }}>
-                <Icon size={19} />
-              </span>
-              <div>
-                <p className="text-[20px] font-bold leading-none text-[#0b2321]">{card.value}</p>
-                <p className="mt-1 text-[11px] font-semibold text-[#77837d]">{card.label}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <Figures
+        items={[
+          { label: "المواعيد", value: state === "loading" ? "…" : String(total) },
+          { label: "مكتملة", value: String(status.completed ?? 0) },
+          { label: "لم يحضر", value: String(noShow), tone: noShow > 0 ? "coral" : undefined },
+          { label: "ملغاة", value: String(cancelled) },
+        ]}
+      />
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-5 xl:col-span-7">
@@ -171,7 +157,7 @@ export default function ReportsPage() {
         </section>
       </div>
 
-      <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
+      <p className="mt-4 text-[11.5px] leading-5 text-[var(--muted)]">
         الملف يخرج من نفس تقرير المواعيد لهذا النطاق ويُبنى على الخادم؛ الوسيط يمرّره بنوعه الأصلي فينزل من المتصفح.
       </p>
     </div>

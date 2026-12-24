@@ -43,6 +43,7 @@ export type ScreenKey =
   | "schedule"
   | "services"
   | "specialties"
+  | "branches"
   | "finance"
   | "reports"
   | "team"

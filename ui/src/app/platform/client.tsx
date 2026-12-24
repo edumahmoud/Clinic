@@ -2,7 +2,7 @@
 
 import { Building2, Check, Clock3, Hospital, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { PageHeader, ToneBadge } from "@/components/ui";
+import { Figures, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { send, usePlatformProviders, type PlatformProvider } from "@/lib/centre";
@@ -73,35 +73,13 @@ export default function PlatformOverview() {
         subtitle="كل مركز مسجّل، وحالته، ومن يعمل فيه."
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Hospital size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{providers.length}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">مركز</p>
-          </div>
-        </div>
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <ShieldCheck size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{active}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">نشط</p>
-          </div>
-        </div>
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[#fbf1dd] text-[#c98a24]">
-            <Clock3 size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{pending}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">قيد المراجعة</p>
-          </div>
-        </div>
-      </div>
+      <Figures
+        items={[
+          { label: "مركز", value: providers.length },
+          { label: "نشط", value: active },
+          { label: "قيد المراجعة", value: pending, tone: pending > 0 ? "amber" : undefined },
+        ]}
+      />
 
       <div className="panel p-4 sm:p-5">
         <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">

@@ -1,8 +1,12 @@
 "use client";
 
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
+import { Empty, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
+import { DayGrid } from "@/components/day-grid";
+import { AppointmentDrawer } from "@/components/appointment-drawer";
+import { canTransition } from "@/lib/permissions";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
@@ -55,6 +59,7 @@ export default function CallsPage() {
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("queue");
+  const [selected, setSelected] = useState<Visit | null>(null);
 
   // The capabilities the list names are the API's own strings; the profile holds the
   // same set, so the check is a membership test rather than a typed capability call.
@@ -160,7 +165,7 @@ export default function CallsPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader eyebrow={copy.eyebrow} title={copy.title} subtitle={copy.subtitle} />
+      <PageHeader title={copy.title} />
 
       {/* The day being worked. Tomorrow is where the list opens, because a booking
           taken today is usually for tomorrow - but the call centre also chases the
@@ -172,24 +177,29 @@ export default function CallsPage() {
           <p className="mb-3 text-[11.5px] font-semibold text-[#b8791a]">اختر فرعًا من الأعلى لعرض زياراته المؤكدة.</p>
         ) : null
       ) : (
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-[#e6ebe6] bg-white p-1">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="inline-flex items-center gap-1">
           <button
             type="button"
             onClick={() => setDay(shiftDay(day, -1))}
-            className="grid size-8 place-items-center rounded-lg text-[#5c6a64] hover:bg-[#f0f4f0]"
+            className="grid size-7 place-items-center text-[#8b9690] hover:text-[var(--ink)]"
             aria-label="اليوم السابق"
           >
             <ChevronRight size={15} />
           </button>
-          <span className="flex items-center gap-1.5 px-2 text-[12.5px] font-bold text-[#0b2321]">
-            <CalendarDays size={13} className="text-[#8b9690]" />
-            {dayLabel(day)}
-          </span>
+          <input
+            type="date"
+            value={day}
+            aria-label="تاريخ اليوم المعروض"
+            onChange={(event) => {
+              if (event.target.value !== "") setDay(event.target.value);
+            }}
+            className="bg-transparent px-1 text-[13px] font-semibold tabular-nums text-[var(--ink)] outline-none"
+          />
           <button
             type="button"
             onClick={() => setDay(shiftDay(day, 1))}
-            className="grid size-8 place-items-center rounded-lg text-[#5c6a64] hover:bg-[#f0f4f0]"
+            className="grid size-7 place-items-center text-[#8b9690] hover:text-[var(--ink)]"
             aria-label="اليوم التالي"
           >
             <ChevronLeft size={15} />
@@ -207,34 +217,23 @@ export default function CallsPage() {
             onClick={() => setDay(entry.value)}
             className={
               day === entry.value
-                ? "rounded-xl bg-[var(--brand)] px-3 py-2 text-[12px] font-semibold text-white"
-                : "rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                ? "text-[13px] font-semibold text-[var(--ink)] underline decoration-[var(--brand)] decoration-2 underline-offset-[7px]"
+                : "text-[13px] text-[var(--muted)] hover:text-[var(--ink)]"
             }
           >
             {entry.label}
           </button>
         ))}
 
-        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#5c6a64]">
-          تاريخ
-          <input
-            type="date"
-            value={day}
-            onChange={(event) => {
-              if (event.target.value !== "") setDay(event.target.value);
-            }}
-            className="bg-transparent text-[11.5px] font-semibold text-[#0b2321] outline-none"
-          />
-        </label>
       </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[#e6ebe6]">
         {receptionView ? (
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64]">
-            <ListChecks size={13} />
+          <span className="inline-flex items-center gap-1.5 pb-2 text-[13px] text-[var(--muted)]">
+            <ListChecks size={16} />
             مؤكدة اليوم · {dayLabel(day)}
-            <span className="rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]">{visible.length}</span>
+            <span className="tabular-nums font-semibold text-[var(--ink)]">{visible.length}</span>
           </span>
         ) : null}
         {receptionView ? null : tabs.map((entry) => (
@@ -244,8 +243,8 @@ export default function CallsPage() {
             onClick={() => setTab(entry.key)}
             className={
               tab === entry.key
-                ? "inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white"
-                : "inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[13px] font-semibold text-[var(--ink)]"
+                : "inline-flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]"
             }
           >
             {entry.icon}
@@ -253,8 +252,8 @@ export default function CallsPage() {
             <span
               className={
                 tab === entry.key
-                  ? "rounded-md bg-white/20 px-1.5 text-[11px] font-bold"
-                  : "rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]"
+                  ? "tabular-nums text-[12px] font-semibold"
+                  : "tabular-nums text-[12px] text-[var(--muted)]"
               }
             >
               {entry.count}
@@ -264,103 +263,39 @@ export default function CallsPage() {
         {state === "error" ? <span className="ms-auto text-[11.5px] font-semibold text-[#a3432c]">تعذّر تحميل القائمة</span> : null}
       </div>
 
-      <div className="panel p-4 sm:p-5">
-        {state === "loading" ? (
-          <p className="py-8 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>
-        ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[#8b9690]">{empty}</p>
-        ) : (
-          <div className="space-y-2">
-            {rows.map((visit) => (
-              <div key={visit.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] font-bold text-[#0b2321] sm:truncate">{visit.patientName}</p>
-                    <p className="text-[11px] leading-5 text-[#8b9690] sm:truncate">
-                      {visit.serviceName} · {visit.doctorName} · {time12(visit.time)} ·{" "}
-                      <span dir="ltr">{visit.patientPhone}</span>
-                    </p>
-                  </div>
-                  <ToneBadge tone="gray">{visit.ref}</ToneBadge>
-                  {receptionView ? <StatusBadge status={visit.status} /> : null}
-                  <ToneBadge tone={CONFIRMATION_TONE[visit.confirmation]} dot>
-                    {CONFIRMATION_LABEL[visit.confirmation]}
-                  </ToneBadge>
-                  {/* A price is a price the visit owes: a visit the ledger holds no
-                      obligation for has no amount to show, and saying one would invent a
-                      charge nobody billed. */}
-                  {visit.hasObligation ? (
-                    <span className="text-[11.5px] font-bold text-[#77837d]">{money(visit.amountMinor, visit.currency)}</span>
-                  ) : (
-                    <span className="rounded-md bg-[#f1f4f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#8b9690]">
-                      بلا استحقاق
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#eef2ee] pt-2.5">
-                  {receptionView ? (
-                    <span className="text-[10.5px] text-[#8b9690]">
-                      {visit.confirmation === "not_confirmed"
-                        ? "لم يتم التأكيد في المكالمة — إن لم يحضر في وقته يُسجَّل عدم حضور عادي."
-                        : "مؤكد في المكالمة."}
-                    </span>
-                  ) : visit.claimedByMe ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy === visit.id || visit.confirmation !== "booked"}
-                        onClick={() => void answer(visit, "confirmed")}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
-                      >
-                        <Check size={11} />
-                        تأكيد الحجز
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy === visit.id || visit.confirmation !== "booked"}
-                        onClick={() => void answer(visit, "not_confirmed")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#b8791a] hover:bg-[#fdf8ee] disabled:opacity-40"
-                      >
-                        <PhoneOff size={11} />
-                        لم يتم التأكيد
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy === visit.id || visit.confirmation === "cancelled"}
-                        onClick={() => void answer(visit, "cancel")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee] disabled:opacity-40"
-                      >
-                        <X size={11} />
-                        إلغاء الحجز
-                      </button>
-                    </>
-                  ) : !visit.hasOwner && mayAct ? (
-                    <button
-                      type="button"
-                      disabled={busy === visit.id}
-                      onClick={() => void take(visit)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
-                    >
-                      <PhoneCall size={11} />
-                      استلام المكالمة
-                    </button>
-                  ) : (
-                    <span className="text-[10.5px] text-[#8b9690]">
-                      {visit.hasOwner ? "مستلمة عند موظف آخر" : "تحتاج صلاحية الحجز لاستلام المكالمة"}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+      {rows.length === 0 ? (
+        <Empty
+          icon={<PhoneCall size={13} />}
+          title={state === "loading" ? "جارٍ تحميل زيارات اليوم…" : empty}
+          action={
+            receptionView ? null : (
+              <Link href="/app/book" className="text-[12px] font-semibold text-[var(--brand)] hover:underline">
+                احجز موعدًا
+              </Link>
+            )
+          }
+        />
+      ) : (
+      <div>
+        <DayGrid
+          doctors={[]}
+          visits={rows}
+          timezone="Africa/Cairo"
+          now={-1}
+          onVisit={(visit) => setSelected(visit)}
+        />
       </div>
+      )}
 
-      <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
-        {receptionView ? <CalendarDays size={12} className="me-1 inline" /> : <PhoneCall size={12} className="me-1 inline" />}
-        {copy.hint}
-      </p>
+      {selected === null ? null : (
+        <AppointmentDrawer
+          appointment={selected}
+          onClose={() => setSelected(null)}
+          onMove={reload}
+          providerId={providerId}
+          readOnly={profile === null ? true : !canTransition(profile)}
+        />
+      )}
     </div>
   );
 }

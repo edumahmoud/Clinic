@@ -1,33 +1,12 @@
 "use client";
 
-import {
-  Activity,
-  ArrowUpLeft,
-  CalendarCheck,
-  CalendarDays,
-  CalendarPlus,
-  Check,
-  ChevronLeft,
-  ClipboardPlus,
-  Clock3,
-  FileHeart,
-  Hospital,
-  Banknote,
-  Landmark,
-  LayoutList,
-  Receipt,
-  Stethoscope,
-  TrendingUp,
-  UserCheck,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { Activity, Check, ChevronLeft, FileHeart, Stethoscope, UserCheck, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Progress, StatusBadge, ToneBadge } from "@/components/ui";
+import { Avatar, Empty, Progress, StatusBadge, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components/charts";
+import { RevenueAreaChart, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
@@ -92,6 +71,20 @@ const clock = (iso: string): string =>
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(iso.replace(" ", "T")));
+
+/** One figure in the day's summary strip: a label above, a number below, a hairline
+ *  between it and the next. */
+function Figure({ label, value, tone }: { label: string; value: string; tone?: "green" | "amber" | "coral" }) {
+  const colour =
+    tone === "coral" ? "text-[#a03c28]" : tone === "amber" ? "text-[#7d5a10]" : "text-[var(--ink)]";
+
+  return (
+    <div className="min-w-0 flex-1 bg-white px-4 py-2.5">
+      <p className="truncate text-[11px] font-medium text-[var(--muted)]">{label}</p>
+      <p className={`mt-0.5 whitespace-nowrap text-[16px] font-semibold leading-6 ${colour}`}>{value}</p>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const { profile, branchId, providerId, providerName } = useSession();
@@ -158,41 +151,9 @@ export default function DashboardPage() {
     accountantExtras;
   const kpiCols = kpiCount <= 2 ? "xl:grid-cols-2" : kpiCount === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4";
 
-  const statusData = (["confirmed", "checked_in", "in_progress", "completed", "pending_approval", "no_show"] as AppointmentStatus[])
-    .map((status) => ({ status, count: scoped.filter((item) => item.status === status).length }))
-    .filter((entry) => entry.count > 0);
 
   const timeline = [...scoped].sort((a, b) => a.time.localeCompare(b.time)).slice(0, 10);
 
-  const quickActions = [
-    showClinical && !profile.readOnly
-      ? { key: "record", label: "سجل طبي", hint: "زيارة جديدة", icon: FileHeart, tone: "#dd6a56" }
-      : null,
-    isDoctor
-      ? { key: "patients", label: "مرضاي", hint: "الملفات", icon: Users, tone: "var(--brand)" }
-      : null,
-    isDoctor
-      ? { key: "schedule", label: "جدولي", hint: "الأسبوع", icon: CalendarDays, tone: "#3a7fc1" }
-      : null,
-    isDoctor
-      ? { key: "appointments", label: "مواعيدي", hint: "اليوم", icon: CalendarCheck, tone: "#c98a24" }
-      : null,
-    canCollect(profile)
-      ? { key: "collect", label: "تحصيل", hint: "دفعة نقدي", icon: Wallet, tone: "var(--brand)" }
-      : null,
-    showMoney
-      ? { key: "report", label: "تقرير", hint: "تصدير PDF", icon: Receipt, tone: "#3a7fc1" }
-      : null,
-    isAccountant
-      ? { key: "receivables", label: "المستحقات", hint: "غير محصّلة", icon: Landmark, tone: "#c98a24" }
-      : null,
-    isAccountant
-      ? { key: "receipts", label: "الإيصالات", hint: "اليوم", icon: Receipt, tone: "var(--brand)" }
-      : null,
-    canManageStaff(profile)
-      ? { key: "team", label: "الفريق", hint: "الأعضاء", icon: Users, tone: "#6656c9" }
-      : null,
-  ].filter(Boolean) as { key: string; label: string; hint: string; icon: typeof CalendarPlus; tone: string }[];
 
   const [busyVisit, setBusyVisit] = useState<string | null>(null);
 
@@ -224,42 +185,6 @@ export default function DashboardPage() {
     reloadVisits();
   };
 
-  const runQuick = (key: string) => {
-    if (key === "record") {
-      router.push("/app/records");
-      return;
-    }
-    if (key === "patients") {
-      router.push("/app/patients");
-      return;
-    }
-    if (key === "schedule") {
-      router.push("/app/schedule");
-      return;
-    }
-    if (key === "appointments") {
-      router.push("/app/appointments");
-      return;
-    }
-    if (key === "report") {
-      router.push("/app/reports");
-      return;
-    }
-    if (key === "receivables" || key === "receipts") {
-      router.push("/app/finance");
-      return;
-    }
-    if (key === "team") {
-      router.push("/app/team");
-      return;
-    }
-    if (key === "collect") {
-      const due = scoped.find((item) => item.dueMinor !== null && item.dueMinor > 0);
-      if (due) setCollecting(due);
-      else toast("لا توجد مستحقات", "كل مدفوعات اليوم محصّلة.", "info");
-      return;
-    }
-  };
 
   // The order a centre is built in: a branch, the people, what they offer, the week they
   // offer it in. Read from the API - the branches the centre has and the catalogue it
@@ -338,152 +263,58 @@ export default function DashboardPage() {
       ) : null}
 
       {firstRun !== null ? (
-        <section className="mb-4 panel p-4 sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15.5px] font-bold text-[#0b2321]">جهّز مركزك</h2>
-            <span className="text-[11.5px] font-semibold text-[#8b9690]">
-              {firstRun.done} من {firstRun.steps.length}
-            </span>
-          </div>
-          <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        // One line of steps, not four cards: the checklist is a reminder of what is
+        // missing, and it should cost the day's work one row, not the top of the screen.
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-[var(--line)] bg-white px-3 py-2">
+          <span className="text-[12px] font-semibold text-[var(--ink)]">جهّز مركزك</span>
+          <span className="text-[11px] text-[var(--muted)]">
+            {firstRun.done} من {firstRun.steps.length}
+          </span>
+          <span className="h-4 w-px bg-[var(--line)]" />
+          <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {firstRun.steps.map((step, index) => (
-              <li
-                key={step.key}
-                className={`rounded-xl border px-3 py-2.5 ${
-                  step.done ? "border-[#dfe9e2] bg-[#f6faf7]" : step.current ? "border-[var(--brand)] bg-[var(--brand-soft)]" : "border-[#e6ebe6] bg-white"
-                }`}
-              >
-                <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#1d2b27]">
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[10.5px] font-bold ${step.done ? "bg-[var(--brand)] text-[var(--brand-on)]" : "bg-[#eef2ee] text-[#5c6a64]"}`}>
-                    {step.done ? <Check size={11} strokeWidth={3} /> : index + 1}
-                  </span>
-                  {step.title}
-                </p>
-                <p className="mt-1 text-[11px] leading-4 text-[#77837d]">{step.hint}</p>
-                {step.done ? null : (
-                  <Link href={step.href} className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--brand)] hover:underline">
-                    {step.action} <ChevronLeft size={12} />
+              <li key={step.key} className="flex items-center gap-1.5">
+                <span
+                  className={`grid size-4 place-items-center rounded-full text-[9.5px] font-bold ${
+                    step.done ? "bg-[var(--brand)] text-[var(--brand-on)]" : "border border-[var(--line-strong)] text-[var(--muted)]"
+                  }`}
+                >
+                  {step.done ? <Check size={10} strokeWidth={3} /> : index + 1}
+                </span>
+                {step.done ? (
+                  <span className="text-[11.5px] text-[var(--muted)]">{step.title}</span>
+                ) : (
+                  <Link href={step.href} className="text-[11.5px] font-semibold text-[var(--brand)] hover:underline">
+                    {step.title}
                   </Link>
                 )}
               </li>
             ))}
           </ol>
-        </section>
+        </div>
       ) : null}
 
-      {/* KPI row: the title, the number, and the shape of the day. A second line of small
-          print under the figure is read by nobody, so the cards carry none. */}
-      <div className={`grid grid-cols-2 gap-3 ${kpiCols}`}>
+      {/* The day's figures, on one line: a label, the number, and nothing else. A card
+          per number turned the screen into a wall of boxes and pushed the visits, which
+          are what the desk actually works on, below the fold. */}
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)] sm:flex sm:flex-wrap">
         {showVisitStats ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">{isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"}</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                <CalendarPlus size={20} />
-              </span>
-            </div>
-            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(scoped.length)}</p>
-            <div className="mt-auto pt-4">
-              <MiniSpark values={weekSeries} color="var(--secondary)" width={120} />
-            </div>
-          </div>
+          <Figure label={isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"} value={number(scoped.length)} />
         ) : null}
-
-        {showVisitStats ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">في الانتظار الآن</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#f2effb] text-[#6656c9]">
-                <Clock3 size={20} />
-              </span>
-            </div>
-            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(waiting)}</p>
-            <div className="mt-auto pt-4">
-              <Progress value={(waiting / Math.max(1, scoped.length)) * 100} tone="violet" height={6} />
-            </div>
-          </div>
-        ) : null}
-
-        {showMoney ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">إيراد اليوم</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                <Banknote size={20} />
-              </span>
-            </div>
-            <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{money(revenue)}</p>
-            <div className="mt-auto pt-4">
-              <MiniSpark values={revenueSeries} color="var(--brand)" width={120} />
-            </div>
-          </div>
-        ) : null}
-
-        {extraClinical ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">سجلات اليوم</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
-                <FileHeart size={20} />
-              </span>
-            </div>
-            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(completed)}</p>
-          </div>
-        ) : null}
-
-        {extraCollect ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">محصّل اليوم</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                <Wallet size={20} />
-              </span>
-            </div>
-            <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{money(revenue)}</p>
-          </div>
-        ) : null}
-
+        {showVisitStats ? <Figure label="في الانتظار الآن" value={number(waiting)} /> : null}
+        {showMoney ? <Figure label="إيراد اليوم" value={money(revenue)} /> : null}
+        {extraClinical ? <Figure label="سجلات اليوم" value={number(completed)} /> : null}
+        {extraCollect ? <Figure label="محصّل اليوم" value={money(revenue)} /> : null}
+        {isAccountant ? <Figure label="إيصالات اليوم" value={number(paidCount)} /> : null}
         {isAccountant ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">إيصالات اليوم</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
-                <Receipt size={20} />
-              </span>
-            </div>
-            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(paidCount)}</p>
-          </div>
+          <Figure label="نسبة التحصيل" value={percent((revenue / Math.max(1, revenue + pendingAmount)) * 100)} />
         ) : null}
-
-        {isAccountant ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">نسبة التحصيل</p>
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fbf1dd] text-[#c98a24]">
-                <TrendingUp size={20} />
-              </span>
-            </div>
-            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
-              {percent((revenue / Math.max(1, revenue + pendingAmount)) * 100)}
-            </p>
-          </div>
-        ) : null}
-
         {showOps || showMoney ? (
-          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[12.5px] font-semibold text-[#66736d]">{isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}</p>
-              <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${isAccountant ? "bg-[#fbf1dd] text-[#c98a24]" : "bg-[#fcece8] text-[#dd6a56]"}`}>
-                {isAccountant ? <Landmark size={20} /> : <UserCheck size={20} />}
-              </span>
-            </div>
-            <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
-              {isAccountant ? money(pendingAmount) : percent(attendance)}
-            </p>
-            <div className="mt-auto pt-4">
-              <Progress value={isAccountant ? 62 : attendance} tone={isAccountant ? "amber" : "green"} height={6} />
-            </div>
-          </div>
+          <Figure
+            label={isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}
+            value={isAccountant ? money(pendingAmount) : percent(attendance)}
+            tone={isAccountant ? "amber" : attendance < 80 ? "coral" : "green"}
+          />
         ) : null}
       </div>
 
@@ -616,59 +447,6 @@ export default function DashboardPage() {
         </section>
 
         <div className="flex flex-col gap-4 xl:col-span-4">
-          <section className="panel p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[16.5px] font-bold text-[#0b2321]">
-                {isAccountant ? "توزيع التحصيل" : "حالة المواعيد"}
-              </h2>
-              <span className="text-[11px] font-semibold text-[#8b9690]">{scoped.length} موعدًا</span>
-            </div>
-            {isAccountant ? (
-              <div className="space-y-3.5">
-                {[
-                  { label: "محصّل", value: revenue, color: "var(--brand)" },
-                  { label: "مستحق", value: pendingAmount, color: "#c98a24" },
-                  { label: "مسترجع", value: 0, color: "#6656c9" },
-                ].map((row) => (
-                  <div key={row.label}>
-                    <div className="mb-1.5 flex items-center justify-between text-[12px]">
-                      <span className="font-semibold text-[#4c5b55]">{row.label}</span>
-                      <span className="font-bold text-[#0b2321]">{money(row.value)}</span>
-                    </div>
-                    <Progress value={(row.value / Math.max(1, revenue + pendingAmount)) * 100} tone={row.label === "محصّل" ? "green" : "amber"} />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <StatusDonut data={statusData} total={scoped.length} label="موعد اليوم" />
-            )}
-          </section>
-
-          {quickActions.length > 0 ? (
-            <section className="panel p-5">
-              <h2 className="mb-4 text-[16.5px] font-bold text-[#0b2321]">إجراءات سريعة</h2>
-              <div className="grid grid-cols-2 gap-2">
-                {quickActions.map((action) => {
-                  const Icon = action.icon;
-                  return (
-                    <button
-                      key={action.key}
-                      type="button"
-                      onClick={() => runQuick(action.key)}
-                      className="group rounded-xl border border-[#e6ebe6] p-3 text-start transition hover:border-[#c9d8d0] hover:bg-[#fafcf9]"
-                    >
-                      <span className="grid size-9 place-items-center rounded-xl" style={{ background: `${action.tone}12`, color: action.tone }}>
-                        <Icon size={17} />
-                      </span>
-                      <p className="mt-2 text-[12.5px] font-bold text-[#26332e]">{action.label}</p>
-                      <p className="text-[10.5px] text-[#8b9690]">{action.hint}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
           {showOps && approvals.length > 0 ? (
             <section className="panel p-5">
               <div className="mb-3 flex items-center justify-between">
@@ -720,13 +498,27 @@ export default function DashboardPage() {
                 آخر 7 أيام
               </div>
             </div>
-            <RevenueAreaChart
-              currency={weekRevenue.currency}
-              data={days.map((day, index) => ({
-                day: index === days.length - 1 ? "اليوم" : shortDay(day),
-                amount: revenueSeries[index] ?? 0,
-              }))}
-            />
+            {revenueSeries.every((amount) => amount === 0) ? (
+              // Seven zeroes is not a chart: it is the absence of one. A flat line at zero
+              // with four gridlines under it says "we drew something" and nothing else.
+              <Empty
+                icon={<Wallet size={14} />}
+                title="لا إيراد مسجّل في آخر ٧ أيام"
+                action={
+                  <Link href="/app/finance" className="btn btn-soft btn-sm">
+                    افتح المالية
+                  </Link>
+                }
+              />
+            ) : (
+              <RevenueAreaChart
+                currency={weekRevenue.currency}
+                data={days.map((day, index) => ({
+                  day: index === days.length - 1 ? "اليوم" : shortDay(day),
+                  amount: revenueSeries[index] ?? 0,
+                }))}
+              />
+            )}
           </section>
         ) : null}
 
@@ -738,12 +530,24 @@ export default function DashboardPage() {
                 <p className="mt-0.5 text-[11.5px] text-[#8b9690]">عدد المواعيد المسجلة يوميًا</p>
               </div>
             </div>
-            <WeekBars
-              data={days.map((day, index) => ({
-                day: index === days.length - 1 ? "اليوم" : shortDay(day),
-                appointments: weekSeries[index] ?? 0,
-              }))}
-            />
+            {weekSeries.every((count) => count === 0) ? (
+              <Empty
+                icon={<Stethoscope size={14} />}
+                title="لا مواعيد مسجّلة في آخر ٧ أيام"
+                action={
+                  <Link href="/app/book" className="btn btn-soft btn-sm">
+                    احجز موعدًا
+                  </Link>
+                }
+              />
+            ) : (
+              <WeekBars
+                data={days.map((day, index) => ({
+                  day: index === days.length - 1 ? "اليوم" : shortDay(day),
+                  appointments: weekSeries[index] ?? 0,
+                }))}
+              />
+            )}
           </section>
         ) : null}
 
@@ -786,7 +590,10 @@ export default function DashboardPage() {
               <p className="text-[11.5px] text-[#8b9690]">لا إشعارات اليوم.</p>
             ) : null}
           </div>
-          <Link href="/app/notifications" className="mt-4 flex items-center justify-center gap-1 rounded-xl border border-[#e6ebe6] py-2 text-[11.5px] font-bold text-[var(--brand)] transition hover:bg-[var(--brand-soft)]">
+          <Link
+            href="/app/notifications"
+            className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
+          >
             كل التنبيهات <ChevronLeft size={13} />
           </Link>
         </section>

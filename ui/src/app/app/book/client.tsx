@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarPlus, Check, Search, UserRound } from "lucide-react";
+import { CalendarPlus, Check, UserRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader, ToneBadge } from "@/components/ui";
+import { PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { bookSlot, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
@@ -77,6 +77,37 @@ export default function BookPage() {
   const services = inBranch.filter((row) => row.doctorId === doctorId);
   const chosen = offerings.find((row) => row.id === offeringId) ?? null;
 
+  // Times read as a timetable, not thirty chips that each repeat their date.
+  const slotDays = useMemo(() => {
+    const groups: { key: string; label: string; slots: typeof slots }[] = [];
+
+    for (const slot of slots) {
+      const at = new Date(slot.startsAt.replace(" ", "T") + "Z");
+      const key = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Cairo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(at);
+      const label = new Intl.DateTimeFormat("ar-EG", {
+        timeZone: "Africa/Cairo",
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      }).format(at);
+      let group = groups.find((one) => one.key === key);
+
+      if (group === undefined) {
+        group = { key, label, slots: [] };
+        groups.push(group);
+      }
+
+      group.slots.push(slot);
+    }
+
+    return groups;
+  }, [slots]);
+
   const reset = () => {
     setDoctorId(null);
     setOfferingId(null);
@@ -121,22 +152,14 @@ export default function BookPage() {
         subtitle="فرع، تخصص، طبيب، خدمة، ثم وقت من جدول الطبيب المنشور."
       />
 
-      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+      <div className="grid items-start gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-4">
           <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
             <UserRound size={16} className="text-[#9aa59f]" />
             المريض
           </h2>
 
-          <label className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] bg-white px-2.5 py-2">
-            <Search size={14} className="text-[#8b9690]" />
-            <input
-              value={patientQuery}
-              onChange={(event) => setPatientQuery(event.target.value)}
-              placeholder="اسم أو رقم هاتف…"
-              className="w-full bg-transparent text-[12.5px] outline-none"
-            />
-          </label>
+          <SearchInput value={patientQuery} onChange={setPatientQuery} placeholder="اسم أو رقم هاتف…" className="w-full" />
 
           <div className="mt-2 space-y-1.5">
             {patients.map((row) => (
@@ -199,6 +222,9 @@ export default function BookPage() {
               <div>
                 <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">٢. التخصص</p>
                 <div className="flex flex-wrap gap-1.5">
+                  {branchId === null ? (
+                    <span className="text-[11.5px] text-[var(--muted)]">اختر الفرع أولًا.</span>
+                  ) : null}
                   {specialties.map((specialty) => (
                     <button
                       key={specialty.id}
@@ -242,8 +268,10 @@ export default function BookPage() {
                       {doctor.name}
                     </button>
                   ))}
-                  {specialtyName !== null && doctors.length === 0 ? (
-                    <span className="text-[11.5px] text-[#8b9690]">لا طبيب في هذا التخصص بهذا الفرع.</span>
+                  {specialtyName === null ? (
+                    <span className="text-[11.5px] text-[var(--muted)]">اختر التخصص أولًا.</span>
+                  ) : doctors.length === 0 ? (
+                    <span className="text-[11.5px] text-[var(--muted)]">لا طبيب في هذا التخصص بهذا الفرع.</span>
                   ) : null}
                 </div>
               </div>
@@ -251,6 +279,11 @@ export default function BookPage() {
               <div>
                 <p className="mb-1.5 text-[11.5px] font-semibold text-[#77837d]">٤. الخدمة</p>
                 <div className="flex flex-wrap gap-1.5">
+                  {doctorId === null ? (
+                    <span className="text-[11.5px] text-[var(--muted)]">اختر الطبيب أولًا.</span>
+                  ) : services.length === 0 ? (
+                    <span className="text-[11.5px] text-[var(--muted)]">لا خدمات منشورة لهذا الطبيب.</span>
+                  ) : null}
                   {services.map((service) => (
                     <button
                       key={service.id}
@@ -281,37 +314,35 @@ export default function BookPage() {
                 ) : slots.length === 0 ? (
                   <p className="text-[11.5px] text-[#8b9690]">لا أوقات متاحة في الأسبوعين القادمين. جرّب خدمة أو طبيبًا آخر.</p>
                 ) : (
-                  <div className="grid max-h-[240px] grid-cols-3 gap-1.5 overflow-y-auto sm:grid-cols-5">
-                    {slots.map((slot) => {
-                      const at = new Date(slot.startsAt.replace(" ", "T") + "Z");
-                      const label = new Intl.DateTimeFormat("ar-EG", {
-                        timeZone: "Africa/Cairo",
-                        day: "numeric",
-                        month: "short",
-                      }).format(at);
-                      const time = new Intl.DateTimeFormat("en-GB", {
-                        timeZone: "Africa/Cairo",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: false,
-                      }).format(at);
+                  <div className="max-h-[260px] space-y-1.5 overflow-y-auto pe-1">
+                    {slotDays.map((group) => (
+                      <div key={group.key} className="flex flex-wrap items-center gap-1.5">
+                        <span className="w-[92px] shrink-0 text-[11px] text-[var(--muted)]">{group.label}</span>
+                        {group.slots.map((slot) => {
+                          const time = new Intl.DateTimeFormat("en-GB", {
+                            timeZone: "Africa/Cairo",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: false,
+                          }).format(new Date(slot.startsAt.replace(" ", "T") + "Z"));
 
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          onClick={() => setSlotId(slot.id)}
-                          className={
-                            slotId === slot.id
-                              ? "rounded-xl bg-[var(--brand)] px-2 py-1.5 text-[11px] font-semibold text-white"
-                              : "rounded-xl border border-[#e6ebe6] px-2 py-1.5 text-[11px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
-                          }
-                        >
-                          <span className="block text-[10px] opacity-80">{label}</span>
-                          {time12(time)}
-                        </button>
-                      );
-                    })}
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              onClick={() => setSlotId(slot.id)}
+                              className={
+                                slotId === slot.id
+                                  ? "rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11.5px] font-semibold text-white"
+                                  : "rounded-lg border border-[var(--line-strong)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-soft)] hover:bg-[var(--brand-soft)]"
+                              }
+                            >
+                              {time12(time)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -321,7 +352,7 @@ export default function BookPage() {
                   {patient === null ? "اختر المريض أولًا." : `المريض: ${patient.name}`}
                   {chosen === null ? "" : ` · ${chosen.serviceName} · ${price(chosen.priceMinor, chosen.currency)}`}
                 </div>
-                <ToneBadge tone="gray">السعر يُثبَّت على الحجز</ToneBadge>
+                <span className="text-[11.5px] text-[var(--muted)]">السعر يُثبَّت على الحجز</span>
                 <button
                   type="button"
                   disabled={busy || slotId === null || patient === null}
