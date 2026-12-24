@@ -985,6 +985,14 @@ final class ProviderAppointmentController extends Controller
         return $this->ownerNames[$id];
     }
 
+    /**
+     * One visit, as a screen reads it.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<string, array<string, mixed>>  $money
+     * @param  array<string, mixed>  $actor
+     * @return array<string, mixed>
+     */
     private function present(
         array $row,
         ProviderAccess $access,
