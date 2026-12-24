@@ -24,7 +24,8 @@ import { DayGrid } from "@/components/day-grid";
 
 import { canTransition } from "@/lib/permissions";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
-import { transition, useTodayVisits, type Visit } from "@/lib/visits";
+import { transition, useTodayVisits, useWeekVisits, type Visit } from "@/lib/visits";
+import { shiftDay, todayInBranch } from "@/lib/days";
 
 const exportCsv = (rows: Visit[]): void => {
   const header = ["المرجع", "المريض", "الموبايل", "الطبيب", "الخدمة", "الوقت", "الحالة", "السعر", "المستحق"];
@@ -82,6 +83,10 @@ export default function AppointmentsPage() {
   const catalogue = useCatalogue(providerId);
   const router = useRouter();
   const [confirmation, setConfirmation] = useState("all");
+  const [range, setRange] = useState<"day" | "week">("day");
+  // The week is one read: the appointments endpoint already answers a from/to range.
+  const weekStart = todayInBranch();
+  const weekRead = useWeekVisits(providerId, weekStart, branchId ?? "");
   const [shownDoctors, setShownDoctors] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -180,11 +185,47 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
+      <div className="mb-3 flex items-center gap-1">
+        {[
+          { id: "day" as const, label: "يوم" },
+          { id: "week" as const, label: "أسبوع" },
+        ].map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            onClick={() => setRange(entry.id)}
+            aria-pressed={range === entry.id}
+            className={`rounded-[4px] px-2.5 py-1 text-[12px] font-semibold ${
+              range === entry.id ? "bg-[#101815] text-white" : "text-[#3a4642] hover:bg-[#f2f4f3]"
+            }`}
+          >
+            {entry.label}
+          </button>
+        ))}
+        <p className="ms-auto text-[12px] text-[#6b7772] tabular-nums">
+          {range === "week" ? `${weekRead.visits.length} موعد هذا الأسبوع` : ""}
+        </p>
+      </div>
+
       <DayGrid
+        days={
+          range === "week"
+            ? Array.from({ length: 7 }, (_, index) => {
+                const key = shiftDay(weekStart, index);
+                const label = new Intl.DateTimeFormat("ar-EG", { weekday: "short", day: "numeric" }).format(
+                  new Date(`${key}T12:00:00Z`),
+                );
+
+                return { key, label };
+              })
+            : undefined
+        }
         doctors={catalogue.data.doctors
           .filter((doctor) => shownDoctors.length === 0 || shownDoctors.includes(doctor.id))
           .map((doctor) => ({ id: doctor.id, name: doctor.name }))}
-        visits={visits.filter((visit) => confirmation === "all" || visit.confirmation === confirmation)}
+        visits={(range === "week" ? weekRead.visits : visits).filter(
+          (visit) => confirmation === "all" || visit.confirmation === confirmation,
+        )}
         timezone="Africa/Cairo"
         now={nowMinutes()}
         onEmpty={(doctorId, minutes) => {
