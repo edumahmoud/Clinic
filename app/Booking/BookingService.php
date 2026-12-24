@@ -883,6 +883,10 @@ final class BookingService
                         ? (string) $offeringRow['currency']
                         : (string) $current['currency'],
                     'status' => $status,
+                    // Nobody has rung the patient about the new time, so the move is a
+                    // booking again whatever the visit said before it moved: a visit
+                    // that was محجوز stays محجوز, and one that was مؤكد drops back to it.
+                    'confirmation_state' => 'booked',
                     'cancellation_policy' => $current['cancellation_policy'],
                     'actor_user_id' => $actorUserId,
                     'rescheduled_from_id' => $appointmentId,

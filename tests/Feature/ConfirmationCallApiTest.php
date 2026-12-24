@@ -329,6 +329,52 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('Africa/Cairo', (string) $row['branch_timezone']);
     }
 
+    public function test_a_staff_reschedule_needs_no_verified_phone(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+
+        // The call centre moves visits all day and its accounts carry a grant, not a
+        // patient's number: the proof belongs to the patient's own registration.
+        DB::table('users')->where('id', $employee)->update(['phone_verified_at' => null]);
+        $this->authenticate($employee);
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 11:00:00');
+
+        $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+
+        $moved->assertOk();
+        $moved->assertJsonPath('status', 'rescheduled');
+
+        $newId = (string) $moved->json('appointment_id');
+        $this->assertNotSame($context['appointment'], $newId);
+        $this->assertSame('2027-12-07 11:00:00', (string) DB::table('appointments')->where('id', $newId)->value('starts_at'));
+        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+    }
+
+    public function test_a_moved_visit_is_booked_again_whatever_it_said_before(): void
+    {
+        $context = $this->context();
+
+        $this->actingAsCallCenter($context);
+
+        // The patient was rung and said they are coming. The new time has not been
+        // rung about, so the visit that lands there is a booking, not a confirmation.
+        DB::table('appointments')->where('id', $context['appointment'])->update(['confirmation_state' => 'confirmed']);
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 11:30:00');
+
+        $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+
+        $moved->assertOk();
+
+        $newId = (string) $moved->json('appointment_id');
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
+        // The visit's own lifecycle is carried across the move: it is still a live
+        // booking, not a cancelled one, and it can be moved again.
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('status'));
+    }
+
     public function test_a_staff_cancel_needs_no_verified_phone(): void
     {
         $context = $this->context();
