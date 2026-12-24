@@ -21,8 +21,11 @@ import type { Visit } from "@/lib/visits";
 const DOCTOR_COLOURS = ["#c9452f", "#1f6f5c", "#2c5d8f", "#7a4d8f", "#8a6b1f", "#2f6f7a"];
 
 const ROW_HEIGHT = 48;
-const DAY_START = 8;
-const DAY_END = 20;
+
+/** The day never draws less than this, so an empty morning still looks like a morning. */
+const MIN_SPAN = 8 * 60;
+const EARLIEST = 6 * 60;
+const LATEST = 23 * 60;
 
 /** The visit's own clock, which the API already answered in the branch's timezone. */
 const minutesOf = (time: string): number => {
@@ -48,9 +51,26 @@ export function DayGrid({
   onEmpty?: (doctorId: string, minutes: number) => void;
   onVisit: (visit: Visit) => void;
 }) {
+  // The axis is the day, not the bookings. It comes from the branch's opening hours when
+  // they are known and, until they are, from the earliest and latest time in the week plus
+  // an hour either side - so an empty afternoon is drawn as an empty afternoon.
+  const { start, end } = useMemo(() => {
+    const starts = visits.map((visit) => minutesOf(visit.time));
+    const ends = visits.map((visit) => minutesOf(visit.time) + (visit.duration || 30));
+
+    if (starts.length === 0) return { start: 8 * 60, end: 8 * 60 + MIN_SPAN };
+
+    const first = Math.max(EARLIEST, Math.min(...starts) - 60);
+    const last = Math.min(LATEST, Math.max(...ends) + 60);
+    const open = Math.floor(first / 60) * 60;
+    const shut = Math.max(Math.ceil(last / 60) * 60, open + MIN_SPAN);
+
+    return { start: open, end: shut };
+  }, [visits]);
+
   const rows = useMemo(
-    () => Array.from({ length: ((DAY_END - DAY_START) * 60) / 30 }, (_, index) => DAY_START * 60 + index * 30),
-    [],
+    () => Array.from({ length: (end - start) / 30 }, (_, index) => start + index * 30),
+    [start, end],
   );
 
   const columns = useMemo(() => {
@@ -73,7 +93,7 @@ export function DayGrid({
   const dropped = visits.filter((visit) => visit.status === "cancelled" || visit.status === "no_show");
 
   const height = rows.length * ROW_HEIGHT;
-  const offset = (minutes: number): number => ((minutes - DAY_START * 60) / 30) * ROW_HEIGHT;
+  const offset = (minutes: number): number => ((minutes - start) / 30) * ROW_HEIGHT;
 
   return (
     <div className="overflow-hidden rounded-[4px] border border-[#e3e7e4] bg-white">
@@ -181,7 +201,7 @@ export function DayGrid({
             </div>
           ))}
 
-          {now >= DAY_START * 60 && now <= DAY_END * 60 ? (
+          {now >= start && now <= end ? (
             <span
               aria-hidden
               className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-[#c9452f]"
