@@ -37,12 +37,13 @@ void main() {
       },
     });
 
-    expect(offering.branchWindows?['sat'], <String>[
+    expect(offering.branchDays?['sat']?.windows, <String>[
       '09:00 – 13:00',
       '14:00 – 17:00',
     ]);
-    // A day with no windows is left out, so the flat string keeps answering.
-    expect(offering.branchWindows?.containsKey('sun'), isFalse);
+    // A day nobody wrote: not open, not shut.
+    expect(offering.branchDays?['sun']?.closed, isFalse);
+    expect(offering.branchDays?['sun']?.notSaid, isTrue);
     // The old shape still arrives, unchanged, for every caller that reads it.
     expect(offering.branchHours?['sat'], '09:00-17:00');
   });

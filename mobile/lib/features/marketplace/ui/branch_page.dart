@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../models/marketplace.dart';
 
 /// One branch of the centre: where it is, how to ring it, and when it works.
 ///
@@ -18,7 +19,7 @@ class BranchPage extends StatelessWidget {
     this.phone,
     this.hours,
     this.week,
-    this.windows,
+    this.days,
     this.latitude,
     this.longitude,
     super.key,
@@ -39,9 +40,10 @@ class BranchPage extends StatelessWidget {
   /// nothing is closed.
   final Map<String, String>? week;
 
-  /// The same week, a day to the windows it is open: a day with a midday break
-  /// has two, and both are printed.
-  final Map<String, List<String>>? windows;
+  /// The same week in the normalised shape: every day named, with whether the
+  /// clinic shut it and the windows it is open. A day with a midday break has
+  /// two windows, and both are printed.
+  final Map<String, BranchDay>? days;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +79,7 @@ class BranchPage extends StatelessWidget {
               value: phone,
               latin: true,
             ),
-            _Hours(hours: hours, week: week, windows: windows),
+            _Hours(hours: hours, week: week, days: days),
             if (latitude != null && longitude != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               FilledButton.icon(
@@ -151,11 +153,11 @@ class _Field extends StatelessWidget {
 
 /// The week as the branch states it, or a dash when the data carries none.
 class _Hours extends StatelessWidget {
-  const _Hours({required this.hours, required this.week, this.windows});
+  const _Hours({required this.hours, required this.week, this.days});
 
   final String? hours;
   final Map<String, String>? week;
-  final Map<String, List<String>>? windows;
+  final Map<String, BranchDay>? days;
 
   /// The API's day codes, in the order a week is read here.
   static const List<String> _order = <String>[
@@ -173,6 +175,7 @@ class _Hours extends StatelessWidget {
     final l10n = L10n.of(context);
     final Map<String, String>? days = week;
     final String line = (hours ?? '').trim();
+    final Map<String, BranchDay>? normalised = days;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -192,32 +195,55 @@ class _Hours extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (days == null || days.isEmpty)
-            Text(
-              line.isEmpty ? l10n.t('branch.empty') : line,
-              style: const TextStyle(fontSize: 13, color: AppColors.text),
-            )
+          if (normalised == null || normalised.isEmpty)
+            if (week == null || week!.isEmpty)
+              Text(
+                line.isEmpty ? l10n.t('branch.empty') : line,
+                style: const TextStyle(fontSize: 13, color: AppColors.text),
+              )
+            else
+              for (final String day in _order)
+                if (week!.containsKey(day)) _flatRow(l10n, day, week![day]!)
           else
             for (final String day in _order)
-              if (days.containsKey(day)) _dayRow(l10n, day, days[day]!),
+              if (normalised.containsKey(day)) _dayRow(l10n, day),
         ],
       ),
     );
   }
 
-  /// One day, with every window it is open.
+  /// One day, in the normalised week.
   ///
-  /// A day with a midday break has two windows, and the flat string cannot say
-  /// so: it prints the outer hours and hides the break. When the API sends the
-  /// normalised week both are printed; when it does not, the flat string stands
-  /// and the day reads as it always did.
-  Widget _dayRow(L10n l10n, String day, String flat) {
-    final List<String>? both = windows?[day];
-    final String text = both != null && both.isNotEmpty
-        ? both.join(' · ')
-        : flat;
-    final bool closed = text.trim().isEmpty;
+  /// Three states on one row: shut, open with every window it keeps (a midday
+  /// break makes two), and not written down at all, which is a dash because
+  /// unknown is not the same answer as shut.
+  Widget _dayRow(L10n l10n, String day) {
+    final BranchDay? entry = normalised?[day];
 
+    if (entry == null || entry.notSaid) {
+      return _line(l10n, day, l10n.t('branch.empty'), subtle: true);
+    }
+
+    if (entry.closed) {
+      return _line(l10n, day, l10n.t('branch.closed'), subtle: true);
+    }
+
+    return _line(l10n, day, entry.windows.join(' · '));
+  }
+
+  /// One day, in the flat week: the shape the API sent before the normalised
+  /// one, kept so a deployment without it still draws.
+  Widget _flatRow(L10n l10n, String day, String flat) {
+    final String text = flat.trim();
+    return _line(
+      l10n,
+      day,
+      text.isEmpty ? l10n.t('branch.closed') : text,
+      subtle: text.isEmpty,
+    );
+  }
+
+  Widget _line(L10n l10n, String day, String text, {bool subtle = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
@@ -231,10 +257,10 @@ class _Hours extends StatelessWidget {
           Directionality(
             textDirection: TextDirection.ltr,
             child: Text(
-              closed ? l10n.t('branch.closed') : text,
+              text,
               style: TextStyle(
                 fontSize: 13,
-                color: closed ? AppColors.subtle : AppColors.text,
+                color: subtle ? AppColors.subtle : AppColors.text,
               ),
             ),
           ),

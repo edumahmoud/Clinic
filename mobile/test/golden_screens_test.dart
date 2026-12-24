@@ -26,6 +26,7 @@ import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:clinicflow/features/departments/ui/departments_page.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
+import 'package:clinicflow/features/marketplace/ui/branch_page.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:clinicflow/features/marketplace/ui/search_page.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
@@ -1737,6 +1738,60 @@ void main() {
       now: DateTime(2027, 3, 10, 5),
       startsAt: DateTime(2027, 3, 10, 10),
       file: 'goldens/50_countdown_hours_ar.png',
+    );
+  });
+
+  testWidgets('golden: the branch week, a break, a shut day and a day nobody wrote', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        BranchPage(
+          providerName: 'مركز إتقان لطب الأسنان',
+          name: 'فرع طامية',
+          address: 'طامية، الفيوم',
+          phone: '084 000 0000',
+          // The old shape, as the API still sends it: one string per day.
+          week: <String, String>{
+            'sat': '09:00-17:00',
+            'sun': '09:00-17:00',
+            'mon': '09:00-17:00',
+            'tue': '09:00-17:00',
+            'wed': '',
+            'thu': '09:00-17:00',
+          },
+          // The normalised shape, with the three states on one screen: Saturday
+          // is cut by a midday break, Wednesday is shut, Thursday and Friday
+          // were never written down.
+          days: <String, BranchDay>{
+            'sat': const BranchDay(
+              closed: false,
+              windows: <String>['09:00 – 13:00', '14:00 – 17:00'],
+            ),
+            'sun': const BranchDay(
+              closed: false,
+              windows: <String>['09:00 – 17:00'],
+            ),
+            'mon': const BranchDay(
+              closed: false,
+              windows: <String>['09:00 – 17:00'],
+            ),
+            'tue': const BranchDay(
+              closed: false,
+              windows: <String>['09:00 – 17:00'],
+            ),
+            'wed': const BranchDay(closed: true, windows: <String>[]),
+            'thu': const BranchDay(closed: false, windows: <String>[]),
+            'fri': const BranchDay(closed: false, windows: <String>[]),
+          },
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/86_branch_hours_states_ar.png'),
     );
   });
 
