@@ -157,7 +157,7 @@ export default function ReportsPage() {
         </section>
       </div>
 
-      <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
+      <p className="mt-4 text-[11.5px] leading-5 text-[var(--muted)]">
         الملف يخرج من نفس تقرير المواعيد لهذا النطاق ويُبنى على الخادم؛ الوسيط يمرّره بنوعه الأصلي فينزل من المتصفح.
       </p>
     </div>
