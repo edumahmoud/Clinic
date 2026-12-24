@@ -123,7 +123,6 @@ export default function DashboardPage() {
   const pendingAmount = scoped.reduce((sum, item) => sum + (item.dueMinor ?? 0), 0);
   const undetermined = scoped.filter((item) => item.dueMinor === null).length;
   const attendance = scoped.length ? ((scoped.length - scoped.filter((item) => item.status === "no_show").length) / scoped.length) * 100 : 0;
-  const approvals = scoped.filter((item) => item.status === "pending_approval");
   const confirmedCount = scoped.filter((item) => item.status === "confirmed").length;
   const noShow = scoped.filter((item) => item.status === "no_show").length;
   const days = lastSevenDays();
@@ -323,7 +322,7 @@ export default function DashboardPage() {
 
       {/* main grid */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
-        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-8">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-12">
           <div className="mb-1 flex min-w-0 items-baseline gap-3">
             <h2 className="shrink-0 text-[15px] font-semibold text-[#101815]">
               {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
@@ -442,40 +441,6 @@ export default function DashboardPage() {
           ) : null}
         </section>
 
-        <div className="flex flex-col gap-4 xl:col-span-4">
-          {showOps && approvals.length > 0 ? (
-            <section className="border-t border-[#e3e7e4] pt-4">
-              <div className="mb-1 flex items-baseline gap-2">
-                <h2 className="text-[15px] font-semibold text-[#101815]">بانتظار موافقتك</h2>
-                <span className="text-[12px] tabular-nums text-[#6b7772]">{approvals.length}</span>
-              </div>
-              <div>
-                {approvals.map((item) => {
-                  const patientName = item.patientName;
-                  const doctorName = item.doctorName;
-                  return (
-                    <div key={item.id} className="flex min-h-11 items-center gap-3 border-b border-[#eef1ef] py-1.5">
-                      <span className="w-[64px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[#6b7772]">
-                        {time12(item.time)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] text-[#101815]">{patientName}</p>
-                        <p className="mt-0.5 truncate text-[12px] text-[#6b7772]">{doctorName}</p>
-                      </div>
-                      <span className="shrink-0 text-[13px] tabular-nums text-[#101815]">{money(item.amountMinor)}</span>
-                      <Link
-                        href="/app/appointments"
-                        className="shrink-0 text-[12px] font-semibold text-[#3a4642] hover:underline"
-                      >
-                        مراجعة
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-        </div>
       </div>
 
       {/* lower row */}
