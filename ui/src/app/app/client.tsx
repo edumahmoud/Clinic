@@ -153,6 +153,17 @@ export default function DashboardPage() {
 
   const timeline = [...scoped].sort((a, b) => a.time.localeCompare(b.time)).slice(0, 10);
 
+  /**
+   * Whether this person may take this step on this visit.
+   *
+   * The API answers that per row, and its answer is the one that counts: a start is the
+   * visit's own doctor's and only once the money is in, which a screen cannot work out
+   * from a role. The capability is only the fallback for a row the API sends no map for,
+   * and for a clinical act that fallback is the clinician, never the desk.
+   */
+  const may = (visit: Visit, action: string, fallback: boolean): boolean =>
+    typeof visit.can[action] === "boolean" ? visit.can[action] === true : fallback;
+
 
   const [busyVisit, setBusyVisit] = useState<string | null>(null);
 
@@ -370,7 +381,7 @@ export default function DashboardPage() {
                       <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
                         السجل
                       </Link>
-                    ) : !profile.readOnly && showOps && item.status === "confirmed" ? (
+                    ) : !profile.readOnly && may(item, "check_in", showOps) && item.status === "confirmed" ? (
                       <button
                         type="button"
                         onClick={() => void move(item, "check-in")}
@@ -379,7 +390,7 @@ export default function DashboardPage() {
                       >
                         حضور
                       </button>
-                    ) : !profile.readOnly && showOps && item.status === "checked_in" ? (
+                    ) : !profile.readOnly && may(item, "start", isDoctor && showClinical) && item.status === "checked_in" ? (
                       <button
                         type="button"
                         onClick={() => void move(item, "start")}
@@ -388,7 +399,11 @@ export default function DashboardPage() {
                       >
                         بدء
                       </button>
-                    ) : !profile.readOnly && isDoctor && item.status === "in_progress" ? (
+                    ) : item.status === "checked_in" ? (
+                      // The owner has to know a visit is sitting unstarted; he is not the
+                      // one who starts it, so the row states it instead of offering it.
+                      <span className="whitespace-nowrap text-[12px] text-[#5c6a64]">بانتظار بدء الطبيب</span>
+                    ) : !profile.readOnly && may(item, "complete", isDoctor && showClinical) && item.status === "in_progress" ? (
                       <button
                         type="button"
                         onClick={() => void move(item, "complete")}

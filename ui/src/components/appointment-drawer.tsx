@@ -37,8 +37,11 @@ const dayHeading = (day: string): string =>
     month: "short",
   }).format(new Date(`${day}T12:00:00Z`));
 
+/** The width a time needs: four or five characters plus the chip's own padding. */
+const CHIP_MIN = 62;
+
 const moveChip = (chosen: boolean): string =>
-  `rounded-[6px] border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+  `whitespace-nowrap rounded-[6px] border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
     chosen
       ? "border-[#101815] bg-[#101815] text-white"
       : "border-[#b9c3bd] bg-white text-[#101815] hover:border-[#101815] hover:bg-[#f7f8f7]"
@@ -205,6 +208,8 @@ export function AppointmentDrawer({
 
     return [...seen].sort();
   }, [moveDays]);
+
+
 
   const move = async (): Promise<void> => {
     if (providerId === null || newSlotId === null) return;
@@ -649,12 +654,18 @@ export function AppointmentDrawer({
                 </p>
               ) : (
                 <div className="max-h-[220px] space-y-1 overflow-y-auto pe-1">
+                  {/* The column count is the container's own: auto-fit fits as many
+                      full-size chips as the box allows and wraps the rest onto the next
+                      row, so the same grid works in the wide desk drawer and in the narrow
+                      call sheet. A chip is never squeezed under its own text. */}
                   {moveDays.map((group) => (
-                    <div key={group.key} className="flex items-start gap-1.5 border-b border-[#f1f4f2] pb-1.5 last:border-0">
-                      <span className="w-[92px] shrink-0 pt-1 text-[12px] text-[#5c6a64]">{group.label}</span>
+                    <div key={group.key} className="border-b border-[#f1f4f2] pb-1.5 last:border-0">
+                      {/* The day is its own line, so the grid gets the whole width and the
+                          same times sit in the same columns from one day to the next. */}
+                      <p className="mb-1 text-[12px] text-[#5c6a64]">{group.label}</p>
                       <div
-                        className="grid flex-1 gap-1.5"
-                        style={{ gridTemplateColumns: `repeat(${Math.max(1, moveColumns.length)}, minmax(0, 1fr))` }}
+                        className="grid min-w-0 gap-1.5"
+                        style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${CHIP_MIN}px, 1fr))` }}
                       >
                         {moveColumns.map((column) => {
                           const one = group.slots.find((slot) => hourOnly(slot.startsAt) === column);
