@@ -2,7 +2,7 @@
 
 import { ClipboardList, ImagePlus, Pencil, Plus, Tag } from "lucide-react";
 import { useEffect, useState } from "react";
-import { EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { send, updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
@@ -270,26 +270,12 @@ export default function ServicesPage() {
         subtitle="كل خدمة كما هي في كتالوج المركز، ومعها من يقدّمها وبأي سعر."
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <ClipboardList size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{data.services.length}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">خدمة</p>
-          </div>
-        </div>
-        <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
-            <Tag size={19} />
-          </span>
-          <div>
-            <p className="text-[20px] font-bold leading-none text-[#0b2321]">{data.offerings.length}</p>
-            <p className="mt-1 text-[11px] font-semibold text-[#77837d]">سعر معروض</p>
-          </div>
-        </div>
-      </div>
+      <Figures
+        items={[
+          { label: "خدمة", value: data.services.length },
+          { label: "سعر معروض", value: data.offerings.length },
+        ]}
+      />
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم الخدمة أو رمزها…" />}>
