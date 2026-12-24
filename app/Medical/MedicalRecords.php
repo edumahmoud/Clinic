@@ -214,7 +214,18 @@ final class MedicalRecords
             ->where('id', (string) $appointment['patient_id'])
             ->value('user_id');
 
-        return $patient !== null && (string) $patient === $actorId ? 'patient' : 'staff';
+        if ($patient !== null && (string) $patient === $actorId) {
+            return 'patient';
+        }
+
+        // A colleague at the centre reads a note they did not write. The log is what
+        // answers a complaint, and a doctor's read recorded as `staff` answers it
+        // wrongly, so the role follows the account rather than the visit.
+        if (DB::table('doctor_profiles')->where('user_id', $actorId)->exists()) {
+            return 'doctor';
+        }
+
+        return 'staff';
     }
 
     /**
