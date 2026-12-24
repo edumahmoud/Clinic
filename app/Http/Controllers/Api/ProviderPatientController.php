@@ -43,25 +43,58 @@ final class ProviderPatientController extends Controller
         $perPage = min(100, max(1, (int) $request->query('per_page', '25')));
         $branch = $request->query('branch_id');
 
+        $branchId = is_string($branch) && Str::isUuid($branch) ? $branch : null;
+
         $access = new ProviderAccess((string) $user->id);
+        $post = $this->post($provider, (string) $user->id);
+
+        // Who reaches patients, and how. The manager, the call centre and a doctor read
+        // the directory; the accountant reads none of it. The desk gets neither the list
+        // nor a name search - only the number it was given, which is what it needs to find
+        // the person on the line and to add them when nobody here has seen them yet. A
+        // refusal says which refusal it is, because an empty page cannot be told from
+        // "there are none", and that is what made a screen lie.
+        $phoneOnly = $post === 'reception' ? $this->phoneQuery($search) : null;
+
+        if ($post === 'reception' && $phoneOnly === null) {
+            return response()->json(['reason' => 'phone_lookup_required'], 403);
+        }
+
+        if ($post !== 'reception' && ! $this->readsTheDirectory($access, $provider, $post)) {
+            return response()->json(['reason' => 'patient_directory_forbidden'], 403);
+        }
+
         // The payload carries the branch, so the question is about that branch: a
         // provider-wide member may ask for any of them, and a branch-scoped one only for
         // the branch the grant names. Naming no branch stays the provider-wide read.
-        if (is_string($branch) && $branch !== '') {
-            if (! $access->mayActOnBranch($provider, 'operations', $branch)) {
+        $providerWide = $access->hasRole($provider, 'provider_supervisor')
+            || $post === 'doctor'
+            || $access->hasCapability($provider, 'operations')
+            || $access->hasCapability($provider, 'booking');
+
+        if (! $providerWide) {
+            if ($branchId === null) {
+                return response()->json(['reason' => 'branch_scope_required'], 403);
+            }
+
+            if (! $access->mayActOnBranch($provider, 'operations', $branchId)
+                && ! $access->mayActOnBranch($provider, 'booking', $branchId)) {
                 return response()->json(['reason' => 'branch_scope_forbidden'], 403);
             }
-        } elseif (! $access->hasRole($provider, 'provider_supervisor')
-            && ! $access->hasCapability($provider, 'operations')) {
-            return response()->json(['reason' => 'branch_scope_required'], 403);
         }
 
         $page = DB::table('appointments as a')
             ->join('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
             ->where('a.provider_id', $provider)
-            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
-            ->when(is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
+            ->when($branchId !== null, static fn (Builder $query): Builder => $query->where('a.branch_id', $branchId))
+            ->when($phoneOnly !== null, function (Builder $query) use ($phoneOnly): void {
+                $query->where(function (Builder $inner) use ($phoneOnly): void {
+                    $inner->where('pt.phone', 'like', '%'.$phoneOnly.'%')
+                        ->orWhere('pu.phone', 'like', '%'.$phoneOnly.'%');
+                });
+            })
+            ->when($phoneOnly === null && is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
                 $term = '%'.addcslashes(trim($search), '\\%_').'%';
                 $query->where(function (Builder $inner) use ($term): void {
                     $inner->where('pt.display_name', 'like', $term)
@@ -540,5 +573,63 @@ final class ProviderPatientController extends Controller
                 'existing' => false,
             ], 201);
         });
+    }
+
+    /**
+     * Whether this member reads the centre's patient directory at all.
+     *
+     * The manager, the call centre and a doctor do; the desk and the accountant do not.
+     * A member with no post recorded - an account older than the post, or a fixture -
+     * is judged by the grants the directory has always accepted.
+     */
+    private function readsTheDirectory(ProviderAccess $access, string $provider, ?string $post): bool
+    {
+        return match ($post) {
+            'supervisor', 'call_center', 'doctor' => true,
+            'reception', 'accountant' => false,
+            default => $access->hasRole($provider, 'provider_supervisor')
+                || $access->hasCapabilityOnAnyBranch($provider, 'operations')
+                || $access->hasCapabilityOnAnyBranch($provider, 'booking'),
+        };
+    }
+
+    /** The post this member holds at the centre, when it has one. */
+    private function post(string $provider, string $userId): ?string
+    {
+        $post = DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->value('post');
+
+        return is_string($post) && $post !== '' ? $post : null;
+    }
+
+    /**
+     * The number the desk typed, when what it typed is a number.
+     *
+     * A number is the desk's whole reach into patients: the digits the person on the line
+     * gave them, not a word that could be walked page by page like a directory. A name, or
+     * a fragment too short to be a whole number, is not a lookup - it is a list request.
+     */
+    private function phoneQuery(mixed $search): ?string
+    {
+        if (! is_string($search)) {
+            return null;
+        }
+
+        $typed = trim($search);
+
+        if ($typed === '' || preg_match('/\p{L}/u', $typed) === 1) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $typed);
+
+        if (! is_string($digits) || strlen($digits) < 8) {
+            return null;
+        }
+
+        return $digits;
     }
 }

@@ -571,9 +571,11 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.leaves.destroy');
             });
 
-            // The provider's own patients, derived from its own appointments.
+            // The provider's own patients, derived from its own appointments. Who reaches
+            // them is the member's post - the manager, the call centre and a doctor read the
+            // directory, the desk looks one person up by number - and the controller answers
+            // a refusal with its reason, so no capability gate here.
             Route::get('providers/{provider}/patients', [ProviderPatientController::class, 'index'])
-                ->middleware('provider.capability:operations,booking')
                 ->name('providers.patients.index');
 
             // One patient's own page: the identity the desk already holds and the
