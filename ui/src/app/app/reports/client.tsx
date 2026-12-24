@@ -131,14 +131,14 @@ export default function ReportsPage() {
           <div className="flex items-center gap-3 border-b border-[var(--line-soft)] py-2 text-[12px]">
             <span className="w-[130px] shrink-0 text-[var(--muted-strong)]">نسبة عدم الحضور</span>
             <div className="h-[3px] w-[120px] shrink-0 bg-[var(--line-soft)]">
-              <div className="h-[3px] bg-[var(--ink)]" style={{ width: `${rateWidth(data.rates?.noShowRate)}%` }} />
+              <div className="h-[3px] bg-[var(--brand)]" style={{ width: `${rateWidth(data.rates?.noShowRate)}%` }} />
             </div>
             <span className="font-semibold tabular-nums text-[var(--ink)]">{rateText(data.rates?.noShowRate)}</span>
           </div>
           <div className="flex items-center gap-3 border-b border-[var(--line-soft)] py-2 text-[12px]">
             <span className="w-[130px] shrink-0 text-[var(--muted-strong)]">نسبة الإلغاء</span>
             <div className="h-[3px] w-[120px] shrink-0 bg-[var(--line-soft)]">
-              <div className="h-[3px] bg-[var(--ink)]" style={{ width: `${rateWidth(data.rates?.cancellationRate)}%` }} />
+              <div className="h-[3px] bg-[var(--brand)]" style={{ width: `${rateWidth(data.rates?.cancellationRate)}%` }} />
             </div>
             <span className="font-semibold tabular-nums text-[var(--ink)]">{rateText(data.rates?.cancellationRate)}</span>
           </div>

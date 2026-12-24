@@ -114,10 +114,19 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
           formatter={(value: unknown) => [`${Array.isArray(value) ? value[0] : (value ?? 0)} موعد`, "المواعيد"]}
           labelStyle={tooltipLabel}
           itemStyle={tooltipItem}
-          cursor={{ fill: "rgba(14,94,87,.04)" }}
+          cursor={{ fill: "color-mix(in srgb, var(--brand) 10%, transparent)" }}
         />
-        {/* A bar is a fact, not the action: ink, flat, no colour of its own. */}
-        <Bar dataKey="appointments" fill="var(--ink)" radius={0} maxBarSize={26} isAnimationActive={false} />
+        {/* The series wears the centre's colour, not the ink: near-black bars on warm
+            paper read as the chart library's default rather than as this console. The
+            hovered bar steps darker so the cursor still has something to say. */}
+        <Bar
+          dataKey="appointments"
+          fill="var(--brand)"
+          radius={0}
+          maxBarSize={26}
+          isAnimationActive={false}
+          activeBar={{ fill: "var(--brand-dark)" }}
+        />
       </BarChart>
     </ResponsiveContainer>
   );
