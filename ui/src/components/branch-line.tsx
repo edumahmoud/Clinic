@@ -1,6 +1,7 @@
 "use client";
 
 import { STATUS_LABEL } from "@/lib/format";
+import { dayText, type HoursWeek } from "@/components/hours";
 
 /**
  * One branch, as both screens that list branches draw it.
@@ -31,6 +32,8 @@ export function BranchLine({
     isPrimary: boolean;
     latitude: number | null;
     longitude: number | null;
+    /** The branch's own week, or null when it follows the centre's. */
+    hours?: HoursWeek | null;
   };
   mayWrite: boolean;
   busy?: boolean;
@@ -39,6 +42,9 @@ export function BranchLine({
   onToggle?: () => void;
 }) {
   const active = branch.status === "active";
+  // Today's hours, in the branch's own week. The week itself lives on the edit form; a
+  // list row that printed seven days would be a screen inside a line.
+  const todayKey = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date().getDay()] ?? "sat";
 
   return (
     <div className="flex flex-wrap items-center gap-3 py-3">
@@ -62,6 +68,11 @@ export function BranchLine({
           {branch.addressLine === null || branch.addressLine === "" ? null : (
             <span className="truncate">{branch.addressLine}</span>
           )}
+          <span>
+            {branch.hours === undefined || branch.hours === null
+              ? "يتبع ساعات المركز"
+              : `اليوم ${dayText(branch.hours[todayKey])}`}
+          </span>
           {branch.latitude === null || branch.longitude === null ? (
             <span>بلا دبوس على الخريطة</span>
           ) : (
