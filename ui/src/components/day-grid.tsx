@@ -115,7 +115,9 @@ export function DayGrid({
         {columns.map((column) => (
           <div key={column.id} className="w-[148px] shrink-0 border-e border-[#e3e7e4] px-2.5 py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-[#101815]">
-              <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: colour(column.id) }} />
+              {week ? null : (
+                <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: colour(column.id) }} />
+              )}
               {column.name}
             </p>
             <p className="mt-0.5 text-[11px] text-[#6b7772] tabular-nums">
@@ -123,7 +125,7 @@ export function DayGrid({
             </p>
           </div>
         ))}
-        <div className="w-[150px] shrink-0 border-s border-[#e3e7e4] bg-[#fafbfa] px-2.5 py-2">
+        <div className={`w-[150px] shrink-0 border-s border-[#e3e7e4] bg-[#fafbfa] px-2.5 py-2 ${week ? "hidden" : ""}`}>
           <p className="text-[12px] font-semibold text-[#101815]">ملغي ولم يحضر</p>
           <p className="mt-0.5 text-[11px] text-[#6b7772] tabular-nums">{dropped.length} موعد</p>
         </div>
@@ -158,6 +160,35 @@ export function DayGrid({
                   style={{ height: ROW_HEIGHT }}
                 />
               ))}
+
+              {week
+                ? dropped
+                    .filter((visit) => columnOf(visit) === column.id)
+                    .map((visit) => {
+                      const start = minutesOf(visit.time);
+                      const top = offset(start);
+                      const tall = Math.max(ROW_HEIGHT - 8, (visit.duration / 30) * ROW_HEIGHT - 8);
+
+                      if (top < -ROW_HEIGHT || top > height) return null;
+
+                      return (
+                        <button
+                          key={visit.id}
+                          type="button"
+                          onClick={() => onVisit(visit)}
+                          className="absolute inset-x-2 overflow-hidden rounded-[3px] border border-dashed border-[#dfe4e1] bg-[#f7f8f7] px-1.5 py-1 text-start"
+                          style={{ top, height: tall }}
+                        >
+                          <p className="truncate text-[11px] text-[#6b7772] line-through">{visit.patientName}</p>
+                          {tall < 40 ? null : (
+                            <p className="truncate text-[10px] text-[#9aa49f]">
+                              {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })
+                : null}
 
               {live
                 .filter((visit) => columnOf(visit) === column.id)
@@ -221,7 +252,10 @@ export function DayGrid({
             />
           ) : null}
 
-          <div className="w-[150px] shrink-0 border-s border-[#e3e7e4] bg-[#fafbfa] p-1.5" style={{ minHeight: height }}>
+          <div
+            className={`w-[150px] shrink-0 border-s border-[#e3e7e4] bg-[#fafbfa] p-1.5 ${week ? "hidden" : ""}`}
+            style={{ minHeight: height }}
+          >
             {dropped.map((visit) => (
               <button
                 key={visit.id}
