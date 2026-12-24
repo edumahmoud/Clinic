@@ -655,6 +655,45 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame(['collection', 'operations'], $held);
     }
 
+    public function test_changing_a_members_post_moves_their_grants_to_the_new_job(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $member = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
+        DB::table('provider_memberships')->where('id', $member)->update(['post' => 'reception']);
+
+        foreach (['booking', 'operations', 'collection'] as $capability) {
+            $this->makeCapabilityGrant($provider, $member, $capability);
+        }
+
+        $this->authenticate($supervisor);
+
+        // The post changes and no grants are named: the phone line's own set is what the
+        // member takes. The desk's powers belong to the desk job, not to the person.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$member, ['post' => 'call_center'])->assertOk();
+
+        $held = DB::table('provider_capability_assignments')
+            ->where('membership_id', $member)->where('status', 'active')->pluck('capability')->all();
+        sort($held);
+
+        $this->assertSame(['booking'], $held);
+
+        // It is the job's set, not this person's own: a later change to the job reaches it.
+        $this->assertSame('role_default', (string) DB::table('provider_capability_assignments')
+            ->where('membership_id', $member)->where('capability', 'booking')->value('source'));
+
+        // A request that names a list is a per-member set, and the post does not overrule it.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$member, [
+            'post' => 'reception',
+            'capabilities' => ['operations'],
+        ])->assertOk();
+
+        $held = DB::table('provider_capability_assignments')
+            ->where('membership_id', $member)->where('status', 'active')->pluck('capability')->all();
+
+        $this->assertSame(['operations'], $held);
+    }
+
     public function test_saving_the_same_member_twice_does_not_copy_their_grants(): void
     {
         $provider = $this->makeProvider();

@@ -50,7 +50,10 @@ final class ProviderStaff
      * @var array<string, array<int, string>>
      */
     private const PRESETS = [
-        'reception' => ['operations', 'finance'],
+        // The desk does everything the phone line does, and then arrives the patient and
+        // takes the money. The phone line books and nothing else: it does not check
+        // anyone in, and it does not collect.
+        'reception' => ['booking', 'operations', 'collection'],
         'call_center' => ['booking'],
         'doctor' => ['clinical'],
         'accountant' => ['finance', 'reports'],
@@ -85,7 +88,9 @@ final class ProviderStaff
      */
     private const POST_CAPABILITIES = [
         'supervisor' => [],
-        'reception' => ['operations', 'finance'],
+        // The desk is the call centre plus the door and the money: booking, operations,
+        // collection. Finance - receipts, refunds, setting the amount - is not the desk's.
+        'reception' => ['booking', 'operations', 'collection'],
         'call_center' => ['booking'],
         'doctor' => ['clinical'],
         // The accountant sees the money and takes it; the desk and the clinic itself are
@@ -354,6 +359,20 @@ final class ProviderStaff
             $role = $attributes['role'] ?? (is_string($namedPost) && isset(self::POSTS[$namedPost]) ? self::POSTS[$namedPost] : null);
             $capabilities = $attributes['capabilities'] ?? null;
 
+            // A post that changes and names no grants takes the new job's own set. The
+            // post is the job: moving somebody to the phone line and leaving them the
+            // desk's powers is how a call-centre member kept check-in and the queue. A
+            // request that names a list is a deliberate per-member set, and is left alone;
+            // so is a save that names the post the member already holds, which is the
+            // screen echoing what it read rather than a change of job.
+            $postChanges = is_string($namedPost)
+                && isset(self::POSTS[$namedPost])
+                && $namedPost !== ($membership['post'] ?? null);
+
+            if ($capabilities === null && $postChanges) {
+                $capabilities = $this->defaultsFor($providerId, (string) $namedPost);
+            }
+
             // Granting yourself anything is out. Reducing your own role is a
             // step-down, which is allowed only while someone else can still run
             // the provider.
@@ -459,7 +478,13 @@ final class ProviderStaff
                     ->where('branch_scope_key', '<>', $scopeKey)
                     ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
 
-                $this->grantCapabilities($providerId, $membershipId, $capabilities, $scopeBranchId, $actorId, 'override');
+                // A set derived from the post is the job's own, so a later change to the
+                // job reaches it; a set the request named is this person's alone.
+                $source = ($attributes['capabilities'] ?? null) === null && $postChanges
+                    ? 'role_default'
+                    : 'override';
+
+                $this->grantCapabilities($providerId, $membershipId, $capabilities, $scopeBranchId, $actorId, $source);
             }
         });
 
