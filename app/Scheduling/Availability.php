@@ -66,7 +66,14 @@ final class Availability
      * hand a slot to a patient who abandoned checkout for ever - so every query below
      * reads the deadline as well as the state.
      */
-    private const BLOCKING_RESERVATIONS = ['active_hold', 'active_approval_request', 'confirmed'];
+    /**
+     * The reservation states that still hold a slot while nobody has confirmed them.
+     *
+     * `confirmed` is not one of them: a confirmed reservation is counted by its own
+     * branch of the query, and listing it here as well is how this constant drifted out
+     * of use in the first place. One list, read by the query that decides.
+     */
+    private const HOLDING_RESERVATIONS = ['active_hold', 'active_approval_request'];
 
     /**
      * Restrict a reservations query to the ones that still hold their slot.
@@ -80,7 +87,7 @@ final class Availability
         $query->where(function ($live) use ($now): void {
             $live->where('state', 'confirmed')
                 ->orWhere(function ($waiting) use ($now): void {
-                    $waiting->whereIn('state', ['active_hold', 'active_approval_request'])
+                    $waiting->whereIn('state', self::HOLDING_RESERVATIONS)
                         ->where(function ($deadline) use ($now): void {
                             $deadline->whereNull('expires_at')->orWhere('expires_at', '>', $now);
                         });

@@ -755,6 +755,12 @@ final class ProviderAppointmentController extends Controller
         return ! OpeningHours::allows($week, $starts, $ends);
     }
 
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $money
+     * @param  array<string, mixed>  $actor
+     * @return array<string, mixed>
+     */
     private function present(
         array $row,
         ProviderAccess $access,
