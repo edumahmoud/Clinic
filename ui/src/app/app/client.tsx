@@ -330,7 +330,7 @@ export default function DashboardPage() {
               {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
             </h2>
             <span className="min-w-0 truncate text-[12px] text-[#5c6a64]">
-              {isDoctor ? "مرتبة حسب موعد الزيارة" : isBooking ? `فرع ${branchName(branchId)}` : "كل الفروع"}
+              {isDoctor ? "مرتبة حسب موعد الزيارة" : isBooking ? branchName(branchId) : "كل الفروع"}
             </span>
             <Link href="/app/appointments" className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-semibold text-[#3a4642] hover:text-[#c1412c]">
               عرض الكل <ChevronLeft size={14} />
