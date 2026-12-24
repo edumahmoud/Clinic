@@ -12,6 +12,7 @@ use App\Auth\PatientPasswordLogin;
 use App\Auth\PatientRegistration;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\PatientPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -313,7 +314,9 @@ final class PatientAuthController extends Controller
                 'age' => $this->age(((array) $patient)['birthdate'] ?? null),
                 // The account picture, so a signed-in app draws the face it already has
                 // instead of asking the profile for it again.
-                'photo_url' => $this->photoUrl(((array) $patient)['photo_url'] ?? null),
+                // Drawn now, from the row that holds the bytes, so a link is never
+                // older than the answer that carries it.
+                'photo_url' => PatientPhoto::urlFor((string) (((array) $patient)['id'] ?? '')),
             ],
         ], $status);
     }
@@ -335,16 +338,6 @@ final class PatientAuthController extends Controller
         }
 
         return (int) Carbon::parse($value)->age;
-    }
-
-    /** The stored path as a URL the app can load, or null when there is no picture. */
-    private function photoUrl(mixed $path): ?string
-    {
-        if (! is_string($path) || $path === '') {
-            return null;
-        }
-
-        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
     }
 
     /**

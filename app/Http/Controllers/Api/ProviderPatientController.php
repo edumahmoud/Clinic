@@ -8,6 +8,7 @@ use App\Authorization\ClinicalAccess;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\PatientPhoto;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -84,6 +85,10 @@ final class ProviderPatientController extends Controller
                 'display_name' => (string) $row->display_name,
                 'phone' => $row->phone === null ? null : (string) $row->phone,
                 'appointment_count' => (int) $row->appointment_count,
+                // Drawn now, from the row that holds the bytes: the console puts it
+                // straight into an image, and a link minted at upload time died
+                // minutes later.
+                'photo_url' => PatientPhoto::urlFor((string) $row->id),
             ], $page->items()),
             'meta' => [
                 'total' => $page->total(),
@@ -210,6 +215,9 @@ final class ProviderPatientController extends Controller
                 'phone' => $identity['phone'] === null ? null : (string) $identity['phone'],
                 'date_of_birth' => $identity['date_of_birth'] === null ? null : (string) $identity['date_of_birth'],
                 'since' => $identity['created_at'] === null ? null : (string) $identity['created_at'],
+                // The face the branch sees on this record. Absolute, so the console
+                // puts it straight into an image without prefixing anything.
+                'photo_url' => PatientPhoto::urlFor((string) $identity['id']),
             ],
             'stats' => [
                 'visits' => $visits->count(),
@@ -290,6 +298,7 @@ final class ProviderPatientController extends Controller
             'patient' => [
                 'display_name' => (string) $row['display_name'],
                 'phone' => $row['phone'] === null ? null : (string) $row['phone'],
+                'photo_url' => PatientPhoto::urlFor((string) $row['id']),
             ],
             'linked' => $linked,
             'token' => $token,
@@ -359,6 +368,7 @@ final class ProviderPatientController extends Controller
                 'id' => $patientId,
                 'display_name' => (string) $row['display_name'],
                 'phone' => $row['phone'] === null ? null : (string) $row['phone'],
+                'photo_url' => PatientPhoto::urlFor($patientId),
             ],
             'existing' => true,
             'linked' => true,

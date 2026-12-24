@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../../core/media.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/net/token_holder.dart';
 import '../../../core/storage/cache_store.dart';
@@ -236,7 +237,7 @@ class SessionController extends ChangeNotifier {
       if (address.isEmpty) {
         continue;
       }
-      await NetworkImage(address).evict();
+      await NetworkImage(mediaUrl(address) ?? address).evict();
     }
   }
 

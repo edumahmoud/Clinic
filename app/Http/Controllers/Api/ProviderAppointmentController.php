@@ -14,6 +14,7 @@ use App\Booking\VisitActions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
+use App\Support\PatientPhoto;
 use App\Payments\ObligationService;
 use App\Scheduling\OpeningHours;
 use Carbon\CarbonImmutable;
@@ -1091,6 +1092,10 @@ final class ProviderAppointmentController extends Controller
         return [
             'id' => (string) $row['id'],
             'patient_id' => (string) $row['patient_id'],
+            // The face on the row the desk works from: drawn now and absolute, so the
+            // console puts it straight into an image. No picture answers null and the
+            // console draws the initials.
+            'patient_photo_url' => PatientPhoto::urlFor((string) $row['patient_id']),
             'branch_id' => (string) $row['branch_id'],
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],

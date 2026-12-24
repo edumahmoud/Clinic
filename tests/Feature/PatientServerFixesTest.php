@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\PatientPhoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -228,6 +229,39 @@ final class PatientServerFixesTest extends TestCase
         $this->assertNotSame($url, $second);
         $this->get($second)->assertOk();
         $this->assertSame(1, DB::table('patient_photos')->where('patient_id', $patientId)->count());
+    }
+
+    /**
+     * The address of a picture must be drawn when it is handed out, never stored.
+     *
+     * It used to be minted once, at upload, and written into the patient row: ten
+     * minutes later the token inside it had expired, and every read from then on
+     * answered with a link this very server refused with a 403 - a photo that
+     * uploaded every time and never appeared.
+     */
+    public function test_a_picture_still_loads_after_the_link_window_has_passed(): void
+    {
+        $userId = $this->makeUser();
+        $this->makePatient($userId);
+        $this->authenticate($userId);
+
+        $this->post('/api/v1/auth/patient/photo', [
+            'photo' => UploadedFile::fake()->image('face.png', 400, 400),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        // Past the window the upload's own link lived for.
+        $this->travel(PatientPhoto::LINK_MINUTES + 1)->minutes();
+
+        $url = (string) $this->getJson('/api/v1/patient/profile')
+            ->assertOk()
+            ->json('patient.photo_url');
+
+        $this->assertNotSame('', $url);
+
+        // No token from this client: this is the request an image widget makes.
+        $this->app['auth']->forgetGuards();
+
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_the_app_photo_route_uploads_and_clears_the_picture(): void

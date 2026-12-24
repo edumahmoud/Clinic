@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:clinicflow/core/media.dart';
 import 'package:clinicflow/core/photo_picker.dart';
 import 'package:clinicflow/core/widgets/initials_avatar.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
@@ -21,6 +22,62 @@ class _FakePicker extends PhotoPicker {
 }
 
 void main() {
+  // The one thing that made a saved picture invisible: the API answers with a
+  // path, the avatar handed that path straight to Image.network, and a widget
+  // given an address with no host draws nothing at all. Every other picture in
+  // the app went through mediaUrl; this face did not.
+  testWidgets('a photo the API names as a path is asked for as a whole address', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: PhotoAvatar(
+            initials: 'MR',
+            photoUrl: 'patients/p1/photo?v=abc&token=t',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final Image image = tester.widget<Image>(find.byType(Image));
+    final NetworkImage provider = image.image as NetworkImage;
+    final String expected = mediaUrl('patients/p1/photo?v=abc&token=t')!;
+
+    expect(expected, startsWith('http'));
+    expect(provider.url, expected);
+  });
+
+  // A dead address must leave the letters, not a hole: the old builder answered
+  // with an empty box, so a picture that never loaded looked like a screen that
+  // had simply not drawn a face.
+  testWidgets('a picture that will not load falls back to the initials', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: PhotoAvatar(
+            initials: 'MR',
+            photoUrl: 'https://clinic.test/patients/p1/photo?v=abc',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final Image image = tester.widget<Image>(find.byType(Image));
+    final BuildContext context = tester.element(find.byType(PhotoAvatar));
+    final Widget fallback = image.errorBuilder!(
+      context,
+      Exception('gone'),
+      StackTrace.empty,
+    );
+
+    expect(fallback, isA<InitialsAvatar>());
+  });
+
   testWidgets('the account photo goes up, then comes back down', (
     tester,
   ) async {

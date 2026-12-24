@@ -9,18 +9,15 @@ use App\Auth\PatientLoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Patient\PatientProfile;
-use App\Support\PublicUrl;
+use App\Support\PatientPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Throwable;
 
 /**
  * The patient's own profile: what the mobile app shows on the account screen.
@@ -36,8 +33,6 @@ use Throwable;
 final class PatientProfileController extends Controller
 {
     /** How long a picture link lives: long enough to draw a page, short enough to matter. */
-    private const PHOTO_LINK_MINUTES = 10;
-
     public function __construct(
         private readonly PatientLogin $login,
         private readonly PatientProfile $profiles,
@@ -206,7 +201,10 @@ final class PatientProfileController extends Controller
         // picture is not the old one out of the app's cache - and two uploads in the
         // same second are still two different pictures.
         DB::table('patients')->where('id', $patientId)->update([
-            'photo_url' => $this->photoPath($patientId, substr(hash('sha256', $bytes), 0, 12)),
+            // The version of the bytes, not an address: a link carries a token that
+            // dies minutes later, and one written down here outlived its own life and
+            // left every later read with a 403. The address is drawn when it is read.
+            'photo_url' => PatientPhoto::version($patientId),
             'updated_at' => $now,
         ]);
 
@@ -322,7 +320,7 @@ final class PatientProfileController extends Controller
         // The link is minted for a reader who may already see this patient and lives for
         // minutes. A token in the query is the credential, because an image widget cannot
         // carry a bearer header - the same reason the medical attachments hand out links.
-        abort_unless($this->photoLinkIsValid($request->query('token'), $patient), 403, 'photo_link_invalid');
+        abort_unless(PatientPhoto::linkIsValid($request->query('token'), $patient), 403, 'photo_link_invalid');
 
         $row = DB::table('patient_photos')->where('patient_id', $patient)->first();
 
@@ -338,121 +336,10 @@ final class PatientProfileController extends Controller
             'Content-Length' => (string) $photo['byte_size'],
             // Private, because a face is the patient's: a shared cache may not keep it,
             // and the browser's own copy lasts no longer than the link that fetched it.
-            'Cache-Control' => 'private, max-age='.(self::PHOTO_LINK_MINUTES * 60),
+            'Cache-Control' => 'private, max-age='.(PatientPhoto::LINK_MINUTES * 60),
         ]);
     }
 
-    /**
-     * Where the picture is served from, versioned by the bytes it holds.
-     *
-     * The router builds it, not a hand-written path: the API's prefix is not the same on
-     * every deployment (this one is served both under /api and, behind the platform's
-     * rewrite, under /), and a URL that repeats the prefix answers 404 on the client that
-     * trusted it. A relative path is returned; the caller's own base makes it absolute.
-     */
-    private function photoPath(string $patientId, string $version): string
-    {
-        $token = Crypt::encryptString(json_encode([
-            'patient_id' => $patientId,
-            'expires_at' => now()->addMinutes(self::PHOTO_LINK_MINUTES)->getTimestamp(),
-        ], JSON_THROW_ON_ERROR));
-
-        // Built relative and joined to the configured root, so the link carries the
-        // deployment's own prefix and scheme.
-        return PublicUrl::to(route('patients.photo.show', [
-            'patient' => $patientId,
-            'v' => $version,
-            'token' => $token,
-        ], false));
-    }
-
-    /**
-     * Whether a link is one this server minted for this patient, and still in date.
-     */
-    private function photoLinkIsValid(mixed $token, string $patientId): bool
-    {
-        if (! is_string($token) || $token === '') {
-            return false;
-        }
-
-        try {
-            /** @var array<string, mixed> $claims */
-            $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
-        } catch (Throwable) {
-            return false;
-        }
-
-        return (string) ($claims['patient_id'] ?? '') === $patientId
-            && (int) ($claims['expires_at'] ?? 0) >= now()->getTimestamp();
-    }
-
-    /**
-     * The stored value as a URL the app can load, or null when there is no picture.
-     *
-     * A row written before the picture moved into the database holds a path on the old
-     * public disk. Handing that path back is only honest when the file is still there:
-     * on a host whose disk does not survive a deploy the URL answers 404, and a screen
-     * given a URL that fails draws nothing at all. So the file is checked, and the row
-     * is what answers when the file is gone - or null, which the app draws as its own
-     * placeholder, when neither exists.
-     */
-    private function photoUrl(mixed $path, string $patientId): ?string
-    {
-        if (! is_string($path) || $path === '') {
-            return null;
-        }
-
-        if (str_starts_with($path, 'http')) {
-            return $path;
-        }
-
-        if (! str_starts_with($path, '/')) {
-            $legacy = ltrim($path, '/');
-
-            if (Storage::disk('public')->exists($legacy)) {
-                return asset('storage/'.$legacy);
-            }
-
-            $stored = $this->storedPhotoUrl($patientId);
-
-            return $stored === null ? null : $this->absolute($stored);
-        }
-
-        return $this->absolute($path);
-    }
-
-    /**
-     * The URL a client can call, against the host this request came in on.
-     *
-     * Not against APP_URL: on a deployment whose APP_URL carries the API prefix,
-     * prefixing the router's own path with it produced /api/api/v1/... and a picture
-     * that never loaded.
-     */
-    private function absolute(string $path): string
-    {
-        return PublicUrl::to($path);
-    }
-
-    /** The path of the picture in the row, versioned by its bytes, or null. */
-    private function storedPhotoUrl(string $patientId): ?string
-    {
-        if ($patientId === '') {
-            return null;
-        }
-
-        $photo = DB::table('patient_photos')->where('patient_id', $patientId)->first(['bytes_base64']);
-
-        if ($photo === null) {
-            return null;
-        }
-
-        /** @var array<string, mixed> $row */
-        $row = (array) $photo;
-
-        $bytes = base64_decode((string) ($row['bytes_base64'] ?? ''), true);
-
-        return $this->photoPath($patientId, substr(hash('sha256', is_string($bytes) ? $bytes : ''), 0, 12));
-    }
 
     private function user(Request $request): User
     {
@@ -495,7 +382,7 @@ final class PatientProfileController extends Controller
                 'email' => $row['email'] ?? null,
                 'locale' => (string) ($row['locale'] ?? 'ar'),
                 'status' => (string) ($row['status'] ?? 'active'),
-                'photo_url' => $this->photoUrl($row['photo_url'] ?? null, (string) ($row['id'] ?? '')),
+                'photo_url' => PatientPhoto::urlFor((string) ($row['id'] ?? '')),
             ],
         ];
     }

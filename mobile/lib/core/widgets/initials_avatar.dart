@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../media.dart';
 import '../theme/app_theme.dart';
 
 /// A circle with two letters: what the design uses wherever a photo is optional.
@@ -18,7 +19,10 @@ class PhotoAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = (photoUrl ?? '').trim();
+    // The API may answer with a path (patients/.../photo) or a whole address: the
+    // one place that turns either into something the phone can load, so this face
+    // cannot fail the way a doctor's or a service's picture does not.
+    final url = mediaUrl(photoUrl) ?? '';
     if (url.isEmpty) {
       return InitialsAvatar(initials: initials, size: size);
     }
@@ -34,7 +38,9 @@ class PhotoAvatar extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            // A picture that will not load leaves the letters, never a hole.
+            errorBuilder: (_, __, ___) =>
+                InitialsAvatar(initials: initials, size: size),
             loadingBuilder: (
               BuildContext context,
               Widget child,

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Audit\AuditLog;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\PatientPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,10 @@ final class ProfileController extends Controller
                 'phone' => $row['phone'],
                 'locale' => (string) $row['locale'],
                 'status' => (string) $row['status'],
-                'photo_url' => $this->photoUrl($row['photo_url'] ?? null),
+                // Drawn now, from the row that holds the bytes: a link minted at
+                // upload time died ten minutes later and every read after that handed
+                // the app a 403 it could only draw as nothing.
+                'photo_url' => PatientPhoto::urlFor((string) $row['id']),
             ],
         ]);
     }
@@ -59,16 +63,6 @@ final class ProfileController extends Controller
         }
 
         return (int) Carbon::parse($value)->age;
-    }
-
-    /** The stored path as a URL the app can load, or null when there is no picture. */
-    private function photoUrl(mixed $path): ?string
-    {
-        if (! is_string($path) || $path === '') {
-            return null;
-        }
-
-        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
     }
 
     public function storePatient(Request $request): JsonResponse
