@@ -191,7 +191,7 @@ export default function StartClient() {
           <label className="label" htmlFor="colour">
             لون المركز
           </label>
-          <ColourField id="colour" value={colour} onChange={setColour} hint="لون الواجهة والهوية" />
+          <ColourField id="colour" value={colour} onChange={setColour} palette />
         </div>
 
         {/* The picker is the screen's own, in the screen's own words: a browser's native

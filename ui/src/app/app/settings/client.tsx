@@ -1,9 +1,9 @@
 "use client";
 
 import { BranchLine } from "@/components/branch-line";
-import { Building2, ImagePlus, MapPin, Palette, Plus, Save } from "lucide-react";
+import { ImagePlus, Plus, Save } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Modal, PageHeader, ToneBadge } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
@@ -259,18 +259,11 @@ export default function SettingsPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="إعدادات المركز"
-        title="بيانات المركز"
-        subtitle="الاسم والعنوان كما يظهران للمرضى، والفروع التي يعمل فيها المركز."
-      />
+      <PageHeader title="بيانات المركز" />
 
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
-        <section className="panel p-4 sm:p-5 xl:col-span-7">
-          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-            <Building2 size={17} className="text-[#9aa59f]" />
-            الهوية
-          </h2>
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-7">
+          <h2 className="mb-3 text-[13px] font-semibold text-[var(--ink)]">الهوية</h2>
 
           {state === "error" ? (
             <p className="text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات المركز</p>
@@ -306,7 +299,7 @@ export default function SettingsPage() {
               </div>
 
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">سطر تعريفي تحت الاسم</span>
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">سطر تعريفي تحت الاسم (اختياري)</span>
                 <input
                   value={slogan}
                   onChange={(event) => setSlogan(event.target.value)}
@@ -314,33 +307,16 @@ export default function SettingsPage() {
                   placeholder="يظهر تحت اسم المركز في الترويسة"
                   className="input"
                 />
-                <span className="mt-1 block text-[11px] text-[#9aa59f]">اتركه فارغًا ليختفي السطر من الترويسة.</span>
               </label>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
-                    <Palette size={12} className="me-1 inline" />
-                    اللون الأساسي
-                  </span>
-                  <ColourField
-                    id="centre-brand"
-                    value={brand}
-                    onChange={setBrand}
-                    hint="السايدبار والأزرار والعناوين."
-                  />
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اللون الأساسي</span>
+                  <ColourField id="centre-brand" value={brand} onChange={setBrand} palette />
                 </div>
                 <div>
-                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
-                    <Palette size={12} className="me-1 inline" />
-                    اللون الثانوي
-                  </span>
-                  <ColourField
-                    id="centre-secondary"
-                    value={secondary}
-                    onChange={setSecondary}
-                    hint="الرسوم والشارات والتفاصيل."
-                  />
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اللون الثانوي</span>
+                  <ColourField id="centre-secondary" value={secondary} onChange={setSecondary} />
                 </div>
               </div>
 
@@ -348,16 +324,12 @@ export default function SettingsPage() {
               <div>
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
                 <div className="flex items-center gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-[var(--line)] bg-white">
-                    {logoPreview === null ? (
-                      <ImagePlus size={18} className="text-[#b3bdb7]" />
-                    ) : (
-                      <img src={logoPreview} alt="معاينة الشعار" className="size-12 object-contain" />
-                    )}
-                  </span>
+                  {logoPreview === null ? null : (
+                    <img src={logoPreview} alt="معاينة الشعار" className="size-10 shrink-0 object-contain" />
+                  )}
                   <label
                     htmlFor="centre-logo"
-                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+                    className="flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)] hover:underline"
                   >
                     <input
                       id="centre-logo"
@@ -373,7 +345,6 @@ export default function SettingsPage() {
                     {logo === null ? "PNG · JPG · WebP" : logo.name}
                   </span>
                 </div>
-                <span className="mt-1 block text-[11px] text-[#9aa59f]">يُحفظ مع زر «حفظ التعديل».</span>
               </div>
 
               <label className="block">
@@ -409,21 +380,18 @@ export default function SettingsPage() {
                   {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
                 </button>
                 {centre === null ? null : (
-                  <ToneBadge tone={centre.status === "active" ? "green" : "amber"}>
-                    {STATUS_LABEL[centre.status] ?? centre.status}
-                  </ToneBadge>
+                  <span className="text-[12px] text-[var(--muted)]">{STATUS_LABEL[centre.status] ?? centre.status}</span>
                 )}
               </div>
             </div>
           )}
         </section>
 
-        <section className="panel p-4 sm:p-5 xl:col-span-5">
+        <section className="border-t border-[#e3e7e4] pt-4 xl:col-span-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-              <MapPin size={17} className="text-[#9aa59f]" />
+            <h2 className="flex items-baseline gap-2 text-[13px] font-semibold text-[var(--ink)]">
               الفروع
-              <span className="text-[11.5px] font-semibold text-[#8b9690]">{branches.length}</span>
+              <span className="text-[12px] font-normal text-[var(--muted)] tabular-nums">{branches.length}</span>
             </h2>
             <button
               type="button"
