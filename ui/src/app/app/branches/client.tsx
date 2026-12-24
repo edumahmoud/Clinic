@@ -16,6 +16,50 @@ const STATUS_LABEL: Record<string, string> = {
   closed: "مغلق",
 };
 
+/**
+ * The week, in the order the centre lives it.
+ *
+ * The API keeps opening hours as one string per day, `"09:00-17:00"`, so that is what the
+ * form writes; a day that is closed has no entry. A midday break needs a second range and
+ * the contract does not carry one yet.
+ */
+const DAYS: { key: string; label: string }[] = [
+  { key: "sat", label: "السبت" },
+  { key: "sun", label: "الأحد" },
+  { key: "mon", label: "الاثنين" },
+  { key: "tue", label: "الثلاثاء" },
+  { key: "wed", label: "الأربعاء" },
+  { key: "thu", label: "الخميس" },
+  { key: "fri", label: "الجمعة" },
+];
+
+type Hours = Record<string, { open: string; close: string } | null>;
+
+const defaultHours = (): Hours =>
+  Object.fromEntries(DAYS.map((day) => [day.key, day.key === "fri" ? null : { open: "09:00", close: "17:00" }]));
+
+const hoursOf = (raw: Record<string, string | null>): Hours => {
+  const week: Hours = {};
+
+  for (const day of DAYS) {
+    const value = raw[day.key] ?? null;
+    const match = value === null ? null : /^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/.exec(value);
+
+    week[day.key] = match === null ? null : { open: match[1], close: match[2] };
+  }
+
+  return week;
+};
+
+const hoursBody = (week: Hours): Record<string, string | null> =>
+  Object.fromEntries(
+    DAYS.map((day) => {
+      const value = week[day.key];
+
+      return [day.key, value === null || value === undefined ? null : `${value.open}-${value.close}`];
+    }),
+  );
+
 /** What the add and edit forms hold, in the shape the API takes. */
 interface Draft {
   id: string | null;
@@ -28,6 +72,7 @@ interface Draft {
   isPrimary: boolean;
   latitude: number | null;
   longitude: number | null;
+  hours: Hours;
 }
 
 const blank = (): Draft => ({
@@ -41,6 +86,7 @@ const blank = (): Draft => ({
   isPrimary: false,
   latitude: null,
   longitude: null,
+  hours: defaultHours(),
 });
 
 const draftOf = (branch: BranchRow): Draft => ({
@@ -54,6 +100,7 @@ const draftOf = (branch: BranchRow): Draft => ({
   isPrimary: branch.isPrimary,
   latitude: branch.latitude,
   longitude: branch.longitude,
+  hours: hoursOf(branch.openingHours),
 });
 
 /**
@@ -114,6 +161,7 @@ export default function BranchesPage() {
       // Both or neither: the API and the table's own CHECK refuse half a pin.
       latitude: draft.latitude,
       longitude: draft.longitude,
+      opening_hours: hoursBody(draft.hours),
     };
 
     try {
@@ -342,6 +390,70 @@ export default function BranchesPage() {
                   placeholder="MAADI"
                 />
               </label>
+            </div>
+
+            <div>
+              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">ساعات العمل</span>
+              <div className="divide-y divide-[#f2f5f2] rounded-[6px] border border-[#e6ebe6]">
+                {DAYS.map((day) => {
+                  const value = draft.hours[day.key] ?? null;
+
+                  return (
+                    <div key={day.key} className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
+                      <span className="w-[52px] shrink-0 text-[11.5px] font-semibold text-[#5c6a64]">{day.label}</span>
+                      {value === null ? (
+                        <span className="text-[11.5px] text-[#9aa59f]">مغلق</span>
+                      ) : (
+                        <>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={value.open}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                hours: { ...draft.hours, [day.key]: { open: event.target.value, close: value.close } },
+                              })
+                            }
+                            className="input h-8 w-[104px] text-[11.5px]"
+                          />
+                          <span className="text-[11px] text-[#9aa59f]">إلى</span>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={value.close}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                hours: { ...draft.hours, [day.key]: { open: value.open, close: event.target.value } },
+                              })
+                            }
+                            className="input h-8 w-[104px] text-[11.5px]"
+                          />
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            hours: {
+                              ...draft.hours,
+                              [day.key]: value === null ? { open: "09:00", close: "17:00" } : null,
+                            },
+                          })
+                        }
+                        className="ms-auto text-[11px] font-semibold text-[#8b9690] hover:text-[var(--brand)]"
+                      >
+                        {value === null ? "فتح" : "إغلاق"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <span className="mt-1 block text-[10.5px] text-[#9aa59f]">
+                اليوم المغلق لا يظهر في الحجز. الاستراحة بين الفترتين لا يدعمها الاتصال الحالي.
+              </span>
             </div>
 
             <div>
