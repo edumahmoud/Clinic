@@ -473,8 +473,8 @@ export default function TeamPage() {
                         }
                         className={
                           held
-                            ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
-                            : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                            ? "rounded-[6px] border border-[#101815] bg-[#eef1ee] px-3 py-1.5 text-[12px] font-semibold text-[#101815]"
+                            : "rounded-[6px] border border-[#b9c3bd] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:border-[#101815]"
                         }
                       >
                         {cap.label}
@@ -630,8 +630,8 @@ export default function TeamPage() {
                   onClick={() => setGrants((was) => toggle(was, cap.key))}
                   className={
                     grants.includes(cap.key)
-                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                      ? "rounded-[6px] border border-[#101815] bg-[#eef1ee] px-3 py-1.5 text-[12px] font-semibold text-[#101815]"
+                      : "rounded-[6px] border border-[#b9c3bd] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:border-[#101815]"
                   }
                 >
                   {cap.label}
@@ -756,8 +756,8 @@ export default function TeamPage() {
                   onClick={() => setEditGrants((was) => toggle(was, cap.key))}
                   className={
                     editGrants.includes(cap.key)
-                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                      ? "rounded-[6px] border border-[#101815] bg-[#eef1ee] px-3 py-1.5 text-[12px] font-semibold text-[#101815]"
+                      : "rounded-[6px] border border-[#b9c3bd] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#3a4642] hover:border-[#101815]"
                   }
                 >
                   {cap.label}
