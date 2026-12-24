@@ -224,20 +224,27 @@ final class BookingConfirmation
      */
     private static function localNumber(mixed $phone): ?string
     {
-        $raw = trim((string) $phone);
-        $digits = preg_replace('/\D+/', '', $raw);
+        $digits = preg_replace('/\D+/', '', trim((string) $phone));
 
         if (! is_string($digits) || $digits === '') {
             return null;
         }
 
-        if (str_starts_with($raw, '+20') || str_starts_with($digits, '0020')) {
-            $national = str_starts_with($digits, '0020') ? substr($digits, 4) : substr($digits, 2);
+        // The same Egyptian number is written four ways - +20842610100, 0020842610100,
+        // 20842610100, 020842610100 - and all of them are 0842610100 to the person
+        // dialling it. The check is on the number's own prefix, not on a setting, so the
+        // next Egyptian branch prints correctly the day it is added.
+        $national = null;
 
-            return '0'.$national;
+        if (str_starts_with($digits, '0020')) {
+            $national = substr($digits, 4);
+        } elseif (str_starts_with($digits, '020') && strlen($digits) >= 11 && strlen($digits) <= 12) {
+            $national = substr($digits, 3);
+        } elseif (str_starts_with($digits, '20') && strlen($digits) >= 11 && strlen($digits) <= 12) {
+            $national = substr($digits, 2);
         }
 
-        return $digits;
+        return $national === null ? $digits : '0'.$national;
     }
 
     private static function text(mixed $value): ?string

@@ -83,6 +83,53 @@ final class BookingConfirmationTest extends TestCase
         $this->assertNull(BookingConfirmation::waLink('12345', 'x'));
     }
 
+    public function test_the_branch_number_prints_as_one_token_of_western_digits(): void
+    {
+        app()->setLocale('ar');
+        config(['clinic.booking_confirmation.enabled' => true]);
+
+        $context = $this->context();
+        DB::table('branches')->where('id', $context['branch'])->update(['phone' => '+20842610100']);
+        $this->book($context);
+
+        $text = $this->confirmationText();
+
+        // A number is copied, dialled or pasted, so it leaves the Arabic-Indic digits
+        // alone: no country code, no spaces, nothing to retype.
+        $this->assertStringContainsString('0842610100', $text);
+        $this->assertStringNotContainsString('٠٨٤', $text);
+        $this->assertStringNotContainsString('+20', $text);
+
+        // The rest of the message still reads in Arabic-Indic, as the approved text does.
+        $this->assertMatchesRegularExpression('/[\x{0660}-\x{0669}]/u', $text);
+    }
+
+    public function test_a_number_from_another_country_keeps_its_international_digits(): void
+    {
+        app()->setLocale('ar');
+        config(['clinic.booking_confirmation.enabled' => true]);
+
+        $context = $this->context();
+        DB::table('branches')->where('id', $context['branch'])->update(['phone' => '+44 20 7946 0958']);
+        $this->book($context);
+
+        // Guessing a local shape for a number from somewhere else is how a patient gets
+        // a number that does not ring; the international digits are the honest answer.
+        $this->assertStringContainsString('442079460958', $this->confirmationText());
+    }
+
+    private function confirmationText(): string
+    {
+        $event = DB::table('outbox_events')->where('event_type', 'appointment.booked')->first();
+        $this->assertNotNull($event);
+
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode((string) $event->payload, true);
+        $this->assertArrayHasKey('confirmation', $payload);
+
+        return (string) $payload['confirmation']['text'];
+    }
+
     /**
      * @param  array<string, string>  $context
      */
