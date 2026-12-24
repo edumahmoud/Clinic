@@ -1,0 +1,325 @@
+"use client";
+
+import {
+  CalendarClock,
+  CalendarPlus,
+  Check,
+  Wallet,
+  Clock3,
+  DoorOpen,
+  FileText,
+  Printer,
+  Search,
+  Stethoscope,
+  UserCheck,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { APPOINTMENT_COUNT, counted } from "@/lib/format";
+import { SCREEN_NAMES } from "@/lib/permissions";
+import { useEffect, useMemo, useState } from "react";
+import { DataNotice } from "@/components/data-notice";
+import { Avatar, Empty, Figures, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
+import { useToast } from "@/components/toast";
+import { proxied } from "@/lib/url";
+import { useRouter } from "next/navigation";
+import { branchName, useSession } from "@/components/session";
+import { DayGrid } from "@/components/day-grid";
+import { AppointmentDrawer } from "@/components/appointment-drawer";
+import { canTransition } from "@/lib/permissions";
+import { RecordMoney } from "@/components/money";
+import { canCollect } from "@/lib/permissions";
+import { centreMark, money, time12, todayLabel } from "@/lib/format";
+import type { AppointmentStatus } from "@/lib/types";
+import { transition, useDayVisits, type Visit } from "@/lib/visits";
+import { todayInBranch } from "@/lib/days";
+
+const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
+  { id: "all", label: "الكل" },
+  { id: "confirmed", label: "مؤكد" },
+  { id: "checked_in", label: "في الانتظار" },
+  { id: "in_progress", label: "في العيادة" },
+  { id: "completed", label: "مكتمل" },
+  { id: "pending_approval", label: "بانتظار الموافقة" },
+];
+
+const nowMinutes = (): number => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+  const [hour, minute] = parts.split(":").map(Number);
+
+  return hour * 60 + minute;
+};
+
+export default function DeskPage() {
+  const { profile, branchId, providerId, providerName } = useSession();
+  const router = useRouter();
+  const [selected, setSelected] = useState<Visit | null>(null);
+  const { branding } = useSession();
+  const { toast } = useToast();
+  const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
+  const [query, setQuery] = useState("");
+  const [collecting, setCollecting] = useState<string | null>(null);
+
+  // A link can open the desk on one visit's collection (`?collect=<id>`): the phone line
+  // or the manager sends it to the desk, and the desk lands on the money it must take.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("collect");
+
+    if (fromUrl !== null && fromUrl !== "") setCollecting(fromUrl);
+  }, []);
+  const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
+
+  // The queue is worked from this screen all morning, so it keeps itself current: once a
+  // minute while the tab is visible, and never in the background.
+  const { visits, state: visitsState, staleSince, reload: reloadVisits } = useDayVisits(
+    providerId,
+    todayInBranch(),
+    branchId ?? "",
+    true,
+  );
+
+  // The desk works one branch at a time: the API narrows a member's branch-scoped grant
+  // to the branch they may act in, and this keeps the list to that branch's day.
+  const scoped = useMemo(
+    () =>
+      (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)).sort((a, b) =>
+        a.time.localeCompare(b.time),
+      ),
+    [visits, branchId],
+  );
+
+  // A link may name a visit the desk's own day does not hold (another branch, another day):
+  // the sheet opens only for a visit this desk can see, never on a guessed row.
+  const collectVisit = collecting === null ? undefined : scoped.find((item) => item.id === collecting);
+
+  if (!profile) return null;
+
+  const counts = {
+    waiting: scoped.filter((item) => item.status === "checked_in").length,
+    active: scoped.filter((item) => item.status === "in_progress").length,
+    done: scoped.filter((item) => item.status === "completed").length,
+    approvals: scoped.filter((item) => item.status === "pending_approval").length,
+  };
+
+  const filtered = scoped.filter((item) => {
+    if (filter !== "all" && item.status !== filter) return false;
+    const haystack = `${item.patientName} ${item.ref} ${item.patientPhone}`;
+    const needle = query.trim();
+
+    return needle === "" || haystack.includes(needle);
+  });
+
+  const waitingNow = scoped.filter((item) => item.status === "checked_in" || item.status === "in_progress");
+  const approvals = scoped.filter((item) => item.status === "pending_approval");
+
+  const [busyVisit, setBusyVisit] = useState<string | null>(null);
+
+  // The desk moves a visit only when the API says it moved. Arriving a patient is the
+  // desk's own work; starting and finishing belong to the visit's doctor, so a refusal
+  // here is the server's rule, not a broken screen.
+  const move = async (item: Visit, action: "check-in" | "start" | "complete") => {
+    if (providerId === null) return;
+
+    setBusyVisit(item.id);
+    const answer = await transition(providerId, item.id, action);
+    setBusyVisit(null);
+
+    if (!answer.ok) {
+      toast(
+        "لم تُسجَّل الخطوة",
+        answer.message ??
+          (answer.status === 403 ? "هذا الإجراء ليس من صلاحيتك على هذه الزيارة." : "رفض الخادم الانتقال."),
+        "warning",
+      );
+
+      return;
+    }
+
+    toast(
+      action === "check-in" ? "تم تسجيل الحضور" : action === "start" ? "بدأت الزيارة" : "اكتملت الزيارة",
+      `${item.patientName} · ${item.ref} · ${time12(item.time)}`,
+    );
+    reloadVisits();
+  };
+
+  return (
+    <div className="page-enter">
+      {/* On paper the sheet carries the centre's own head: its logo, its name, the day and
+          the branch, because a printed queue with no institution on it is a loose page. */}
+      <div className="mb-4 hidden items-center gap-3 border-b border-[#d8ded8] pb-3 print:flex">
+        {branding.logoUrl === null ? (
+          <span className="grid size-11 place-items-center rounded-xl border border-[#c9d3cc] text-[13px] font-bold text-[#0b2321]">
+            {centreMark(branding.name)}
+          </span>
+        ) : (
+          <img src={branding.logoUrl ?? ""} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
+        )}
+        <div>
+          <p className="text-[15px] font-bold text-[#0b2321]">{branding.name ?? ""}</p>
+          <p className="text-[11px] text-[#5c6a64]">
+            {todayLabel()} · {scoped[0]?.branchName ?? ""}
+          </p>
+        </div>
+      </div>
+      <PageHeader
+        title={SCREEN_NAMES.desk}
+        subtitle={
+          // The count in the subtitle is a claim about the day too: with the read failed it
+          // is not printed, or the header would carry the same zero the body refused.
+          visitsState === "error" ? todayLabel() : `${todayLabel()} · ${counted(scoped.length, APPOINTMENT_COUNT)} في هذا الفرع`
+        }
+        actions={
+          <>
+            <button type="button" onClick={() => window.print()} className="btn btn-ghost">
+              <Printer size={16} /> طباعة
+            </button>
+          </>
+        }
+      />
+
+      {/* The queue is the list, so the list's health is printed above it: a desk that is
+          reading a stale queue must be told so before it calls the next patient in. */}
+      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="طابور اليوم" />
+
+      {/* The queue's own numbers are claims about today. With the read failed they are
+          not drawn at all: a zero would be believed, and it would be wrong. */}
+      {visitsState === "error" ? null : (
+        <>
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] text-[#6b7772]">
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.waiting}</span> في الانتظار
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.active}</span> في العيادة
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.done}</span> مكتمل
+        </span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-[#101815]">{counts.approvals}</span> بانتظار الموافقة
+        </span>
+      </p>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-12">
+        <section className="order-2 xl:order-1 xl:col-span-8">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-[#101815]">اليوم</h2>
+            <p className="text-[12px] text-[#6b7772] tabular-nums">{counted(scoped.length, APPOINTMENT_COUNT)}</p>
+          </div>
+          <DayGrid
+            doctors={[]}
+            visits={scoped}
+            timezone="Africa/Cairo"
+            now={nowMinutes()}
+            onEmpty={(doctorId, minutes) => {
+              const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+              const minute = String(minutes % 60).padStart(2, "0");
+
+              router.push(`/app/book?doctor=${doctorId}&time=${hour}:${minute}`);
+            }}
+            onVisit={(visit) => setSelected(visit)}
+          />
+        </section>
+
+        <div className="order-1 flex flex-col gap-4 xl:order-2 xl:col-span-4">
+          <section className="border-t border-[#e3e7e4]">
+            <div className="flex items-baseline gap-2 border-b border-[#e3e7e4] px-3 py-2">
+              <h2 className="text-[13px] font-semibold text-[#101815]">الطابور الآن</h2>
+              <p className="text-[12px] text-[#6b7772] tabular-nums">{waitingNow.length}</p>
+            </div>
+
+            {waitingNow.length === 0 ? (
+              <p className="px-3 py-3 text-[12.5px] text-[#6b7772]">لا أحد في الانتظار الآن.</p>
+            ) : (
+              <div className="divide-y divide-[#eef1ef]">
+                {waitingNow.map((item) => {
+                  const live = item.status === "in_progress";
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelected(item)}
+                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-start hover:bg-[#fafbfa]"
+                    >
+                      <span
+                        aria-hidden
+                        className={`size-1.5 shrink-0 rounded-full ${live ? "bg-[#c9452f]" : "bg-[#c3cbc7]"}`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12.5px] font-semibold text-[#101815]">{item.patientName}</span>
+                        <span className="block truncate text-[11px] text-[#6b7772]">
+                          {item.doctorName} · {time12(item.time)}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-[11px] font-semibold ${live ? "text-[#c9452f]" : "text-[#6b7772]"}`}>
+                        {live ? "في العيادة" : "في الانتظار"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {approvals.length > 0 ? (
+            <section className="panel p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-[16.5px] font-bold text-[#0b2321]">طلبات الموافقة</h2>
+                <ToneBadge tone="amber">{approvals.length}</ToneBadge>
+              </div>
+              <div className="space-y-2">
+                {approvals.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-[#fbf1dd] bg-[#fffdf8] p-3">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={item.patientName} size={32} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
+                        <p className="truncate text-[10.5px] text-[#8b9690]">{item.doctorName} · {time12(item.time)}</p>
+                      </div>
+                      {item.hasObligation ? (
+                        <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                      ) : null}
+                    </div>
+                    <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
+                      الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+        </div>
+      </div>
+        </>
+      )}
+
+      {collectVisit ? (
+        <RecordMoney
+          visit={collectVisit}
+          providerId={providerId ?? ""}
+          onClose={() => setCollecting(null)}
+          onDone={() => {
+            setCollecting(null);
+            reloadVisits();
+          }}
+        />
+      ) : null}
+      {selected === null ? null : (
+        <AppointmentDrawer
+          appointment={selected}
+          onClose={() => setSelected(null)}
+          onMove={reloadVisits}
+          providerId={providerId}
+          readOnly={!canTransition(profile)}
+        />
+      )}
+    </div>
+  );
+}
