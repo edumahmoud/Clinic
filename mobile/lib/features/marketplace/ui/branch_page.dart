@@ -173,9 +173,6 @@ class _Hours extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final String line = (hours ?? '').trim();
-    final Map<String, BranchDay>? normalised = days;
-    final Map<String, String>? flat = week;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -195,21 +192,41 @@ class _Hours extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (normalised == null || normalised.isEmpty)
-            if (flat == null || flat.isEmpty)
-              Text(
-                line.isEmpty ? l10n.t('branch.empty') : line,
-                style: const TextStyle(fontSize: 13, color: AppColors.text),
-              )
-            else
-              for (final String day in _order)
-                if (flat.containsKey(day)) _flatRow(l10n, day, flat[day]!)
-          else
-            for (final String day in _order)
-              if (normalised.containsKey(day)) _dayRow(l10n, day),
+          ..._rows(l10n),
         ],
       ),
     );
+  }
+
+  /// The week as rows: the normalised one when the API sends it, the flat one
+  /// when it does not, and a single line when neither is there.
+  List<Widget> _rows(L10n l10n) {
+    final Map<String, BranchDay>? normalised = days;
+
+    if (normalised != null && normalised.isNotEmpty) {
+      return <Widget>[
+        for (final String day in _order)
+          if (normalised.containsKey(day)) _dayRow(l10n, day),
+      ];
+    }
+
+    final Map<String, String>? flat = week;
+
+    if (flat != null && flat.isNotEmpty) {
+      return <Widget>[
+        for (final String day in _order)
+          if (flat.containsKey(day)) _flatRow(l10n, day, flat[day]!),
+      ];
+    }
+
+    final String line = (hours ?? '').trim();
+
+    return <Widget>[
+      Text(
+        line.isEmpty ? l10n.t('branch.empty') : line,
+        style: const TextStyle(fontSize: 13, color: AppColors.text),
+      ),
+    ];
   }
 
   /// One day, in the normalised week.
