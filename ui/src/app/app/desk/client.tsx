@@ -156,6 +156,11 @@ export default function DeskPage() {
     reloadVisits();
   };
 
+  // The scope the person chose, not the branch of whichever visit came back first: with
+  // «كل الفروع» chosen the day is the whole centre, and a header naming one branch would
+  // tell him he is looking at something he is not.
+  const scopeLabel = branchId === "" ? "كل الفروع" : branchName(branchId) || "الفرع";
+
   return (
     <div className="page-enter">
       {/* On paper the sheet carries the centre's own head: its logo, its name, the day and
@@ -171,17 +176,17 @@ export default function DeskPage() {
         <div>
           <p className="text-[15px] font-bold text-[var(--ink)]">{branding.name ?? ""}</p>
           <p className="text-[12px] text-[var(--muted)]">
-            {todayLabel()} · {scoped[0]?.branchName ?? ""}
+            {todayLabel()} · {scopeLabel}
           </p>
         </div>
       </div>
       <PageHeader
         eyebrow="مكتب الاستقبال"
-        title={`مواعيد اليوم (${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))})`}
+        title={`مواعيد اليوم (${scopeLabel})`}
         subtitle={
           // The count in the subtitle is a claim about the day too: with the read failed it
           // is not printed, or the header would carry the same zero the body refused.
-          visitsState === "error" ? todayLabel() : `${todayLabel()} · ${scoped.length} موعدًا في هذا الفرع`
+          visitsState === "error" ? todayLabel() : `${todayLabel()} · ${scoped.length} موعدًا في ${scopeLabel}`
         }
         actions={
           <>

@@ -90,6 +90,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     photoUrl: null,
   });
   const [branchId, setBranchState] = useState("");
+  // «كل الفروع» is a real choice, not the absence of one. Without this flag an empty
+  // branchId means "nothing picked yet" and the session falls back to the member's own
+  // branch, so choosing every branch would silently snap back to one of them.
+  const [branchChosen, setBranchChosen] = useState(false);
   // The centre's face, read once with the session and refreshed by whoever changes it. A
   // screen that saved a new colour had no way to tell the shell, so the variables it
   // writes stayed the old ones until the page was reloaded - which is the bug this shape
@@ -208,7 +212,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const savedBranch = window.localStorage.getItem(BRANCH_KEY);
-    if (savedBranch !== null) setBranchState(savedBranch);
+    if (savedBranch !== null) {
+      setBranchState(savedBranch);
+      setBranchChosen(true);
+    }
 
     void load().finally(() => setMounted(true));
   }, [load]);
@@ -253,6 +260,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       setRoleState(next);
       setBranchState(membership.branch_id ?? "");
+      setBranchChosen(true);
       window.localStorage.setItem(BRANCH_KEY, membership.branch_id ?? "");
     },
     [memberships],
@@ -260,6 +268,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const setBranch = useCallback((id: string) => {
     setBranchState(id);
+    setBranchChosen(true);
     window.localStorage.setItem(BRANCH_KEY, id);
   }, []);
 
@@ -314,7 +323,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       signedIn,
       role,
       profile,
-      branchId: branchId === "" ? (membership?.branch_id ?? "") : branchId,
+      branchId: branchChosen ? branchId : (membership?.branch_id ?? ""),
       memberships,
       providerId: membership?.provider_id ?? null,
       providerName: membership?.provider_name ?? null,
@@ -332,7 +341,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       logout,
       reload: load,
     }),
-    [mounted, signedIn, role, profile, branchId, membership, memberships, account, branding, loadBranding, signIn, switchRole, setBranch, logout, load],
+    [mounted, signedIn, role, profile, branchId, branchChosen, membership, memberships, account, branding, loadBranding, signIn, switchRole, setBranch, logout, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

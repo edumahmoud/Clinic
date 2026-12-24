@@ -30,7 +30,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useInbox } from "@/lib/centre";
+import { useCatalogue, useInbox } from "@/lib/centre";
 import { ROLE_LABEL, isReadOnlyScreen, visibleNav, type NavItem, type ScreenKey } from "@/lib/permissions";
 import { useSession } from "@/components/session";
 import { navLabel } from "@/lib/nav";
@@ -266,7 +266,7 @@ function NavRow({
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn } = useSession();
+  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -332,16 +332,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const nav = useMemo(() => (profile ? visibleNav(profile) : []), [profile]);
   const unread = inbox.unread;
-  const branches = useMemo(() => {
-    const seen = new Map<string, string>();
 
-    for (const membership of memberships) {
-      if (membership.branch_id !== null && membership.branch_name !== null) seen.set(membership.branch_id, membership.branch_name);
-    }
-
-    return Array.from(seen, ([id, name]) => ({ id, name }));
-  }, [memberships]);
-
+  // Who may choose a branch, and it is a permission question rather than a data question:
+  // a grant that names a branch is a grant for that branch, and the API refuses another
+  // one. So the choice is offered only to a member whose own grant is provider-wide, and
+  // only when the centre really has more than one branch. A receptionist at one branch
+  // never sees this control, which is the whole point.
+  // The catalogue is read here, with the other hooks, because a hook may not sit after
+  // the gate's early returns.
+  const providerWide =
+    profile !== null &&
+    !profile.platform &&
+    !profile.patient &&
+    memberships.some((one) => one.provider_wide && one.roles.includes(profile.id));
+  const catalogue = useCatalogue(providerWide ? providerId : null);
+  const branchOptions = catalogue.data.branches;
+  const canSwitchBranches = providerWide && branchOptions.length > 1;
   useEffect(() => {
     setMobileOpen(false);
     setNotifOpen(false);
@@ -431,6 +437,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     memberships.find((one) => one.branch_name !== null)?.branch_name ??
     "";
 
+
   const navBody = (tone: RailTone, onNavigate?: () => void) =>
     isPlatformRole ? (
       <div className="grid gap-px">
@@ -513,21 +520,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
           <span className={`min-w-0 truncate text-[14px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
         </div>
-        {branches.length > 1 ? (
-          <div className="relative mt-2">
-            <select
-              value={branchId}
-              onChange={(event) => setBranch(event.target.value)}
-              aria-label="اختيار الفرع"
-              className={`w-full cursor-pointer appearance-none rounded-[4px] border bg-transparent py-1 pe-2 ps-6 text-[12px] font-semibold outline-none ${tone.headSelect}`}
-            >
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id} className="text-[var(--ink)]">
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={12} className={`pointer-events-none absolute start-1.5 top-1/2 -translate-y-1/2 ${tone.headBranch}`} />
+        {canSwitchBranches ? (
+          <div className="mt-2">
+            <p className={`mb-1 px-1 text-[12px] font-semibold ${tone.sectionLabel}`}>الفرع</p>
+            <div className="grid gap-px">
+              {[{ id: "", name: "كل الفروع" }, ...branchOptions].map((one) => {
+                const active = branchId === one.id;
+
+                return (
+                  <button
+                    key={one.id === "" ? "all" : one.id}
+                    type="button"
+                    onClick={() => setBranch(one.id)}
+                    aria-current={active ? "true" : undefined}
+                    className={`flex h-[28px] items-center gap-2 rounded-[3px] px-2 text-start text-[12px] transition-colors ${
+                      active ? "bg-[var(--brand-soft)] font-semibold text-[var(--ink)]" : `font-normal ${tone.row}`
+                    }`}
+                  >
+                    <MapPin size={11} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{one.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <p className={`mt-1.5 flex items-center gap-1 truncate text-[12px] ${tone.headBranch}`}>
@@ -595,7 +610,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Menu size={18} />
             </button>
 
-            {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (
+            {canSwitchBranches ? (
               <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
                 <span className="text-[12px] text-[var(--muted)]">الفرع</span>
                 <div className="relative">
@@ -605,7 +620,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     className="max-w-[124px] cursor-pointer appearance-none truncate rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] py-1 pe-2 ps-6 text-[12px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--brand)] sm:max-w-none"
                     aria-label="اختيار الفرع"
                   >
-                    {branches.map((branch) => (
+                    <option value="">كل الفروع</option>
+                    {branchOptions.map((branch) => (
                       <option key={branch.id} value={branch.id}>
                         {branch.name}
                       </option>
