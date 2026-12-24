@@ -36,6 +36,7 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
   reports: "التقارير",
   operations: "العمليات اليومية",
   booking: "الحجز",
+  calls: "مكالمات الكول سنتر",
 };
 
 export const CAPABILITY_DESC: Record<Capability, string> = {
@@ -46,6 +47,7 @@ export const CAPABILITY_DESC: Record<Capability, string> = {
   reports: "عرض تقارير المركز",
   operations: "إدارة المواعيد وتسجيل الحضور",
   booking: "إنشاء حجز لمريض — للكول سنتر وحده",
+  calls: "استلام مكالمات المرضى وتأكيدها",
 };
 
 export type ScreenKey =

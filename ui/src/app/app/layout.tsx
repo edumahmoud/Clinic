@@ -111,7 +111,7 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
 
   // The calls screen is named for the person reading it, the same way its sidebar entry is.
   if (key === "calls" && profile) {
-    return profile.capabilities.includes("booking") ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
+    return profile.capabilities.includes("calls") ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
   }
 
   return labels[key];

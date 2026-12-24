@@ -36,7 +36,7 @@ export const NAV_ITEMS = [
 export function navLabel(item, profile) {
   if (item.key !== "calls") return item.label;
 
-  const works = profile?.capabilities?.includes("booking") === true;
+  const works = profile?.capabilities?.includes("calls") === true;
 
   return works ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
 }
@@ -44,14 +44,13 @@ export function navLabel(item, profile) {
 /**
  * Who works the call centre's screen, and who may act on a call.
  *
- * The screen is read by the call centre and by reception, and worked by the call centre
- * alone: `operations` opens the screen on reception's one list (today's confirmed and
- * unconfirmed visits, read-only), and `booking` is what shows the three tabs and allows a
- * claim and a decision. Adding `operations` to CALL_CLAIM_CAPABILITIES would let the desk
- * act as well; nothing else on the screen names a capability.
+ * `calls` is the grant, on its own. Booking means "can book an appointment" and both desks
+ * hold it, so it cannot say who works the phones; and gating the queue on the absence of
+ * `operations` made the screen something a member lost by being given more. A member who
+ * holds `calls` works the queue; a member who does not, does not.
  */
-export const CALL_VIEW_CAPABILITIES = ["booking", "operations"];
-export const CALL_CLAIM_CAPABILITIES = ["booking"];
+export const CALL_VIEW_CAPABILITIES = ["calls"];
+export const CALL_CLAIM_CAPABILITIES = ["calls"];
 
 export function canCapability(profile, capability) {
   if (profile.roles.includes("provider_supervisor")) return true;
@@ -78,10 +77,9 @@ export function canScreen(profile, screen) {
     case "book":
       return supervisor || has("booking");
     case "calls":
-      // Worked by the phone line and by it alone. The door also books, so the grant that
-      // tells the two desks apart is `operations`: a member who takes arrivals works the
-      // desk screen and does not read the calls queue.
-      return supervisor || (has("booking") && !has("operations"));
+      // The queue is its own grant: the door books too, and a screen must never depend on
+      // what a member does not hold.
+      return supervisor || has("calls");
     // Operations: the door - arrivals, no-shows, the walk-in patient.
     case "desk":
       return supervisor || has("operations");
@@ -127,9 +125,12 @@ export function canScreen(profile, screen) {
  */
 export function landingFor(profile) {
   if (canScreen(profile, "dashboard")) return "/app";
-  // A desk's front door is the screen it stands at: the door works the desk, the phone
-  // line works the calls.
-  return canScreen(profile, "desk") ? "/app/desk" : "/app/calls";
+  // A desk's front door is the screen it stands at. When a member holds both the phones
+  // and the door, the phones are the narrower grant and the one their post was hired for,
+  // so they land there and the desk is one press away.
+  if (canScreen(profile, "calls")) return "/app/calls";
+
+  return canScreen(profile, "desk") ? "/app/desk" : "/app";
 }
 
 /**

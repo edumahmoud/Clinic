@@ -15,7 +15,11 @@ export type Capability =
   // The one grant that lets a member book for a patient. It is per member on purpose:
   // the desk's role and the phone line's role are the same role.
   | "booking"
-  | "operations";
+  | "operations"
+  // The calls queue. Both desks hold `booking`, so booking cannot say who works the
+  // phones; and a screen gated on what a member does *not* have can never be granted to
+  // them. So the queue has a grant of its own, and the desk keeps `operations`.
+  | "calls";
 
 export type AppointmentStatus =
   | "pending_approval"

@@ -12,11 +12,12 @@ import { send } from "./centre";
  * rule that a member cannot grant more than he holds.
  */
 
-export type Capability = "finance" | "collection" | "clinical" | "staff" | "reports" | "operations" | "booking";
+export type Capability = "finance" | "collection" | "clinical" | "staff" | "reports" | "operations" | "booking" | "calls";
 
 export const CAPABILITIES: { key: Capability; label: string }[] = [
   { key: "operations", label: "العمليات اليومية" },
-  { key: "booking", label: "الحجز والاتصال" },
+  { key: "booking", label: "الحجز" },
+  { key: "calls", label: "مكالمات الكول سنتر" },
   { key: "finance", label: "المالية" },
   { key: "collection", label: "التحصيل" },
   { key: "clinical", label: "السجلات الطبية" },
