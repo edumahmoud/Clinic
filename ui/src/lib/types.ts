@@ -188,6 +188,14 @@ export interface RoleProfile {
   capabilities: Capability[];
   /** The doctor profile this member is, or null when the API does not say. */
   doctorProfileId?: string | null;
+  /**
+   * The post the API hired this member into, such as `reception` or `call_centre`.
+   *
+   * The role says what a member may do; the post says which job they do it at, and the
+   * API decides some answers - reception's reach into patients is one phone number - by
+   * the post alone. Null when the API does not send one.
+   */
+  post?: string | null;
   readOnly: boolean;
   platform: boolean;
   patient: boolean;

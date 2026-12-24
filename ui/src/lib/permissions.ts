@@ -157,25 +157,14 @@ export function isDoctor(profile: RoleProfile): boolean {
 }
 
 /**
- * Whether this member reads the centre's whole patient directory.
+ * Whether this member reads the centre's whole patient directory, and whether their
+ * reach into patients is one phone number.
  *
- * The API decides it: the supervisor, and any member with `operations` or `booking`,
- * gets the list. Everyone else gets something narrower - reception may look up one
- * person by the number they were given, and the accountant gets nothing - so a screen
- * that drew a directory for them would be offering a door that does not open.
+ * The rule lives in `patient-directory.js` so a test can hold it, and so the API's own
+ * answer - the post decides, not the capabilities - is mirrored in one place rather
+ * than restated here.
  */
-export function hasPatientDirectory(profile: RoleProfile): boolean {
-  return (
-    profile.roles.includes("provider_supervisor") ||
-    canCapability(profile, "operations") ||
-    canCapability(profile, "booking")
-  );
-}
-
-/** Reception's reach into patients: a phone number, and nothing else. */
-export function patientLookupIsPhoneOnly(profile: RoleProfile): boolean {
-  return !hasPatientDirectory(profile);
-}
+export { hasPatientDirectory, patientLookupIsPhoneOnly } from "./patient-directory.js";
 
 export function canManageStaff(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "staff");

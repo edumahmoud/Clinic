@@ -312,6 +312,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             role === "provider_supervisor"
               ? ROLE_LABEL.provider_supervisor
               : postLabel((membership as { post?: string | null } | undefined)?.post, role ?? ""),
+          post: (membership as { post?: string | null } | undefined)?.post ?? null,
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
             ["finance", "collection", "clinical", "staff", "reports", "operations", "booking", "calls"].includes(cap),
           ),
