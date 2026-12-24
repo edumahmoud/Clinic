@@ -93,7 +93,10 @@ export default function RecordsPage() {
       <DataNotice state={state} staleSince={staleSince} onRetry={reload} what="زيارات اليوم" />
 
       <div className="grid gap-6 xl:grid-cols-12 [&>*]:min-w-0">
-        <section className="xl:col-span-4">
+        {/* Two columns, each scrolling on its own: the day's visits on one side and the
+            opened note on the other. A clinical note is a document and a day can hold ten
+            visits, so the page itself does not grow past the fold. */}
+        <section className="xl:col-span-4 xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
           {visits.length === 0 ? (
             <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">لا زيارات في هذا اليوم.</p>
           ) : (
@@ -125,7 +128,7 @@ export default function RecordsPage() {
           )}
         </section>
 
-        <section className="xl:col-span-8">
+        <section className="xl:col-span-8 xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
           {visit === undefined ? (
             <p className="border-b border-[#eef1ef] py-6 text-[14px] text-[#5c6a64]">اختر زيارة لتقرأ ملاحظتها.</p>
           ) : (
@@ -242,9 +245,9 @@ export default function RecordsPage() {
         </section>
       </div>
 
-      <p className="mt-6 border-s-2 border-[#dfe4e1] ps-2 text-[12px] leading-5 text-[#3a4642]">
-        هذه الشاشة للقراءة. الملاحظات تُكتب من تطبيق الطبيب بعد الزيارة.
-      </p>
+      {/* The old line said this screen was for reading and notes came from the doctor's
+          app. It is not true any more, and a screen that tells a doctor he cannot write on
+          it while offering him the form is the worst kind of stale sentence. */}
     </div>
   );
 }
