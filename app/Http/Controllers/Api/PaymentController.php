@@ -113,7 +113,8 @@ final class PaymentController extends Controller
         $planItemId = $row['plan_item_id'] === null ? null : (string) $row['plan_item_id'];
 
         abort_unless(
-            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'finance', $branchId),
+            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'collection', $branchId)
+            || (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'finance', $branchId),
             403,
             'branch_scope_forbidden',
         );
@@ -156,7 +157,11 @@ final class PaymentController extends Controller
     public function pay(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);
-        $this->authorizeBranch($request, $provider, $obligation, 'finance');
+
+        // Taking money is the `collection` capability's, and `finance` is accepted beside
+        // it: the same act under the two names the grants already use. A refund is not
+        // this act and stays finance's alone.
+        $this->authorizeBranch($request, $provider, $obligation, 'collection', 'finance');
 
         return $this->respond($this->obligations->record(
             $provider,
@@ -241,7 +246,10 @@ final class PaymentController extends Controller
     /**
      * Money follows the appointment's branch, not the branch the client named.
      */
-    private function authorizeBranch(Request $request, string $provider, string $obligation, string $capability): void
+    /**
+     * @param  string  ...$capabilities  any one of them opens the branch
+     */
+    private function authorizeBranch(Request $request, string $provider, string $obligation, string ...$capabilities): void
     {
         $user = $this->user($request);
 
@@ -258,11 +266,15 @@ final class PaymentController extends Controller
             throw new NotFoundHttpException(__('errors.not_found.obligation'));
         }
 
-        abort_unless(
-            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, $capability, (string) $branchId),
-            403,
-            'branch_scope_forbidden',
-        );
+        $access = new ProviderAccess((string) $user->id);
+
+        foreach ($capabilities as $capability) {
+            if ($access->mayActOnBranch($provider, $capability, (string) $branchId)) {
+                return;
+            }
+        }
+
+        abort(403, 'branch_scope_forbidden');
     }
 
     private function respond(PaymentOutcome $outcome): JsonResponse

@@ -46,9 +46,15 @@ final class VisitActions
         $desk = $gate
             && $access->mayActOnBranch($providerId, 'operations', $branchId);
 
+        // The visit's own doctor, and the centre's owner beside him: the owner runs the
+        // centre, so the two buttons are his too, and the history records him as the one
+        // who pressed them.
         $ownDoctor = $gate
-            && $actor['doctor_profile_id'] !== null
-            && $actor['doctor_profile_id'] === (string) $row['doctor_profile_id'];
+            && (
+                ($actor['doctor_profile_id'] !== null
+                    && $actor['doctor_profile_id'] === (string) $row['doctor_profile_id'])
+                || $access->hasRole($providerId, 'provider_supervisor')
+            );
 
         $finance = $access->mayActOnBranch($providerId, 'finance', $branchId);
 

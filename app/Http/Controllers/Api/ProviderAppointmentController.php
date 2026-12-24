@@ -143,7 +143,15 @@ final class ProviderAppointmentController extends Controller
                 ->where('d.user_id', (string) $user->id)
                 ->exists();
 
-            abort_unless($isTheVisitsDoctor, 403, 'not_the_appointment_doctor');
+            // The owner of the centre runs it: he may start and finish a visit that is
+            // not his own, and the history records him as the actor rather than the
+            // doctor. A delegate holding operations still may not - this is the visit's
+            // doctor's act, and the owner's alone beside him.
+            abort_unless(
+                $isTheVisitsDoctor || $access->hasRole($provider, 'provider_supervisor'),
+                403,
+                'not_the_appointment_doctor',
+            );
         } else {
             abort_unless(
                 $access->mayActOnBranch($provider, 'operations', $branchId === null ? null : (string) $branchId),

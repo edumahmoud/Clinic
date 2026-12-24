@@ -358,14 +358,16 @@ Route::prefix('v1')->group(function (): void {
             // What the desk owes the visit, read before it collects: the amount, what is
             // already paid, and what is left. Additive; the patient's own read is separate.
             Route::get('providers/{provider}/appointments/{appointment}/obligation', [PaymentController::class, 'showForStaff'])
-                ->middleware('provider.capability:finance')
+                ->middleware('provider.capability:collection,finance')
                 ->name('providers.appointments.obligation');
             // What the visit costs, when the price was not set at booking.
             Route::patch('providers/{provider}/obligations/{obligation}/amount', [PaymentController::class, 'setAmount'])
                 ->middleware('throttle:30,1')
                 ->name('providers.obligations.amount');
+            // Taking the money is the `collection` grant's; `finance` is accepted beside
+            // it, because the accountant holds both and the desk was granted finance.
             Route::post('providers/{provider}/obligations/{obligation}/payments', [PaymentController::class, 'pay'])
-                ->middleware(['provider.capability:finance', 'throttle:bookings'])
+                ->middleware(['provider.capability:collection,finance', 'throttle:bookings'])
                 ->name('providers.obligations.payments');
             Route::post('providers/{provider}/obligations/{obligation}/refunds', [PaymentController::class, 'refund'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
