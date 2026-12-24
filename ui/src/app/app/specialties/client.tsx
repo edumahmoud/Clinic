@@ -185,13 +185,15 @@ export default function SpecialtiesPage() {
         subtitle="القائمة التي يُفهرَس تحتها أطباء المركز، ويقرأها المريض بجانب اسم الطبيب. توقيف تخصص يخفيه من الاختيار ويُبقي أطباءه، والحذف لا يمر إلا إذا لم يكن تحته أحد."
       />
 
-      <Figures
-        items={[
-          { label: "كل التخصصات", value: rows.length },
-          { label: "المفعّلة", value: active },
-          { label: "أطباء مصنّفون", value: rows.reduce((sum, row) => sum + row.doctorsCount, 0) },
-        ]}
-      />
+      {rows.length === 0 ? null : (
+        <Figures
+          items={[
+            { label: "كل التخصصات", value: rows.length },
+            { label: "المفعّلة", value: active },
+            { label: "أطباء مصنّفون", value: rows.reduce((sum, row) => sum + row.doctorsCount, 0) },
+          ]}
+        />
+      )}
 
       {canWrite ? (
         <form onSubmit={(event) => void add(event)} className="panel mb-4 flex flex-wrap items-end gap-3 p-4">
@@ -223,9 +225,11 @@ export default function SpecialtiesPage() {
         </p>
       )}
 
-      <ListToolbar>
-        <SearchInput value={query} onChange={setQuery} placeholder="ابحث باسم التخصص…" />
-      </ListToolbar>
+      {rows.length === 0 ? null : (
+        <ListToolbar>
+          <SearchInput value={query} onChange={setQuery} placeholder="ابحث باسم التخصص…" />
+        </ListToolbar>
+      )}
 
       {state === "loading" ? (
         <p className="panel py-10 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>

@@ -452,12 +452,16 @@ export default function SettingsPage() {
                         ) : null}
                       </p>
                       <p className="truncate text-[10.5px] text-[#8b9690]">
-                        {branch.code}
-                        {branch.city === null ? "" : ` · ${branch.city}`}
-                        {branch.phone === null ? "" : ` · ${branch.phone}`}
-                        {branch.latitude === null || branch.longitude === null
-                          ? " · بلا دبوس على الخريطة"
-                          : ` · 📍 ${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`}
+                        {[
+                          branch.code,
+                          branch.city,
+                          branch.phone,
+                          branch.latitude === null || branch.longitude === null
+                            ? "بلا دبوس على الخريطة"
+                            : `📍 ${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`,
+                        ]
+                          .filter((part) => part !== null && part !== undefined && part !== "")
+                          .join(" · ")}
                       </p>
                     </div>
                     <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>
