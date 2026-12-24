@@ -22,6 +22,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -91,6 +92,28 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api', 'api/*', 'v1', 'v1/*') || $request->expectsJson(),
         );
+
+        // A refusal a person has to act on arrives with a sentence, not a bare code.
+        // abort(409, 'last_supervisor') throws with the code as its message; the console
+        // shows what the API sends, so a code alone reached a manager as one generic
+        // line for every failure. The sentences live in lang/{locale}/refusals.php.
+        $exceptions->render(function (HttpExceptionInterface $error, Request $request) {
+            $isApi = $request->is('api', 'api/*', 'v1', 'v1/*') || $request->expectsJson();
+
+            if (! $isApi) {
+                return null;
+            }
+
+            $code = $error->getMessage();
+            $key = 'refusals.'.$code;
+            $sentence = __($key);
+
+            if ($sentence === $key) {
+                return null;
+            }
+
+            return response()->json(['reason' => $code, 'message' => $sentence], $error->getStatusCode());
+        });
 
         // One short line per failure, so a host that keeps only the end of a log still
         // names the exception: the class, the message, and where it was thrown.

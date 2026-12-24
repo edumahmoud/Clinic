@@ -370,6 +370,15 @@ final class ProviderStaffController extends Controller
 
             if ($refused->sentence !== null) {
                 $body['message'] = $refused->sentence;
+            } else {
+                // Every refusal a person has to act on has its sentence in
+                // lang/{locale}/refusals.php; the code alone is not an answer.
+                $key = 'refusals.'.$refused->reason;
+                $sentence = __($key);
+
+                if ($sentence !== $key) {
+                    $body['message'] = $sentence;
+                }
             }
 
             return response()->json($body, $refused->status);

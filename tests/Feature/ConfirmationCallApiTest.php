@@ -343,7 +343,11 @@ final class ConfirmationCallApiTest extends TestCase
         $this->postJson($base.'/claim')->assertOk();
 
         $this->authenticate($second);
-        $this->postJson($base.'/claim')->assertStatus(409);
+        $refused = $this->postJson($base.'/claim')->assertStatus(409);
+
+        // The refusal says what to do about it, not just that it happened.
+        $refused->assertJsonPath('reason', 'claim_taken');
+        $this->assertNotSame('', (string) $refused->json('message'));
 
         $this->assertSame($first, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
     }
