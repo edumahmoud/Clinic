@@ -317,7 +317,9 @@ export default function ServicesPage() {
               };
               const serviceFacts = [
                 agreed((offering) => `${offering.durationMinutes} دقيقة`),
-                agreed((offering) => MODE_LABEL[offering.bookingMode] ?? offering.bookingMode),
+                // A mode with no Arabic name prints nothing: a raw English enum in an Arabic
+                // line is worse than the missing fact.
+                agreed((offering) => MODE_LABEL[offering.bookingMode] ?? ""),
                 agreed((offering) => POLICY_LABEL[offering.collectionPolicy] ?? ""),
               ].filter((value): value is string => value !== null && value !== "");
 
@@ -346,7 +348,7 @@ export default function ServicesPage() {
                             ? `${offering.durationMinutes} دقيقة`
                             : null,
                           agreed((other) => other.bookingMode) === null
-                            ? (MODE_LABEL[offering.bookingMode] ?? offering.bookingMode)
+                            ? (MODE_LABEL[offering.bookingMode] ?? null)
                             : null,
                           agreed((other) => other.collectionPolicy) === null
                             ? (POLICY_LABEL[offering.collectionPolicy] ?? null)
