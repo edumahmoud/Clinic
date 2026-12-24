@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Check, MapPin, Pencil, Plus, Star, X } from "lucide-react";
+import { Building2, MapPin, Pencil, Plus, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Empty, Figures, Modal, PageHeader, ToneBadge } from "@/components/ui";
 import { MapPin as MapPicker } from "@/components/map-pin";
@@ -78,7 +78,7 @@ export default function BranchesPage() {
   const mayWrite = profile === null ? false : canManageStaff(profile);
 
   const active = useMemo(() => branches.filter((branch) => branch.status === "active").length, [branches]);
-  const placed = useMemo(() => branches.filter((branch) => branch.latitude !== null).length, [branches]);
+  const main = useMemo(() => branches.find((branch) => branch.isPrimary) ?? null, [branches]);
 
   const save = async (): Promise<void> => {
     if (providerId === null || draft === null) return;
@@ -169,7 +169,7 @@ export default function BranchesPage() {
         items={[
           { label: "الفروع", value: branches.length },
           { label: "النشطة", value: active },
-          { label: "على الخريطة", value: placed },
+          { label: "الفرع الرئيسي", value: main?.name ?? "لا رئيسي بعد" },
         ]}
       />
 
@@ -244,6 +244,8 @@ export default function BranchesPage() {
                       اجعله رئيسيًا
                     </button>
                   )}
+                  {/* A word, not a cross: nothing on this screen deletes a branch, and an
+                      X beside the word reads as the one thing that would. */}
                   <button
                     type="button"
                     disabled={busy}
@@ -253,13 +255,12 @@ export default function BranchesPage() {
                         { status: branch.status === "active" ? "suspended" : "active" },
                         branch.status === "active"
                           ? ["أُوقف الفرع", "يبقى تاريخه ومواعيده، ويختفي من اختيار المريض."]
-                          : ["أُعيد تفعيل الفرع", "يظهر للمريض في الاختيار من جديد."],
+                          : ["أُعيد تشغيل الفرع", "يظهر للمريض في الاختيار من جديد."],
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)] disabled:opacity-40"
+                    className="inline-flex items-center rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)] disabled:opacity-40"
                   >
-                    {branch.status === "active" ? <X size={12} /> : <Check size={12} />}
-                    {branch.status === "active" ? "إيقاف" : "تفعيل"}
+                    {branch.status === "active" ? "إيقاف" : "تشغيل"}
                   </button>
                 </div>
               ) : null}

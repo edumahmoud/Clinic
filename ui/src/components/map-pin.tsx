@@ -143,7 +143,7 @@ export function MapPin({
         ))}
 
         {pin === null ? (
-          <span className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] font-semibold text-[#5c6a64]">
+          <span className="pointer-events-none absolute inset-x-10 top-2 rounded-md bg-white/90 px-2 py-1 text-center text-[11px] font-semibold text-[#3c4a44]">
             اضغط على الخريطة لوضع دبوس الفرع
           </span>
         ) : (
