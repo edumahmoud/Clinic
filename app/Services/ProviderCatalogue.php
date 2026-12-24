@@ -472,7 +472,7 @@ final class ProviderCatalogue
                 ->where('schedule_version', '<', $version)
                 ->where('status', 'open')
                 ->where('starts_at', '>', $now)
-                ->whereNotExists(function ($query): void {
+                ->whereNotExists(function ($query) use ($now): void {
                     $query->select(DB::raw('1'))
                         ->from('appointment_reservations as reservations')
                         ->whereColumn('reservations.slot_id', 'appointment_slots.id')
