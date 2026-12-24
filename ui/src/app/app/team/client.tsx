@@ -1,14 +1,14 @@
 "use client";
 
-import { Copy, KeyRound, Mail, Phone, UserMinus, UserPlus, Users } from "lucide-react";
+import { Copy, KeyRound, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
-import { Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Modal, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useMarketCatalogue } from "@/lib/centre";
 import { useTeam, type Member } from "@/lib/reports";
+import { counted, MEMBER_COUNT } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
-import { proxied } from "@/lib/url";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { addMember, CAPABILITIES, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 
@@ -302,104 +302,87 @@ export default function TeamPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="الفريق"
-        title="فريق المركز"
-        subtitle="من يعمل هنا، وبأي دور، وبأي صلاحيات — والصلاحيات المعروضة هي ما منحه الخادم لهذا العضو."
-        actions={
-          <>
-            <button type="button" onClick={() => void openRoles()} className="btn btn-soft btn-sm">
-              صلاحيات الوظائف
-            </button>
-            <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
-              <UserPlus size={14} />
-              أضف عضوًا
-            </button>
-          </>
-        }
-      />
+      {/* Who works here, what they do, how to reach them: one ruled list, the same
+          shape as every other list in the console. The panel behind a row holds the
+          member's settings, permissions and the switch that stops them. */}
+      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#e3e7e4] pb-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[20px] font-semibold text-[#101815]">فريق المركز</h1>
+          <span className="text-[12px] tabular-nums text-[#6b7772]">
+            {state === "loading" ? "جارٍ التحميل" : counted(members.length, MEMBER_COUNT)}
+          </span>
+        </div>
+        <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
+          <UserPlus size={14} />
+          أضف عضوًا
+        </button>
+      </header>
 
       {state === "error" ? (
-        <p className="mb-3 text-[11.5px] font-semibold text-[#a03c28]">
+        <p className="mt-3 text-[12px] font-semibold text-[#a03c28]">
           {forbidden ? "قائمة الفريق تُعرض لمدير المركز فقط." : "تعذّر تحميل الفريق."}
         </p>
       ) : null}
 
-      <ListToolbar
-        search={
-          <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
-        }
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
-            الأعضاء
-            <span className="ms-2 text-[12px] font-normal text-[var(--muted)]">
-              {state === "loading" ? "جارٍ التحميل…" : `${shown.length} من ${members.length}`}
-            </span>
-          </h2>
-          <select
-            aria-label="تصفية بالوظيفة"
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-            className="input"
-            style={{ width: 150 }}
-          >
-            <option value="all">كل الوظائف</option>
-            {postsPresent.map((key) => (
-              <option key={key} value={key}>
-                {POST_LABEL[key]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </ListToolbar>
-
-      <div className="panel divide-y divide-[#eef2ee] p-1.5">
-        {state === "loading" ? (
-          <p className="py-8 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>
-        ) : shown.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[#8b9690]">لا أعضاء بهذا البحث.</p>
-        ) : (
-          shown.map((member) => (
-            // The whole row is the way into the member: their settings, their permissions
-            // and the switch that stops them all live in the panel it opens.
-            <div
-              key={member.membershipId}
-              role="button"
-              tabIndex={0}
-              onClick={() => openEdit(member)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-
-                event.preventDefault();
-                openEdit(member);
-              }}
-              className="flex cursor-pointer items-center gap-3 p-3 transition hover:bg-[#f5f8f5] focus-visible:bg-[#f5f8f5] focus-visible:outline-none"
-            >
-              <Avatar name={member.name} size={38} photoUrl={proxied(member.photoUrl)} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[13px] font-bold text-[#0b2321]">
-                  {member.name}
-                  {member.status !== "active" ? <ToneBadge tone="amber">موقوف</ToneBadge> : null}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#8b9690]">
-                  <span className="truncate" dir="ltr">
-                    <Mail size={10} className="me-1 inline" />
-                    {member.email}
-                  </span>
-                  {member.phone === null ? null : (
-                    <span className="truncate" dir="ltr">
-                      <Phone size={10} className="me-1 inline" />
-                      {member.phone}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <ToneBadge tone="gray">{postLabel(member)}</ToneBadge>
-            </div>
-          ))
-        )}
+      <div className="mt-3 mb-3 flex flex-wrap items-center gap-2">
+        <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" className="w-full sm:w-[240px]" />
+        <select
+          aria-label="تصفية بالوظيفة"
+          value={roleFilter}
+          onChange={(event) => setRoleFilter(event.target.value)}
+          className="rounded-[4px] border border-[#dfe4e1] bg-white px-2 py-1.5 text-[12px] text-[#3a4642]"
+        >
+          <option value="all">كل الوظائف</option>
+          {postsPresent.map((key) => (
+            <option key={key} value={key}>
+              {POST_LABEL[key]}
+            </option>
+          ))}
+        </select>
+        <span className="ms-auto" />
+        {/* What a job may open is a rule about the centre, not a second way to add
+            someone: it stays ink and sits at the end of the row. */}
+        <button
+          type="button"
+          onClick={() => void openRoles()}
+          className="text-[12px] font-semibold text-[#101815] underline-offset-4 hover:underline"
+        >
+          صلاحيات الوظائف
+        </button>
       </div>
+
+      {state === "loading" ? (
+        <p className="border-b border-[#eef1ef] py-8 text-[13px] text-[#6b7772]">جارٍ التحميل…</p>
+      ) : shown.length === 0 ? (
+        <p className="border-b border-[#eef1ef] py-8 text-[13px] text-[#6b7772]">لا أعضاء بهذا البحث.</p>
+      ) : (
+        <ul>
+          {shown.map((member) => (
+            <li key={member.membershipId}>
+              <button
+                type="button"
+                onClick={() => openEdit(member)}
+                className="flex min-h-11 w-full items-center gap-4 border-b border-[#eef1ef] px-2 py-2 text-start hover:bg-[#f7f8f7] focus-visible:bg-[#f7f8f7] focus-visible:outline-none"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold text-[#101815]">{member.name}</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-[#6b7772] sm:hidden">
+                    {postLabel(member)} · <span dir="ltr">{member.email}</span>
+                  </span>
+                </span>
+                <span className="hidden w-[132px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block">{postLabel(member)}</span>
+                <span className="hidden w-[190px] shrink-0 truncate text-[12px] text-[#3a4642] sm:block" dir="ltr">
+                  {member.email}
+                </span>
+                <span className="hidden w-[124px] shrink-0 text-[12px] tabular-nums text-[#3a4642] sm:block" dir="ltr">
+                  {member.phone ?? "—"}
+                </span>
+                <span className="w-[44px] shrink-0 text-[11px] text-[#6b7772]">{member.status === "active" ? "" : "موقوف"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Modal
         open={rolesOpen}
@@ -665,14 +648,11 @@ export default function TeamPage() {
         }
       >
         <div className="grid gap-3">
-          <div className="flex items-center gap-3 rounded-xl bg-[#f5f8f5] p-3">
-            <Avatar name={editing?.name ?? ""} size={40} photoUrl={proxied(editing?.photoUrl ?? null)} />
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-bold text-[#0b2321]">{editing?.name}</p>
-              <p className="truncate text-[11px] text-[#8b9690]" dir="ltr">
-                {editing?.email}
-              </p>
-            </div>
+          <div className="border-b border-[#eef1ef] pb-2">
+            <p className="truncate text-[13px] font-semibold text-[#101815]">{editing?.name}</p>
+            <p className="truncate text-[11px] text-[#6b7772]" dir="ltr">
+              {editing?.email}
+            </p>
           </div>
           <div>
             <label className="label" htmlFor="edit-post">
