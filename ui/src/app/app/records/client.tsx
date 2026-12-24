@@ -158,7 +158,7 @@ export default function RecordsPage() {
                   onNotes={setNotes}
                   failure={failure}
                   saving={saving}
-                  label="ملاحظة الزيارة"
+                  label="الملاحظة التي تكتبها"
                   action="حفظ الملاحظة"
                   onCancel={() => {
                     setForm(null);
@@ -168,6 +168,10 @@ export default function RecordsPage() {
                 />
               ) : record === null ? null : (
                 <div className="max-w-[680px]">
+                  {/* Two blocks, named: what is recorded, and - when the form is open -
+                      what is being added. The same two words over both left the reader to
+                      work out which text was already the record. */}
+                  <p className="border-b border-[#e3e7e4] pb-1 pt-3 text-[12px] font-semibold text-[#3a4642]">الملاحظة الحالية</p>
                   <div className="border-b border-[#eef1ef] py-3">
                     <p className="mb-1 text-[12px] font-semibold text-[#5c6a64]">التشخيص</p>
                     <p className="text-[14px] leading-6 text-[#101815]">{record.diagnosis ?? "لم يُكتب تشخيص."}</p>
@@ -203,7 +207,7 @@ export default function RecordsPage() {
                       onNotes={setNotes}
                       failure={failure}
                       saving={saving}
-                      label="تصحيح"
+                      label="التصحيح الذي تضيفه"
                       action="أضف التصحيح"
                       onCancel={() => {
                         setForm(null);
@@ -276,7 +280,7 @@ function NoteForm({
 }) {
   return (
     <div className="max-w-[680px] border-b border-[#eef1ef] py-3">
-      <p className="mb-2 text-[12px] font-semibold text-[#5c6a64]">{label}</p>
+      <p className="mb-2 border-b border-[#e3e7e4] pb-1 text-[12px] font-semibold text-[#3a4642]">{label}</p>
       <label className="mb-1 block text-[12px] text-[#5c6a64]" htmlFor="note-diagnosis">
         التشخيص
       </label>
