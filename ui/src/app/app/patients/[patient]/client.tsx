@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { Avatar, EmptyState, Figures, PageHeader, StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
+import { canCapability } from "@/lib/permissions";
 import { STATUS_LABEL } from "@/lib/format";
 import { useProviderPatient, type PatientVisit } from "@/lib/visits";
 
@@ -84,7 +85,7 @@ const CONFIRMATION_TONE: Record<string, "green" | "amber" | "coral" | "gray"> = 
 };
 
 export default function PatientPageClient({ patientId }: { patientId: string }) {
-  const { providerId } = useSession();
+  const { providerId, profile } = useSession();
   const { patient, state, error, reload } = useProviderPatient(providerId, patientId);
 
   const backLink = (
@@ -203,11 +204,16 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
               <Link href={`/app/patients/${patient.id}/medical-file`} className="btn btn-primary">
                 <FileHeart size={15} /> الملف الطبي الممتد
               </Link>
-            ) : (
+            ) : profile !== null && canCapability(profile, "clinical") ? (
+              /* Only the clinician is told the clinical file is the treating doctor's.
+                 To the desk, the call centre, the accountant or the manager the file is
+                 not a door they could ever open, so a locked notice is noise about a
+                 thing that does not concern them: absent, not disabled. The rule is the
+                 console's own capability check, not a role list written here. */
               <span className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--wash)] px-3 py-2 text-[12px] font-semibold text-[var(--muted)]">
                 <ShieldCheck size={14} /> الملف الطبي للطبيب المعالج فقط
               </span>
-            )}
+            ) : null}
           </div>
         </div>
       </section>
