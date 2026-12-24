@@ -343,7 +343,8 @@ final class ConfirmationCallApiTest extends TestCase
 
         $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
 
-        $moved->assertOk();
+        // The move writes a new visit, so the answer is the 201 a new booking gets.
+        $moved->assertCreated();
         $moved->assertJsonPath('status', 'rescheduled');
 
         $newId = (string) $moved->json('appointment_id');
@@ -366,7 +367,7 @@ final class ConfirmationCallApiTest extends TestCase
 
         $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
 
-        $moved->assertOk();
+        $moved->assertCreated();
 
         $newId = (string) $moved->json('appointment_id');
         $this->assertSame('booked', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
