@@ -165,11 +165,17 @@ final class BookingConfirmation
             __('app.confirmation.arrival'),
         ];
 
-        $text = implode("\n", array_map(static fn ($line): string => (string) $line, $lines));
+        // The number is taken out before the digits are translated and put back after:
+        // a phone number is copied or dialled, so it stays one token of Western digits
+        // inside an Arabic sentence that reads its other numbers in Arabic-Indic.
+        $marker = "\x00phone\x00";
+        $lines = array_map(
+            static fn ($line): string => str_replace((string) ($values['phone'] ?? ''), $marker, (string) $line),
+            $lines,
+        );
 
-        // The approved Arabic message carries Arabic-Indic digits (٦٠٠، ٣ العصر، ٠٨٤).
-        // A phone number or a price in Latin digits inside an Arabic sentence reads as a
-        // different document, so the locale decides the digits, not the source value.
+        $text = implode("\n", $lines);
+
         if (str_starts_with((string) app()->getLocale(), 'ar')) {
             $text = strtr($text, [
                 '0' => '٠', '1' => '١', '2' => '٢', '3' => '٣', '4' => '٤',
@@ -177,7 +183,7 @@ final class BookingConfirmation
             ]);
         }
 
-        return $text;
+        return str_replace($marker, (string) ($values['phone'] ?? ''), $text);
     }
 
     /** The part of the day the clock falls in: morning, afternoon, evening. */
@@ -205,28 +211,30 @@ final class BookingConfirmation
     }
 
     /**
-     * A branch's number the way a person dials it.
+     * A branch's number the way a person dials or copies it: one token, no spaces.
      *
-     * The number is stored international (+20…). A local reader dials 0 then the area
-     * code, so the country code goes and a zero takes its place; a ten-digit landline is
-     * printed as three digits, a space, then the rest (٠٨٤ ٢٦١٠١٠٠). Anything else - a
-     * mobile, a number from another country - is printed ungrouped rather than guessed
-     * at, because a wrong group in a phone number is worse than none.
+     * The number is stored international. An Egyptian one (+20…) is what a local reader
+     * dials with a zero in place of the country code, so 0842610100. A number from
+     * anywhere else keeps the international digits it was stored with rather than being
+     * guessed into a local shape - the rule is Egypt's because the centre's numbers are,
+     * and a country setting is what would change that, not another guess.
+     *
+     * Digits stay Western here on purpose: a number is copied, dialled or pasted, and
+     * Arabic-Indic numerals with spaces in them are none of those things.
      */
     private static function localNumber(mixed $phone): ?string
     {
-        $digits = preg_replace('/\D+/', '', (string) $phone);
+        $raw = trim((string) $phone);
+        $digits = preg_replace('/\D+/', '', $raw);
 
         if (! is_string($digits) || $digits === '') {
             return null;
         }
 
-        if (str_starts_with($digits, '20')) {
-            $digits = '0'.substr($digits, 2);
-        }
+        if (str_starts_with($raw, '+20') || str_starts_with($digits, '0020')) {
+            $national = str_starts_with($digits, '0020') ? substr($digits, 4) : substr($digits, 2);
 
-        if (strlen($digits) === 10) {
-            $digits = substr($digits, 0, 3).' '.substr($digits, 3);
+            return '0'.$national;
         }
 
         return $digits;
