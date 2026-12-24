@@ -176,7 +176,7 @@ return [
         'profile_hint' => 'You can change your name and number when you book.',
         'no_shows' => 'No-shows: :count',
         'refusals' => [
-            'read_only_role' => 'Read-only role: finance and reports are open to you, but moving visits or collecting money is not.',
+            'read_only_role' => 'You can read the money and the reports. Moving visits and collecting money need a manager's permission.',
             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
             'reschedule_window_closed' => 'A visit cannot be moved inside six hours of its time. Please call the clinic.',
             'already_booked_that_day' => 'You already have a visit that day. Cancel it first, then book again.',
@@ -330,8 +330,8 @@ return [
         'appointment_not_found' => 'The appointment does not exist.',
         'branch_scope_forbidden' => 'You may not work on this branch.',
         'unknown_action' => 'Unknown action.',
-        'lock_wait_timeout' => 'The system is busy. Try again.',
-        'deadlock' => 'A conflict occurred. Try again.',
+        'lock_wait_timeout' => 'The centre is busy right now. Try again.',
+        'deadlock' => 'The request did not go through. Try again.',
     ],
     'doctor' => [
         'next_checkin' => 'Waiting for the patient',

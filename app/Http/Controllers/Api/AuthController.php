@@ -84,7 +84,7 @@ final class AuthController extends Controller
         if (! $created instanceof User) {
             return response()->json([
                 'reason' => 'setup_complete',
-                'message' => 'هذا النظام جاهز بالفعل. سجّل الدخول بحسابك.',
+                'message' => 'الحساب جاهز بالفعل. سجّل الدخول بحسابك.',
             ], 403);
         }
 
