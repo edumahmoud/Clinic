@@ -4,10 +4,10 @@ import {
   CalendarDays,
   Check,
   Clock3,
-  Download,
   Eye,
   MapPin,
   Phone,
+  Plus,
   Stethoscope,
   User2,
   UserCheck,
@@ -130,9 +130,14 @@ export default function AppointmentsPage() {
         title={SCREEN_NAMES.appointments}
         actions={
           <>
-            <button type="button" onClick={() => exportCsv(filtered)} className="btn btn-ghost">
-              <Download size={16} /> تصدير
+            {/* The schedule's action is booking a patient; export is a utility, so it is
+                a quiet word beside it. */}
+            <button type="button" onClick={() => exportCsv(filtered)} className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+              تصدير
             </button>
+            <Link href="/app/book" className="btn btn-primary btn-sm">
+              <Plus size={14} /> حجز موعد
+            </Link>
           </>
         }
       />
