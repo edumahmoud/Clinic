@@ -11,6 +11,7 @@ import '../../booking/ui/service_doctors_page.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../data/appointment_view.dart';
+import '../data/visit_state.dart';
 import '../models/appointment.dart';
 import 'appointment_card.dart';
 import 'medical_record_section.dart';
@@ -219,7 +220,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             children: <Widget>[
               _Row(
                 label: l10n.t('appointments.status'),
-                value: l10n.status(appointment.status),
+                value: l10n.status(visitStateCode(appointment)),
               ),
               if (view.serviceName != null)
                 _Row(

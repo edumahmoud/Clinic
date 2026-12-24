@@ -31,6 +31,7 @@ class Appointment {
     this.cancelReasonNoteEn,
     this.cancelledAt,
     this.paymentStatus,
+    this.confirmationState = 'booked',
   });
 
   final String id;
@@ -39,6 +40,11 @@ class Appointment {
   final String doctorProfileId;
   final String offeringId;
   final String status;
+
+  /// The confirmation call's own state: booked, confirmed, not_confirmed or
+  /// cancelled. It is what the patient reads about a visit that has not
+  /// happened yet - the status above is the booking's life inside the clinic.
+  final String confirmationState;
   final DateTime startsAt;
   final DateTime endsAt;
   final int durationMinutes;
@@ -156,6 +162,10 @@ class Appointment {
     cancelReasonNoteEn: (json['cancel_reason_note_en'] as String?)?.trim(),
     cancelledAt: tryParseApiInstant('${json['cancelled_at']}'),
     paymentStatus: (json['payment_status'] as String?)?.trim(),
+    confirmationState:
+        ((json['confirmation_state'] as String?) ?? '').trim().isEmpty
+        ? 'booked'
+        : (json['confirmation_state'] as String).trim(),
     reason:
         (json['reschedule_reason'] as String?) ??
         (json['cancellation_reason'] as String?) ??
