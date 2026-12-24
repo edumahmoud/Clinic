@@ -441,7 +441,7 @@ class _CenterHomeState extends State<CenterHome> {
                                   phone: branch.phone,
                                   hours: branch.hours,
                                   week: branch.week,
-                                  windows: branch.windows,
+                                  days: branch.days,
                                 ),
                               ),
                             ),
@@ -761,7 +761,7 @@ class _Branch {
   String? phone;
   String? hours;
   Map<String, String>? week;
-  Map<String, List<String>>? windows;
+  Map<String, BranchDay>? days;
   double? lat;
   double? lng;
 
@@ -771,7 +771,7 @@ class _Branch {
     phone ??= _clean(offering.branchPhone);
     hours ??= _clean(offering.branchOpeningHours);
     week ??= offering.branchHours;
-    windows ??= offering.branchWindows;
+    days ??= offering.branchDays;
     lat ??= offering.branchLat;
     lng ??= offering.branchLng;
   }
