@@ -645,7 +645,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1320px] overflow-x-clip px-4 pb-12 pt-5 sm:px-6">
+        {/* The console's one content width. A screen inherits this column; a screen that
+          needs to be narrower narrows its content inside it rather than choosing a width
+          of its own, which is how every screen ended up with a different edge. */}
+      <main className="mx-auto w-full max-w-[1100px] overflow-x-clip px-4 pb-12 pt-5 sm:px-6">
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
           {!isPlatformRole && !account.phoneVerified ? (
