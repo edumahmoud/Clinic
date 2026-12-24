@@ -18,6 +18,7 @@ export const NAV_ITEMS = [
   { key: "schedule", label: "الجدول الأسبوعي", href: "/app/schedule", group: "clinical" },
   { key: "services", label: "الخدمات والأسعار", href: "/app/services", group: "clinical" },
   { key: "specialties", label: "التخصصات", href: "/app/specialties", group: "clinical" },
+  { key: "branches", label: "الفروع", href: "/app/branches", group: "clinical" },
   { key: "finance", label: "المالية والتحصيل", href: "/app/finance", group: "admin" },
   { key: "reports", label: "التقارير", href: "/app/reports", group: "admin" },
   { key: "team", label: "الموظفين", href: "/app/team", group: "admin" },
@@ -107,6 +108,9 @@ export function canScreen(profile, screen) {
     case "team":
       return supervisor || canCapability(profile, "staff");
     case "settings":
+      return supervisor || canCapability(profile, "staff");
+    // The places the centre books into: the people who may write the catalogue keep them.
+    case "branches":
       return supervisor || canCapability(profile, "staff");
     default:
       return false;
