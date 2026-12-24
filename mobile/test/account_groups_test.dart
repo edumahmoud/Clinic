@@ -24,20 +24,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('البيانات الشخصية'), findsOneWidget);
-    expect(find.text('الملف الصحي'), findsOneWidget);
+    expect(find.text('المعلومات الصحية'), findsOneWidget);
     expect(find.text('التفضيلات'), findsOneWidget);
     expect(find.text('الحساب'), findsOneWidget);
 
-    // The health group is one heading, one way into the file, four fields.
-    expect(find.text('افتح الملف'), findsOneWidget);
-    expect(find.text('فصيلة الدم'), findsOneWidget);
-    expect(find.text('الحساسية'), findsOneWidget);
-    expect(find.text('أدوية حالية'), findsOneWidget);
-    expect(find.text('أمراض مزمنة'), findsOneWidget);
+    // The health group is one wide button that opens the file, and nothing
+    // else: blood type, allergies, medication and the chronic list live inside
+    // the file, so repeating them on this page said the same thing twice.
+    expect(find.text('افتح الملف'), findsNothing);
+    expect(find.text('الملف الصحي'), findsNothing);
+    expect(find.text('المعلومات الصحية'), findsOneWidget);
+    expect(find.text('فصيلة الدم'), findsNothing);
+    expect(find.text('الحساسية'), findsNothing);
+    expect(find.text('أدوية حالية'), findsNothing);
+    expect(find.text('أمراض مزمنة'), findsNothing);
 
     // And the groups run in that order down the page.
     final double personal = tester.getTopLeft(find.text('البيانات الشخصية')).dy;
-    final double health = tester.getTopLeft(find.text('الملف الصحي')).dy;
+    final double health = tester.getTopLeft(find.text('المعلومات الصحية')).dy;
     final double preferences = tester.getTopLeft(find.text('التفضيلات')).dy;
     final double account = tester.getTopLeft(find.text('الحساب')).dy;
     expect(personal, lessThan(health));

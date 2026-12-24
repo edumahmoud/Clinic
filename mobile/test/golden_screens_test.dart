@@ -672,7 +672,10 @@ void main() {
   // The health summary the account screen now carries: the same four fields
   // the medical file shows, read from the same route. Scrolled to, because it
   // sits under the identity rows on a phone-height screen.
-  testWidgets('golden: the health summary on the account screen, Arabic', (
+  // The way into the medical file from the account screen: one wide button
+  // where the summary used to be, since the summary repeated what the file
+  // already holds.
+  testWidgets('golden: the way into the health file, Arabic', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -682,7 +685,7 @@ void main() {
     await tester.pumpWidget(harness.screen(const AccountPage()));
     await _settle(tester);
     await tester.scrollUntilVisible(
-      find.text('الملف الصحي'),
+      find.text('المعلومات الصحية'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
