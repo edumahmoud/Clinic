@@ -8,6 +8,7 @@ use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Scheduling\OpeningHours;
 use App\Support\Branding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -138,7 +139,18 @@ final class ProviderController extends Controller
             'reminder_hours' => array_key_exists('reminder_hours', $change)
                 ? self::reminderHours($change['reminder_hours'])
                 : self::reminderHours(DB::table('providers')->where('id', $provider)->value('reminder_hours')),
+            // What the save left behind, in the same two shapes the read returns, so a
+            // screen that shows what it just saved shows the truth rather than its own
+            // copy of the form.
+            'opening_hours' => OpeningHours::legacy(self::storedHours($provider)),
+            'hours' => OpeningHours::normalised(self::storedHours($provider)),
         ]);
+    }
+
+    /** The centre's stored week, as the row holds it. */
+    private static function storedHours(string $provider): mixed
+    {
+        return DB::table('providers')->where('id', $provider)->value('opening_hours');
     }
 
     public function show(Request $request, string $provider): JsonResponse
@@ -182,6 +194,13 @@ final class ProviderController extends Controller
                 // in this one, so a centre that bills in riyals never reads a pound sign.
                 'currency' => $row['default_currency'] ?? null,
                 'logo_url' => Branding::logoUrl($provider),
+                // The centre's own week: the default every branch inherits. Returned in
+                // the two shapes a branch is returned in, so one screen reads both the
+                // same way - `opening_hours` as one string per day, `hours` with all
+                // seven days named. Without this a settings screen could write the
+                // centre's week and never read it back.
+                'opening_hours' => OpeningHours::legacy($row['opening_hours'] ?? null),
+                'hours' => OpeningHours::normalised($row['opening_hours'] ?? null),
             ],
             'viewer' => ['id' => $user->id],
         ]);
