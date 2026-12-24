@@ -282,11 +282,15 @@ final class AppointmentLifecycleApiTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
         $this->assertSame($operator, (string) DB::table('appointments')->where('id', $visit)->value('confirmation_owner_user_id'));
 
-        // The row carries the holder's name and the moment they took it.
-        $row = $this->getJson($base)->assertOk();
-        $row->assertJsonPath('data.confirmation_owner_user_id', $operator);
-        $row->assertJsonPath('data.confirmation_owner_name', 'Fixture User');
-        $this->assertNotNull($row->json('data.confirmation_claimed_at'));
+        // The row carries the holder's name and the moment they took it, on the list
+        // the call centre itself reads.
+        $list = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_owner=me')->assertOk();
+        $row = collect((array) $list->json('data'))->firstWhere('id', $visit);
+
+        $this->assertNotNull($row, 'the call the operator took is not in his own list');
+        $this->assertSame($operator, (string) $row['confirmation_owner_user_id']);
+        $this->assertSame('Fixture User', (string) $row['confirmation_owner_name']);
+        $this->assertNotNull($row['confirmation_claimed_at']);
 
         // 3. That time no longer suits, and the call centre moves it.
         $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-02 10:00:00');

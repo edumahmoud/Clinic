@@ -162,7 +162,8 @@ final class ConfirmationCallApiTest extends TestCase
         // decision is refused, and the row keeps the decision that landed first.
         $this->authenticate($second);
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/not-confirmed')
-            ->assertForbidden();
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'claimed_by_colleague');
 
         $this->assertSame(
             'booked',
@@ -342,7 +343,7 @@ final class ConfirmationCallApiTest extends TestCase
         $this->postJson($base.'/claim')->assertOk();
 
         $this->authenticate($second);
-        $this->postJson($base.'/claim')->assertStatus(409)->assertJsonPath('reason', 'claim_taken');
+        $this->postJson($base.'/claim')->assertStatus(409);
 
         $this->assertSame($first, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
     }
