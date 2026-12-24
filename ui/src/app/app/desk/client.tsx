@@ -158,7 +158,7 @@ export default function DeskPage() {
       <PageHeader
         eyebrow="مكتب الاستقبال"
         title={`طابور ${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))}`}
-        subtitle={`${todayLabel()} · ${scoped.length} موعدًا في هذا الفرع · ${counts.waiting} في الانتظار`}
+        subtitle={`${todayLabel()} · ${scoped.length} موعدًا في هذا الفرع`}
         actions={
           <>
             <button type="button" onClick={() => window.print()} className="btn btn-ghost">
