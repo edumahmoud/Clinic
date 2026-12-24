@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { InitialsAvatar } from "@/components/initials-avatar";
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { useProviderPatients } from "@/lib/visits";
@@ -79,45 +80,27 @@ export default function PatientsPage() {
           {query.trim() === "" ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال." : "لا نتائج لهذا البحث."}
         </p>
       ) : (
-        <table className="mt-3 w-full border-collapse text-start">
-          <thead>
-            <tr className="border-b border-[#e3e7e4] text-[12px] font-normal text-[#5c6a64]">
-              <th className="h-9 pe-3 text-start font-normal">المريض</th>
-              <th className="hidden h-9 w-[170px] pe-3 text-start font-normal sm:table-cell">الهاتف</th>
-              <th className="h-9 w-[90px] pe-3 text-end font-normal">الزيارات</th>
-              <th className="h-9 w-[64px]" />
-            </tr>
-          </thead>
-          <tbody>
-            {patients.map((patient) => (
-              <tr key={patient.id} className="h-11 border-b border-[#eef1ef] hover:bg-[#fafbfa]">
-                <td className="pe-3">
-                  <Link href={`/app/patients/${patient.id}`} className="text-[14px] text-[#101815] hover:text-[#c1412c]">
-                    {patient.name}
-                  </Link>
-                </td>
-                <td className="hidden pe-3 sm:table-cell">
-                  {patient.phone === "" ? (
-                    <span className="text-[12px] text-[#9aa49f]">غير مسجل</span>
-                  ) : (
-                    <span dir="ltr" className="text-[12px] text-[#5c6a64] tabular-nums">
-                      {patient.phone}
-                    </span>
-                  )}
-                </td>
-                <td className="pe-3 text-end text-[14px] text-[#1c2521] tabular-nums">{patient.visits}</td>
-                <td className="text-end">
-                  <Link
-                    href={`/app/patients/${patient.id}`}
-                    className="text-[12px] font-semibold text-[#5c6a64] hover:text-[#c1412c]"
-                  >
-                    الملف
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {patients.map((patient) => (
+            <li key={patient.id}>
+              <Link
+                href={`/app/patients/${patient.id}`}
+                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[#e3e7e4] bg-white px-3 py-3 text-start transition-colors hover:border-[#101815] focus-visible:border-[#101815] focus-visible:outline-none"
+              >
+                <InitialsAvatar name={patient.name} photoUrl={null} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold text-[#101815]">{patient.name}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-[#5c6a64]">
+                    {patient.phone === "" ? "—" : <span dir="ltr">{patient.phone}</span>}
+                  </span>
+                  <span className="mt-1 block text-[12px] text-[#5c6a64]">
+                    {patient.visits === 0 ? "لا زيارات بعد" : `${patient.visits} ${patient.visits === 1 ? "زيارة" : "زيارات"}`}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
