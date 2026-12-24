@@ -97,7 +97,8 @@ final class ProfileController extends Controller
         // a name and the number they gave, and no login. This is where that record is
         // claimed - matched on the account's own verified number - so the visits booked
         // on it appear in the app instead of a second file being made beside it.
-        $claimed = $this->unclaimedRecordFor((string) ($request->user()?->phone ?? ''));
+        $account = $request->user();
+        $claimed = $this->unclaimedRecordFor($account instanceof User ? (string) ($account->phone ?? '') : '');
 
         if ($claimed !== null) {
             $patientId = (string) $claimed['id'];
