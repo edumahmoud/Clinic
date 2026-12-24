@@ -41,6 +41,35 @@ const STATUS_TONE: Partial<Record<AppointmentStatus, "green" | "amber" | "coral"
   cancelled: "coral",
 };
 
+/**
+ * A row of figures for the top of a screen: a label, a number, a hairline between them.
+ *
+ * Four cards with a coloured icon each turn a screen into a wall of boxes and push the
+ * work below the fold. The numbers a person scans belong on one line.
+ */
+export function Figures({
+  items,
+}: {
+  items: { label: string; value: string | number; tone?: "green" | "amber" | "coral" }[];
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)]">
+      {items.map((item) => (
+        <div key={item.label} className="min-w-[110px] flex-1 bg-white px-3.5 py-2">
+          <p className="truncate text-[11px] font-medium text-[var(--muted)]">{item.label}</p>
+          <p
+            className={`mt-0.5 whitespace-nowrap text-[16px] font-semibold leading-6 ${
+              item.tone === "coral" ? "text-[#a03c28]" : item.tone === "amber" ? "text-[#7d5a10]" : "text-[var(--ink)]"
+            }`}
+          >
+            {item.value}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function StatusBadge({ status, dot = false }: { status: AppointmentStatus; dot?: boolean }) {
   // The word carries the meaning and the tint only reinforces it: a row that shouts in
   // colour for every state has nothing left to shout with when one goes wrong.

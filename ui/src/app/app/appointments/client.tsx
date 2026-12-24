@@ -16,7 +16,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
+import { Figures, Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
 import { useSession } from "@/components/session";
 
 import { canTransition } from "@/lib/permissions";
@@ -109,17 +109,7 @@ export default function AppointmentsPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((item) => (
-          <div key={item.label} className="panel flex items-center justify-between p-4">
-            <div>
-              <p className="text-[23px] font-bold leading-none text-[#0b2321]">{item.value}</p>
-              <p className="mt-1 text-[11.5px] font-semibold text-[#77837d]">{item.label}</p>
-            </div>
-            <span className="size-2.5 rounded-full" style={{ background: item.tone }} />
-          </div>
-        ))}
-      </div>
+      <Figures items={stats.map((item) => ({ label: item.label, value: item.value }))} />
 
       <div className="panel p-4 sm:p-5">
         <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="ابحث…" />}>
