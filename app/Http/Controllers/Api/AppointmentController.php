@@ -170,12 +170,17 @@ final class AppointmentController extends Controller
         /** @var array<string, mixed> $row */
         $row = $this->appointment($appointment);
 
-        $actorRole = $this->actorRole(
-            $user,
-            (string) $row['provider_id'],
-            $this->patientUserId((string) $row['patient_id']),
-            (string) $row['branch_id'],
+        // This is the patient's door: whoever else holds an account, a move that
+        // arrives here is the patient moving their own visit, and the desk has its own
+        // route for the move it makes on the phone. So it is PATIENT, and a caller who
+        // is not the patient on the record is refused rather than quietly promoted.
+        $patientUserId = $this->patientUserId((string) $row['patient_id']);
+        abort_unless(
+            $patientUserId !== null && $patientUserId === (string) $user->id,
+            403,
+            'not_your_visit',
         );
+        $actorRole = AppointmentHistory::PATIENT;
 
         $result = $this->bookings->reschedule(
             (string) $row['provider_id'],
@@ -183,6 +188,49 @@ final class AppointmentController extends Controller
             $request->slotId(),
             (string) $user->id,
             $actorRole,
+            $request->correlationId(),
+        );
+
+        return $this->respond($result);
+    }
+
+    /**
+     * Moving a visit at the desk.
+     *
+     * The provider is in the URL, so this is the call centre acting by definition: the
+     * grant asked for is the one on the visit's own branch, and the move is the desk's
+     * even when the visit happens to be the caller's own.
+     */
+    public function rescheduleForProvider(RescheduleAppointmentRequest $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first();
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless(
+            $access->hasCapability($provider, 'booking', (string) $visit['branch_id']),
+            403,
+            'booking_capability_required',
+        );
+
+        $result = $this->bookings->reschedule(
+            $provider,
+            $appointment,
+            $request->slotId(),
+            (string) $user->id,
+            AppointmentHistory::PROVIDER,
             $request->correlationId(),
         );
 

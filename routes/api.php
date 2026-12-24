@@ -414,6 +414,12 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/appointments/{appointment}/not-confirmed', [ProviderAppointmentController::class, 'markNotConfirmed'])
                 ->middleware('throttle:30,1')
                 ->name('providers.appointments.not-confirmed');
+            // Moving a visit is the desk's act, and this is the desk's door: the grant
+            // is the one on the visit's own branch, and the move lands مؤكد because a
+            // person on the phone already agreed the new time.
+            Route::post('providers/{provider}/appointments/{appointment}/reschedule', [AppointmentController::class, 'rescheduleForProvider'])
+                ->middleware('throttle:bookings')
+                ->name('providers.appointments.reschedule');
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->middleware(['gate:G-06'])
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])

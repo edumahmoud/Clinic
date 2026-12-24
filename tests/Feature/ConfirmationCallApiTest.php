@@ -343,7 +343,7 @@ final class ConfirmationCallApiTest extends TestCase
 
         $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 11:00:00');
 
-        $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+        $moved = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
 
         // The move writes a new visit, so the answer is the 201 a new booking gets.
         $moved->assertCreated();
@@ -355,6 +355,46 @@ final class ConfirmationCallApiTest extends TestCase
         // the moment it exists: no second call is needed to say so.
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
         $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+    }
+
+    public function test_the_desk_moving_the_operators_own_visit_is_still_the_desk(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+
+        // The visit is on the operator's own name, and they are moving it from the
+        // desk's door: the desk is acting, not the patient.
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $employee]);
+        $this->authenticate($employee);
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-12 09:00:00');
+
+        $moved = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+
+        $moved->assertCreated();
+
+        $newId = (string) $moved->json('appointment_id');
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
+    }
+
+    public function test_the_same_person_on_the_patient_route_is_the_patient_moving_it(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+
+        // Same person, same visit, the other door: the route decides, so the move is
+        // the patient's own and nobody has rung about the new time.
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $employee]);
+        $this->authenticate($employee);
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-13 09:00:00');
+
+        $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+
+        $moved->assertCreated();
+
+        $newId = (string) $moved->json('appointment_id');
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
     }
 
     public function test_a_patient_move_leaves_the_new_visit_booked(): void
