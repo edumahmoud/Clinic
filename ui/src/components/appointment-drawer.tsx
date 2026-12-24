@@ -8,8 +8,9 @@ import { StatusBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
-import { cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
+import { confirmationMessage } from "@/lib/whatsapp.js";
 import { refusalMessage } from "@/lib/validation";
 
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
@@ -91,14 +92,15 @@ const slotStamp = (startsAt: string): string => {
  * doctor - because that is what the patient is being told. It arrives in the compose box as
  * a draft he can change, so it is short and plain rather than finished prose.
  */
-const whatsappMessage = (visit: Visit): string => {
-  const where = visit.branchName === "" ? "" : ` في ${visit.branchName}`;
-  // The record may already carry the title; the sentence adds it once either way.
-  const named = visit.doctorName.replace(/^د\.?\s*/, "");
-  const doctor = named === "" ? "" : ` مع د. ${named}`;
-
-  return `أهلاً ${visit.patientName}، موعدك${where} يوم ${dayLabel(visit.date, visit.timezone)} الساعة ${time12(visit.time)}${doctor}. للاستفسار أو تغيير الموعد كلمنا على نفس الرقم.`;
-};
+const whatsappMessage = (visit: Visit, branchPhone: string): string =>
+  confirmationMessage({
+    patientName: visit.patientName,
+    branchName: visit.branchName,
+    branchPhone,
+    day: dayLabel(visit.date, visit.timezone),
+    clock: time12(visit.time),
+    doctorName: visit.doctorName,
+  });
 
 /**
  * One visit, as a side sheet.
@@ -145,6 +147,10 @@ export function AppointmentDrawer({
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
+  // The branch's own number goes on the message: the patient is told where to call, not
+  // "the same number", and it is printed the way a local number is written.
+  const { centre } = useCentre(providerId);
+  const branchPhone = centre?.branches.find((one) => one.id === appointment.branchId)?.phone ?? "";
 
   const { offerings } = useMarketCatalogue(providerId);
   // The offering is the price of one service with one doctor at one branch; a visit is
@@ -755,7 +761,7 @@ export function AppointmentDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    setWaText(whatsappMessage(appointment));
+                    setWaText(whatsappMessage(appointment, branchPhone));
                     setWaOpen(true);
                   }}
                   className="btn w-full gap-2 bg-[#25d366] font-semibold text-[#0b1f14] hover:bg-[#1fbf5b]"
