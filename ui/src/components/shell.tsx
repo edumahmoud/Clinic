@@ -340,10 +340,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // never sees this control, which is the whole point.
   // The catalogue is read here, with the other hooks, because a hook may not sit after
   // the gate's early returns.
+  // The switcher is the manager's alone. The call centre works across every branch too,
+  // but it works across them at once - it books and reads for any branch without choosing
+  // one - so offering it a per-branch view would be a different job than the one it has.
   const providerWide =
     profile !== null &&
     !profile.platform &&
     !profile.patient &&
+    profile.roles.includes("provider_supervisor") &&
     memberships.some((one) => one.provider_wide && one.roles.includes(profile.id));
   const catalogue = useCatalogue(providerWide ? providerId : null);
   const branchOptions = catalogue.data.branches;
