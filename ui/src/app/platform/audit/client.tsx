@@ -15,7 +15,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const when = (iso: string): string =>
-  new Intl.DateTimeFormat("ar-EG", {
+  new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     timeZone: "Africa/Cairo",
     day: "numeric",
     month: "short",
