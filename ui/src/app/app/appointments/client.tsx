@@ -149,7 +149,7 @@ export default function AppointmentsPage() {
                       </p>
                     </div>
                   </div>
-                  <StatusBadge status={item.status} />
+                  <StatusBadge status={item.status} confirmation={item.confirmation} />
                 </div>
                 <p className="mt-2 truncate text-[11.5px] text-[#66736d]">
                   {item.serviceName} · {item.doctorName}
@@ -217,7 +217,7 @@ export default function AppointmentsPage() {
                       </p>
                     </td>
                     <td className="whitespace-nowrap">
-                      <StatusBadge status={item.status} />
+                      <StatusBadge status={item.status} confirmation={item.confirmation} />
                     </td>
                     <td className="whitespace-nowrap">
                       <p className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</p>
@@ -359,7 +359,7 @@ function AppointmentDrawer({
               <p id="appointment-sheet-title" className="font-mono text-[15px] font-bold text-[var(--brand)]">
                 {appointment.ref === "" ? "بلا مرجع" : appointment.ref}
               </p>
-              <StatusBadge status={appointment.status} />
+              <StatusBadge status={appointment.status} confirmation={appointment.confirmation} />
             </div>
           </div>
           <button
