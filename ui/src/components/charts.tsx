@@ -104,7 +104,8 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
           labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
           cursor={{ fill: "rgba(14,94,87,.04)" }}
         />
-        <Bar dataKey="appointments" fill="var(--brand)" radius={[6, 6, 2, 2]} maxBarSize={26} isAnimationActive={false} />
+        {/* A bar is a fact, not the action: ink, flat, no colour of its own. */}
+        <Bar dataKey="appointments" fill="#101815" radius={0} maxBarSize={26} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );
