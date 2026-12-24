@@ -174,6 +174,30 @@ final class ProviderPatientStoreTest extends TestCase
         $this->assertNull(DB::table('patients')->where('id', $id)->value('user_id'));
     }
 
+    public function test_the_same_number_twice_makes_one_patient_not_two(): void
+    {
+        [$provider, $member] = $this->memberWithOperations();
+
+        $this->withToken((string) User::query()->findOrFail($member)->createToken('patient-store')->plainTextToken);
+
+        $body = ['display_name' => 'Walk In', 'phone' => '01000000021'];
+
+        $first = $this->postJson('/api/v1/providers/'.$provider.'/patients', $body)->assertCreated();
+        $first->assertJsonPath('existing', false);
+
+        $id = (string) $first->json('patient.id');
+
+        // The second press - a double click, or a retry after a dropped answer - is the
+        // same person, not a second record. The lookup and the insert are one transaction
+        // and the lookup holds the row lock, so two requests that arrive together queue
+        // behind each other instead of both inserting.
+        $second = $this->postJson('/api/v1/providers/'.$provider.'/patients', $body)->assertOk();
+        $second->assertJsonPath('existing', true);
+        $second->assertJsonPath('patient.id', $id);
+
+        $this->assertSame(1, DB::table('patients')->where('phone', '01000000021')->count());
+    }
+
     public function test_a_member_without_the_operations_grant_cannot_register_anybody(): void
     {
         $provider = $this->makeProvider();

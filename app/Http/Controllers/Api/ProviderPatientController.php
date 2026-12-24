@@ -430,74 +430,96 @@ final class ProviderPatientController extends Controller
 
         $phone = isset($data['phone']) ? trim((string) $data['phone']) : '';
 
-        if ($phone !== '') {
-            // Any row with this number, whether or not it carries a login: a person who
-            // registered from the app has a user_id, and looking only at rows without one
-            // missed them and made a second patient row with the same phone - a visit
-            // booked onto a record their own account never sees. A row with a login that
-            // this clinic does not already hold a visit for is not the desk's to create:
-            // the person is verified and the record linked, on purpose.
-            $existing = DB::table('patients')->where('phone', $phone)->first();
+        // Two presses of the same button must make one patient, not two. The lookup and
+        // the insert are one transaction, and the lookup takes the lock the phone's index
+        // gives it: a second request waits there, and when it goes ahead it reads the row
+        // the first one wrote. Without the lock both read "no such number" and both insert,
+        // and patients.phone is an index rather than a unique key, so the schema would let
+        // them - a duplicate patient is the kind of mess a clinic never cleans up.
+        return DB::transaction(function () use ($provider, $data, $phone, $user): JsonResponse {
+            if ($phone !== '') {
+                // Any row with this number, whether or not it carries a login: a person who
+                // registered from the app has a user_id, and looking only at rows without one
+                // missed them and made a second patient row with the same phone - a visit
+                // booked onto a record their own account never sees. A row with a login that
+                // this clinic does not already hold a visit for is not the desk's to create:
+                // the person is verified and the record linked, on purpose.
+                $existing = DB::table('patients')->where('phone', $phone)->lockForUpdate()->first();
 
-            if ($existing !== null) {
-                /** @var array<string, mixed> $row */
-                $row = (array) $existing;
-                $patientId = (string) $row['id'];
+                if ($existing !== null) {
+                    /** @var array<string, mixed> $row */
+                    $row = (array) $existing;
+                    $patientId = (string) $row['id'];
 
-                // A phone number is not proof of a relationship with this clinic. Only a
-                // patient who already has a visit here is answered with; anybody else is
-                // answered as not found, so a walk-in search cannot read another clinic's
-                // patient by guessing a number.
-                $related = DB::table('appointments')
-                    ->where('provider_id', $provider)
-                    ->where('patient_id', $patientId)
-                    ->exists()
-                    || DB::table('provider_patient_links')
+                    // A phone number is not proof of a relationship with this clinic. Only a
+                    // patient who already has a visit here is answered with; anybody else is
+                    // answered as not found, so a walk-in search cannot read another clinic's
+                    // patient by guessing a number.
+                    $related = DB::table('appointments')
                         ->where('provider_id', $provider)
                         ->where('patient_id', $patientId)
-                        ->exists();
+                        ->exists()
+                        || DB::table('provider_patient_links')
+                            ->where('provider_id', $provider)
+                            ->where('patient_id', $patientId)
+                            ->exists();
 
-                if (! $related) {
-                    // The number is known to the platform but not to this clinic. Nothing
-                    // about that patient is said here: the desk is asked to verify the
-                    // person and to link the record on purpose.
-                    return response()->json(['requires_link' => true]);
+                    if (! $related) {
+                        // The number is known to the platform but not to this clinic. Nothing
+                        // about that patient is said here: the desk is asked to verify the
+                        // person and to link the record on purpose.
+                        return response()->json(['requires_link' => true]);
+                    }
+
+                    return response()->json([
+                        'patient' => [
+                            'id' => $patientId,
+                            'display_name' => (string) $row['display_name'],
+                            'phone' => $row['phone'] === null ? null : (string) $row['phone'],
+                        ],
+                        'existing' => true,
+                    ]);
                 }
-
-                return response()->json([
-                    'patient' => [
-                        'id' => $patientId,
-                        'display_name' => (string) $row['display_name'],
-                        'phone' => $row['phone'] === null ? null : (string) $row['phone'],
-                    ],
-                    'existing' => true,
-                ]);
             }
-        }
 
-        $id = (string) Str::uuid();
-        $now = now();
+            $id = (string) Str::uuid();
+            $now = now();
 
-        DB::table('patients')->insert([
-            'id' => $id,
-            'user_id' => null,
-            'display_name' => (string) $data['display_name'],
-            'date_of_birth' => $data['date_of_birth'] ?? null,
-            'phone' => $phone === '' ? null : $phone,
-            'email' => $data['email'] ?? null,
-            'locale' => 'ar',
-            'status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-
-        return response()->json([
-            'patient' => [
+            DB::table('patients')->insert([
                 'id' => $id,
+                'user_id' => null,
                 'display_name' => (string) $data['display_name'],
+                'date_of_birth' => $data['date_of_birth'] ?? null,
                 'phone' => $phone === '' ? null : $phone,
-            ],
-            'existing' => false,
-        ], 201);
+                'email' => $data['email'] ?? null,
+                'locale' => 'ar',
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            // The desk that registered the walk-in knows them. The link is what the
+            // clinic's own patient list reads, and without it the record the desk had just
+            // made was invisible to the desk, and a second press was answered with "verify
+            // this person" about somebody this clinic had entered itself.
+            DB::table('provider_patient_links')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $provider,
+                'patient_id' => $id,
+                'linked_by' => (string) $user->id,
+                'reason' => 'desk_registered',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return response()->json([
+                'patient' => [
+                    'id' => $id,
+                    'display_name' => (string) $data['display_name'],
+                    'phone' => $phone === '' ? null : $phone,
+                ],
+                'existing' => false,
+            ], 201);
+        });
     }
 }
