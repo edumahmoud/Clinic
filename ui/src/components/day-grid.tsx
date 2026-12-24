@@ -136,7 +136,7 @@ export function DayGrid({
             {rows.map((minutes) => (
               <div key={minutes} className="relative border-b border-[#f2f5f2]" style={{ height: ROW_HEIGHT }}>
                 {minutes % 60 === 0 ? (
-                  <span className="absolute -top-2 end-1.5 text-[11px] text-[#3a4642] tabular-nums">{label(minutes / 60)}</span>
+                  <span className="absolute top-0.5 end-1.5 text-[11px] text-[#3a4642] tabular-nums">{label(minutes / 60)}</span>
                 ) : null}
               </div>
             ))}
