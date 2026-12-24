@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 /**
  * The week a place is open.
  *
@@ -22,6 +24,28 @@ const cleanClock = (value: string): string => {
   const minutes = rest.join("").slice(0, 2);
 
   return rest.length === 0 ? hour.slice(0, 2) : `${hour.slice(0, 2)}:${minutes}`;
+};
+
+/** A clock box as minutes from midnight, or null while it is still half-typed. */
+const minutesOf = (clock: string): number | null => {
+  const match = /^([0-9]{1,2}):([0-9]{2})$/.exec(clock);
+
+  if (match === null) return null;
+
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+
+  if (hour > 23 || minute > 59) return null;
+
+  return hour * 60 + minute;
+};
+
+/** Whether a window ends before it starts, or exactly when it starts. */
+const backwards = (window: { from: string; to: string }): boolean => {
+  const from = minutesOf(window.from);
+  const to = minutesOf(window.to);
+
+  return from !== null && to !== null && to <= from;
 };
 
 export const WEEK: { key: string; label: string }[] = [
@@ -105,6 +129,11 @@ export function HoursEditor({
   week: HoursWeek;
   onChange: (week: HoursWeek) => void;
 }) {
+  // Which day was handed a window that cannot exist. A clinic closes on the same day it
+  // opens: an overnight window is not a thing this product books, so the editor refuses
+  // it and says so rather than sending it to the API.
+  const [refused, setRefused] = useState<Record<string, boolean>>({});
+
   const set = (key: string, day: HoursDay | undefined): void => {
     const next: HoursWeek = { ...week };
 
@@ -125,7 +154,7 @@ export function HoursEditor({
 
             {day === undefined ? (
               <>
-                <span className="text-[12px] text-[#8b9690]">غير محدد</span>
+                <span className="text-[12px] text-[#6b7772]">غير محدد · الحجز يتبع جدول الطبيب</span>
                 <button
                   type="button"
                   onClick={() => set(entry.key, OPEN)}
@@ -147,6 +176,7 @@ export function HoursEditor({
               </>
             ) : (
               <>
+                <span className="flex flex-wrap items-center gap-2" dir="ltr">
                 {day.windows.map((window, index) => (
                   <span key={index} className="flex items-center gap-1" dir="ltr">
                     <input
@@ -160,6 +190,14 @@ export function HoursEditor({
                         const windows = day.windows.map((row, at) =>
                           at === index ? { ...row, from: cleanClock(event.target.value) } : row,
                         );
+
+                        if (windows.some(backwards)) {
+                          setRefused({ ...refused, [entry.key]: true });
+
+                          return;
+                        }
+
+                        setRefused({ ...refused, [entry.key]: false });
                         set(entry.key, { closed: false, windows });
                       }}
                       className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
@@ -176,6 +214,14 @@ export function HoursEditor({
                         const windows = day.windows.map((row, at) =>
                           at === index ? { ...row, to: cleanClock(event.target.value) } : row,
                         );
+
+                        if (windows.some(backwards)) {
+                          setRefused({ ...refused, [entry.key]: true });
+
+                          return;
+                        }
+
+                        setRefused({ ...refused, [entry.key]: false });
                         set(entry.key, { closed: false, windows });
                       }}
                       className="h-8 w-[58px] rounded-[4px] border border-[#dfe4e1] bg-white px-1.5 text-center text-[12px] tabular-nums text-[#101815]"
@@ -197,6 +243,11 @@ export function HoursEditor({
                     ) : null}
                   </span>
                 ))}
+                </span>
+
+                {refused[entry.key] === true ? (
+                  <span className="text-[11px] font-semibold text-[#101815]">النهاية قبل البداية</span>
+                ) : null}
 
                 <span className="ms-auto flex items-center gap-3">
                   {day.windows.length < 2 ? (
