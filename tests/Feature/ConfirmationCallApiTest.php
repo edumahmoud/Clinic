@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
+use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -349,31 +351,75 @@ final class ConfirmationCallApiTest extends TestCase
 
         $newId = (string) $moved->json('appointment_id');
         $this->assertNotSame($context['appointment'], $newId);
+        // The operator moved it on the patient's word, so the new time is مؤكد from
+        // the moment it exists: no second call is needed to say so.
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
         $this->assertSame('2027-12-07 11:00:00', (string) DB::table('appointments')->where('id', $newId)->value('starts_at'));
         $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
     }
 
-    public function test_a_moved_visit_is_booked_again_whatever_it_said_before(): void
+    public function test_a_patient_move_leaves_the_new_visit_booked(): void
     {
         $context = $this->context();
 
-        $this->actingAsCallCenter($context);
-
-        // The patient was rung and said they are coming. The new time has not been
-        // rung about, so the visit that lands there is a booking, not a confirmation.
-        DB::table('appointments')->where('id', $context['appointment'])->update(['confirmation_state' => 'confirmed']);
-
+        // Nobody rang this patient about the new time: a move the patient makes
+        // themselves is a booking until the centre says otherwise.
         $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 11:30:00');
 
-        $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+        $moved = app(BookingService::class)->reschedule(
+            $context['provider'],
+            $context['appointment'],
+            $target,
+            $this->makeUser(),
+            AppointmentHistory::PATIENT,
+        );
 
-        $moved->assertCreated();
-
-        $newId = (string) $moved->json('appointment_id');
-        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
+        $this->assertTrue($moved->isSuccess(), 'reschedule refused: '.$moved->reason);
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $moved->appointmentId)->value('confirmation_state'));
+        $this->assertNull(DB::table('appointments')->where('id', $moved->appointmentId)->value('confirmation_owner_user_id'));
         // The visit's own lifecycle is carried across the move: it is still a live
         // booking, not a cancelled one, and it can be moved again.
-        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('status'));
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $moved->appointmentId)->value('status'));
+    }
+
+    public function test_a_booking_the_centre_takes_is_confirmed_as_it_is_taken(): void
+    {
+        $context = $this->context();
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-08 09:00:00');
+
+        $booked = app(BookingService::class)->book(
+            $context['provider'],
+            $target,
+            $context['patient'],
+            $this->makeUser(),
+            'staff-took-it',
+            'api',
+            AppointmentHistory::PROVIDER,
+        );
+
+        $this->assertTrue($booked->isSuccess(), 'booking refused: '.$booked->reason);
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $booked->appointmentId)->value('confirmation_state'));
+    }
+
+    public function test_a_booking_the_patient_makes_alone_is_only_booked(): void
+    {
+        $context = $this->context();
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-09 09:00:00');
+
+        $booked = app(BookingService::class)->book(
+            $context['provider'],
+            $target,
+            $context['patient'],
+            $this->makeUser(),
+            'patient-booked-it',
+            'api',
+            AppointmentHistory::PATIENT,
+        );
+
+        $this->assertTrue($booked->isSuccess(), 'booking refused: '.$booked->reason);
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $booked->appointmentId)->value('confirmation_state'));
     }
 
     public function test_a_staff_cancel_needs_no_verified_phone(): void

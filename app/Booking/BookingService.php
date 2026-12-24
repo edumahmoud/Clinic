@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
+use App\Audit\AuditLog;
 use App\Payments\ObligationService;
 use App\Pricing\Offers;
 use App\Scheduling\VisitDuration;
@@ -282,6 +283,12 @@ final class BookingService
 
                 [$status, $reservationState, $expiresAt] = $this->initialState($bookingMode, $collectionPolicy);
 
+                // Who takes the booking decides what the patient has been told. The
+                // centre takes one with the patient on the phone, so it is confirmed as
+                // it is taken; a booking the patient makes alone has had no call, and
+                // stays محجوز until somebody rings about it.
+                $takenByStaff = $actorRole === AppointmentHistory::PROVIDER;
+
                 $appointmentId = (string) Str::uuid();
                 $reference = BookingReference::generate();
                 $now = now();
@@ -337,6 +344,10 @@ final class BookingService
                     'offer_label' => $offer === null ? null : $offer['label'],
                     'currency' => (string) $offeringRow['currency'],
                     'status' => $status,
+                    'confirmation_state' => $takenByStaff ? 'confirmed' : 'booked',
+                    'confirmation_owner_user_id' => $takenByStaff ? $actorUserId : null,
+                    'confirmation_updated_at' => $takenByStaff ? $now : null,
+                    'confirmation_updated_by_user_id' => $takenByStaff ? $actorUserId : null,
                     'actor_user_id' => $actorUserId,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -382,6 +393,22 @@ final class BookingService
                     null,
                     $keyHash,
                 );
+
+                if ($takenByStaff) {
+                    // The same record the confirm button leaves, so the call log can
+                    // still say who confirmed this visit and when it happened.
+                    app(AuditLog::class)->record(
+                        $providerId,
+                        $actorUserId,
+                        null,
+                        'appointment.confirmation.confirmed',
+                        'appointment',
+                        $appointmentId,
+                        ['confirmation_state' => 'booked'],
+                        ['confirmation_state' => 'confirmed'],
+                        $branchId,
+                    );
+                }
 
                 // What the patient owes, snapshotted from the offering as it is now:
                 // a later price change must never rewrite this row.
@@ -856,6 +883,11 @@ final class BookingService
                 $expiresAt = $reservationRow === null ? null : $reservationRow['expires_at'];
 
                 $now = now();
+                // The actor is what tells a move the centre made from one the patient
+                // made: the centre moves a visit on the patient's word, so the new time
+                // is confirmed as it is booked; a move the patient makes alone has had
+                // no call, and the visit that lands there is محجوز again.
+                $movedByStaff = $actorRole === AppointmentHistory::PROVIDER;
                 $newAppointmentId = (string) Str::uuid();
                 $newReference = BookingReference::generate();
 
@@ -883,10 +915,10 @@ final class BookingService
                         ? (string) $offeringRow['currency']
                         : (string) $current['currency'],
                     'status' => $status,
-                    // Nobody has rung the patient about the new time, so the move is a
-                    // booking again whatever the visit said before it moved: a visit
-                    // that was محجوز stays محجوز, and one that was مؤكد drops back to it.
-                    'confirmation_state' => 'booked',
+                    'confirmation_state' => $movedByStaff ? 'confirmed' : 'booked',
+                    'confirmation_owner_user_id' => $movedByStaff ? $actorUserId : null,
+                    'confirmation_updated_at' => $movedByStaff ? $now : null,
+                    'confirmation_updated_by_user_id' => $movedByStaff ? $actorUserId : null,
                     'cancellation_policy' => $current['cancellation_policy'],
                     'actor_user_id' => $actorUserId,
                     'rescheduled_from_id' => $appointmentId,
@@ -1012,6 +1044,20 @@ final class BookingService
                     null,
                     $correlationId,
                 );
+
+                if ($movedByStaff) {
+                    app(AuditLog::class)->record(
+                        $providerId,
+                        $actorUserId,
+                        null,
+                        'appointment.confirmation.confirmed',
+                        'appointment',
+                        $newAppointmentId,
+                        ['confirmation_state' => 'booked'],
+                        ['confirmation_state' => 'confirmed'],
+                        $destinationBranch,
+                    );
+                }
 
                 return new BookingResult('rescheduled', $newAppointmentId, null, false, true, $newReference);
             });
