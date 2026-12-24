@@ -107,7 +107,7 @@ export function DayGrid({
     <div className="overflow-hidden border border-[#e3e7e4] bg-white">
       {/* One scroll box for both axes: on a phone the columns move sideways under a
           pinned time axis, and the header moves with them. */}
-      <div className="max-h-[70vh] overflow-auto">
+      <div className="max-h-[calc(100vh-260px)] overflow-auto">
         <div className="min-w-max lg:min-w-0">
           <div className="sticky top-0 z-20 flex items-stretch border-b border-[#e3e7e4] bg-white">
             <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[#e3e7e4] bg-white" />

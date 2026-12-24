@@ -579,7 +579,7 @@ export default function DashboardPage() {
           {/* The column has to end inside the fold at 1280x720, because «كل التنبيهات»
               is the only way to the full list and it may not sit under the fold. The list
               is capped and scrolls in its own box; the way out stays below it. */}
-          <div className="xl:max-h-[184px] xl:overflow-y-auto">
+          <div className="space-y-2">
             {showAudit
               ? auditLog.entries.slice(0, 5).map((entry) => {
                   // A recorded action the console has no Arabic for is a sentence, never the
@@ -616,8 +616,10 @@ export default function DashboardPage() {
                           className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.readAt === null ? "bg-[#c1412c]" : "bg-[#cfd6d2]"}`}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-[12px] font-semibold text-[#26332e]">{said.title}</p>
-                          <p className="mt-0.5 text-[12px] leading-5 text-[#5c6a64]">{said.body}</p>
+                          <p className="truncate text-[12px] font-semibold text-[#26332e]">{said.title}</p>
+                          {/* Two lines, then an ellipsis: a notice is cut by its own
+                              sentence, never by the edge of the box it sits in. */}
+                          <p className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-[#5c6a64]">{said.body}</p>
                           <p className="mt-0.5 text-[12px] text-[#8a958f]">{clock(item.createdAt)}</p>
                         </div>
                       </div>
