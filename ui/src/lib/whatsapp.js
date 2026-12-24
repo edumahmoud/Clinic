@@ -40,22 +40,15 @@ export function phoneToken(raw) {
 }
 
 /**
- * The hour, said the way Cairo says it: the number and then the part of the day.
+ * Morning or evening, and nothing finer.
  *
- * ٣ العصر is his example; the rest follow the same shape. `العصر` starts at three in the
- * afternoon, `الظهر` covers midday, `المغرب` the two hours after it, and `بالليل` the
- * evening. Anything between midnight and dawn is «بعد نص الليل».
+ * The owner's answer: two words only, cut at noon. Before twelve is صباحاً, from twelve is
+ * مساءً. If he ever wants a different cut, it is this one comparison.
  */
 export function daypart(hour24) {
   const hour = ((hour24 % 24) + 24) % 24;
 
-  if (hour >= 4 && hour < 12) return "الصبح";
-  if (hour >= 12 && hour < 15) return "الظهر";
-  if (hour >= 15 && hour < 18) return "العصر";
-  if (hour >= 18 && hour < 20) return "المغرب";
-  if (hour >= 20) return "بالليل";
-
-  return "بعد نص الليل";
+  return hour < 12 ? "صباحاً" : "مساءً";
 }
 
 /** The hour on a twelve-hour clock, as a word in the sentence: ٣، ١٢، ١. */

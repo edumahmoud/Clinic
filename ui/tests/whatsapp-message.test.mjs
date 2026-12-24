@@ -31,7 +31,7 @@ const APPROVED = [
   "أهلاً فاطمة،",
   "موعدك في مركز إتقان لطب الأسنان اتأكد.",
   "",
-  "الخميس ٥ فبراير — الساعة ٣ العصر",
+  "الخميس ٥ فبراير — الساعة ٣ مساءً",
   "د. سارة عبد الرحمن · حشو ضرس",
   "فرع طامية",
   "",
@@ -53,12 +53,13 @@ test("the greeting is the first name, and the centre is named in a sentence", ()
   assert.ok(said.includes("موعدك في مركز إتقان لطب الأسنان اتأكد."));
 });
 
-test("the hour is the number and the part of the day, not a clock face", () => {
-  assert.equal(`${hourWord(15)} ${daypart(15)}`, "٣ العصر");
-  assert.equal(`${hourWord(9)} ${daypart(9)}`, "٩ الصبح");
-  assert.equal(`${hourWord(13)} ${daypart(13)}`, "١ الظهر");
-  assert.equal(`${hourWord(21)} ${daypart(21)}`, "٩ بالليل");
-  assert.equal(`${hourWord(0)} ${daypart(0)}`, "١٢ بعد نص الليل");
+test("the hour is the number and one of two words, cut at noon", () => {
+  assert.equal(`${hourWord(15)} ${daypart(15)}`, "٣ مساءً");
+  assert.equal(`${hourWord(9)} ${daypart(9)}`, "٩ صباحاً");
+  assert.equal(`${hourWord(11)} ${daypart(11)}`, "١١ صباحاً");
+  assert.equal(`${hourWord(12)} ${daypart(12)}`, "١٢ مساءً");
+  assert.equal(`${hourWord(0)} ${daypart(0)}`, "١٢ صباحاً");
+  assert.equal(`${hourWord(21)} ${daypart(21)}`, "٩ مساءً");
 });
 
 test("numbers are Arabic-Indic except the one you dial", () => {
