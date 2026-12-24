@@ -39,6 +39,7 @@ const label = (hour: number): string => time12(`${String(hour).padStart(2, "0")}
 export function DayGrid({
   doctors,
   visits,
+  days,
   timezone,
   now,
   onEmpty,
@@ -46,11 +47,14 @@ export function DayGrid({
 }: {
   doctors: { id: string; name: string }[];
   visits: Visit[];
+  /** Week mode: the seven days the columns stand for. Absent means the day view. */
+  days?: { key: string; label: string }[];
   timezone: string;
   now: number;
   onEmpty?: (doctorId: string, minutes: number) => void;
   onVisit: (visit: Visit) => void;
 }) {
+  const week = days !== undefined && days.length > 0;
   // The axis is the day, not the bookings. It comes from the branch's opening hours when
   // they are known and, until they are, from the earliest and latest time in the week plus
   // an hour either side - so an empty afternoon is drawn as an empty afternoon.
@@ -74,6 +78,8 @@ export function DayGrid({
   );
 
   const columns = useMemo(() => {
+    if (week) return (days ?? []).map((day) => ({ id: day.key, name: day.label }));
+
     const seen = new Map<string, { id: string; name: string }>();
 
     for (const doctor of doctors) seen.set(doctor.id, doctor);
@@ -84,7 +90,10 @@ export function DayGrid({
     }
 
     return Array.from(seen.values());
-  }, [doctors, visits]);
+  }, [doctors, visits, days, week]);
+
+  /** Which column a visit belongs to: its day in week mode, its doctor in the day view. */
+  const columnOf = (visit: Visit): string => (week ? visit.date : visit.doctorId);
 
   const colour = (doctorId: string): string =>
     DOCTOR_COLOURS[Math.max(0, columns.findIndex((column) => column.id === doctorId)) % DOCTOR_COLOURS.length];
@@ -110,7 +119,7 @@ export function DayGrid({
               {column.name}
             </p>
             <p className="mt-0.5 text-[11px] text-[#6b7772] tabular-nums">
-              {live.filter((visit) => visit.doctorId === column.id).length} موعد
+              {live.filter((visit) => columnOf(visit) === column.id).length} موعد
             </p>
           </div>
         ))}
@@ -151,7 +160,7 @@ export function DayGrid({
               ))}
 
               {live
-                .filter((visit) => visit.doctorId === column.id)
+                .filter((visit) => columnOf(visit) === column.id)
                 .map((visit) => {
                   const start = minutesOf(visit.time);
                   const top = offset(start);
