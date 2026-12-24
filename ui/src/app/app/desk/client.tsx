@@ -300,7 +300,7 @@ export default function DeskPage() {
                     </div>
                     {item.status === "checked_in" ? (
                       <div className="mt-2.5 flex gap-1.5">
-                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
+                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-ghost btn-sm">
                           <Stethoscope size={14} /> بدء الزيارة
                         </button>
                         {canCollect(profile) ? (
