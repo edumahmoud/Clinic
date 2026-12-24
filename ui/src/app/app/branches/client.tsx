@@ -1,8 +1,9 @@
 "use client";
 
-import { Building2, MapPin, Pencil, Plus, Star } from "lucide-react";
+import { BranchLine } from "@/components/branch-line";
+import { Building2, MapPin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Empty, Figures, Modal, PageHeader, ToneBadge } from "@/components/ui";
+import { Empty, Modal, PageHeader } from "@/components/ui";
 import { MapPin as MapPicker } from "@/components/map-pin";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
@@ -152,26 +153,17 @@ export default function BranchesPage() {
   return (
     <div className="page-enter">
       <PageHeader
-        eyebrow="العيادة"
         title="الفروع"
-        subtitle="أماكن المركز التي يراها المريض ويختار بينها عند الحجز، وعنوان كل فرع ودبوسه على الخريطة."
         actions={
           mayWrite ? (
-            <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary btn-sm">
-              <Plus size={14} />
+            <button type="button" onClick={() => setDraft(blank())} className="btn btn-primary">
+              <Plus size={16} />
               إضافة فرع
             </button>
           ) : null
         }
       />
 
-      <Figures
-        items={[
-          { label: "الفروع", value: branches.length },
-          { label: "النشطة", value: active },
-          { label: "الفرع الرئيسي", value: main?.name ?? "لا رئيسي بعد" },
-        ]}
-      />
 
       {state === "loading" ? (
         <Empty icon={<Building2 size={13} />} title="جارٍ تحميل الفروع…" />
@@ -188,83 +180,27 @@ export default function BranchesPage() {
           }
         />
       ) : (
-        <div className="panel divide-y divide-[#eef2ee] p-1.5">
+        <div className="divide-y divide-[#eef2ee] border-t border-[#e3e7e4]">
           {branches.map((branch) => (
-            <div key={branch.id} className="flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-[#0b2321]">
-                  {branch.name}
-                  {branch.isPrimary ? (
-                    <ToneBadge tone="coral">
-                      <Star size={10} className="me-1 inline" />
-                      الفرع الرئيسي
-                    </ToneBadge>
-                  ) : null}
-                  {branch.status === "active" ? null : (
-                    <ToneBadge tone="gray">{STATUS_LABEL[branch.status] ?? branch.status}</ToneBadge>
-                  )}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#8b9690]">
-                  {branch.city === null ? null : <span>{branch.city}</span>}
-                  {branch.phone === null ? null : (
-                    <span dir="ltr" className="truncate">
-                      {branch.phone}
-                    </span>
-                  )}
-                  {branch.addressLine === null ? null : <span className="truncate">{branch.addressLine}</span>}
-                  {branch.latitude === null ? (
-                    <span className="font-semibold text-[#b8791a]">بلا دبوس على الخريطة</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1" dir="ltr">
-                      <MapPin size={10} />
-                      {branch.latitude.toFixed(4)}, {branch.longitude?.toFixed(4)}
-                    </span>
-                  )}
-                </p>
-              </div>
-
-              {mayWrite ? (
-                <div className="flex shrink-0 flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setDraft(draftOf(branch))}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)]"
-                  >
-                    <Pencil size={12} />
-                    تعديل
-                  </button>
-                  {branch.isPrimary ? null : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void patch(branch, { is_primary: true }, ["صار الفرع الرئيسي", "المركز يُعرف بهذا الفرع الآن."])}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)] disabled:opacity-40"
-                    >
-                      <Star size={12} />
-                      اجعله رئيسيًا
-                    </button>
-                  )}
-                  {/* A word, not a cross: nothing on this screen deletes a branch, and an
-                      X beside the word reads as the one thing that would. */}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void patch(
-                        branch,
-                        { status: branch.status === "active" ? "suspended" : "active" },
-                        branch.status === "active"
-                          ? ["أُوقف الفرع", "يبقى تاريخه ومواعيده، ويختفي من اختيار المريض."]
-                          : ["أُعيد تشغيل الفرع", "يظهر للمريض في الاختيار من جديد."],
-                      )
-                    }
-                    className="inline-flex items-center rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f4f6f4] hover:text-[var(--brand)] disabled:opacity-40"
-                  >
-                    {branch.status === "active" ? "إيقاف" : "تشغيل"}
-                  </button>
-                </div>
-              ) : null}
-            </div>
+            <BranchLine
+              key={branch.id}
+              branch={branch}
+              mayWrite={mayWrite}
+              busy={busy}
+              onEdit={() => setDraft(draftOf(branch))}
+              onMakePrimary={() =>
+                void patch(branch, { is_primary: true }, ["صار الفرع الرئيسي", "المركز يُعرف بهذا الفرع الآن."])
+              }
+              onToggle={() =>
+                void patch(
+                  branch,
+                  { status: branch.status === "active" ? "suspended" : "active" },
+                  branch.status === "active"
+                    ? ["أُوقف الفرع", "يبقى تاريخه ومواعيده، ويختفي من اختيار المريض."]
+                    : ["أُعيد تشغيل الفرع", "يظهر للمريض في الاختيار من جديد."],
+                )
+              }
+            />
           ))}
         </div>
       )}

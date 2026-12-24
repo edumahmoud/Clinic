@@ -1,6 +1,7 @@
 "use client";
 
-import { Building2, Check, ImagePlus, MapPin, Palette, Pencil, Plus, Save, X } from "lucide-react";
+import { BranchLine } from "@/components/branch-line";
+import { Building2, ImagePlus, MapPin, Palette, Plus, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Modal, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -427,7 +428,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => setDraft(emptyDraft())}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[var(--brand)] px-2.5 py-1.5 text-[11.5px] font-bold text-white hover:bg-[var(--brand-dark)]"
+              className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[var(--ink)] hover:underline"
             >
               <Plus size={13} /> إضافة فرع
             </button>
@@ -438,70 +439,31 @@ export default function SettingsPage() {
               لا فروع بعد. أضف أول فرع لتبدأ المواعيد.
             </p>
           ) : (
-            <ul className="space-y-1.5">
+            <div className="divide-y divide-[#eef2ee]">
               {branches.map((branch) => (
-                <li key={branch.id} className="input">
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 truncate text-[12.5px] font-semibold text-[#26332e]">
-                        {branch.name}
-                        {branch.isPrimary ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--brand-dark)]">
-                            <Check size={10} strokeWidth={3} /> رئيسي
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="truncate text-[10.5px] text-[#8b9690]">
-                        {[
-                          branch.code,
-                          branch.city,
-                          branch.phone,
-                          branch.latitude === null || branch.longitude === null
-                            ? "بلا دبوس على الخريطة"
-                            : `📍 ${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`,
-                        ]
-                          .filter((part) => part !== null && part !== undefined && part !== "")
-                          .join(" · ")}
-                      </p>
-                    </div>
-                    <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>
-                      {BRANCH_LABEL[branch.status] ?? branch.status}
-                    </ToneBadge>
-                  </div>
-                  <div className="mt-2 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDraft({
-                          id: branch.id,
-                          code: branch.code,
-                          name: branch.name,
-                          addressLine: branch.addressLine ?? "",
-                          phone: branch.phone ?? "",
-                          city: branch.city ?? "",
-                          isPrimary: branch.isPrimary,
-                          status: branch.status,
-                          latitude: branch.latitude === null || branch.latitude === undefined ? "" : String(branch.latitude),
-                          longitude: branch.longitude === null || branch.longitude === undefined ? "" : String(branch.longitude),
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#26332e] hover:bg-[#f6f9f6]"
-                    >
-                      <Pencil size={11} /> تعديل
-                    </button>
-                    <button
-                      type="button"
-                      disabled={branchBusy}
-                      onClick={() => void toggleBranch(branch)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#8a6a1f] hover:bg-[#fdf8ee] disabled:opacity-50"
-                    >
-                      {branch.status === "active" ? <X size={11} /> : <Check size={11} />}
-                      {branch.status === "active" ? "تعطيل" : "تفعيل"}
-                    </button>
-                  </div>
-                </li>
+                <BranchLine
+                  key={branch.id}
+                  branch={branch}
+                  mayWrite
+                  busy={branchBusy}
+                  onEdit={() =>
+                    setDraft({
+                      id: branch.id,
+                      code: branch.code,
+                      name: branch.name,
+                      addressLine: branch.addressLine ?? "",
+                      phone: branch.phone ?? "",
+                      city: branch.city ?? "",
+                      isPrimary: branch.isPrimary,
+                      status: branch.status,
+                      latitude: branch.latitude === null || branch.latitude === undefined ? "" : String(branch.latitude),
+                      longitude: branch.longitude === null || branch.longitude === undefined ? "" : String(branch.longitude),
+                    })
+                  }
+                  onToggle={() => void toggleBranch(branch)}
+                />
               ))}
-            </ul>
+            </div>
           )}
         </section>
       </div>
