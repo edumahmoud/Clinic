@@ -409,11 +409,6 @@ final class ProviderCatalogue
         }
 
         return DB::transaction(function () use ($providerId, $offeringId, $actorId, $timezone, $rules, $offering): array {
-            // One clock for the whole write: every retired schedule, every withdrawn slot
-            // and every deadline check in this transaction is stamped with the same
-            // moment. It was missing from this scope, so those columns were being written
-            // as null and the expiry comparison was being made against nothing.
-            $now = now();
             $version = (int) DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
                 ->where('offering_id', $offeringId)
