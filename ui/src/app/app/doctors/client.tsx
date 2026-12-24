@@ -731,7 +731,7 @@ export default function DoctorsPage() {
         <div className="grid gap-3">
           {/* What the centre has now: the list the doctor form chooses from, so an empty
               list is visible here rather than discovered inside another form. */}
-          <div className="rounded-xl border border-[#e6ebe6] p-3">
+          <div className="input">
             <p className="mb-2 text-[12px] font-bold text-[#26332e]">في القائمة الآن: {specialties.length} تخصص</p>
             {specialties.length === 0 ? (
               <p className="text-[11.5px] text-[#8b9690]">
@@ -825,7 +825,7 @@ export default function DoctorsPage() {
                       setEditPhoto(null);
                       setEditRemovePhoto(true);
                     }}
-                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#a3432c]"
+                    className="input"
                   >
                     إزالة الصورة
                   </button>
@@ -905,7 +905,7 @@ export default function DoctorsPage() {
                 the list is the catalogue, and a tick is the link. A service attached while
                 the doctor was being created is already ticked here, and its price - or its
                 «يُحدد لاحقاً» - is editable like any other. */}
-            <div className="rounded-xl border border-[#e6ebe6] p-3">
+            <div className="input">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
                 <Link href="/app/services" className="text-[11.5px] font-semibold text-[var(--brand)]">
@@ -1178,7 +1178,7 @@ export default function DoctorsPage() {
 
           {/* The services, in the same step: a doctor with none cannot be booked and cannot
               be given a week, and «أضف خدمة جديدة» is here whether or not the centre has any. */}
-          <div className="rounded-xl border border-[#e6ebe6] p-3">
+          <div className="input">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
               <Link

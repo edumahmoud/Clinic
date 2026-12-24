@@ -571,7 +571,7 @@ export default function ServicesPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6ebe6] bg-white">
+            <span className="input">
               {serviceForm.photo === null ? (
                 <ImagePlus size={18} className="text-[#b3bdb7]" />
               ) : (

@@ -332,7 +332,7 @@ export default function TeamPage() {
             aria-label="تصفية بالوظيفة"
             value={roleFilter}
             onChange={(event) => setRoleFilter(event.target.value)}
-            className="h-9 w-full rounded-xl border border-[#e6ebe6] bg-white px-3 text-[12.5px] font-semibold text-[#5c6a64] outline-none sm:w-auto"
+            className="input"
           >
             <option value="all">كل الوظائف</option>
             {postsPresent.map((key) => (
@@ -412,7 +412,7 @@ export default function TeamPage() {
               <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]">{rolesError}</p>
             )}
             {Object.entries(roleDefaults).map(([post, caps]) => (
-              <div key={post} className="rounded-xl border border-[#e6ebe6] p-3">
+              <div key={post} className="input">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="text-[12.5px] font-bold text-[#26332e]">{POST_LABEL[post] ?? post}</p>
                   <button
@@ -740,7 +740,7 @@ export default function TeamPage() {
           <p className="text-[13px] text-[#5c6a64]">
             كلمة المرور المؤقتة لـ <span className="font-bold text-[#0b2321]">{resetResult?.name}</span>:
           </p>
-          <p dir="ltr" className="select-all rounded-xl border border-[#e6ebe6] bg-[#f7faf7] px-4 py-3 text-center font-mono text-[16px] font-bold tracking-wide text-[#0b2321]">
+          <p dir="ltr" className="input">
             {resetResult?.password}
           </p>
           <p className="rounded-xl bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
