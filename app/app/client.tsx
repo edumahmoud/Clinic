@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, Check, ChevronLeft, Stethoscope, Wallet } from "lucide-react";
+import { APPOINTMENT_COUNT, counted } from "@/lib/format";
 import { SCREEN_NAMES } from "@/lib/permissions";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -151,7 +152,12 @@ export default function DashboardPage() {
   const kpiCols = kpiCount <= 2 ? "xl:grid-cols-2" : kpiCount === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4";
 
 
-  const timeline = [...scoped].sort((a, b) => a.time.localeCompare(b.time)).slice(0, 10);
+  // A booking waiting on approval is not a visit to move through the day: its next step
+  // is a decision. It is drawn once, in its own section, and never again here.
+  const timeline = scoped
+    .filter((item) => item.status !== "pending_approval")
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .slice(0, 10);
 
 
   const [busyVisit, setBusyVisit] = useState<string | null>(null);
@@ -309,7 +315,7 @@ export default function DashboardPage() {
         ) : null}
         {showOps || showMoney ? (
           <Figure
-            label={isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}
+            label={isAccountant ? "مستحقات معلّقة" : "نسبة الحضور"}
             value={isAccountant ? money(pendingAmount) : percent(attendance)}
           />
         ) : null}
@@ -401,6 +407,13 @@ export default function DashboardPage() {
                       >
                         إنهاء
                       </button>
+                    ) : item.status === "in_progress" ? (
+                      // A visit in the clinic is finished by its doctor, in the visit's own
+                      // record. The desk's row says where that happens instead of standing
+                      // empty beside every state that does offer its next step.
+                      <Link href="/app/records" className="text-[12px] font-semibold text-[#3a4642] hover:underline">
+                        سجله
+                      </Link>
                     ) : canCollect(profile) && due !== null && due > 0 && item.status !== "pending_approval" ? (
                       <button
                         type="button"
@@ -424,7 +437,7 @@ export default function DashboardPage() {
               href="/app/appointments"
               className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-[#3a4642] hover:text-[#c9452f]"
             >
-              عرض كل {number(scoped.length)} موعدًا <ChevronLeft size={13} />
+              عرض كل {counted(scoped.length, APPOINTMENT_COUNT)} <ChevronLeft size={13} />
             </Link>
           ) : null}
         </section>
@@ -437,7 +450,7 @@ export default function DashboardPage() {
                 <span className="text-[12px] tabular-nums text-[#6b7772]">{approvals.length}</span>
               </div>
               <div>
-                {approvals.slice(0, 2).map((item) => {
+                {approvals.map((item) => {
                   const patientName = item.patientName;
                   const doctorName = item.doctorName;
                   return (
@@ -450,6 +463,12 @@ export default function DashboardPage() {
                         <p className="mt-0.5 truncate text-[12px] text-[#6b7772]">{doctorName}</p>
                       </div>
                       <span className="shrink-0 text-[13px] tabular-nums text-[#101815]">{money(item.amountMinor)}</span>
+                      <Link
+                        href="/app/appointments"
+                        className="shrink-0 text-[12px] font-semibold text-[#3a4642] hover:underline"
+                      >
+                        مراجعة
+                      </Link>
                     </div>
                   );
                 })}
@@ -559,7 +578,7 @@ export default function DashboardPage() {
                   </div>
                 ))}
             {showAudit && auditLog.state === "ready" && auditLog.entries.length === 0 ? (
-              <p className="text-[11.5px] text-[#8b9690]">لا نشاط مسجّل بعد.</p>
+              <p className="text-[11.5px] text-[#8b9690]">سجل التدقيق لا يحتوي نشاطًا لهذا اليوم.</p>
             ) : null}
             {showAudit && auditLog.forbidden ? (
               <p className="text-[11.5px] text-[#8b9690]">سجل النشاط يُعرض لمن يملك صلاحية المراجعة.</p>
