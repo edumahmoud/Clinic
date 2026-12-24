@@ -49,6 +49,31 @@ final class RefusalSentencesTest extends TestCase
         }
     }
 
+    public function test_every_controller_that_catches_a_refusal_answers_with_a_sentence(): void
+    {
+        $offenders = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Http/Controllers')));
+
+        foreach ($files as $file) {
+            if (! $file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+
+            $code = (string) file_get_contents($file->getPathname());
+
+            $catches = preg_match('/catch \((MedicalRefused|ScheduleRefused|StaffRefused) \$/', $code) === 1;
+
+            if ($catches && ! str_contains($code, 'use AnswersRefusals;')) {
+                $offenders[] = $file->getFilename();
+            }
+        }
+
+        // A controller that builds its own body sends the code and nothing else, which is
+        // how a refusal came to look like a broken button. The trait is the one place that
+        // turns a refusal into a response.
+        $this->assertSame([], $offenders, 'these answer a refusal without a sentence: '.implode(', ', $offenders));
+    }
+
     public function test_every_clinical_refusal_thrown_has_a_sentence(): void
     {
         $arabic = $this->sentences('ar');

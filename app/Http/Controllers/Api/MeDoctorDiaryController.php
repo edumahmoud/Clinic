@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Booking\BranchTime;
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Scheduling\DoctorApology;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class MeDoctorDiaryController extends Controller
 {
+    use AnswersRefusals;
     public function __construct(private readonly ScheduleLeaves $leaves) {}
 
     public function show(Request $request): JsonResponse
@@ -125,7 +127,7 @@ final class MeDoctorDiaryController extends Controller
                 isset($payload['reason']) ? (string) $payload['reason'] : null,
             );
         } catch (ScheduleRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
 
         // The counts are the point of the answer: how many visits were cancelled on the

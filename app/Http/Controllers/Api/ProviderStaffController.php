@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AddProviderMemberRequest;
@@ -28,6 +29,7 @@ use Illuminate\Validation\Rule;
  */
 final class ProviderStaffController extends Controller
 {
+    use AnswersRefusals;
     use RecordsAudit;
 
     public function __construct(private readonly ProviderStaff $staff) {}
@@ -364,24 +366,7 @@ final class ProviderStaffController extends Controller
         try {
             return $work();
         } catch (StaffRefused $refused) {
-            // A refusal the manager has to act on carries the sentence the screen shows
-            // as it is; the code alone is for the client to branch on, not to explain.
-            $body = ['reason' => $refused->reason];
-
-            if ($refused->sentence !== null) {
-                $body['message'] = $refused->sentence;
-            } else {
-                // Every refusal a person has to act on has its sentence in
-                // lang/{locale}/refusals.php; the code alone is not an answer.
-                $key = 'refusals.'.$refused->reason;
-                $sentence = __($key);
-
-                if ($sentence !== $key) {
-                    $body['message'] = $sentence;
-                }
-            }
-
-            return response()->json($body, $refused->status);
+            return $this->refusal($refused);
         }
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Medical\MedicalRecordAttachments;
@@ -24,6 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class MedicalRecordAttachmentController extends Controller
 {
+    use AnswersRefusals;
     use RecordsAudit;
 
     public function __construct(private readonly MedicalRecordAttachments $attachments) {}
@@ -146,17 +148,7 @@ final class MedicalRecordAttachmentController extends Controller
         try {
             return $work();
         } catch (MedicalRefused $refused) {
-            // The code is what the client branches on; the sentence is what the person
-            // reads, from the same catalogue every other refusal uses.
-            $body = ['reason' => $refused->reason];
-            $key = 'refusals.'.$refused->reason;
-            $sentence = __($key);
-
-            if ($sentence !== $key) {
-                $body['message'] = $sentence;
-            }
-
-            return response()->json($body, $refused->status);
+            return $this->refusal($refused);
         }
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Authorization\ProviderAccess;
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Payments\Gateway\WebhookRejected;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class OnlinePaymentController extends Controller
 {
+    use AnswersRefusals;
     public function __construct(private readonly OnlinePayments $payments) {}
 
     public function start(Request $request, string $provider, string $obligation): JsonResponse
@@ -39,7 +41,7 @@ final class OnlinePaymentController extends Controller
             // is a 200 replay, not a second intent.
             return response()->json($payload, ($payload['reused'] ?? false) === true ? 200 : 201);
         } catch (OnlinePaymentRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 
@@ -66,7 +68,7 @@ final class OnlinePaymentController extends Controller
             // A replay is the first request's answer again, not a second refund.
             return response()->json($outcome, ($outcome['replayed'] ?? false) === true ? 200 : 201);
         } catch (OnlinePaymentRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 
@@ -84,7 +86,7 @@ final class OnlinePaymentController extends Controller
         } catch (WebhookRejected $rejected) {
             return response()->json(['reason' => $rejected->reason], $rejected->status);
         } catch (OnlinePaymentRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Medical\MedicalOrders;
 use App\Medical\MedicalRefused;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
  */
 final class MedicalOrderController extends Controller
 {
+    use AnswersRefusals;
     public function __construct(private readonly MedicalOrders $orders) {}
 
     public function index(Request $request, string $provider, string $appointment): JsonResponse
@@ -70,7 +72,7 @@ final class MedicalOrderController extends Controller
         try {
             return $work();
         } catch (MedicalRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 }

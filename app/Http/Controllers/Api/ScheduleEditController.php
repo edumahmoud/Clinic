@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ScheduleEditController extends Controller
 {
+    use AnswersRefusals;
     use RecordsAudit;
 
     public function __construct(
@@ -154,7 +156,7 @@ final class ScheduleEditController extends Controller
         try {
             return $work();
         } catch (ScheduleRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 }

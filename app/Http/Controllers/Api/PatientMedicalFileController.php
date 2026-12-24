@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Medical\MedicalRefused;
 use App\Medical\PatientMedicalFile;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PatientMedicalFileController extends Controller
 {
+    use AnswersRefusals;
     private readonly PatientMedicalFile $files;
 
     public function __construct(PatientMedicalFile $files)
@@ -82,7 +84,7 @@ final class PatientMedicalFileController extends Controller
         try {
             return $work();
         } catch (MedicalRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 }

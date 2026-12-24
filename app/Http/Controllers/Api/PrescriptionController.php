@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PrescriptionRequest;
 use App\Medical\MedicalRefused;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
  */
 final class PrescriptionController extends Controller
 {
+    use AnswersRefusals;
     public function __construct(private readonly Prescriptions $prescriptions) {}
 
     public function store(PrescriptionRequest $request, string $provider, string $appointment): JsonResponse
@@ -103,17 +105,7 @@ final class PrescriptionController extends Controller
         try {
             return $work();
         } catch (MedicalRefused $refused) {
-            // The code is what the client branches on; the sentence is what the doctor
-            // reads, and it comes from the same catalogue every other refusal uses.
-            $body = ['reason' => $refused->reason];
-            $key = 'refusals.'.$refused->reason;
-            $sentence = __($key);
-
-            if ($sentence !== $key) {
-                $body['message'] = $sentence;
-            }
-
-            return response()->json($body, $refused->status);
+            return $this->refusal($refused);
         }
     }
 }

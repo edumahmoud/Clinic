@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MedicalRecordRequest;
 use App\Medical\MedicalRecords;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
  */
 final class MedicalRecordController extends Controller
 {
+    use AnswersRefusals;
     public function __construct(private readonly MedicalRecords $records) {}
 
     public function store(MedicalRecordRequest $request, string $provider, string $appointment): JsonResponse
@@ -89,7 +91,7 @@ final class MedicalRecordController extends Controller
         try {
             return $work();
         } catch (MedicalRefused $refused) {
-            return response()->json(['reason' => $refused->reason], $refused->status);
+            return $this->refusal($refused);
         }
     }
 }
