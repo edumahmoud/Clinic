@@ -542,42 +542,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
     );
 
-  const railFoot = (tone: RailTone) => (
-    <div className={`mt-auto border-t pt-2.5 ${tone.foot}`}>
-      <div className="flex items-center gap-2 px-1">
-        <Avatar
-          name={profile.name}
-          color={profile.color}
-          size={26}
-          initials={profile.initials}
-          photoUrl={account.photoUrl}
-        />
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className={`truncate text-[12px] font-semibold ${tone.footName}`}>{profile.name}</p>
-          <p className={`truncate text-[10.5px] ${tone.footRole}`}>{ROLE_LABEL[profile.id]}</p>
-        </div>
-        <Link
-          href={isPlatformRole ? "/platform/settings" : "/app/account"}
-          aria-label="حسابي"
-          className={`grid size-7 place-items-center rounded-[5px] ${tone.footIcon}`}
-        >
-          <UserRound size={15} />
-        </Link>
-        <button
-          type="button"
-          aria-label="تسجيل الخروج"
-          onClick={() => {
-            logout();
-            router.push("/");
-          }}
-          className={`grid size-7 place-items-center rounded-[5px] ${tone.footIcon}`}
-        >
-          <LogOut size={15} />
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="min-h-screen bg-[var(--bg)]">
       {/* desktop sidebar */}
@@ -585,8 +549,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         className={`fixed inset-y-0 right-0 z-40 hidden w-[224px] flex-col overflow-y-auto px-2.5 py-3.5 lg:flex ${tone.aside}`}
       >
         {railHead(tone)}
-        <nav className="min-h-0 flex-1">{navBody(tone)}</nav>
-        {railFoot(tone)}
+        <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{navBody(tone)}</nav>
       </aside>
 
       {/* mobile sidebar */}
@@ -619,9 +582,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="truncate">{branchLabel === "" ? "كل الفروع" : branchLabel}</span>
             </p>
           </div>
-          <nav className="min-h-0 flex-1">{navBody(tone, () => setMobileOpen(false))}</nav>
-          {railFoot(tone)}
-        </aside>
+          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{navBody(tone, () => setMobileOpen(false))}</nav>
+          </aside>
       </div>
 
       {/* main */}
