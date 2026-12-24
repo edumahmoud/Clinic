@@ -126,7 +126,7 @@ export default function FinancePage() {
           ) : null}
         </div>
 
-        <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
+        <p className="mt-4 text-[11.5px] leading-5 text-[var(--muted)]">
           الدفعة تُسجَّل على استحقاق الزيارة نفسه، وكل محاولة تحمل مفتاحًا واحدًا فلا تتكرر مرتين لو تكرر الضغط.
           {canRecord ? "" : " تسجيل الدفعات لمن يملك صلاحية المالية."}
         </p>
