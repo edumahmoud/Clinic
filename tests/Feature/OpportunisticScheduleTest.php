@@ -31,7 +31,7 @@ final class OpportunisticScheduleTest extends TestCase
             'schedule.opportunistic_interval_seconds' => 60,
         ]);
 
-        $this->sweep = new ScheduleSweep();
+        $this->sweep = new ScheduleSweep;
     }
 
     public function test_the_console_carries_the_sweep(): void
