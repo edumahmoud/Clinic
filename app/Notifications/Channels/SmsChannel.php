@@ -31,6 +31,12 @@ final class SmsChannel implements Channel
             throw new RuntimeException('recipient_has_no_phone');
         }
 
+        // A number that said STOP said it for good: nothing is sent to it again until a
+        // person puts it back, whatever the message is about.
+        if (DB::table('sms_opt_outs')->where('phone', $phone)->exists()) {
+            throw new ChannelSkipped('sms_opted_out');
+        }
+
         $this->gateway->send($phone, $eventType);
     }
 }

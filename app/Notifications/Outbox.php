@@ -46,6 +46,12 @@ final class Outbox
     /** The doctor cannot keep the visit, so the patient is asked for a new time. */
     public const NEEDS_RESCHEDULE = 'appointment.needs_reschedule';
 
+    /** The visit is today: the one message the system sends on its own morning. */
+    public const ON_ITS_DAY = 'appointment.on_its_day';
+
+    /** An offer a person composed, carried by the same outbox as everything else. */
+    public const CAMPAIGN_OFFER = 'campaign.offer';
+
     /**
      * @param  array<string, mixed>  $payload
      * @param  array<int, string|null>  $recipients

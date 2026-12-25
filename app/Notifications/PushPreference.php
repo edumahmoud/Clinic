@@ -34,6 +34,10 @@ final class PushPreference
         'appointment.cancelled' => 'appointment_reminder',
         'appointment.rescheduled' => 'appointment_reminder',
         'appointment.needs_reschedule' => 'appointment_reminder',
+        'appointment.on_its_day' => 'appointment_reminder',
+        // An offer is off until the person leaves it on: it is the one category whose
+        // default is no, and the switch the app shows is this row.
+        'campaign.offer' => 'offers',
     ];
 
     public function category(string $eventType): ?string

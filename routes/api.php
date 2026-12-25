@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderBroadcastController;
+use App\Http\Controllers\Api\ProviderCampaignController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
@@ -266,6 +267,16 @@ Route::prefix('v1')->group(function (): void {
             // The trail across every centre, and the launch gates this deployment has.
             Route::get('audit-log', [PlatformAuditController::class, 'index'])->name('platform.audit-log');
             Route::get('settings', [PlatformAuditController::class, 'settings'])->name('platform.settings');
+
+            // The composed messages: written by the platform's own administrator, shown
+            // against the audience it will reach before anything leaves, and kept with
+            // who sent it. A centre's own staff never see this surface, at any seniority.
+            Route::get('providers/{provider}/campaigns', [ProviderCampaignController::class, 'index'])
+                ->name('platform.campaigns.index');
+            Route::post('providers/{provider}/campaigns/preview', [ProviderCampaignController::class, 'preview'])
+                ->name('platform.campaigns.preview');
+            Route::post('providers/{provider}/campaigns', [ProviderCampaignController::class, 'store'])
+                ->name('platform.campaigns.store');
         });
 
         Route::post('providers/{provider}/status', [PlatformAdminController::class, 'updateProviderStatus'])
@@ -635,6 +646,7 @@ Route::prefix('v1')->group(function (): void {
                 // holds that role. A member's own grants are edited one at a time above.
                 Route::get('providers/{provider}/roles', [ProviderStaffController::class, 'roleDefaults'])
                     ->name('providers.roles.index');
+
                 // Keyed by the post, not the role: the desk and the call centre hold the
                 // same role and must be edited as the two jobs they are.
                 Route::put('providers/{provider}/roles/{post}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])
