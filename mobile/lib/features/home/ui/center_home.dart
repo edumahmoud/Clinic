@@ -8,6 +8,7 @@ import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/format.dart';
 import '../../../core/links.dart';
+import '../../../core/media.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
@@ -443,6 +444,21 @@ class _CenterHomeState extends State<CenterHome> {
                             );
                           },
                         ),
+                    ],
+                    if (services.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      Text(l10n.t('home.services'), style: _sectionTitle),
+                      const SizedBox(height: _sectionGap),
+                      // The services as the discs the specialties row uses: a round
+                      // picture, the name under it, the price with it. It sits under
+                      // «التخصصات» so the page reads as one family of circles.
+                      _ServiceDiscsRow(
+                        services: services,
+                        offerings: catalogue?.offerings ?? const <Offering>[],
+                        locale: locale,
+                        onOpen: (ProviderService service) =>
+                            widget.onOpenDoctors?.call(),
+                      ),
                     ],
                     if (branches.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
@@ -1048,6 +1064,173 @@ class _SpecialtyRow extends StatelessWidget {
       );
     }
     return _fallback(name);
+  }
+
+  Widget _fallback(String name) => ColoredBox(
+    color: AppColors.primarySoft,
+    child: Center(
+      child: Icon(categoryIconFor(name), size: 28, color: AppColors.primary),
+    ),
+  );
+}
+
+/// The centre's services, as the same discs the specialties row draws.
+///
+/// A round picture of the service, its name under it and the price beside the
+/// name: one shape for everything the centre offers, so a patient reads the two
+/// rows the same way. A service with no photograph keeps the disc and shows the
+/// icon of the work it is.
+class _ServiceDiscsRow extends StatelessWidget {
+  const _ServiceDiscsRow({
+    required this.services,
+    required this.offerings,
+    required this.locale,
+    required this.onOpen,
+  });
+
+  final List<ProviderService> services;
+  final List<Offering> offerings;
+  final String locale;
+  final ValueChanged<ProviderService> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    // One disc per service: a service sold at two branches is one service.
+    final Map<String, ProviderService> byId = <String, ProviderService>{
+      for (final ProviderService service in services) service.id: service,
+    };
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      // The same side margin the doctors and specialties rows carry.
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (int i = 0; i < byId.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            _ServiceDisc(
+              service: byId.values.elementAt(i),
+              offering: _offeringFor(byId.values.elementAt(i).id),
+              locale: locale,
+              priceLater: l10n.t('booking.priceLater'),
+              freeLabel: l10n.t('booking.free'),
+              onTap: () => onOpen(byId.values.elementAt(i)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Offering? _offeringFor(String serviceId) {
+    for (final Offering offering in offerings) {
+      if (offering.serviceId == serviceId) {
+        return offering;
+      }
+    }
+    return null;
+  }
+}
+
+class _ServiceDisc extends StatelessWidget {
+  const _ServiceDisc({
+    required this.service,
+    required this.offering,
+    required this.locale,
+    required this.priceLater,
+    required this.freeLabel,
+    required this.onTap,
+  });
+
+  final ProviderService service;
+  final Offering? offering;
+  final String locale;
+  final String priceLater;
+  final String freeLabel;
+  final VoidCallback onTap;
+
+  static const double _size = 76;
+
+  @override
+  Widget build(BuildContext context) {
+    final String name = service.name(locale);
+    final Offering? o = offering;
+    final String price = o == null || !o.priceKnown
+        ? priceLater
+        : o.priceMinor == 0
+        ? freeLabel
+        : formatMoney(o.priceMinor, o.currency, locale);
+
+    return SizedBox(
+      width: _size + 8,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: AppElevation.card,
+              ),
+              child: ClipOval(
+                child: SizedBox(
+                  width: _size,
+                  height: _size,
+                  child: _art(name),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            Text(
+              price,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The service's own picture, and the icon of the work it is when there is none
+  /// or the picture does not arrive.
+  Widget _art(String name) {
+    final String? url = mediaUrl(service.photoUrl);
+    if (url == null) {
+      return _fallback(name);
+    }
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _fallback(name),
+      loadingBuilder:
+          (
+            BuildContext context,
+            Widget child,
+            ImageChunkEvent? progress,
+          ) => progress == null ? child : _fallback(name),
+    );
   }
 
   Widget _fallback(String name) => ColoredBox(
