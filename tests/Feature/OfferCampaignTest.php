@@ -143,6 +143,72 @@ final class OfferCampaignTest extends TestCase
         $channel->send($user, 'campaign.offer', []);
     }
 
+    public function test_every_user_of_the_centre_is_one_choice_and_the_count_is_what_arrives(): void
+    {
+        [$provider, $attended] = $this->centreWithAnAttendedPatient();
+
+        // Someone who came here two years ago: outside every window, and still one of the
+        // centre's users, because the app is what «كل المستخدمين» means.
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $longAgo = $this->makeUser();
+        $longAgoPatient = $this->makePatient($longAgo);
+        $old = $this->makeAppointment($provider, $branch, $offering, $doctor, $longAgoPatient, null);
+        DB::table('appointments')->where('id', $old)->update([
+            'status' => 'completed',
+            'starts_at' => now()->subYears(2),
+        ]);
+
+        // And someone who turned offers off: reached by the choice, left out of the count
+        // and out of the send, the same way the narrower windows leave them out.
+        $silent = $this->makeUser();
+        $silentPatient = $this->makePatient($silent);
+        $this->makeAppointment($provider, $branch, $offering, $doctor, $silentPatient, null);
+        DB::table('user_notification_preferences')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $silent,
+            'category' => 'offers',
+            'channel' => 'in_app',
+            'enabled' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->authenticate($this->memberWithRole($provider, 'provider_supervisor'));
+
+        // The twelve-month window still leaves the two-year patient out, so the new choice
+        // is the only one that reaches them.
+        $window = $this->postJson("/api/v1/providers/{$provider}/campaigns/preview", [
+            'audience' => ['filter' => 'attended_12m'],
+        ])->assertOk();
+        $this->assertSame(1, $window->json('recipients'));
+
+        $preview = $this->postJson("/api/v1/providers/{$provider}/campaigns/preview", [
+            'audience' => ['filter' => 'all_patients'],
+        ])->assertOk();
+
+        $this->assertSame(2, $preview->json('recipients'));
+        $this->assertSame(1, $preview->json('excluded.offers_off'));
+
+        $sent = $this->postJson("/api/v1/providers/{$provider}/campaigns", [
+            'title' => 'عرض',
+            'body_ar' => 'نص',
+            'audience' => ['filter' => 'all_patients'],
+        ])->assertCreated();
+
+        $this->assertSame(2, $sent->json('recipients'));
+
+        $event = DB::table('outbox_events')->where('event_type', 'campaign.offer')->first();
+        $reached = json_decode((string) $event->recipients, true);
+        $this->assertCount(2, $reached);
+        $this->assertContains($attended, $reached);
+        $this->assertContains($longAgo, $reached);
+        $this->assertNotContains($silent, $reached);
+    }
+
     /**
      * @return array{0: string, 1: string}
      */
