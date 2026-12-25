@@ -1036,7 +1036,9 @@ class _DoctorPageState extends State<DoctorPage> {
                             ),
                           ),
                           Text(
-                            offering.priceMinor == 0
+                            !offering.priceKnown
+                                ? l10n.t('booking.priceLater')
+                                : offering.priceMinor == 0
                                 ? l10n.t('booking.free')
                                 : formatMoney(
                                     offering.priceMinor,
