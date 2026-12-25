@@ -54,7 +54,7 @@ void main() {
       // And the air between two cards is the gap, nothing more.
       final Rect first = tester.getRect(cards.at(0));
       final Rect second = tester.getRect(cards.at(1));
-      expect((first.left - second.left).abs(), closeTo(192, 1));
+      expect((first.left - second.left).abs(), closeTo(260, 1));
 
       // Inset, not full-bleed: the first card starts where every other block on
       // the page starts. A row that begins at the glass slices its first card in
