@@ -135,6 +135,48 @@ class NotificationsRepository {
     );
   }
 
+  /// What this account wants pushed, per category, as the API holds it.
+  ///
+  /// A category with no row reads as its default, so the answer always covers every
+  /// category the API offers - the screen never has to guess what a missing row means.
+  Future<Map<String, bool>> preferences() async {
+    final answer = await _api.get('/auth/me/notifications/preferences');
+    final List<dynamic> rows = answer['preferences'] is List<dynamic>
+        ? answer['preferences'] as List<dynamic>
+        : const <dynamic>[];
+    final Map<String, bool> result = <String, bool>{};
+    for (final dynamic raw in rows) {
+      if (raw is! Map<String, dynamic>) {
+        continue;
+      }
+      if ('${raw['channel']}' != 'push') {
+        continue;
+      }
+      result['${raw['category']}'] = raw['enabled'] == true;
+    }
+    return result;
+  }
+
+  /// One switch, one row: the sender reads it before it sends anything.
+  Future<void> savePreference({
+    required String category,
+    required bool enabled,
+    String channel = 'push',
+  }) async {
+    await _api.patch(
+      '/auth/me/notifications/preferences',
+      body: <String, dynamic>{
+        'preferences': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'category': category,
+            'channel': channel,
+            'enabled': enabled,
+          },
+        ],
+      },
+    );
+  }
+
   /// Stops this phone receiving the account's notifications.
   ///
   /// Sent on the way out of an account: the next person to sign in on this phone

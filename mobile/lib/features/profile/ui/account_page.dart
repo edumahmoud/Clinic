@@ -16,6 +16,7 @@ import '../../appointments/ui/my_plan_page.dart';
 import '../../medical_file/ui/patient_file_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
+import 'notification_settings_page.dart';
 
 /// The patient's own details, the language switch, and the way out.
 class AccountPage extends StatefulWidget {
@@ -252,6 +253,16 @@ class _AccountPageState extends State<AccountPage> {
                       const SizedBox(height: AppSpacing.sm),
                     ],
                     const _NotificationsRow(),
+                    const SizedBox(height: AppSpacing.sm),
+                    _ActionRow(
+                      icon: Icons.tune_rounded,
+                      label: l10n.t('notificationSettings.title'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const NotificationSettingsPage(),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.xl),
                     _SectionTitle(l10n.t('account.section.preferences')),
                     const SizedBox(height: AppSpacing.md),

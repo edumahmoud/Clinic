@@ -29,6 +29,9 @@ final class NotificationPreferenceController extends Controller
         'visit_completed',
         'payment_collected',
         'appointment_reminder',
+        // The one category a person can be added to after the fact: an offer from the
+        // centre, which is on until they turn it off here.
+        'offers',
     ];
 
     /** The channels that exist today. Email and SMS are not offered until they are built. */
