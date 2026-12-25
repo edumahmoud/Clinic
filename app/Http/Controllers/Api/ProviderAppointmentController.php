@@ -11,6 +11,7 @@ use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingChannels;
 use App\Booking\BookingResult;
 use App\Booking\VisitActions;
+use App\Booking\VisitOutcome;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
@@ -1134,6 +1135,10 @@ final class ProviderAppointmentController extends Controller
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],
             'status' => (string) $row['status'],
+            // A visit past its end with nothing recorded is not upcoming any more, and it
+            // is not history either: the desk still owes it an answer. Worked out from the
+            // stored times, so the grid says so before any closer has run.
+            'needs_outcome' => VisitOutcome::isMissing($row['status'] ?? null, $row['ends_at'] ?? null),
             // The confirmation call's own answer: booked until the call centre decides.
             'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
             // How the booking arrived: the booker's post. A screen uses it to keep the

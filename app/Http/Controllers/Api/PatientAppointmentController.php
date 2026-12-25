@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Booking\BranchTime;
 use App\Booking\PatientCancellation;
+use App\Booking\VisitOutcome;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use DateTimeImmutable;
@@ -376,6 +377,9 @@ final class PatientAppointmentController extends Controller
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],
             'status' => (string) $row['status'],
+            // The patient's card clears once the visit's own time has passed with nothing
+            // recorded; the visit stays in his history either way.
+            'needs_outcome' => VisitOutcome::isMissing($row['status'] ?? null, $row['ends_at'] ?? null),
             // The call centre's own state, which is what the patient reads about a
             // visit that has not happened yet: booked, confirmed, not_confirmed or
             // cancelled. The status above is the booking's life inside the clinic.
