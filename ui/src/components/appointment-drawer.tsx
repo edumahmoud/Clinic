@@ -866,7 +866,7 @@ export function AppointmentDrawer({
                         {item.booked > item.completed ? ` · ${item.booked - item.completed} محجوزة` : ""}
                       </span>
                     </div>
-                    {item.kind === "followup" && item.completed < item.sessions ? (
+                    {item.sessions > 1 && item.completed < item.sessions ? (
                       <button
                         type="button"
                         onClick={() => setSessionItem(sessionItem?.id === item.id ? null : item)}
