@@ -8,19 +8,26 @@ permissions:
 
 jobs:
   report:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          tools: composer
-      - run: composer install --no-interaction --prefer-dist --no-progress
-      - run: vendor/bin/pint --test -v > pint-report.txt 2>&1 || true
-      - run: |
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+          coverage: none
+      - name: Install
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress || composer install --prefer-dist --no-interaction --no-progress --ignore-platform-reqs
+      - name: Style
+        run: |
+          ./vendor/bin/pint --test -v > pint-report.txt 2>&1 || true
+          echo "exit captured" >> pint-report.txt
+      - name: Publish
+        run: |
           git config user.name "pint report"
           git config user.email "agent@instinct"
           git checkout -b pint-report
-          git add pint-report.txt
+          git add -f pint-report.txt
           git commit -m "pint: the diff the style step sees" || true
           git push -f origin pint-report
