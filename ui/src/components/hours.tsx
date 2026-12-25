@@ -75,6 +75,26 @@ export function blankWeek(): HoursWeek {
   return week;
 }
 
+/**
+ * Only the days that say something: a closed day, or a day with a window.
+ *
+ * A day left blank in the editor is not a day the clinic decided anything about, and
+ * the API reads a day with no windows as closed - so sending the blank days would shut
+ * every day the admin never touched. A first week therefore writes only what was set.
+ */
+export function namedDays(week: HoursWeek): HoursWeek {
+  const kept: HoursWeek = {};
+
+  for (const entry of WEEK) {
+    const day = week[entry.key];
+
+    if (day === undefined) continue;
+    if (day.closed === true || day.windows.length > 0) kept[entry.key] = day;
+  }
+
+  return kept;
+}
+
 export function weekIssue(week: HoursWeek): string | null {
   for (const entry of WEEK) {
     const day = week[entry.key];

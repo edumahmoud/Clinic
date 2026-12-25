@@ -9,7 +9,7 @@ import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
-import { HoursEditor, HoursRows, blankWeek, type HoursWeek, weekIssue } from "@/components/hours";
+import { HoursEditor, HoursRows, blankWeek, namedDays, type HoursWeek, weekIssue } from "@/components/hours";
 import { MapPin } from "@/components/map-pin";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -96,6 +96,10 @@ export default function SettingsPage() {
   // Whether the admin has touched the week. A form that saves only what it read keeps a
   // centre that never set hours from having a week written over it by an unrelated save.
   const [hoursDirty, setHoursDirty] = useState(false);
+  // Whether the centre had no week at all when the form read it. A first week writes
+  // only the days that were set; a week that already existed is written whole, because
+  // the API replaces the value rather than merging into it.
+  const [hoursWereEmpty, setHoursWereEmpty] = useState(false);
   const [stopNote, setStopNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
@@ -120,6 +124,7 @@ export default function SettingsPage() {
     // drawn. The form starts from a week of unset days instead, so the first week can
     // actually be entered.
     setCentreHours(centre.hours ?? blankWeek());
+    setHoursWereEmpty(centre.hours === null);
     setHoursDirty(false);
   }, [
     centre?.id,
@@ -191,7 +196,9 @@ export default function SettingsPage() {
         brand_color: isHex(brand) ? brand : DEFAULT_BRAND,
         secondary_color: isHex(secondary) ? secondary : DEFAULT_SECONDARY,
         // Only a week that was actually read is written back.
-        ...(centreHours === null || !hoursDirty ? {} : { hours: centreHours }),
+        ...(centreHours === null || !hoursDirty
+          ? {}
+          : { hours: hoursWereEmpty ? namedDays(centreHours) : centreHours }),
       });
 
       // The logo is its own route and its own file; a logo the server refuses does not
