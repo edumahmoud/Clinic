@@ -98,19 +98,25 @@ class _QueueStripState extends State<QueueStrip> {
     );
   }
 
-  String _line(L10n l10n, QueuePlace place) {
-    if (place.isWithDoctor) return l10n.t('queue.now');
+  String _line(L10n l10n, QueuePlace place) => queueLine(l10n, place);
+}
 
-    final int? position = place.position;
-    final String where = position == null
-        ? l10n.t('queue.waiting')
-        : l10n.t('queue.place', <String, Object?>{'n': position});
+/// The one line the strip says, in the patient's own words.
+///
+/// It is a function rather than a method so the words can be held to a test
+/// without a screen: the numbers come from the API, the sentence is ours.
+String queueLine(L10n l10n, QueuePlace place) {
+  if (place.isWithDoctor) return l10n.t('queue.now');
 
-    final int? minutes = place.estimatedMinutes;
-    final String wait = minutes == null
-        ? l10n.t('queue.unknown')
-        : l10n.t('queue.wait', <String, Object?>{'m': minutes});
+  final int? position = place.position;
+  final String where = position == null
+      ? l10n.t('queue.waiting')
+      : l10n.t('queue.place', <String, Object?>{'n': position});
 
-    return '$where · $wait';
-  }
+  final int? minutes = place.estimatedMinutes;
+  final String wait = minutes == null
+      ? l10n.t('queue.unknown')
+      : l10n.t('queue.wait', <String, Object?>{'m': minutes});
+
+  return '$where · $wait';
 }
