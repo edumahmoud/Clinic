@@ -378,6 +378,10 @@ class _CenterHomeState extends State<CenterHome> {
                           for (final ProviderService service in services)
                             service.id: service.name(locale),
                         },
+                        photos: <String, String?>{
+                          for (final ProviderService service in services)
+                            service.id: service.photoUrl,
+                        },
                         locale: locale,
                         onOpen: (Offering offering) =>
                             widget.onOpenDoctors?.call(),
@@ -785,7 +789,9 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: IntrinsicHeight(
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          // Each card keeps its own height: stretching them to the tallest one cut the
+          // bottom band off a card whose photograph is taller than its neighbour's.
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: _gap),
@@ -845,12 +851,14 @@ class _ServicesRow extends StatelessWidget {
   const _ServicesRow({
     required this.offerings,
     required this.names,
+    required this.photos,
     required this.locale,
     required this.onOpen,
   });
 
   final List<Offering> offerings;
   final Map<String, String> names;
+  final Map<String, String?> photos;
   final String locale;
   final ValueChanged<Offering> onOpen;
 
@@ -882,6 +890,7 @@ class _ServicesRow extends StatelessWidget {
               name: names[cards[i].serviceId] ?? '',
               locale: locale,
               priceLater: l10n.t('booking.priceLater'),
+              photoUrl: photos[cards[i].serviceId],
               minutes: l10n.t('clinics.minutes', <String, Object?>{
                 'count': cards[i].durationMinutes,
               }),
@@ -901,6 +910,7 @@ class _ServiceCard extends StatelessWidget {
     required this.locale,
     required this.priceLater,
     required this.minutes,
+    this.photoUrl,
     required this.onTap,
   });
 
@@ -909,6 +919,7 @@ class _ServiceCard extends StatelessWidget {
   final String locale;
   final String priceLater;
   final String minutes;
+  final String? photoUrl;
   final VoidCallback onTap;
 
   @override
@@ -926,34 +937,62 @@ class _ServiceCard extends StatelessWidget {
           // The doctor cards' lift, not a new one: the two rows are one family.
           boxShadow: AppElevation.card,
         ),
-        child: Column(
+        // The same structure as the doctor card: a picture on one side and the words
+        // beside it, so the two rows read as one family rather than a photo and a label.
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    minutes,
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    offering.priceKnown
+                        ? formatMoney(offering.priceMinor, offering.currency, locale)
+                        : priceLater,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              minutes,
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              offering.priceKnown
-                  ? formatMoney(offering.priceMinor, offering.currency, locale)
-                  : priceLater,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+            const SizedBox(width: AppSpacing.md),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: SizedBox(
+                width: 64,
+                height: 64,
+                child: photoUrl == null || photoUrl!.isEmpty
+                    // A service with no picture gets a neutral tile, never a hole.
+                    ? Container(
+                        color: AppColors.surfaceAlt,
+                        child: const Icon(
+                          Icons.medical_services_outlined,
+                          size: 24,
+                          color: AppColors.muted,
+                        ),
+                      )
+                    : Image.network(photoUrl!, fit: BoxFit.cover),
               ),
             ),
           ],
