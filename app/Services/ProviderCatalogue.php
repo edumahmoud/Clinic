@@ -549,7 +549,18 @@ final class ProviderCatalogue
 
             $weeks = DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('doctor_profile_id', $doctorProfileId)
+                ->where(function ($doctor) use ($providerId, $doctorProfileId): void {
+                    // A week written before the doctor column existed names its doctor only
+                    // through the offering, and it is still his week to withdraw.
+                    $doctor->where('doctor_profile_id', $doctorProfileId)
+                        ->orWhere(function ($legacy) use ($providerId, $doctorProfileId): void {
+                            $legacy->whereNull('doctor_profile_id')
+                                ->whereIn('offering_id', DB::table('doctor_service_branches')
+                                    ->where('provider_id', $providerId)
+                                    ->where('doctor_profile_id', $doctorProfileId)
+                                    ->select('id'));
+                        });
+                })
                 ->where('status', 'published')
                 ->get(['id', 'offering_id', 'schedule_version']);
 
