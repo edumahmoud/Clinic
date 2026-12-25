@@ -1,0 +1,901 @@
++
+                         ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1201:14: Error: Expected ',' before this.
+    required this.service,
+             ^^^^
+lib/features/home/ui/center_home.dart:1202:14: Error: Expected ',' before this.
+    required this.locale,
+             ^^^^
+lib/features/home/ui/center_home.dart:1203:14: Error: Expected ',' before this.
+    required this.onTap,
+             ^^^^
+lib/features/home/ui/center_home.dart:1200:9: Error: Not a constant expression.
+  const _ServiceDisc({
+        ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1210:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1233:26: Error: Local variable '_art' can't be referenced before it is declared.
+                  child: _art(name),
+                         ^^^^
+lib/features/home/ui/center_home.dart:1257:10: Context: This is the declaration of the variable '_art'.
+  Widget _art(String name) {
+         ^^^^
+lib/features/home/ui/center_home.dart:1260:14: Error: Local variable '_fallback' can't be referenced before it is declared.
+      return _fallback(name);
+             ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1265:37: Error: Local variable '_fallback' can't be referenced before it is declared.
+      errorBuilder: (_, __, ___) => _fallback(name),
+                                    ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1271:43: Error: Local variable '_fallback' can't be referenced before it is declared.
+          ) => progress == null ? child : _fallback(name),
+                                          ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1214:25: Error: Final variable 'service' must be assigned before it can be used.
+    final String name = service.name(locale);
+                        ^^^^^^^
+lib/features/home/ui/center_home.dart:1214:38: Error: Final variable 'locale' must be assigned before it can be used.
+    final String name = service.name(locale);
+                                     ^^^^^^
+lib/features/home/ui/center_home.dart:1219:16: Error: Final variable 'onTap' must be assigned before it can be used.
+        onTap: onTap,
+               ^^^^^
+lib/features/home/ui/center_home.dart:1233:26: Error: The method '_art' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_art'.
+                  child: _art(name),
+                         ^^^^
+lib/features/home/ui/center_home.dart:1258:34: Error: Final variable 'service' must be assigned before it can be used.
+    final String? url = mediaUrl(service.photoUrl);
+                                 ^^^^^^^
+lib/features/home/ui/center_home.dart:1260:14: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+      return _fallback(name);
+             ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1265:37: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+      errorBuilder: (_, __, ___) => _fallback(name),
+                                    ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1271:43: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+          ) => progress == null ? child : _fallback(name),
+                                          ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1284:34: Error: Expected ',' before this.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+                                 ^^^^
+lib/features/home/ui/center_home.dart:1284:61: Error: Expected ',' before this.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+                                                            ^^^^
+lib/features/home/ui/center_home.dart:1284:9: Error: Not a constant expression.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1289:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1290:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionGap = 6;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1295:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionHeight = 42;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1331:20: Error: Final variable 'departments' must be assigned before it can be used.
+        itemCount: departments.length,
+                   ^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1334:46: Error: Final variable 'departments' must be assigned before it can be used.
+          final ServiceCategory department = departments[index];
+                                             ^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1336:26: Error: Final variable 'onSelect' must be assigned before it can be used.
+            onTap: () => onSelect(department),
+                         ^^^^^^^^
+lib/features/home/ui/center_home.dart:1414:14: Error: Expected ',' before this.
+    required this.categories,
+             ^^^^
+lib/features/home/ui/center_home.dart:1415:14: Error: Expected ',' before this.
+    required this.selected,
+             ^^^^
+lib/features/home/ui/center_home.dart:1416:14: Error: Expected ',' before this.
+    required this.onSelect,
+             ^^^^
+lib/features/home/ui/center_home.dart:1413:9: Error: Not a constant expression.
+  const _CategoryChips({
+        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1423:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1424:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionGap = 6;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1425:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionHeight = 22;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1452:37: Error: Final variable 'categories' must be assigned before it can be used.
+      for (final String category in categories)
+                                    ^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1467:39: Error: Final variable 'selected' must be assigned before it can be used.
+          final active = entry.key == selected;
+                                      ^^^^^^^^
+lib/features/home/ui/center_home.dart:1469:26: Error: Final variable 'onSelect' must be assigned before it can be used.
+            onTap: () => onSelect(entry.key),
+                         ^^^^^^^^
+lib/features/home/ui/center_home.dart:1550:14: Error: Expected ',' before this.
+    required this.views,
+             ^^^^
+lib/features/home/ui/center_home.dart:1551:14: Error: Expected ',' before this.
+    required this.onOpen,
+             ^^^^
+lib/features/home/ui/center_home.dart:1552:14: Error: Expected ',' before this.
+    required this.actionLabel,
+             ^^^^
+lib/features/home/ui/center_home.dart:1549:9: Error: Not a constant expression.
+  const _NextAppointmentRow({
+        ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1573:10: Error: Expected ';' after this.
+  String get nextId {
+         ^^^
+lib/features/home/ui/center_home.dart:1573:14: Error: Expected ';' after this.
+  String get nextId {
+             ^^^^^^
+lib/features/home/ui/center_home.dart:1594:9: Error: '_NextAppointmentRow' isn't a type.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+        ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1594:3: Error: 'State' isn't a type.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+  ^^^^^
+lib/features/home/ui/center_home.dart:1567:35: Error: The getter 'nextId' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'nextId'.
+    return view.appointment.id == nextId
+                                  ^^^^^^
+lib/features/home/ui/center_home.dart:1573:14: Error: The getter 'nextId' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'nextId'.
+  String get nextId {
+             ^^^^^^
+lib/features/home/ui/center_home.dart:1574:9: Error: Final variable 'views' must be assigned before it can be used.
+    if (views.isEmpty) {
+        ^^^^^
+lib/features/home/ui/center_home.dart:1579:40: Error: Final variable 'views' must be assigned before it can be used.
+    for (final AppointmentView view in views) {
+                                       ^^^^^
+lib/features/home/ui/center_home.dart:1594:47: Error: The method '_NextAppointmentRowState' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_NextAppointmentRowState'.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1607:11: Error: Superclass has no method named 'dispose'.
+    super.dispose();
+          ^^^^^^^
+lib/features/home/ui/center_home.dart:1632:58: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                      for (final AppointmentView view in widget.views)
+                                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1635:40: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                          actionLabel: widget.actionLabel,
+                                       ^^^^^^
+lib/features/home/ui/center_home.dart:1636:40: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                          headerLabel: widget.labelFor(context, view),
+                                       ^^^^^^
+lib/features/home/ui/center_home.dart:1656:32: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                    itemCount: widget.views.length,
+                               ^^^^^^
+lib/features/home/ui/center_home.dart:1657:50: Error: The method 'setState' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'setState'.
+                    onPageChanged: (int page) => setState(() => _page = page),
+                                                 ^^^^^^^^
+lib/features/home/ui/center_home.dart:1659:52: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                      final AppointmentView view = widget.views[index];
+                                                   ^^^^^^
+lib/features/home/ui/center_home.dart:1669:42: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            actionLabel: widget.actionLabel,
+                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1670:42: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            headerLabel: widget.labelFor(context, view),
+                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1673:43: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            onOpen: () => widget.onOpen(view),
+                                          ^^^^^^
+lib/features/home/ui/center_home.dart:1689:33: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+            for (int i = 0; i < widget.views.length; i++)
+                                ^^^^^^
+.
+
+::endgroup::
+lib/features/home/ui/center_home.dart:1161:48: Error: Can't find '}' to match '{'.
+class _ServiceDiscsRow extends StatelessWidget {
+                                               ^
+lib/features/home/ui/center_home.dart:1199:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _ServiceDisc extends StatelessWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1199:20: Error: Expected a class member, but got 'extends'.
+class _ServiceDisc extends StatelessWidget {
+                   ^^^^^^^
+lib/features/home/ui/center_home.dart:1199:28: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _ServiceDisc extends StatelessWidget {
+                           ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1283:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _DepartmentRow extends StatelessWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1283:22: Error: Expected a class member, but got 'extends'.
+class _DepartmentRow extends StatelessWidget {
+                     ^^^^^^^
+lib/features/home/ui/center_home.dart:1283:30: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _DepartmentRow extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1412:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _CategoryChips extends StatelessWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1412:22: Error: Expected a class member, but got 'extends'.
+class _CategoryChips extends StatelessWidget {
+                     ^^^^^^^
+lib/features/home/ui/center_home.dart:1412:30: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _CategoryChips extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1548:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _NextAppointmentRow extends StatefulWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1548:27: Error: Expected a class member, but got 'extends'.
+class _NextAppointmentRow extends StatefulWidget {
+                          ^^^^^^^
+lib/features/home/ui/center_home.dart:1548:35: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _NextAppointmentRow extends StatefulWidget {
+                                  ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1597:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+^^^^^
+lib/features/home/ui/center_home.dart:1597:32: Error: Expected a class member, but got 'extends'.
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+                               ^^^^^^^
+lib/features/home/ui/center_home.dart:1597:40: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+                                       ^^^^^
+lib/features/home/ui/center_home.dart:1283:30: Error: 'StatelessWidget' is already declared in this scope.
+class _DepartmentRow extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1199:28: Context: Previous declaration of 'StatelessWidget'.
+class _ServiceDisc extends StatelessWidget {
+                           ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1412:30: Error: 'StatelessWidget' is already declared in this scope.
+class _CategoryChips extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1199:28: Context: Previous declaration of 'StatelessWidget'.
+class _ServiceDisc extends StatelessWidget {
+                           ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:286:23: Error: The method '_NextAppointmentRow' isn't defined for the type '_CenterHomeState'.
+ - '_CenterHomeState' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_NextAppointmentRow'.
+                      _NextAppointmentRow(
+                      ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:410:25: Error: The method '_DepartmentRow' isn't defined for the type '_CenterHomeState'.
+ - '_CenterHomeState' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_DepartmentRow'.
+                        _DepartmentRow(
+                        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:427:25: Error: The method '_CategoryChips' isn't defined for the type '_CenterHomeState'.
+ - '_CenterHomeState' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_CategoryChips'.
+                        _CategoryChips(
+                        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1182:13: Error: The method '_ServiceDisc' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_ServiceDisc'.
+            _ServiceDisc(
+            ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1193:26: Error: The getter '_ServiceDisc' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named '_ServiceDisc'.
+          byId.length * (_ServiceDisc._size + 8) +
+                         ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1201:14: Error: Expected ',' before this.
+    required this.service,
+             ^^^^
+lib/features/home/ui/center_home.dart:1202:14: Error: Expected ',' before this.
+    required this.locale,
+             ^^^^
+lib/features/home/ui/center_home.dart:1203:14: Error: Expected ',' before this.
+    required this.onTap,
+             ^^^^
+lib/features/home/ui/center_home.dart:1200:9: Error: Not a constant expression.
+  const _ServiceDisc({
+        ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1210:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1233:26: Error: Local variable '_art' can't be referenced before it is declared.
+                  child: _art(name),
+                         ^^^^
+lib/features/home/ui/center_home.dart:1257:10: Context: This is the declaration of the variable '_art'.
+  Widget _art(String name) {
+         ^^^^
+lib/features/home/ui/center_home.dart:1260:14: Error: Local variable '_fallback' can't be referenced before it is declared.
+      return _fallback(name);
+             ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1265:37: Error: Local variable '_fallback' can't be referenced before it is declared.
+      errorBuilder: (_, __, ___) => _fallback(name),
+                                    ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1271:43: Error: Local variable '_fallback' can't be referenced before it is declared.
+          ) => progress == null ? child : _fallback(name),
+                                          ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1214:25: Error: Final variable 'service' must be assigned before it can be used.
+    final String name = service.name(locale);
+                        ^^^^^^^
+lib/features/home/ui/center_home.dart:1214:38: Error: Final variable 'locale' must be assigned before it can be used.
+    final String name = service.name(locale);
+                                     ^^^^^^
+lib/features/home/ui/center_home.dart:1219:16: Error: Final variable 'onTap' must be assigned before it can be used.
+        onTap: onTap,
+               ^^^^^
+lib/features/home/ui/center_home.dart:1233:26: Error: The method '_art' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_art'.
+                  child: _art(name),
+                         ^^^^
+lib/features/home/ui/center_home.dart:1258:34: Error: Final variable 'service' must be assigned before it can be used.
+    final String? url = mediaUrl(service.photoUrl);
+                                 ^^^^^^^
+lib/features/home/ui/center_home.dart:1260:14: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+      return _fallback(name);
+             ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1265:37: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+      errorBuilder: (_, __, ___) => _fallback(name),
+                                    ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1271:43: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+          ) => progress == null ? child : _fallback(name),
+                                          ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1284:34: Error: Expected ',' before this.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+                                 ^^^^
+lib/features/home/ui/center_home.dart:1284:61: Error: Expected ',' before this.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+                                                            ^^^^
+lib/features/home/ui/center_home.dart:1284:9: Error: Not a constant expression.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1289:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1290:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionGap = 6;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1295:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionHeight = 42;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1331:20: Error: Final variable 'departments' must be assigned before it can be used.
+        itemCount: departments.length,
+                   ^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1334:46: Error: Final variable 'departments' must be assigned before it can be used.
+          final ServiceCategory department = departments[index];
+                                             ^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1336:26: Error: Final variable 'onSelect' must be assigned before it can be used.
+            onTap: () => onSelect(department),
+                         ^^^^^^^^
+lib/features/home/ui/center_home.dart:1414:14: Error: Expected ',' before this.
+    required this.categories,
+             ^^^^
+lib/features/home/ui/center_home.dart:1415:14: Error: Expected ',' before this.
+    required this.selected,
+             ^^^^
+lib/features/home/ui/center_home.dart:1416:14: Error: Expected ',' before this.
+    required this.onSelect,
+             ^^^^
+lib/features/home/ui/center_home.dart:1413:9: Error: Not a constant expression.
+  const _CategoryChips({
+        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1423:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1424:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionGap = 6;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1425:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionHeight = 22;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1452:37: Error: Final variable 'categories' must be assigned before it can be used.
+      for (final String category in categories)
+                                    ^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1467:39: Error: Final variable 'selected' must be assigned before it can be used.
+          final active = entry.key == selected;
+                                      ^^^^^^^^
+lib/features/home/ui/center_home.dart:1469:26: Error: Final variable 'onSelect' must be assigned before it can be used.
+            onTap: () => onSelect(entry.key),
+                         ^^^^^^^^
+lib/features/home/ui/center_home.dart:1550:14: Error: Expected ',' before this.
+    required this.views,
+             ^^^^
+lib/features/home/ui/center_home.dart:1551:14: Error: Expected ',' before this.
+    required this.onOpen,
+             ^^^^
+lib/features/home/ui/center_home.dart:1552:14: Error: Expected ',' before this.
+    required this.actionLabel,
+             ^^^^
+lib/features/home/ui/center_home.dart:1549:9: Error: Not a constant expression.
+  const _NextAppointmentRow({
+        ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1573:10: Error: Expected ';' after this.
+  String get nextId {
+         ^^^
+lib/features/home/ui/center_home.dart:1573:14: Error: Expected ';' after this.
+  String get nextId {
+             ^^^^^^
+lib/features/home/ui/center_home.dart:1594:9: Error: '_NextAppointmentRow' isn't a type.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+        ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1594:3: Error: 'State' isn't a type.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+  ^^^^^
+lib/features/home/ui/center_home.dart:1567:35: Error: The getter 'nextId' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'nextId'.
+    return view.appointment.id == nextId
+                                  ^^^^^^
+lib/features/home/ui/center_home.dart:1573:14: Error: The getter 'nextId' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'nextId'.
+  String get nextId {
+             ^^^^^^
+lib/features/home/ui/center_home.dart:1574:9: Error: Final variable 'views' must be assigned before it can be used.
+    if (views.isEmpty) {
+        ^^^^^
+lib/features/home/ui/center_home.dart:1579:40: Error: Final variable 'views' must be assigned before it can be used.
+    for (final AppointmentView view in views) {
+                                       ^^^^^
+lib/features/home/ui/center_home.dart:1594:47: Error: The method '_NextAppointmentRowState' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_NextAppointmentRowState'.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1607:11: Error: Superclass has no method named 'dispose'.
+    super.dispose();
+          ^^^^^^^
+lib/features/home/ui/center_home.dart:1632:58: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                      for (final AppointmentView view in widget.views)
+                                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1635:40: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                          actionLabel: widget.actionLabel,
+                                       ^^^^^^
+lib/features/home/ui/center_home.dart:1636:40: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                          headerLabel: widget.labelFor(context, view),
+                                       ^^^^^^
+lib/features/home/ui/center_home.dart:1656:32: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                    itemCount: widget.views.length,
+                               ^^^^^^
+lib/features/home/ui/center_home.dart:1657:50: Error: The method 'setState' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'setState'.
+                    onPageChanged: (int page) => setState(() => _page = page),
+                                                 ^^^^^^^^
+lib/features/home/ui/center_home.dart:1659:52: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                      final AppointmentView view = widget.views[index];
+                                                   ^^^^^^
+lib/features/home/ui/center_home.dart:1669:42: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            actionLabel: widget.actionLabel,
+                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1670:42: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            headerLabel: widget.labelFor(context, view),
+                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1673:43: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            onOpen: () => widget.onOpen(view),
+                                          ^^^^^^
+lib/features/home/ui/center_home.dart:1689:33: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+            for (int i = 0; i < widget.views.length; i++)
+                                ^^^^^^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/next_appointment_card_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_card_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_card_test.dart: lib/features/home/ui/center_home.dart:1161:48: Error: Can't find '}' to match '{'.
+class _ServiceDiscsRow extends StatelessWidget {
+                                               ^
+lib/features/home/ui/center_home.dart:1199:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _ServiceDisc extends StatelessWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1199:20: Error: Expected a class member, but got 'extends'.
+class _ServiceDisc extends StatelessWidget {
+                   ^^^^^^^
+lib/features/home/ui/center_home.dart:1199:28: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _ServiceDisc extends StatelessWidget {
+                           ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1283:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _DepartmentRow extends StatelessWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1283:22: Error: Expected a class member, but got 'extends'.
+class _DepartmentRow extends StatelessWidget {
+                     ^^^^^^^
+lib/features/home/ui/center_home.dart:1283:30: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _DepartmentRow extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1412:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _CategoryChips extends StatelessWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1412:22: Error: Expected a class member, but got 'extends'.
+class _CategoryChips extends StatelessWidget {
+                     ^^^^^^^
+lib/features/home/ui/center_home.dart:1412:30: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _CategoryChips extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1548:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _NextAppointmentRow extends StatefulWidget {
+^^^^^
+lib/features/home/ui/center_home.dart:1548:27: Error: Expected a class member, but got 'extends'.
+class _NextAppointmentRow extends StatefulWidget {
+                          ^^^^^^^
+lib/features/home/ui/center_home.dart:1548:35: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _NextAppointmentRow extends StatefulWidget {
+                                  ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1597:1: Error: Classes can't be declared inside other classes.
+Try moving the class to the top-level.
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+^^^^^
+lib/features/home/ui/center_home.dart:1597:32: Error: Expected a class member, but got 'extends'.
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+                               ^^^^^^^
+lib/features/home/ui/center_home.dart:1597:40: Error: A method declaration needs an explicit list of parameters.
+Try adding a parameter list to the method declaration.
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+                                       ^^^^^
+lib/features/home/ui/center_home.dart:1283:30: Error: 'StatelessWidget' is already declared in this scope.
+class _DepartmentRow extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1199:28: Context: Previous declaration of 'StatelessWidget'.
+class _ServiceDisc extends StatelessWidget {
+                           ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1412:30: Error: 'StatelessWidget' is already declared in this scope.
+class _CategoryChips extends StatelessWidget {
+                             ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1199:28: Context: Previous declaration of 'StatelessWidget'.
+class _ServiceDisc extends StatelessWidget {
+                           ^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:286:23: Error: The method '_NextAppointmentRow' isn't defined for the type '_CenterHomeState'.
+ - '_CenterHomeState' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_NextAppointmentRow'.
+                      _NextAppointmentRow(
+                      ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:410:25: Error: The method '_DepartmentRow' isn't defined for the type '_CenterHomeState'.
+ - '_CenterHomeState' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_DepartmentRow'.
+                        _DepartmentRow(
+                        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:427:25: Error: The method '_CategoryChips' isn't defined for the type '_CenterHomeState'.
+ - '_CenterHomeState' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_CategoryChips'.
+                        _CategoryChips(
+                        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1182:13: Error: The method '_ServiceDisc' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_ServiceDisc'.
+            _ServiceDisc(
+            ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1193:26: Error: The getter '_ServiceDisc' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named '_ServiceDisc'.
+          byId.length * (_ServiceDisc._size + 8) +
+                         ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1201:14: Error: Expected ',' before this.
+    required this.service,
+             ^^^^
+lib/features/home/ui/center_home.dart:1202:14: Error: Expected ',' before this.
+    required this.locale,
+             ^^^^
+lib/features/home/ui/center_home.dart:1203:14: Error: Expected ',' before this.
+    required this.onTap,
+             ^^^^
+lib/features/home/ui/center_home.dart:1200:9: Error: Not a constant expression.
+  const _ServiceDisc({
+        ^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1210:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1233:26: Error: Local variable '_art' can't be referenced before it is declared.
+                  child: _art(name),
+                         ^^^^
+lib/features/home/ui/center_home.dart:1257:10: Context: This is the declaration of the variable '_art'.
+  Widget _art(String name) {
+         ^^^^
+lib/features/home/ui/center_home.dart:1260:14: Error: Local variable '_fallback' can't be referenced before it is declared.
+      return _fallback(name);
+             ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1265:37: Error: Local variable '_fallback' can't be referenced before it is declared.
+      errorBuilder: (_, __, ___) => _fallback(name),
+                                    ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1271:43: Error: Local variable '_fallback' can't be referenced before it is declared.
+          ) => progress == null ? child : _fallback(name),
+                                          ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1275:10: Context: This is the declaration of the variable '_fallback'.
+  Widget _fallback(String name) => ColoredBox(
+         ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1214:25: Error: Final variable 'service' must be assigned before it can be used.
+    final String name = service.name(locale);
+                        ^^^^^^^
+lib/features/home/ui/center_home.dart:1214:38: Error: Final variable 'locale' must be assigned before it can be used.
+    final String name = service.name(locale);
+                                     ^^^^^^
+lib/features/home/ui/center_home.dart:1219:16: Error: Final variable 'onTap' must be assigned before it can be used.
+        onTap: onTap,
+               ^^^^^
+lib/features/home/ui/center_home.dart:1233:26: Error: The method '_art' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_art'.
+                  child: _art(name),
+                         ^^^^
+lib/features/home/ui/center_home.dart:1258:34: Error: Final variable 'service' must be assigned before it can be used.
+    final String? url = mediaUrl(service.photoUrl);
+                                 ^^^^^^^
+lib/features/home/ui/center_home.dart:1260:14: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+      return _fallback(name);
+             ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1265:37: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+      errorBuilder: (_, __, ___) => _fallback(name),
+                                    ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1271:43: Error: The method '_fallback' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_fallback'.
+          ) => progress == null ? child : _fallback(name),
+                                          ^^^^^^^^^
+lib/features/home/ui/center_home.dart:1284:34: Error: Expected ',' before this.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+                                 ^^^^
+lib/features/home/ui/center_home.dart:1284:61: Error: Expected ',' before this.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+                                                            ^^^^
+lib/features/home/ui/center_home.dart:1284:9: Error: Not a constant expression.
+  const _DepartmentRow({required this.departments, required this.onSelect});
+        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1289:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1290:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionGap = 6;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1295:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionHeight = 42;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1331:20: Error: Final variable 'departments' must be assigned before it can be used.
+        itemCount: departments.length,
+                   ^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1334:46: Error: Final variable 'departments' must be assigned before it can be used.
+          final ServiceCategory department = departments[index];
+                                             ^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1336:26: Error: Final variable 'onSelect' must be assigned before it can be used.
+            onTap: () => onSelect(department),
+                         ^^^^^^^^
+lib/features/home/ui/center_home.dart:1414:14: Error: Expected ',' before this.
+    required this.categories,
+             ^^^^
+lib/features/home/ui/center_home.dart:1415:14: Error: Expected ',' before this.
+    required this.selected,
+             ^^^^
+lib/features/home/ui/center_home.dart:1416:14: Error: Expected ',' before this.
+    required this.onSelect,
+             ^^^^
+lib/features/home/ui/center_home.dart:1413:9: Error: Not a constant expression.
+  const _CategoryChips({
+        ^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1423:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _size = 76;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1424:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionGap = 6;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1425:3: Error: Can't have modifier 'static' here.
+Try removing 'static'.
+  static const double _captionHeight = 22;
+  ^^^^^^
+lib/features/home/ui/center_home.dart:1452:37: Error: Final variable 'categories' must be assigned before it can be used.
+      for (final String category in categories)
+                                    ^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1467:39: Error: Final variable 'selected' must be assigned before it can be used.
+          final active = entry.key == selected;
+                                      ^^^^^^^^
+lib/features/home/ui/center_home.dart:1469:26: Error: Final variable 'onSelect' must be assigned before it can be used.
+            onTap: () => onSelect(entry.key),
+                         ^^^^^^^^
+lib/features/home/ui/center_home.dart:1550:14: Error: Expected ',' before this.
+    required this.views,
+             ^^^^
+lib/features/home/ui/center_home.dart:1551:14: Error: Expected ',' before this.
+    required this.onOpen,
+             ^^^^
+lib/features/home/ui/center_home.dart:1552:14: Error: Expected ',' before this.
+    required this.actionLabel,
+             ^^^^
+lib/features/home/ui/center_home.dart:1549:9: Error: Not a constant expression.
+  const _NextAppointmentRow({
+        ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1573:10: Error: Expected ';' after this.
+  String get nextId {
+         ^^^
+lib/features/home/ui/center_home.dart:1573:14: Error: Expected ';' after this.
+  String get nextId {
+             ^^^^^^
+lib/features/home/ui/center_home.dart:1594:9: Error: '_NextAppointmentRow' isn't a type.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+        ^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1594:3: Error: 'State' isn't a type.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+  ^^^^^
+lib/features/home/ui/center_home.dart:1567:35: Error: The getter 'nextId' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'nextId'.
+    return view.appointment.id == nextId
+                                  ^^^^^^
+lib/features/home/ui/center_home.dart:1573:14: Error: The getter 'nextId' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'nextId'.
+  String get nextId {
+             ^^^^^^
+lib/features/home/ui/center_home.dart:1574:9: Error: Final variable 'views' must be assigned before it can be used.
+    if (views.isEmpty) {
+        ^^^^^
+lib/features/home/ui/center_home.dart:1579:40: Error: Final variable 'views' must be assigned before it can be used.
+    for (final AppointmentView view in views) {
+                                       ^^^^^
+lib/features/home/ui/center_home.dart:1594:47: Error: The method '_NextAppointmentRowState' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named '_NextAppointmentRowState'.
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^
+lib/features/home/ui/center_home.dart:1607:11: Error: Superclass has no method named 'dispose'.
+    super.dispose();
+          ^^^^^^^
+lib/features/home/ui/center_home.dart:1632:58: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                      for (final AppointmentView view in widget.views)
+                                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1635:40: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                          actionLabel: widget.actionLabel,
+                                       ^^^^^^
+lib/features/home/ui/center_home.dart:1636:40: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                          headerLabel: widget.labelFor(context, view),
+                                       ^^^^^^
+lib/features/home/ui/center_home.dart:1656:32: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                    itemCount: widget.views.length,
+                               ^^^^^^
+lib/features/home/ui/center_home.dart:1657:50: Error: The method 'setState' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'setState'.
+                    onPageChanged: (int page) => setState(() => _page = page),
+                                                 ^^^^^^^^
+lib/features/home/ui/center_home.dart:1659:52: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                      final AppointmentView view = widget.views[index];
+                                                   ^^^^^^
+lib/features/home/ui/center_home.dart:1669:42: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            actionLabel: widget.actionLabel,
+                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1670:42: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            headerLabel: widget.labelFor(context, view),
+                                         ^^^^^^
+lib/features/home/ui/center_home.dart:1673:43: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+                            onOpen: () => widget.onOpen(view),
+                                          ^^^^^^
+lib/features/home/ui/center_home.dart:1689:33: Error: The getter 'widget' isn't defined for the type '_ServiceDiscsRow'.
+ - '_ServiceDiscsRow' is from 'package:clinicflow/features/home/ui/center_home.dart' ('lib/features/home/ui/center_home.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'widget'.
+            for (int i = 0; i < widget.views.length; i++)
+                                ^^^^^^
+.
+
+::endgroup::
+
+::error::61 tests passed, 46 failed.
