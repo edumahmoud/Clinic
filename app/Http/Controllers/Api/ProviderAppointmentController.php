@@ -230,7 +230,7 @@ final class ProviderAppointmentController extends Controller
 
         $result = $reminders->send($provider, $appointment, (string) $user->id);
 
-        return response()->json($result, $result['sent'] ? 200 : 200);
+        return response()->json($result);
     }
 
     public function outcome(Request $request, string $provider, string $appointment): JsonResponse
