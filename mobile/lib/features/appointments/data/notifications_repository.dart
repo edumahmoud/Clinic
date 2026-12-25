@@ -227,4 +227,11 @@ class NotificationsRepository {
 
   Future<void> markRead(String id) =>
       _api.post('/me/notifications/$id/read');
+
+  /// Takes one notification out of the patient's inbox. The centre's record of
+  /// what it sent is untouched: this deletes his copy, not the campaign.
+  Future<void> delete(String id) => _api.delete('/me/notifications/$id');
+
+  /// Empties the inbox for this account.
+  Future<void> clearAll() => _api.delete('/me/notifications');
 }

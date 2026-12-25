@@ -252,7 +252,6 @@ class _AccountPageState extends State<AccountPage> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
-                    const _NotificationsRow(),
                     const SizedBox(height: AppSpacing.sm),
                     _ActionRow(
                       icon: Icons.tune_rounded,
@@ -423,15 +422,11 @@ class _ActionRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-
-  /// A number that is waiting behind this row, such as unread notifications.
-  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -459,29 +454,6 @@ class _ActionRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (badge > 0) ...<Widget>[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    L10n.of(context).t('notifications.badge', <String, Object?>{
-                      'value': '$badge',
-                    }),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
               const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
             ],
           ),
@@ -909,15 +881,15 @@ class _NoteRow extends StatelessWidget {
 /// The way into the inbox, with the number waiting on it.
 ///
 /// The count is read from the API rather than kept from an earlier visit: a
-/// reminder that arrived an hour ago is waiting on this row.
-class _NotificationsRow extends StatefulWidget {
-  const _NotificationsRow();
+/// reminder that arrived an hour ago is waiting on this bell.
+class _NotificationsBell extends StatefulWidget {
+  const _NotificationsBell();
 
   @override
-  State<_NotificationsRow> createState() => _NotificationsRowState();
+  State<_NotificationsBell> createState() => _NotificationsBellState();
 }
 
-class _NotificationsRowState extends State<_NotificationsRow> {
+class _NotificationsBellState extends State<_NotificationsBell> {
   int _unread = 0;
 
   @override
@@ -940,16 +912,24 @@ class _NotificationsRowState extends State<_NotificationsRow> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return _ActionRow(
-      icon: Icons.notifications_none_rounded,
+    return Semantics(
       label: l10n.t('notifications.title'),
-      badge: _unread,
-      onTap: () async {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
-        );
-        await _refresh();
-      },
+      button: true,
+      child: IconButton(
+        tooltip: l10n.t('notifications.title'),
+        onPressed: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
+          );
+          await _refresh();
+        },
+        icon: Badge(
+          isLabelVisible: _unread > 0,
+          label: Text(_unread > 99 ? '99+' : '$_unread'),
+          backgroundColor: AppColors.primary,
+          child: const Icon(Icons.notifications_none_rounded),
+        ),
+      ),
     );
   }
 }
@@ -1109,6 +1089,13 @@ class _AccountHeaderBody extends StatelessWidget {
 
         return Stack(
           children: <Widget>[
+            // The way into the inbox, in the corner the page's title leaves empty.
+            // It carries the unread count itself now that the row is gone.
+            PositionedDirectional(
+              end: AppSpacing.lg,
+              top: status + AppSpacing.sm,
+              child: const _NotificationsBell(),
+            ),
             if (titleFade > 0.01)
               PositionedDirectional(
                 start: AppSpacing.lg,
