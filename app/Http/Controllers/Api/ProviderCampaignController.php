@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Notifications\Campaigns\CampaignSender;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -72,6 +73,10 @@ final class ProviderCampaignController extends Controller
                 'body_en' => $request->input('body_en'),
                 'audience' => $request->input('audience'),
             ]);
+        } catch (QueryException $failure) {
+            // A refused insert is not a refused audience: the screen must not tell the
+            // sender nobody will receive it when the truth is that the write failed.
+            throw $failure;
         } catch (RuntimeException $refusal) {
             return response()->json([
                 'reason' => $refusal->getMessage(),
