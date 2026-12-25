@@ -6,7 +6,6 @@ namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
-use App\Notifications\DeskReminder;
 use App\Notifications\Outbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
