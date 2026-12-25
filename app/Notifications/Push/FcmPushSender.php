@@ -11,10 +11,16 @@ use RuntimeException;
 /**
  * Firebase Cloud Messaging, over the v1 API.
  *
- * The v1 endpoint does not take a server key: it takes a short-lived OAuth token minted
- * from a service account's private key, which is why the key lives in configuration and
- * never in the repository. The token is cached for its hour, so a run of notifications
- * signs once instead of once per phone.
+ * The v1 endpoint does not take a server key: it takes a short-lived OAuth token for a
+ * service account. This deployment holds no key for that account. Instead it proves
+ * itself with the identity Vercel hands every invocation - a short-lived OIDC token in
+ * the `x-vercel-oidc-token` header - exchanges that at Google's Security Token Service
+ * for a federated token, and asks IAM to turn it into an access token for the sending
+ * service account. Nothing long-lived exists to leak, and nothing is stored in the
+ * repository or in an environment variable.
+ *
+ * The access token is cached for its hour, so a run of notifications exchanges once
+ * instead of once per phone.
  *
  * The message carries both a notification (so Android draws it while the app is closed)
  * and data (so the app opens the visit when it is tapped).
@@ -22,6 +28,9 @@ use RuntimeException;
 final class FcmPushSender implements PushSender
 {
     private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+    /** The scope the federated token needs to be allowed to act as the account. */
+    private const CLOUD_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
     public function __construct(private readonly HttpFactory $http) {}
 
@@ -53,6 +62,10 @@ final class FcmPushSender implements PushSender
         }
     }
 
+    /**
+     * The access token for the sending service account, from the deployment's own
+     * identity. Cached for the hour the token lives.
+     */
     private function accessToken(): string
     {
         $cached = Cache::get('notifications.fcm.access_token');
@@ -61,27 +74,51 @@ final class FcmPushSender implements PushSender
             return $cached;
         }
 
-        $issuedAt = time();
-        $claims = [
-            'iss' => (string) config('notifications.fcm.client_email', ''),
-            'scope' => self::SCOPE,
-            'aud' => (string) config('notifications.fcm.token_uri', 'https://oauth2.googleapis.com/token'),
-            'iat' => $issuedAt,
-            'exp' => $issuedAt + 3600,
-        ];
+        $federated = $this->federatedToken();
+        $token = $this->serviceAccountToken($federated);
 
-        $assertion = $this->sign($claims);
+        Cache::put('notifications.fcm.access_token', $token, 3000);
+
+        return $token;
+    }
+
+    /**
+     * Vercel's identity for this invocation, exchanged for a Google federated token.
+     *
+     * The identity is a JWT the platform puts on every invocation; it says which team,
+     * project and environment is calling. Google's Security Token Service checks it
+     * against the workload identity provider and answers with a token that speaks for
+     * the pool rather than for any one person.
+     */
+    private function federatedToken(): string
+    {
+        $audience = (string) config('notifications.fcm.wif_audience', '');
+        $identity = $this->identityToken();
+
+        if ($audience === '' || (string) config('notifications.fcm.service_account', '') === '') {
+            throw new RuntimeException('fcm_not_configured');
+        }
+
+        if ($identity === '') {
+            // A send that runs outside any invocation has no identity to prove itself
+            // with. It is a configuration fault, not a phone's fault, and it says so.
+            throw new RuntimeException('fcm_no_identity');
+        }
 
         $response = $this->http
-            ->asForm()
             ->acceptJson()
-            ->post((string) config('notifications.fcm.token_uri', 'https://oauth2.googleapis.com/token'), [
-                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-                'assertion' => $assertion,
+            ->asJson()
+            ->post('https://sts.googleapis.com/v1/token', [
+                'audience' => $audience,
+                'grantType' => 'urn:ietf:params:oauth:grant-type:token-exchange',
+                'requestedTokenType' => 'urn:ietf:params:oauth:token-type:access_token',
+                'scope' => self::CLOUD_SCOPE,
+                'subjectTokenType' => 'urn:ietf:params:oauth:token-type:jwt',
+                'subjectToken' => $identity,
             ]);
 
         if ($response->failed()) {
-            throw new RuntimeException('fcm_oauth_'.$response->status());
+            throw new RuntimeException('fcm_sts_'.$response->status());
         }
 
         /** @var array<string, mixed> $body */
@@ -89,54 +126,61 @@ final class FcmPushSender implements PushSender
         $token = (string) ($body['access_token'] ?? '');
 
         if ($token === '') {
-            throw new RuntimeException('fcm_oauth_no_token');
+            throw new RuntimeException('fcm_sts_no_token');
         }
-
-        $expiresIn = (int) ($body['expires_in'] ?? 3600);
-        Cache::put('notifications.fcm.access_token', $token, max(60, $expiresIn - 60));
 
         return $token;
     }
 
     /**
-     * @param  array<string, mixed>  $claims
+     * The federated token, turned into an access token for the sending service account.
+     *
+     * The binding on the service account is what allows this: the pool's principal may
+     * act as it, and nothing else may.
      */
-    private function sign(array $claims): string
+    private function serviceAccountToken(string $federated): string
     {
-        $key = $this->privateKey();
-        $segments = [
-            self::base64Url(json_encode(['alg' => 'RS256', 'typ' => 'JWT'], JSON_THROW_ON_ERROR)),
-            self::base64Url(json_encode($claims, JSON_THROW_ON_ERROR)),
-        ];
-        $signingInput = implode('.', $segments);
+        $account = (string) config('notifications.fcm.service_account', '');
 
-        $signature = '';
-        $ok = openssl_sign($signingInput, $signature, $key, OPENSSL_ALGO_SHA256);
+        $response = $this->http
+            ->withToken($federated)
+            ->acceptJson()
+            ->asJson()
+            ->post('https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/'.$account.':generateAccessToken', [
+                'scope' => [self::SCOPE],
+                'lifetime' => '3600s',
+            ]);
 
-        if ($ok !== true) {
-            throw new RuntimeException('fcm_key_unusable');
+        if ($response->failed()) {
+            throw new RuntimeException('fcm_impersonate_'.$response->status());
         }
 
-        return $signingInput.'.'.self::base64Url($signature);
+        /** @var array<string, mixed> $body */
+        $body = (array) $response->json();
+        $token = (string) ($body['accessToken'] ?? '');
+
+        if ($token === '') {
+            throw new RuntimeException('fcm_impersonate_no_token');
+        }
+
+        return $token;
     }
 
     /**
-     * The private key as it was stored: an environment value keeps its newlines as the
-     * two characters \\n, so they are turned back into the line breaks the PEM needs.
+     * The identity this invocation is handed, if it has one.
      */
-    private function privateKey(): string
+    private function identityToken(): string
     {
-        $raw = (string) config('notifications.fcm.private_key', '');
+        $header = '';
 
-        if ($raw === '') {
-            throw new RuntimeException('fcm_not_configured');
+        if (app()->bound('request')) {
+            $header = (string) request()->header('x-vercel-oidc-token', '');
         }
 
-        return str_replace('\\n', "\n", $raw);
-    }
+        if ($header !== '') {
+            return $header;
+        }
 
-    private static function base64Url(string $value): string
-    {
-        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+        return (string) (getenv('VERCEL_OIDC_TOKEN') ?: '');
     }
 }

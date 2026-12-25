@@ -19,7 +19,6 @@ use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
-use App\Http\Controllers\Api\Internal\OidcProbeController;
 use App\Http\Controllers\Api\Internal\OutboxDispatchController;
 use App\Http\Controllers\Api\Internal\ScheduleRunController;
 use App\Http\Controllers\Api\MarketplaceController;
@@ -79,11 +78,6 @@ Route::prefix('v1')->group(function (): void {
     // calls this and `schedule:run` fires the five commands, the hold sweep among them.
     Route::match(['get', 'post'], 'internal/schedule/run', ScheduleRunController::class)
         ->name('internal.schedule.run');
-
-    // Temporary: what OIDC identity this deployment is handed. Removed as soon as it has
-    // answered.
-    Route::match(['get', 'post'], 'internal/oidc-probe', OidcProbeController::class)
-        ->name('internal.oidc.probe');
 
     // The same door for committed events: this deployment runs no scheduler, so without
     // it a written event waits for a sweep that never comes and the person never sees

@@ -32,19 +32,13 @@ final class ScheduleRunController extends Controller
             ?: preg_replace('/^Bearer\s+/i', '', (string) $request->header('Authorization', '')));
 
         if ($expected === '' || ! hash_equals($expected, $given)) {
-            // Temporary: the refusal carries what this door is handed, so the scheduled
-            // path can be measured without the token. It still runs nothing.
-            return response()->json([
-                'message' => 'schedule_run_forbidden',
-                'oidc' => \App\Support\OidcProbe::report($request),
-            ], 403);
+            abort(403, 'schedule_run_forbidden');
         }
 
         $exitCode = Artisan::call('schedule:run');
         $output = trim(Artisan::output());
 
         return response()->json([
-            'oidc' => \App\Support\OidcProbe::report($request),
             'ran' => true,
             'exit_code' => $exitCode,
             'output' => $output === '' ? [] : preg_split('/\r\n|\r|\n/', $output),

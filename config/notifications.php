@@ -24,15 +24,16 @@ return [
     /*
     | Firebase Cloud Messaging, for the channel above.
     |
-    | The key is a service account's private key, so it is an environment value and never
-    | a file in the repository. An environment keeps the PEM's line breaks as the two
-    | characters \n, and the sender turns them back into breaks when it signs.
+    | No key is stored: this deployment proves itself with the OIDC identity Vercel hands
+    | every invocation, exchanges it for a federated Google token and asks IAM to let it
+    | act as the sending service account. What configuration holds is therefore the
+    | address of that trust - the workload identity provider and the account - and
+    | nothing secret.
     */
     'fcm' => [
         'project_id' => env('FCM_PROJECT_ID'),
-        'client_email' => env('FCM_CLIENT_EMAIL'),
-        'private_key' => env('FCM_PRIVATE_KEY'),
-        'token_uri' => env('FCM_TOKEN_URI', 'https://oauth2.googleapis.com/token'),
+        'service_account' => env('FCM_SERVICE_ACCOUNT'),
+        'wif_audience' => env('FCM_WIF_AUDIENCE'),
     ],
 
     'sms' => [
