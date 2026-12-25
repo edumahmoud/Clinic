@@ -214,11 +214,14 @@ void main() {
     );
     await settle(tester);
 
-    final Finder discs = find.byType(InkWell);
-    final Rect first = tester.getRect(discs.at(0));
-    final Rect last = tester.getRect(discs.at(discs.evaluate().length - 1));
+    // Every disc is a ClipOval, and the specialties come before the services on the
+    // page: the first four ovals are the four discs of this row.
+    final Finder ovals = find.byType(ClipOval);
+    expect(ovals.evaluate().length, greaterThanOrEqualTo(4));
 
-    // The ink well is the disc's own box: its edges are the group's edges.
+    final Rect first = tester.getRect(ovals.at(0));
+    final Rect last = tester.getRect(ovals.at(3));
+
     expect(first.left, closeTo(390 - last.right, 1));
     expect(first.left, greaterThan(0));
   });
