@@ -603,6 +603,18 @@ final class ProviderAppointmentController extends Controller
     }
 
     /**
+     * The states a list never shows unless it asked for them by name.
+     *
+     * A visit that moved is not a second visit: the row the move left behind keeps its
+     * old time and the word `rescheduled`, and drawing it put the same patient in the
+     * day's work twice - which is what he saw on his own grid, an 8:00 and a 9:00 for one
+     * person. A cancelled or expired row is the same kind of history. Asking for one of
+     * these states by name still returns it, because the screens that read history do
+     * exactly that.
+     */
+    private const HISTORY_ONLY = ['rescheduled', 'expired', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform'];
+
+    /**
      * The rows this member may read, with the filters the request asked for.
      *
      * One place, because the day list and its revision must answer about exactly the
@@ -709,7 +721,11 @@ final class ProviderAppointmentController extends Controller
                 is_string($patient) && Str::isUuid($patient),
                 static fn (Builder $query): Builder => $query->where('a.patient_id', $patient)
             )
-            ->when($statuses !== [], static fn (Builder $query): Builder => $query->whereIn('a.status', $statuses))
+            ->when(
+                $statuses !== [],
+                static fn (Builder $query): Builder => $query->whereIn('a.status', $statuses),
+                static fn (Builder $query): Builder => $query->whereNotIn('a.status', self::HISTORY_ONLY),
+            )
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
             ->when(
