@@ -112,6 +112,32 @@ final class PushChannelTest extends TestCase
         $this->assertSame('push_off', (string) $delivery->last_error);
     }
 
+    public function test_a_composed_offer_reaches_the_phone_with_the_persons_own_words(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-1');
+
+        // A composed message is not triggered by an event, so nothing in the event map
+        // knows it: the type the composer used has to carry the words.
+        $this->recordEvent($user, [
+            'campaign_id' => 'campaign-1',
+            'title' => 'رسالة تجريبية',
+            'body_ar' => 'هذه رسالة تجريبية للتأكد من وصول إشعارات العيادة.',
+        ], 'campaign.offer');
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertCount(1, $sender->sent);
+        $this->assertSame('رسالة تجريبية', $sender->sent[0]['title']);
+        $this->assertStringContainsString('رسالة تجريبية', $sender->sent[0]['body']);
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
+        $this->assertSame('sent', (string) $delivery->status);
+    }
+
     private function fakeSender(): object
     {
         $sender = new class implements PushSender
@@ -146,12 +172,12 @@ final class PushChannelTest extends TestCase
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function recordEvent(string $userId, array $payload = []): void
+    private function recordEvent(string $userId, array $payload = [], string $eventType = 'appointment.booked'): void
     {
         DB::table('outbox_events')->insert([
             'id' => (string) Str::uuid(),
             'provider_id' => null,
-            'event_type' => 'appointment.booked',
+            'event_type' => $eventType,
             'aggregate_type' => 'appointment',
             'aggregate_id' => 'appt-1',
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
