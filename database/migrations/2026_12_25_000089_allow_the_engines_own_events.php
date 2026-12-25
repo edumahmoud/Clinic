@@ -21,7 +21,7 @@ return new class extends Migration
                  'appointment.started', 'appointment.completed', 'appointment.no_show',
                  'appointment.needs_reschedule', 'appointment.reminder', 'appointment.on_its_day',
                  'payment.recorded', 'payment.refunded', 'obligation.voided',
-                 'medical_record.written', 'campaign.offer'
+                 'medical_record.written', 'message.broadcast', 'campaign.offer'
              ))";
 
     private const WITHOUT_EVENTS = "ALTER TABLE `outbox_events` ADD CONSTRAINT `outbox_event_type_chk`
@@ -31,7 +31,7 @@ return new class extends Migration
                  'appointment.started', 'appointment.completed', 'appointment.no_show',
                  'appointment.needs_reschedule', 'appointment.reminder',
                  'payment.recorded', 'payment.refunded', 'obligation.voided',
-                 'medical_record.written'
+                 'medical_record.written', 'message.broadcast'
              ))";
 
     public function up(): void
