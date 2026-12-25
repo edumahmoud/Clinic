@@ -9,7 +9,7 @@ import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
-import { HoursEditor, HoursRows, weekIssue, type HoursWeek } from "@/components/hours";
+import { HoursEditor, HoursRows, blankWeek, type HoursWeek, weekIssue } from "@/components/hours";
 import { MapPin } from "@/components/map-pin";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -93,6 +93,9 @@ export default function SettingsPage() {
   // The centre's week. Null until the read comes back, so a form that never loaded a
   // week can never send one and wipe the hours the clinic set.
   const [centreHours, setCentreHours] = useState<HoursWeek | null>(null);
+  // Whether the admin has touched the week. A form that saves only what it read keeps a
+  // centre that never set hours from having a week written over it by an unrelated save.
+  const [hoursDirty, setHoursDirty] = useState(false);
   const [stopNote, setStopNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
@@ -113,7 +116,11 @@ export default function SettingsPage() {
     setSlogan(centre.slogan ?? "");
     setBrand(isHex(centre.brandColour) ? (centre.brandColour as string) : DEFAULT_BRAND);
     setSecondary(isHex(centre.secondaryColour) ? (centre.secondaryColour as string) : DEFAULT_SECONDARY);
-    setCentreHours(centre.hours);
+    // The API answers null for a centre that has never set a week, and null cannot be
+    // drawn. The form starts from a week of unset days instead, so the first week can
+    // actually be entered.
+    setCentreHours(centre.hours ?? blankWeek());
+    setHoursDirty(false);
   }, [
     centre?.id,
     centre?.displayName,
@@ -184,7 +191,7 @@ export default function SettingsPage() {
         brand_color: isHex(brand) ? brand : DEFAULT_BRAND,
         secondary_color: isHex(secondary) ? secondary : DEFAULT_SECONDARY,
         // Only a week that was actually read is written back.
-        ...(centreHours === null ? {} : { hours: centreHours }),
+        ...(centreHours === null || !hoursDirty ? {} : { hours: centreHours }),
       });
 
       // The logo is its own route and its own file; a logo the server refuses does not
@@ -430,10 +437,16 @@ export default function SettingsPage() {
                 <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">ساعات عمل المركز</span>
                 {centreHours === null ? (
                   <p className="border-t border-[var(--line-soft)] py-2 text-[12px] text-[var(--muted)]">
-                    {state === "loading" ? "جارٍ تحميل الساعات…" : "لم يحدد المركز ساعات بعد."}
+                    جارٍ تحميل الساعات…
                   </p>
                 ) : (
-                  <HoursEditor week={centreHours} onChange={setCentreHours} />
+                  <HoursEditor
+                    week={centreHours}
+                    onChange={(week) => {
+                      setCentreHours(week);
+                      setHoursDirty(true);
+                    }}
+                  />
                 )}
               </div>
 

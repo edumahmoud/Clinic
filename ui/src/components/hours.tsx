@@ -56,6 +56,25 @@ const backwards = (window: { from: string; to: string }): boolean => {
  * changed, and a box that reverts what was typed makes the pair impossible to enter in
  * the order a person naturally uses.
  */
+/**
+ * A week with every day described and none of them open.
+ *
+ * The API answers `hours: null` for a centre that has never set any, which is a true
+ * answer and a useless one to a form: an editor drawn from null has nothing to draw, so
+ * the centre could never set its hours for the first time. This is the week the form
+ * starts from - every day unset, not closed - and saving it unchanged writes nothing
+ * the clinic did not choose.
+ */
+export function blankWeek(): HoursWeek {
+  const week: HoursWeek = {};
+
+  for (const entry of WEEK) {
+    week[entry.key] = { closed: false, windows: [] };
+  }
+
+  return week;
+}
+
 export function weekIssue(week: HoursWeek): string | null {
   for (const entry of WEEK) {
     const day = week[entry.key];
