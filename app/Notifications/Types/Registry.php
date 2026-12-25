@@ -17,9 +17,9 @@ final class Registry
     public function all(): array
     {
         return [
-            new BookingConfirmed(),
-            new VisitOnItsDay(),
-            new Offer(),
+            new BookingConfirmed,
+            new VisitOnItsDay,
+            new Offer,
         ];
     }
 

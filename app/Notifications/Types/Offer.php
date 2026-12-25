@@ -12,7 +12,7 @@ namespace App\Notifications\Types;
  * and in-app only - never SMS while that channel is off - and every one carries the line
  * that says where the switch is, so leaving is as easy as it was to arrive.
  */
-final class Offer implements NotificationType, ComposedByPerson
+final class Offer implements ComposedByPerson, NotificationType
 {
     public function key(): string
     {
