@@ -102,28 +102,27 @@ final class ProviderAccess
             return false;
         }
 
-        $scoped = $this->effectiveQuery('provider_role_assignments', $providerId)
-            ->whereIn('membership_id', function ($sub) use ($providerId): void {
-                $sub->select('id')
-                    ->from('provider_memberships')
-                    ->where('provider_id', $providerId)
-                    ->where('user_id', $this->userId)
-                    ->where('status', 'active');
-            })
-            ->whereNotNull('branch_id')
-            ->exists()
-            || $this->effectiveQuery('provider_capability_assignments', $providerId)
-                ->whereIn('membership_id', function ($sub) use ($providerId): void {
-                    $sub->select('id')
-                        ->from('provider_memberships')
-                        ->where('provider_id', $providerId)
-                        ->where('user_id', $this->userId)
-                        ->where('status', 'active');
-                })
-                ->whereNotNull('branch_id')
-                ->exists();
+        $memberships = function ($sub) use ($providerId): void {
+            $sub->select('id')
+                ->from('provider_memberships')
+                ->where('provider_id', $providerId)
+                ->where('user_id', $this->userId)
+                ->where('status', 'active');
+        };
 
-        return $scoped === false;
+        $grants = 0;
+        $scoped = 0;
+
+        foreach (['provider_role_assignments', 'provider_capability_assignments'] as $table) {
+            $query = $this->effectiveQuery($table, $providerId)->whereIn('membership_id', $memberships);
+
+            $grants += (clone $query)->count();
+            $scoped += (clone $query)->whereNotNull('branch_id')->count();
+        }
+
+        // A member with no grant at all is not provider-wide: they hold nothing, and a
+        // read that let them in would be reading the centre for a stranger.
+        return $grants > 0 && $scoped === 0;
     }
 
     /**
