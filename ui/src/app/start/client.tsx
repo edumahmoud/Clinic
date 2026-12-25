@@ -53,7 +53,7 @@ export default function StartClient() {
     }).catch(() => null);
 
     if (answer === null) {
-      setFailure("تعذّر الوصول إلى الخادم. حاول مرة أخرى.");
+      setFailure("تعذّر البدء. حاول تاني.");
       setBusy(false);
 
       return;

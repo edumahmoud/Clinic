@@ -134,7 +134,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
             throw new Error("ملف المريض غير موجود في هذا المركز.");
           }
           setFailureKind("failed");
-          throw new Error("تعذرت قراءة الملف الطبي من الخادم.");
+          throw new Error("تعذّرت قراءة الملف الطبي. حاول تاني.");
         }
         return body;
       })

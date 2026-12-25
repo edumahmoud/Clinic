@@ -185,7 +185,7 @@ export function RecordAttachments({
       {canAdd ? (
         <p className="mt-1.5 text-[12px] text-[var(--muted)]">
           {signedUploadUnavailable()
-            ? `المقبول: ${ATTACHMENT_TYPES_LABEL}، وبحد أقصى ${ATTACHMENT_FALLBACK_LABEL} للملف على هذا الخادم.`
+            ? `المقبول: ${ATTACHMENT_TYPES_LABEL}، وبحد أقصى ${ATTACHMENT_FALLBACK_LABEL} للملف.`
             : `المقبول: ${ATTACHMENT_TYPES_LABEL}، وبحد أقصى ${ATTACHMENT_MAX_LABEL} للملف. الملف يُرفع إلى التخزين مباشرة.`}
         </p>
       ) : null}

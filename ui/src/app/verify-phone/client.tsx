@@ -67,7 +67,7 @@ export default function VerifyPhoneClient() {
     }).catch(() => null);
 
     if (answer === null) {
-      setFailure("تعذّر الوصول إلى الخادم. حاول مرة أخرى.");
+      setFailure("تعذّر إرسال الرمز. حاول تاني.");
       setBusy(false);
 
       return;
@@ -120,7 +120,7 @@ export default function VerifyPhoneClient() {
     }).catch(() => null);
 
     if (answer === null) {
-      setFailure("تعذّر الوصول إلى الخادم. حاول مرة أخرى.");
+      setFailure("تعذّر إرسال الرمز. حاول تاني.");
       setBusy(false);
 
       return;

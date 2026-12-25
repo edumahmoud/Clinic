@@ -489,7 +489,7 @@ export const transition = async (
     body: JSON.stringify(reason === undefined ? {} : { reason }),
   }).catch(() => null);
 
-  if (answer === null) return { ok: false, status: 0, message: "تعذّر الوصول إلى الخادم." };
+  if (answer === null) return { ok: false, status: 0, message: "تعذّر تحميل البيانات. حاول تاني." };
 
   const body = (await answer.json().catch(() => ({}))) as { message?: string; reason?: string };
 

@@ -123,7 +123,7 @@ export default function BranchesPage() {
         toast("أُضيف الفرع", "الفرع الجديد ظاهر في القائمة الآن.", "success");
       } else {
         await send(`providers/${providerId}/branches/${draft.id}`, "PATCH", body);
-        toast("حُفظ الفرع", "حدّث الخادم بيانات الفرع.", "success");
+        toast("حُفظ الفرع", "تم تحديث بيانات الفرع.", "success");
       }
 
       setDraft(null);

@@ -216,7 +216,7 @@ export default function SettingsPage() {
         }
       }
 
-      toast("تم الحفظ", "حدّث الخادم بيانات المركز.", "success");
+      toast("تم الحفظ", "تم تحديث بيانات المركز.", "success");
       reloadCentre();
       // The shell writes the palette from the session's own copy of the centre, so the
       // saved colours repaint the sidebar, the buttons and the accents without a reload.
@@ -284,7 +284,7 @@ export default function SettingsPage() {
         toast("أُضيف الفرع", "الفرع الجديد ظاهر في القائمة الآن.", "success");
       } else {
         await send(`providers/${providerId}/branches/${draft.id}`, "PATCH", body);
-        toast("حُفظ الفرع", "حدّث الخادم بيانات الفرع.", "success");
+        toast("حُفظ الفرع", "تم تحديث بيانات الفرع.", "success");
       }
 
       setDraft(null);
