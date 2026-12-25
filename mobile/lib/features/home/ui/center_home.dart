@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/media.dart';
 import '../../../core/theme/app_theme.dart';
@@ -1170,8 +1169,6 @@ class _ServiceDiscsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
     // One disc per service: a service sold at two branches is one service.
     final Map<String, ProviderService> byId = <String, ProviderService>{
       for (final ProviderService service in services) service.id: service,
@@ -1182,10 +1179,7 @@ class _ServiceDiscsRow extends StatelessWidget {
             if (i > 0) const SizedBox(width: AppSpacing.md),
             _ServiceDisc(
               service: byId.values.elementAt(i),
-              offering: _offeringFor(byId.values.elementAt(i).id),
               locale: locale,
-              priceLater: l10n.t('booking.priceLater'),
-              freeLabel: l10n.t('booking.free'),
               onTap: () => onOpen(byId.values.elementAt(i)),
             ),
           ],
@@ -1199,31 +1193,16 @@ class _ServiceDiscsRow extends StatelessWidget {
     );
   }
 
-  Offering? _offeringFor(String serviceId) {
-    for (final Offering offering in offerings) {
-      if (offering.serviceId == serviceId) {
-        return offering;
-      }
-    }
-    return null;
-  }
-}
 
 class _ServiceDisc extends StatelessWidget {
   const _ServiceDisc({
     required this.service,
-    required this.offering,
     required this.locale,
-    required this.priceLater,
-    required this.freeLabel,
     required this.onTap,
   });
 
   final ProviderService service;
-  final Offering? offering;
   final String locale;
-  final String priceLater;
-  final String freeLabel;
   final VoidCallback onTap;
 
   static const double _size = 76;
@@ -1231,12 +1210,6 @@ class _ServiceDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String name = service.name(locale);
-    final Offering? o = offering;
-    final String price = o == null || !o.priceKnown
-        ? priceLater
-        : o.priceMinor == 0
-        ? freeLabel
-        : formatMoney(o.priceMinor, o.currency, locale);
 
     return SizedBox(
       width: _size + 8,
@@ -1269,16 +1242,6 @@ class _ServiceDisc extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.text,
-              ),
-            ),
-            Text(
-              price,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
               ),
             ),
           ],
