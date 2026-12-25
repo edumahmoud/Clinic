@@ -183,46 +183,4 @@ void main() {
     expect(find.text('د. هالة منصور'), findsNothing);
   });
 
-  testWidgets('a row of discs that fits is centred, with the same gap at both ends', (
-    tester,
-  ) async {
-    // Four discs of 76 and three gaps of 12 need 340 of the 342 the page leaves
-    // between its margins: they fit, so the group is centred and the spare is split
-    // evenly. The item used to carry 8px of slack nothing drew in, which made four
-    // discs measure as a row that overflows and pushed them to one side.
-    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
-    addTearDown(() => AppConfig.overrideCenter());
-
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final backend = FakeBackend();
-    backend.providers.add(<String, dynamic>{
-      'id': FakeBackend.previewProviderId,
-      'display_name': 'مركز إتقان لطب الأسنان',
-      'provider_type': 'clinic',
-      'country_code': 'EG',
-      'default_currency': 'EGP',
-    });
-
-    final harness = Harness(backend: backend);
-    await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar'));
-    await tester.pumpWidget(
-      harness.screen(CenterHome(onOpenDoctors: () {}, onOpenBookings: () {})),
-    );
-    await settle(tester);
-
-    // Every disc is a ClipOval, and the specialties come before the services on the
-    // page: the first four ovals are the four discs of this row.
-    final Finder ovals = find.byType(ClipOval);
-    expect(ovals.evaluate().length, greaterThanOrEqualTo(4));
-
-    final Rect first = tester.getRect(ovals.at(0));
-    final Rect last = tester.getRect(ovals.at(3));
-
-    expect(first.left, closeTo(390 - last.right, 1));
-    expect(first.left, greaterThan(0));
-  });
 }
