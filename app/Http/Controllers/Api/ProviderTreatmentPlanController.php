@@ -44,9 +44,9 @@ final class ProviderTreatmentPlanController extends Controller
                 $provider,
                 (string) $data['patient_id'],
                 (string) $data['doctor_profile_id'],
-                $data['branch_id'] === null ? null : (string) $data['branch_id'],
+                ($data['branch_id'] ?? null) === null ? null : (string) $data['branch_id'],
                 (string) $user->id,
-                $data['notes'] === null ? null : (string) $data['notes'],
+                ($data['notes'] ?? null) === null ? null : (string) $data['notes'],
             );
         } catch (InvalidArgumentException $refusal) {
             return $this->refused($refusal);

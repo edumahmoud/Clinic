@@ -89,6 +89,8 @@ final class ProviderTreatmentPlanApiTest extends TestCase
 
         $this->assertSame('conflict', $refused->status);
 
+        $this->authenticate($context['doctor_user']);
+
         $plan = $this->postJson('/api/v1/providers/'.$context['provider'].'/treatment-plans', [
             'patient_id' => $context['patient'],
             'doctor_profile_id' => $context['doctor'],
