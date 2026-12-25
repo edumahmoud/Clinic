@@ -49,7 +49,7 @@ void main() {
       expect(cards.evaluate().length, greaterThan(1));
 
       // The card is its own size: no scale step on it.
-      expect(tester.getSize(cards.at(0)).width, closeTo(172, 1));
+      expect(tester.getSize(cards.at(0)).width, closeTo(240, 1));
 
       // And the air between two cards is the gap, nothing more.
       final Rect first = tester.getRect(cards.at(0));

@@ -276,18 +276,14 @@ class _AccountPageState extends State<AccountPage> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     // Pills rather than a list: the choice is one tap either way, and
-                    // it reads as one control instead of three rows. فصحى first, then
-                    // العامية المصرية, then English; they wrap when the words do not fit
-                    // one line.
+                    // it reads as one control instead of two rows. فصحى first, then
+                    // English; they wrap when the words do not fit one line. العامية is
+                    // not offered: the app speaks فصحى and English.
                     _LanguagePills(
                       options: <MapEntry<String, String>>[
                         MapEntry<String, String>(
                           'ar',
                           l10n.t('account.pickFusha'),
-                        ),
-                        MapEntry<String, String>(
-                          'ar-EG',
-                          l10n.t('account.pickEgyptian'),
                         ),
                         MapEntry<String, String>(
                           'en',
