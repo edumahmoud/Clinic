@@ -10,7 +10,7 @@ import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
 import { bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
-import { usePatientPlans, type PlanItem } from "@/lib/plans";
+import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
 import { clockWords, confirmationMessage } from "@/lib/whatsapp.js";
 import { refusalMessage } from "@/lib/validation";
@@ -186,6 +186,15 @@ export function AppointmentDrawer({
   const [sessionItem, setSessionItem] = useState<PlanItem | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionFailure, setSessionFailure] = useState<string | null>(null);
+  // Starting the plan, and adding what it will take: the drawer is the only place a plan
+  // begins, because it is the only place the doctor is looking at the patient he treated.
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planFailure, setPlanFailure] = useState<string | null>(null);
+  const [addingItem, setAddingItem] = useState(false);
+  const [itemServiceId, setItemServiceId] = useState<string | null>(null);
+  const [itemSessions, setItemSessions] = useState(1);
+  const [itemBusy, setItemBusy] = useState(false);
+  const [itemFailure, setItemFailure] = useState<string | null>(null);
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
@@ -221,10 +230,73 @@ export function AppointmentDrawer({
   }, [appointment.date]);
   const { slots: moveSlots, state: moveSlotsState } = useOfferingSlots(moving ? offeringId : null, from, to);
 
-  const { plans } = usePatientPlans(providerId, appointment.patientId ?? null);
+  const { plans, reload: reloadPlans } = usePatientPlans(providerId, appointment.patientId ?? null);
   const plan = plans.find((one) => one.status === "active") ?? plans[0] ?? null;
   // The item's own service with this visit's doctor and branch: the offering whose grid
   // the picker reads, so a session cannot be booked on another doctor's day.
+  // What an item of the plan can be: the services this visit's doctor sells at this
+  // branch. One row per service, so a service priced twice does not appear twice.
+  const planServices = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: { serviceId: string; name: string; priceMinor: number | null }[] = [];
+
+    for (const one of offerings) {
+      if (one.doctorId !== appointment.doctorId) continue;
+      if (appointment.branchId !== "" && one.branchId !== null && one.branchId !== appointment.branchId) continue;
+      if (seen.has(one.serviceId)) continue;
+      seen.add(one.serviceId);
+      rows.push({ serviceId: one.serviceId, name: one.serviceName, priceMinor: one.priceMinor });
+    }
+
+    return rows;
+  }, [offerings, appointment.doctorId, appointment.branchId]);
+
+  const chosenService = planServices.find((one) => one.serviceId === itemServiceId) ?? null;
+
+  const refusal = (error: unknown, fallback: string): string => {
+    if (!(error instanceof PlanRefused)) return fallback;
+    if (error.reason === "plan_not_found") return "الخطة غير موجودة.";
+    if (error.reason === "plan_closed") return "الخطة مغلقة.";
+    if (error.reason === "service_not_known") return "هذه الخدمة ليست من خدمات المركز.";
+
+    return fallback;
+  };
+
+  const startThePlan = async (): Promise<void> => {
+    if (providerId === null) return;
+    setPlanBusy(true);
+    setPlanFailure(null);
+    try {
+      await openPlan(providerId, appointment.patientId, appointment.doctorId, appointment.branchId);
+      reloadPlans();
+    } catch (error) {
+      setPlanFailure(refusal(error, "تعذّر فتح الخطة."));
+    } finally {
+      setPlanBusy(false);
+    }
+  };
+
+  const addTheItem = async (): Promise<void> => {
+    if (providerId === null || plan === null || chosenService === null) return;
+    setItemBusy(true);
+    setItemFailure(null);
+    try {
+      await addPlanItem(providerId, plan.id, {
+        providerServiceId: chosenService.serviceId,
+        sessions: itemSessions,
+        priceMinor: chosenService.priceMinor,
+      });
+      setAddingItem(false);
+      setItemServiceId(null);
+      setItemSessions(1);
+      reloadPlans();
+    } catch (error) {
+      setItemFailure(refusal(error, "تعذّر إضافة البند."));
+    } finally {
+      setItemBusy(false);
+    }
+  };
+
   const sessionOfferingId = useMemo(() => {
     if (sessionItem === null) return null;
     const row = offerings.find(
@@ -752,7 +824,29 @@ export function AppointmentDrawer({
             <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
           </div>
 
-          {plan !== null ? (
+          {plan === null ? (
+            <div>
+              <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">خطة العلاج</p>
+              <p className="text-[12px] leading-5 text-[var(--muted)]">
+                لا خطة على هذا المريض بعد. تُفتح على طبيب هذه الزيارة وفرعها.
+              </p>
+              {readOnly ? null : (
+                <button
+                  type="button"
+                  onClick={() => void startThePlan()}
+                  disabled={planBusy}
+                  className="btn btn-ghost mt-2 w-full text-[12px]"
+                >
+                  {planBusy ? "جارٍ الفتح…" : "افتح خطة علاج"}
+                </button>
+              )}
+              {planFailure !== null ? (
+                <p className="mt-1 text-[11px] text-[var(--alert)]" role="alert">
+                  {planFailure}
+                </p>
+              ) : null}
+            </div>
+          ) : (
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <p className="text-[14px] font-semibold text-[var(--ink)]">خطة العلاج</p>
@@ -813,8 +907,81 @@ export function AppointmentDrawer({
                   </div>
                 ))}
               </div>
+
+              {readOnly ? null : addingItem ? (
+                <div className="mt-2 space-y-2 border-t border-[var(--line-soft)] pt-2">
+                  <p className="text-[12px] font-semibold text-[var(--ink)]">بند جديد</p>
+                  {planServices.length === 0 ? (
+                    <p className="text-[12px] text-[var(--muted)]">لا خدمات منشورة لهذا الطبيب في هذا الفرع.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {planServices.map((one) => (
+                        <button
+                          key={one.serviceId}
+                          type="button"
+                          onClick={() => setItemServiceId(one.serviceId)}
+                          className={`rounded-[6px] border px-2 py-1 text-[11px] transition-colors ${
+                            itemServiceId === one.serviceId
+                              ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                              : "border-[var(--line-strong)] text-[var(--ink)] hover:border-[var(--ink)]"
+                          }`}
+                        >
+                          {one.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[12px] text-[var(--muted)]" htmlFor="plan-item-sessions">
+                      عدد الجلسات
+                    </label>
+                    <input
+                      id="plan-item-sessions"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={itemSessions}
+                      onChange={(event) => setItemSessions(Math.max(1, Math.min(60, Number(event.target.value) || 1)))}
+                      className="w-16 rounded-[6px] border border-[var(--line-strong)] px-2 py-1 text-[12px] text-[var(--ink)]"
+                    />
+                  </div>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void addTheItem()}
+                      disabled={itemBusy || chosenService === null}
+                      className="btn btn-ghost flex-1 text-[12px]"
+                    >
+                      {itemBusy ? "جارٍ الإضافة…" : "أضف"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingItem(false);
+                        setItemFailure(null);
+                      }}
+                      className="btn btn-ghost flex-1 text-[12px]"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                  {itemFailure !== null ? (
+                    <p className="text-[11px] text-[var(--alert)]" role="alert">
+                      {itemFailure}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingItem(true)}
+                  className="btn btn-ghost mt-2 w-full text-[12px]"
+                >
+                  أضف بندًا
+                </button>
+              )}
             </div>
-          ) : null}
+          )}
 
           {/* The patient's operational page is open to whoever works visits; the
               clinical file is its own door, and only the doctor's role is offered it. */}
