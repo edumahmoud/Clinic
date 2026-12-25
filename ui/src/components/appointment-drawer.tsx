@@ -180,6 +180,11 @@ export function AppointmentDrawer({
   const [newSlotId, setNewSlotId] = useState<string | null>(null);
   const [moveBusy, setMoveBusy] = useState(false);
   const [moveFailure, setMoveFailure] = useState<string | null>(null);
+  // The plan this patient is on, and the item whose next session is being booked: the
+  // doctor chooses a time and the visit is created as a session of that item.
+  const [sessionItem, setSessionItem] = useState<PlanItem | null>(null);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionFailure, setSessionFailure] = useState<string | null>(null);
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
@@ -214,6 +219,42 @@ export function AppointmentDrawer({
     return start.toISOString().slice(0, 10);
   }, [appointment.date]);
   const { slots: moveSlots, state: moveSlotsState } = useOfferingSlots(moving ? offeringId : null, from, to);
+
+  const { plans } = usePatientPlans(providerId, appointment.patientId ?? null);
+  const plan = plans.find((one) => one.status === "active") ?? plans[0] ?? null;
+  // The item's own service with this visit's doctor and branch: the offering whose grid
+  // the picker reads, so a session cannot be booked on another doctor's day.
+  const sessionOfferingId = useMemo(() => {
+    if (sessionItem === null) return null;
+    const row = offerings.find(
+      (one) =>
+        one.serviceId === sessionItem.provider_service_id &&
+        one.doctorId === appointment.doctorId &&
+        one.branchId === appointment.branchId,
+    );
+
+    return row?.id ?? null;
+  }, [offerings, sessionItem, appointment.doctorId, appointment.branchId]);
+  const { slots: sessionSlots, state: sessionSlotsState } = useOfferingSlots(
+    sessionItem === null ? null : sessionOfferingId,
+    from,
+    to,
+  );
+
+  const bookSession = async (slotId: string): Promise<void> => {
+    if (providerId === null || sessionItem === null) return;
+    setSessionBusy(true);
+    setSessionFailure(null);
+    try {
+      await bookSlot(slotId, appointment.patientId, sessionItem.id);
+      setSessionItem(null);
+      onMove();
+    } catch (error) {
+      setSessionFailure(error instanceof Error ? error.message : "تعذّر حجز الجلسة.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
 
   // The visit's own time is drawn so the operator can see what they are moving away
   // from, and it is never pressable: moving a visit to the time it already has is not a
@@ -709,6 +750,70 @@ export function AppointmentDrawer({
             <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">سجل الحالة</p>
             <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
           </div>
+
+          {plan !== null ? (
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-[14px] font-semibold text-[var(--ink)]">خطة العلاج</p>
+                <span className="text-[11px] text-[var(--muted)]">
+                  د. {plan.doctor_name === "" ? "بلا اسم" : plan.doctor_name}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {plan.items.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-[var(--line)] px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-semibold text-[var(--ink)]">
+                        {item.name_ar ?? item.name_en ?? "خدمة"}
+                      </p>
+                      <span className="text-[11px] text-[var(--muted)]">
+                        {item.completed} من {item.sessions} جلسة
+                        {item.booked > item.completed ? ` · ${item.booked - item.completed} محجوزة` : ""}
+                      </span>
+                    </div>
+                    {item.kind === "followup" && item.completed < item.sessions ? (
+                      <button
+                        type="button"
+                        onClick={() => setSessionItem(sessionItem?.id === item.id ? null : item)}
+                        className="btn btn-ghost mt-2 w-full text-[12px]"
+                        disabled={sessionBusy}
+                      >
+                        {sessionItem?.id === item.id ? "إغلاق الأوقات" : "حدد الجلسة الجاية"}
+                      </button>
+                    ) : null}
+                    {sessionItem?.id === item.id ? (
+                      <div className="mt-2 space-y-1">
+                        {sessionSlotsState === "loading" ? (
+                          <p className="text-[12px] text-[var(--muted)]">جارٍ تحميل الأوقات…</p>
+                        ) : sessionSlots.length === 0 ? (
+                          <p className="text-[12px] text-[var(--muted)]">لا أوقات متاحة في الأسبوعين القادمين.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {sessionSlots.slice(0, 24).map((slot) => (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                disabled={sessionBusy}
+                                onClick={() => void bookSession(slot.id)}
+                                className="rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--ink)] transition hover:bg-[var(--wash)]"
+                              >
+                                {dayLabel(slot.startsAt.slice(0, 10), appointment.timezone)} · {time12(slot.startsAt)}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {sessionFailure !== null ? (
+                          <p className="text-[11px] text-[var(--alert)]" role="alert">
+                            {sessionFailure}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {/* The patient's operational page is open to whoever works visits; the
               clinical file is its own door, and only the doctor's role is offered it. */}

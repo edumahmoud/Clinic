@@ -1073,6 +1073,9 @@ export const rescheduleVisit = async (
 export const bookSlot = async (
   slotId: string,
   patientId: string,
+  // A session of a treatment plan: the item this visit belongs to. Without it a
+  // follow-up service is refused by the API, which is the point of the gate.
+  planItemId?: string | null,
 ): Promise<{ appointment_id?: string; booking_reference?: string; status?: string; reason?: string }> => {
   const answer = await fetch("/api/proxy/appointments", {
     method: "POST",
@@ -1084,7 +1087,11 @@ export const bookSlot = async (
           ? crypto.randomUUID()
           : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     },
-    body: JSON.stringify({ slot_id: slotId, patient_id: patientId }),
+    body: JSON.stringify(
+      planItemId == null
+        ? { slot_id: slotId, patient_id: patientId }
+        : { slot_id: slotId, patient_id: patientId, plan_item_id: planItemId },
+    ),
   });
 
   const text = await answer.text();
