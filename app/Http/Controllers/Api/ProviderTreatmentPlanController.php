@@ -104,6 +104,7 @@ final class ProviderTreatmentPlanController extends Controller
                 'i.sort_order',
                 's.name_ar',
                 's.name_en',
+                's.kind',
             ])
             ->all();
 
@@ -146,6 +147,7 @@ final class ProviderTreatmentPlanController extends Controller
                     'provider_service_id' => (string) $item['provider_service_id'],
                     'name_ar' => $item['name_ar'],
                     'name_en' => $item['name_en'],
+                    'kind' => (string) ($item['kind'] ?? 'direct'),
                     'sessions' => (int) $item['sessions'],
                     'booked' => $counts['booked'],
                     'completed' => $counts['completed'],
@@ -155,6 +157,24 @@ final class ProviderTreatmentPlanController extends Controller
                     'sort_order' => (int) $item['sort_order'],
                 ];
             }, $items),
+        ]);
+    }
+
+    /**
+     * The plans of one patient, newest first: what the visit screen reads to say that
+     * this patient is on a plan and how far it has got.
+     */
+    public function forPatient(string $provider, string $patient): JsonResponse
+    {
+        $plans = DB::table('treatment_plans')
+            ->where('provider_id', $provider)
+            ->where('patient_id', $patient)
+            ->orderByDesc('opened_at')
+            ->get(['id'])
+            ->all();
+
+        return response()->json([
+            'data' => array_map(fn (object $row): array => $this->show($provider, (string) $row->id)->getData(true), $plans),
         ]);
     }
 

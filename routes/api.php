@@ -814,6 +814,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('providers/{provider}/treatment-plans/{plan}', [ProviderTreatmentPlanController::class, 'show'])
             ->middleware(['gate:G-06', 'provider.capability:clinical'])
             ->name('providers.treatment-plans.show');
+        Route::get('providers/{provider}/patients/{patient}/treatment-plans', [ProviderTreatmentPlanController::class, 'forPatient'])
+            ->middleware(['gate:G-06', 'provider.capability:clinical'])
+            ->name('providers.patients.treatment-plans');
         Route::post('providers/{provider}/treatment-plans/{plan}/items', [ProviderTreatmentPlanController::class, 'addItem'])
             ->middleware(['gate:G-06', 'provider.capability:clinical'])
             ->name('providers.treatment-plans.items.store');
