@@ -204,6 +204,9 @@ final class SlotGenerator
                         'provider_id' => $providerId,
                         'branch_id' => $branchId,
                         'offering_id' => $offeringId,
+                        // The week belongs to the doctor: the offering is how this grid was
+                        // reached, not who it belongs to.
+                        'doctor_profile_id' => $doctorId,
                         'schedule_version' => $scheduleVersion,
                         'starts_at' => $start->utc()->toDateTimeString(),
                         'ends_at' => $end->utc()->toDateTimeString(),

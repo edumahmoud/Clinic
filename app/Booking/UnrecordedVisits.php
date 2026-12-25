@@ -130,9 +130,9 @@ final class UnrecordedVisits
      */
     private function endOfWorkingDay(string $providerId, array $visit, CarbonImmutable $endsAt): CarbonImmutable
     {
-        $branchId = isset($visit['branch_id']) && $visit['branch_id'] !== null ? (string) $visit['branch_id'] : '';
+        $branchId = $visit['branch_id'] ?? null;
 
-        if ($branchId === '') {
+        if (! is_string($branchId) || $branchId === '') {
             return $endsAt;
         }
 
@@ -147,7 +147,8 @@ final class UnrecordedVisits
 
         $closing = '';
         foreach ($windows as $window) {
-            $to = is_array($window) ? (string) ($window['to'] ?? '') : '';
+            $to = (string) $window['to'];
+
             if ($to !== '' && $to > $closing) {
                 $closing = $to;
             }
