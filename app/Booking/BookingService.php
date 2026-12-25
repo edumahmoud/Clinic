@@ -10,6 +10,7 @@ use App\Pricing\Offers;
 use App\Scheduling\VisitDuration;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -269,8 +270,8 @@ final class BookingService
                     // blocks a second visit with a named doctor.
                     ->when(
                         $doctorId === '',
-                        static fn ($query) => $query->whereNull('doctor_profile_id'),
-                        static fn ($query) => $query->where('doctor_profile_id', $doctorId),
+                        static fn (Builder $query): Builder => $query->whereNull('doctor_profile_id'),
+                        static fn (Builder $query): Builder => $query->where('doctor_profile_id', $doctorId),
                     )
                     ->orderBy('starts_at')
                     ->first(['id', 'starts_at', 'booking_reference']);
@@ -779,8 +780,8 @@ final class BookingService
                     // a conflict.
                     ->when(
                         $doctorId === '',
-                        static fn ($query) => $query->whereNull('doctor_profile_id'),
-                        static fn ($query) => $query->where('doctor_profile_id', $doctorId),
+                        static fn (Builder $query): Builder => $query->whereNull('doctor_profile_id'),
+                        static fn (Builder $query): Builder => $query->where('doctor_profile_id', $doctorId),
                     )
                     ->orderBy('starts_at')
                     ->first(['id', 'starts_at', 'booking_reference']);
