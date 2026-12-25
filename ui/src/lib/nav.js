@@ -22,6 +22,7 @@ export const NAV_ITEMS = [
   { key: "finance", label: "المالية والتحصيل", href: "/app/finance", group: "admin" },
   { key: "reports", label: "التقارير", href: "/app/reports", group: "admin" },
   { key: "team", label: "الموظفين", href: "/app/team", group: "admin" },
+  { key: "messages", label: "رسالة للمرضى", href: "/app/messages", group: "admin" },
   { key: "settings", label: "إعدادات المركز", href: "/app/settings", group: "admin" },
   { key: "notifications", label: "الإشعارات", href: "/app/notifications", group: "personal" },
   { key: "account", label: "حسابي", href: "/app/account", group: "personal" },
@@ -96,6 +97,10 @@ export function canScreen(profile, screen) {
     // The clinical note itself is decided per visit by the API, never by this id; the
     // section is offered to the grant that names the medical file and shows only what
     // the API hands back.
+    // The composed message is the manager's alone: an offer written by the centre is
+    // the manager's word, and the API refuses everyone else on the same rule.
+    case "messages":
+      return supervisor;
     case "records":
       return supervisor || has("clinical");
     // The catalogue and the doctor's week are the `staff` surface, all of it.

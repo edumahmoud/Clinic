@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Notifications\Channels\ChannelSkipped;
 use App\Notifications\Channels\SmsChannel;
 use App\Notifications\Sms\LogSmsGateway;
-use App\Services\PlatformAdminGrant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,23 +15,23 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * A composed message is the platform administrator's to send, and reaches the patients it
- * named.
+ * A composed message is the centre manager's to send, and reaches the patients it named.
  *
  * The audience is resolved from the centre's own visits, so what the sender sees before
  * pressing send is what the send does - and a patient who turned offers off is left out
- * of both the count and the send. Nobody inside the centre sends one, however senior.
+ * of both the count and the send. Nobody else in the centre sends one, and a manager of
+ * another centre cannot send to these patients at all.
  */
 final class OfferCampaignTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_the_platform_administrator_sends_an_offer_and_it_reaches_the_patients_it_named(): void
+    public function test_the_centres_manager_sends_an_offer_and_it_reaches_the_patients_it_named(): void
     {
         [$provider, $attended] = $this->centreWithAnAttendedPatient();
 
-        $this->authenticate($this->platformAdmin());
+        $this->authenticate($this->memberWithRole($provider, 'provider_supervisor'));
 
         $preview = $this->postJson("/api/v1/providers/{$provider}/campaigns/preview", [
             'audience' => ['filter' => 'attended_12m'],
@@ -54,12 +53,13 @@ final class OfferCampaignTest extends TestCase
         $this->assertSame([$attended], json_decode((string) $event->recipients, true));
     }
 
-    public function test_the_centres_own_supervisor_cannot_send_an_offer(): void
+    public function test_the_manager_of_another_centre_cannot_send_to_these_patients(): void
     {
         [$provider] = $this->centreWithAnAttendedPatient();
 
-        $supervisor = $this->memberWithRole($provider, 'provider_supervisor');
-        $this->authenticate($supervisor);
+        // A manager in his own right, at a centre that is not this one.
+        $elsewhere = $this->makeProvider();
+        $this->authenticate($this->memberWithRole($elsewhere, 'provider_supervisor'));
 
         $this->postJson("/api/v1/providers/{$provider}/campaigns", [
             'title' => 'عرض',
@@ -113,7 +113,7 @@ final class OfferCampaignTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->authenticate($this->platformAdmin());
+        $this->authenticate($this->memberWithRole($provider, 'provider_supervisor'));
 
         $preview = $this->postJson("/api/v1/providers/{$provider}/campaigns/preview", [
             'audience' => ['filter' => 'attended_12m'],
@@ -164,16 +164,6 @@ final class OfferCampaignTest extends TestCase
         ]);
 
         return [$provider, $patientUser];
-    }
-
-    /** The platform's own administrator: an account-level grant, above any one centre. */
-    private function platformAdmin(): string
-    {
-        $userId = $this->makeUser();
-
-        (new PlatformAdminGrant)->grant($userId);
-
-        return $userId;
     }
 
     /**

@@ -267,16 +267,6 @@ Route::prefix('v1')->group(function (): void {
             // The trail across every centre, and the launch gates this deployment has.
             Route::get('audit-log', [PlatformAuditController::class, 'index'])->name('platform.audit-log');
             Route::get('settings', [PlatformAuditController::class, 'settings'])->name('platform.settings');
-
-            // The composed messages: written by the platform's own administrator, shown
-            // against the audience it will reach before anything leaves, and kept with
-            // who sent it. A centre's own staff never see this surface, at any seniority.
-            Route::get('providers/{provider}/campaigns', [ProviderCampaignController::class, 'index'])
-                ->name('platform.campaigns.index');
-            Route::post('providers/{provider}/campaigns/preview', [ProviderCampaignController::class, 'preview'])
-                ->name('platform.campaigns.preview');
-            Route::post('providers/{provider}/campaigns', [ProviderCampaignController::class, 'store'])
-                ->name('platform.campaigns.store');
         });
 
         Route::post('providers/{provider}/status', [PlatformAdminController::class, 'updateProviderStatus'])
@@ -647,6 +637,15 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('providers/{provider}/roles', [ProviderStaffController::class, 'roleDefaults'])
                     ->name('providers.roles.index');
 
+                // The composed messages: written by the centre's own manager, shown against
+                // the audience the send will use before anything leaves, and kept with who
+                // sent it. The path names the centre, so a manager elsewhere is refused.
+                Route::get('providers/{provider}/campaigns', [ProviderCampaignController::class, 'index'])
+                    ->name('providers.campaigns.index');
+                Route::post('providers/{provider}/campaigns/preview', [ProviderCampaignController::class, 'preview'])
+                    ->name('providers.campaigns.preview');
+                Route::post('providers/{provider}/campaigns', [ProviderCampaignController::class, 'store'])
+                    ->name('providers.campaigns.store');
                 // Keyed by the post, not the role: the desk and the call centre hold the
                 // same role and must be edited as the two jobs they are.
                 Route::put('providers/{provider}/roles/{post}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])

@@ -7,12 +7,14 @@ import { useToast } from "@/components/toast";
 import { send, usePlatformProviders } from "@/lib/centre";
 
 /**
- * The composed message: written here, shown against the audience it will reach, then sent.
+ * The composed message: written by the centre's own manager, shown against the audience it
+ * will reach, then sent.
  *
- * This screen belongs to the platform administrator alone - it is not a centre surface, so
- * the call centre and the centre manager never see it at any seniority. The preview is not
- * a courtesy: what it counts is the list the send uses, and the send is refused until the
- * words on screen have been previewed.
+ * The list is the API's answer for this centre, which is the centre in the path, so a
+ * manager can only ever write to his own patients. The preview is not a courtesy: what it
+ * counts is the list the send uses, and the send is refused until the words on screen have
+ * been previewed. Reception, the call centre, the accountant and a doctor do not get the
+ * entry at all, and the API refuses them if they ask anyway.
  */
 
 type Preview = {
@@ -55,7 +57,6 @@ export default function Composer() {
   const { toast } = useToast();
   const { providers, state } = usePlatformProviders();
 
-  const [providerId, setProviderId] = useState("");
   const [filter, setFilter] = useState("attended_12m");
   const [title, setTitle] = useState("");
   const [bodyAr, setBodyAr] = useState("");
@@ -67,9 +68,9 @@ export default function Composer() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [historyTick, setHistoryTick] = useState(0);
 
-  // The chosen centre is the one the person picked, or the first one until they pick:
-  // derived, not copied into state by an effect.
-  const activeProvider = providerId !== "" ? providerId : (providers[0]?.id ?? "");
+  // The centre is the account's own: the API answers with the centres this manager holds,
+  // and the one he writes for is the one in the path. Nothing here can name another.
+  const activeProvider = providers[0]?.id ?? "";
 
   useEffect(() => {
     if (activeProvider === "") return;
@@ -138,13 +139,13 @@ export default function Composer() {
   return (
     <div className="page-enter">
       <PageHeader
-        eyebrow="إدارة المنصة"
+        eyebrow="المركز"
         title="رسالة يكتبها إنسان"
-        subtitle="عرض أو رسالة إلى مرضى مركز: تُحسب القائمة قبل الإرسال، ثم تُرسل مرة واحدة."
+        subtitle="عرض أو رسالة إلى مرضى المركز: تُحسب القائمة قبل الإرسال، ثم تُرسل مرة واحدة."
       />
 
       {state === "error" ? (
-        <p className="py-6 text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل المراكز</p>
+        <p className="py-6 text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل المركز</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <section className="rounded-[4px] border border-[var(--line)] bg-[var(--surface)]">
@@ -153,21 +154,6 @@ export default function Composer() {
             </div>
 
             <div className="space-y-3 p-4">
-              <label className="block">
-                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">المركز</span>
-                <select
-                  value={activeProvider}
-                  onChange={(event) => setProviderId(event.target.value)}
-                  className="h-11 w-full rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px]"
-                >
-                  {providers.map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.displayName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
               <label className="block">
                 <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">من يستلمها</span>
                 <select

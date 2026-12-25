@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Notifications\Campaigns\CampaignSender;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use RuntimeException;
 
 /**
  * The composed messages: what a person writes, who it reaches, and what went out.
  *
- * The grant is the platform administrator's alone - an account-level role, not a seniority
- * inside one centre - so a centre manager cannot send on the centre's behalf and the call
- * centre has no such surface at all. A role that cannot send is refused with a sentence it
- * can read: hiding a control leaves the person wondering whether they are on the wrong
- * page, and it leaves the API open to whatever else can reach it.
+ * The grant is the centre's own manager, and it is scoped by the path: the manager of one
+ * centre is checked against *that* centre's grant, so holding the role somewhere else
+ * answers no. Reception, the call centre, the accountant and a doctor are refused with a
+ * sentence they can read rather than a button that is not there, and the call centre has
+ * no such screen in its app at all.
  */
 final class ProviderCampaignController extends Controller
 {
@@ -88,10 +88,12 @@ final class ProviderCampaignController extends Controller
 
         abort_unless($user instanceof User, 401);
 
-        if (! Gate::forUser($user)->allows('platform_admin')) {
+        $access = new ProviderAccess((string) $user->id);
+
+        if (! $access->hasRole($provider, 'provider_supervisor')) {
             abort(response()->json([
                 'reason' => 'campaign_send_forbidden',
-                'message' => 'الرسائل التي يكتبها إنسان يرسلها مدير المنصة وحده.',
+                'message' => 'الرسائل التي يكتبها إنسان يرسلها مدير المركز وحده.',
             ], 403));
         }
 

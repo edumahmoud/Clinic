@@ -103,6 +103,7 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
     appointments: "المواعيد",
     patients: "المرضى",
     records: "السجلات الطبية",
+    messages: "رسالة للمرضى",
     doctors: "الأطباء",
     schedule: "الجدول الأسبوعي",
     services: "الخدمات والأسعار",

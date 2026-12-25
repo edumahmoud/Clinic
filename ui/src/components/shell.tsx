@@ -57,6 +57,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   finance: Wallet,
   reports: ChartNoAxesCombined,
   team: UsersRound,
+  messages: Megaphone,
   settings: Settings,
   notifications: Bell,
   account: UserRound,
@@ -87,14 +88,13 @@ const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "يوم العمل", keys: ["dashboard", "desk", "appointments", "book", "calls"] },
   { label: "المرضى والسجلات", keys: ["patients", "records"] },
   { label: "العيادة", keys: ["doctors", "schedule", "services", "specialties", "branches"] },
-  { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
+  { label: "الإدارة", keys: ["finance", "reports", "team", "messages", "settings"] },
 ];
 
 const PLATFORM_NAV = [
   { href: "/platform", label: "لوحة المنصة", icon: LayoutDashboard, exact: true },
   { href: "/platform/providers", label: "المزوّدون", icon: Hospital, exact: false },
   { href: "/platform/activations", label: "طلبات الانضمام", icon: BadgeCheck, exact: false },
-  { href: "/platform/messages", label: "رسالة يكتبها إنسان", icon: Megaphone, exact: false },
   { href: "/platform/audit", label: "سجل التدقيق", icon: ClipboardList, exact: false },
   { href: "/platform/settings", label: "إعدادات المنصة", icon: Settings, exact: false },
 ];
