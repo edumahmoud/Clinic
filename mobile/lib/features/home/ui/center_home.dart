@@ -12,6 +12,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
 import '../../appointments/models/appointment.dart';
+import 'queue_strip.dart';
 import '../../auth/ui/brand_mark.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
@@ -283,6 +284,18 @@ class _CenterHomeState extends State<CenterHome> {
                         views: _upcoming,
                         onOpen: _openNext,
                         actionLabel: l10n.t('home.details'),
+                      ),
+                    // Once the patient is in the building, the card is followed by
+                    // the one thing he wants to know: his place, and how long. It
+                    // asks again every minute and takes itself away when the visit
+                    // is over - the visit stays in his history either way.
+                    if (_upcoming.isNotEmpty &&
+                        (_upcoming.first.appointment.status == 'checked_in' ||
+                            _upcoming.first.appointment.status == 'in_progress'))
+                      QueueStrip(
+                        load: () => AppScope.of(context)
+                            .appointments
+                            .queue(_upcoming.first.appointment.id),
                       ),
                     if (doctors.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
