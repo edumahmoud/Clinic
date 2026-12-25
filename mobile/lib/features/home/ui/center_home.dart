@@ -1072,7 +1072,7 @@ class _SpecialtyRow extends StatelessWidget {
           for (int i = 0; i < specialties.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: AppSpacing.md),
             SizedBox(
-              width: _size + 8,
+              width: _size,
               child: InkWell(
                 onTap: () => onSelect(specialties[i]),
                 borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1125,7 +1125,7 @@ class _SpecialtyRow extends StatelessWidget {
     return _DiscsRow(
       children: discs,
       contentWidth:
-          specialties.length * (_size + 8) +
+          specialties.length * _size +
           (specialties.length - 1).clamp(0, 999) * AppSpacing.md,
     );
   }
@@ -1190,7 +1190,7 @@ class _ServiceDiscsRow extends StatelessWidget {
     return _DiscsRow(
       children: discs,
       contentWidth:
-          byId.length * (_ServiceDisc._size + 8) +
+          byId.length * _ServiceDisc._size +
           (byId.length - 1).clamp(0, 999) * AppSpacing.md,
     );
   }
@@ -1214,7 +1214,7 @@ class _ServiceDisc extends StatelessWidget {
     final String name = service.name(locale);
 
     return SizedBox(
-      width: _size + 8,
+      width: _size,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.card),
