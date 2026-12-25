@@ -463,7 +463,14 @@ final class ProviderCatalogue
             // of one per service.
             DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                ->where(function ($doctor) use ($offering, $offeringId): void {
+                    // A week written before the doctor column existed names its doctor
+                    // only through the offering, and it is still his week.
+                    $doctor->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                        ->orWhere(function ($legacy) use ($offeringId): void {
+                            $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                        });
+                })
                 ->where('id', '<>', $scheduleId)
                 ->where('status', 'published')
                 ->update(['status' => 'retired', 'updated_at' => $now]);
@@ -474,7 +481,12 @@ final class ProviderCatalogue
             // patient are untouched: cancelling a visit is a decision, not a side effect.
             DB::table('appointment_slots')
                 ->where('provider_id', $providerId)
-                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                ->where(function ($doctor) use ($offering, $offeringId): void {
+                    $doctor->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                        ->orWhere(function ($legacy) use ($offeringId): void {
+                            $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                        });
+                })
                 ->where('schedule_version', '<', $version)
                 ->where('status', 'open')
                 ->where('starts_at', '>', $now)
