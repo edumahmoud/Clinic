@@ -64,6 +64,32 @@ final class PushMessage
     }
 
     /**
+     * The words a registered type carries, for an event this map has no case for.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $data
+     * @return array{title: string, body: string, data: array<string, string>}|null
+     */
+    private static function fromRegistry(string $eventType, array $payload, array $data): ?array
+    {
+        $types = (new Registry)->forEvent($eventType);
+
+        if ($types === []) {
+            return null;
+        }
+
+        $words = $types[0]->render($payload, 'ar');
+        $title = trim((string) ($words['title'] ?? ''));
+        $body = trim((string) ($words['body'] ?? ''));
+
+        if ($title === '' && $body === '') {
+            return null;
+        }
+
+        return ['title' => $title, 'body' => $body, 'data' => $data];
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @param  array<string, string>  $data
      * @return array{title: string, body: string, data: array<string, string>}
