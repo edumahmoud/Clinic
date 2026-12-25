@@ -380,7 +380,7 @@ class _CenterHomeState extends State<CenterHome> {
                         },
                         locale: locale,
                         onOpen: (Offering offering) =>
-                            widget.onOpenDoctors(),
+                            widget.onOpenDoctors?.call(),
                       ),
                     ],
                     if (specialties.isNotEmpty ||
@@ -634,7 +634,7 @@ class _DoctorChip extends StatelessWidget {
     return DoctorCard(
       doctor: doctor,
       cardColor: doctor.cardColor,
-      width: 172,
+      width: 240,
       onTap: onTap,
     );
   }
@@ -689,7 +689,10 @@ class _DoctorsRow extends StatefulWidget {
 class _DoctorsRowState extends State<_DoctorsRow> {
   /// The card's own width, and the air between two cards: enough to separate
   /// them, tight enough that the row reads as one run of cards.
-  static const double _cardWidth = 172;
+  // Wider than the list's tile: the centre page shows the doctor, not a directory.
+  // At 240 on a phone one card holds the screen and the next one peeks, which is what
+  // makes the row read as one doctor at a time rather than a strip of small ones.
+  static const double _cardWidth = 240;
   static const double _gap = 20;
 
   final ScrollController _controller = ScrollController();
@@ -756,7 +759,24 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       cardWidth: _cardWidth,
       gap: _gap,
     );
-    return SingleChildScrollView(
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: (ScrollEndNotification notification) {
+        // One card settles in focus: when the finger lifts the row moves to the
+        // nearest card start instead of stopping wherever it was left.
+        final double step = _cardWidth + _gap;
+        final double target = (_controller.offset / step).roundToDouble() * step;
+
+        if ((target - _controller.offset).abs() > 0.5) {
+          _controller.animateTo(
+            target.clamp(0, _controller.position.maxScrollExtent),
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+          );
+        }
+
+        return false;
+      },
+      child: SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
@@ -779,6 +799,7 @@ class _DoctorsRowState extends State<_DoctorsRow> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
