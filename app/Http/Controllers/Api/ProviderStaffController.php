@@ -71,6 +71,12 @@ final class ProviderStaffController extends Controller
 
             $member = $this->staff->update($provider, $membership, $actor, $request->validated());
 
+            // A member whose post is a doctor is finished here as well: the affiliation is
+            // what lets the catalogue put him on a service, and until now it was only
+            // written when the member was first added. A centre that hired a doctor before
+            // the syndicate number or the speciality existed could never schedule him.
+            $this->affiliateMember($provider, $membership, $request->validated());
+
             $this->audit(
                 $request,
                 $provider,
@@ -286,6 +292,39 @@ final class ProviderStaffController extends Controller
         if (! is_string($userId) || $userId === '') {
             return;
         }
+
+        $this->writeAffiliation($provider, $userId, $data);
+    }
+
+    /**
+     * The same row for a member who is already in the team.
+     *
+     * The post on the membership decides, not the payload: a member who is a doctor gets
+     * his affiliation whether he was hired as one or became one later.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function affiliateMember(string $provider, string $membership, array $data): void
+    {
+        $member = DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('id', $membership)
+            ->first(['user_id', 'post']);
+
+        if ($member === null || (string) $member->post !== 'doctor') {
+            return;
+        }
+
+        $this->writeAffiliation($provider, (string) $member->user_id, $data);
+    }
+
+    /**
+     * The doctor's profile and the centre's affiliation, written or brought back to active.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function writeAffiliation(string $provider, string $userId, array $data): void
+    {
 
         $license = isset($data['syndicate_number']) && is_string($data['syndicate_number'])
             ? trim($data['syndicate_number'])

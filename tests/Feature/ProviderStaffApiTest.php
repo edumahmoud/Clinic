@@ -102,6 +102,54 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame($branch, (string) $affiliation['branch_id']);
     }
 
+    public function test_a_member_made_a_doctor_is_affiliated_so_the_catalogue_can_sell_for_him(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $employee)->value('email');
+
+        $this->authenticate($supervisor);
+
+        $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $employee,
+            'email' => $email,
+            'role' => 'booking_employee',
+        ])->assertCreated();
+
+        $membershipId = (string) $created->json('membership_id');
+
+        // He was hired for the desk, and the centre then makes him one of its doctors.
+        // Before this, the affiliation was only ever written when the member was first
+        // added, so a doctor who arrived this way could never be given a service.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
+            'role' => 'doctor',
+        ])->assertOk();
+
+        $profileId = DB::table('doctor_profiles')->where('user_id', $employee)->value('id');
+        $this->assertIsString($profileId);
+
+        $affiliation = DB::table('doctor_affiliations')
+            ->where('provider_id', $provider)
+            ->where('doctor_profile_id', $profileId)
+            ->first();
+
+        $this->assertNotNull($affiliation, 'a doctor in the team must be affiliated, or nothing can be sold for him');
+        $this->assertSame('active', (string) $affiliation->status);
+
+        // And the catalogue accepts him: the offering is created rather than refused
+        // with doctor_not_affiliated.
+        $this->postJson('/api/v1/providers/'.$provider.'/offerings', [
+            'branch_id' => $branch,
+            'doctor_profile_id' => $profileId,
+            'provider_service_id' => $service,
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+        ])->assertCreated();
+    }
+
     public function test_a_supervisor_adds_a_member_and_changes_their_role(): void
     {
         $provider = $this->makeProvider();
