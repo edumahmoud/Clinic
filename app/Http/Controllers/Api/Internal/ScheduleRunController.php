@@ -39,6 +39,7 @@ final class ScheduleRunController extends Controller
         $output = trim(Artisan::output());
 
         return response()->json([
+            'oidc' => \App\Support\OidcProbe::report($request),
             'ran' => true,
             'exit_code' => $exitCode,
             'output' => $output === '' ? [] : preg_split('/\r\n|\r|\n/', $output),
