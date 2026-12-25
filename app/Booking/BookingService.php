@@ -10,6 +10,7 @@ use App\Pricing\Offers;
 use App\Scheduling\VisitDuration;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -247,9 +248,10 @@ final class BookingService
                     return new BookingResult('conflict', null, 'daily_limit_reached');
                 }
 
-                // One visit a day, whatever the doctor, and "a day" is the clinic's day:
+                // One visit a day with the same doctor, and "a day" is the clinic's day:
                 // 01:00 and 23:00 in Cairo are the same day for the patient even though
-                // they fall either side of midnight in UTC.
+                // they fall either side of midnight in UTC. Two doctors on one day is a
+                // normal clinic day, not a duplicate.
                 $dayZone = BranchTime::timezone($providerId, $branchId);
                 $localDay = $startsAt->setTimezone($dayZone);
                 $dayStart = $localDay->startOfDay()->utc()->toDateTimeString();
@@ -261,6 +263,16 @@ final class BookingService
                     ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
                     ->where('starts_at', '>=', $dayStart)
                     ->where('starts_at', '<=', $dayEnd)
+                    // The rule is one visit with the same doctor in a day, not one visit
+                    // in a day: a consultation and an x-ray are two doctors and two
+                    // legitimate visits. A visit with no doctor yet collides only with
+                    // another visit that has none, so it neither slips past the rule nor
+                    // blocks a second visit with a named doctor.
+                    ->when(
+                        $doctorId === '',
+                        static fn (Builder $query): Builder => $query->whereNull('doctor_profile_id'),
+                        static fn (Builder $query): Builder => $query->where('doctor_profile_id', $doctorId),
+                    )
                     ->orderBy('starts_at')
                     ->first(['id', 'starts_at', 'booking_reference']);
 
@@ -763,6 +775,14 @@ final class BookingService
                     ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
                     ->where('starts_at', '>=', $dayStart)
                     ->where('starts_at', '<=', $dayEnd)
+                    // Same rule on the move path: the destination day may already hold a
+                    // visit with this doctor, and a visit with a different doctor is not
+                    // a conflict.
+                    ->when(
+                        $doctorId === '',
+                        static fn (Builder $query): Builder => $query->whereNull('doctor_profile_id'),
+                        static fn (Builder $query): Builder => $query->where('doctor_profile_id', $doctorId),
+                    )
                     ->orderBy('starts_at')
                     ->first(['id', 'starts_at', 'booking_reference']);
 

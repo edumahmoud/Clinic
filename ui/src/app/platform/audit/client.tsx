@@ -69,7 +69,7 @@ export default function PlatformAudit() {
         {state === "error" ? (
           <p className="py-6 text-center text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل السجل</p>
         ) : shown.length === 0 && state === "ready" ? (
-          <EmptyState icon={<ClipboardList size={20} />} title="لا سطور بعد" body="لم يسجّل الخادم أي تغيير على المراكز حتى الآن." />
+          <EmptyState icon={<ClipboardList size={20} />} title="لا سطور بعد" body="لا تغييرات مسجّلة على المراكز حتى الآن." />
         ) : (
           <ul className="space-y-1.5">
             {shown.map((entry) => (

@@ -2,6 +2,24 @@ import 'package:flutter/material.dart';
 
 /// The ClinicFlow palette, taken from the mobile design file: one clinical green,
 /// white surfaces, grey hairlines, and red only where something is wrong.
+/// One elevation for the whole app.
+///
+/// The page behind a card is white, so a white shadow is invisible on it: what reads as
+/// lift is a low-opacity ink shadow, wide and soft, sitting just under the card. These are
+/// the values the doctor card on the home has always used; the rest of the screen now uses
+/// the same ones, so there is one idea of how high a card sits instead of one shadowed
+/// block among flat ones.
+class AppElevation {
+  static const List<BoxShadow> card = <BoxShadow>[
+    BoxShadow(
+      color: Color(0x141F2A33),
+      blurRadius: 14,
+      spreadRadius: -2,
+      offset: Offset(0, 6),
+    ),
+  ];
+}
+
 class AppColors {
   const AppColors._();
 

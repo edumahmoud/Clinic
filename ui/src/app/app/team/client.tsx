@@ -311,7 +311,7 @@ export default function TeamPage() {
       const password = answer.temporary_password;
 
       if (typeof password !== "string" || password === "") {
-        toast("لم تتغيّر كلمة المرور", "لم يرسل الخادم كلمة مرور مؤقتة. حاول مرة أخرى.", "warning");
+        toast("لم تتغيّر كلمة المرور", "لم تُنشأ كلمة مرور مؤقتة. حاول تاني.", "warning");
 
         return;
       }

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Booking\BranchTime;
 use App\Booking\PatientCancellation;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -165,6 +167,195 @@ final class PatientAppointmentController extends Controller
             $this->appointmentsWithRecord([(string) $row['id']]),
             $this->rescheduleHistory([(string) $row['id']]),
         )]);
+    }
+
+    /**
+     * Where this visit stands in the queue, and how long that is likely to take.
+     *
+     * The queue is the people checked in with the same doctor at the same branch on the
+     * same clinic day, in the order they arrived. A patient who has not checked in yet
+     * holds no place, because the queue is the room and not the diary. The wait adds up
+     * the visits ahead, and a visit already in progress counts for what is left of it.
+     * When a visit ahead has no duration, the answer says the time is not known instead
+     * of guessing a number the patient would plan their day around.
+     */
+    public function queue(Request $request, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $visit = DB::table('appointments as appointments')
+            ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
+            ->where('appointments.id', $appointment)
+            ->where('patients.user_id', (string) $user->id)
+            ->first([
+                'appointments.id',
+                'appointments.provider_id',
+                'appointments.branch_id',
+                'appointments.doctor_profile_id',
+                'appointments.status',
+                'appointments.starts_at',
+            ]);
+
+        if ($visit === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        $status = (string) $visit->status;
+        $here = in_array($status, ['checked_in', 'in_progress'], true);
+        $checkedInAt = $this->momentsOf((string) $visit->provider_id, [(string) $visit->id], 'checked_in')[(string) $visit->id] ?? null;
+
+        // Nothing to queue for: the visit is over, or the patient has not arrived.
+        if (! $here) {
+            return response()->json([
+                'appointment_id' => (string) $visit->id,
+                'state' => in_array($status, ['completed', 'no_show', 'cancelled', 'rescheduled'], true) ? 'finished' : 'not_waiting',
+                'position' => null,
+                'waiting_ahead' => null,
+                'checked_in_at' => null,
+                'estimated_minutes' => null,
+                'estimate_basis' => 'not_waiting',
+            ]);
+        }
+
+        // A visit with no doctor yet has no doctor's queue to be in. The patient is here
+        // and that is all that can be said honestly; the desk assigns the doctor.
+        if ($visit->doctor_profile_id === null) {
+            return response()->json([
+                'appointment_id' => (string) $visit->id,
+                'state' => $status === 'in_progress' ? 'with_doctor' : 'waiting',
+                'position' => null,
+                'waiting_ahead' => null,
+                'checked_in_at' => $checkedInAt,
+                'estimated_minutes' => null,
+                'estimate_basis' => 'no_doctor',
+            ]);
+        }
+
+        $doctorId = (string) $visit->doctor_profile_id;
+        $providerId = (string) $visit->provider_id;
+
+        // "Today" is the clinic's day: 01:00 and 23:00 in Cairo belong to the same queue
+        // even though they fall either side of midnight in UTC.
+        $zone = new DateTimeZone(BranchTime::timezone($providerId, (string) $visit->branch_id));
+        $utc = new DateTimeZone('UTC');
+        $local = (new DateTimeImmutable((string) $visit->starts_at, $utc))->setTimezone($zone);
+        $dayStart = $local->setTime(0, 0, 0)->setTimezone($utc)->format('Y-m-d H:i:s');
+        $dayEnd = $local->setTime(23, 59, 59)->setTimezone($utc)->format('Y-m-d H:i:s');
+
+        $rows = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('branch_id', (string) $visit->branch_id)
+            ->where('doctor_profile_id', $doctorId)
+            ->whereIn('status', ['checked_in', 'in_progress'])
+            ->where('starts_at', '>=', $dayStart)
+            ->where('starts_at', '<=', $dayEnd)
+            ->get(['id', 'status', 'starts_at', 'duration_minutes'])
+            ->all();
+
+        $ids = array_map(static fn (object $row): string => (string) $row->id, $rows);
+        $arrived = $this->momentsOf($providerId, $ids, 'checked_in');
+        $began = $this->momentsOf($providerId, $ids, 'in_progress');
+
+        // Arrival order decides the queue. Two people recorded in the same second fall
+        // back to the appointment time and then the id, so the order is never random.
+        usort($rows, static function (object $left, object $right) use ($arrived): int {
+            return [
+                $arrived[(string) $left->id] ?? (string) $left->starts_at,
+                (string) $left->starts_at,
+                (string) $left->id,
+            ] <=> [
+                $arrived[(string) $right->id] ?? (string) $right->starts_at,
+                (string) $right->starts_at,
+                (string) $right->id,
+            ];
+        });
+
+        $index = null;
+        foreach ($rows as $place => $row) {
+            if ((string) $row->id === (string) $visit->id) {
+                $index = $place;
+                break;
+            }
+        }
+
+        if ($index === null) {
+            return response()->json([
+                'appointment_id' => (string) $visit->id,
+                'state' => $status === 'in_progress' ? 'with_doctor' : 'waiting',
+                'position' => null,
+                'waiting_ahead' => null,
+                'checked_in_at' => $checkedInAt,
+                'estimated_minutes' => null,
+                'estimate_basis' => 'unknown',
+            ]);
+        }
+
+        if ($status === 'in_progress') {
+            return response()->json([
+                'appointment_id' => (string) $visit->id,
+                'state' => 'with_doctor',
+                'position' => $index + 1,
+                'waiting_ahead' => $index,
+                'checked_in_at' => $checkedInAt,
+                'estimated_minutes' => null,
+                'estimate_basis' => 'with_doctor',
+            ]);
+        }
+
+        $minutes = 0;
+        $basis = 'known';
+
+        foreach (array_slice($rows, 0, $index) as $ahead) {
+            $duration = (int) ($ahead->duration_minutes ?? 0);
+
+            if ($duration <= 0) {
+                $basis = 'unknown';
+                break;
+            }
+
+            if ((string) $ahead->status === 'in_progress') {
+                $startedAt = $began[(string) $ahead->id] ?? $arrived[(string) $ahead->id] ?? (string) $ahead->starts_at;
+                $elapsed = max(0, intdiv(max(0, time() - (int) strtotime($startedAt.' UTC')), 60));
+                $minutes += max(0, $duration - $elapsed);
+
+                continue;
+            }
+
+            $minutes += $duration;
+        }
+
+        return response()->json([
+            'appointment_id' => (string) $visit->id,
+            'state' => 'waiting',
+            'position' => $index + 1,
+            'waiting_ahead' => $index,
+            'checked_in_at' => $checkedInAt,
+            'estimated_minutes' => $basis === 'known' ? $minutes : null,
+            'estimate_basis' => $basis,
+        ]);
+    }
+
+    /**
+     * When each of these visits moved into a status, as the append-only history recorded it.
+     *
+     * @param  list<string>  $appointmentIds
+     * @return array<string, string>
+     */
+    private function momentsOf(string $providerId, array $appointmentIds, string $status): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        return DB::table('appointment_status_history')
+            ->where('provider_id', $providerId)
+            ->whereIn('appointment_id', $appointmentIds)
+            ->where('to_status', $status)
+            ->selectRaw('appointment_id, max(occurred_at) as moment')
+            ->groupBy('appointment_id')
+            ->pluck('moment', 'appointment_id')
+            ->map(static fn ($moment): string => (string) $moment)
+            ->all();
     }
 
     /**

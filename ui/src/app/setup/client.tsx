@@ -90,7 +90,7 @@ export default function SetupClient() {
     }).catch(() => null);
 
     if (answer === null) {
-      setFailure("تعذّر الوصول إلى الخادم. حاول مرة أخرى.");
+      setFailure("تعذّر إكمال الإعداد. حاول تاني.");
       setBusy(false);
 
       return;

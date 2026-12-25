@@ -1,4 +1,5 @@
 import 'package:clinicflow/core/config.dart';
+import 'package:clinicflow/core/theme/app_theme.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_backend.dart';
 import 'support/harness.dart';
 
-/// The doctors are a plain horizontal row: full-size cards, a tight gap, and
-/// the row running to the glass under the page's white fade. Nothing turns,
+/// The doctors are a plain horizontal row: full-size cards, a tight gap, and the
+/// first card starting at the same inset every other block on the page uses. Nothing turns,
 /// shrinks or fades, and the row does not settle itself anywhere - the finger
 /// does the scrolling.
 void main() {
@@ -40,7 +41,7 @@ void main() {
   }
 
   for (final String locale in <String>['ar', 'en']) {
-    testWidgets('full-size cards, a 20px gap, running to the glass, '
+    testWidgets('full-size cards, a 20px gap, starting inset, '
         '$locale', (tester) async {
       await pumpHome(tester, locale);
 
@@ -55,14 +56,15 @@ void main() {
       final Rect second = tester.getRect(cards.at(1));
       expect((first.left - second.left).abs(), closeTo(192, 1));
 
-      // Full-bleed: the first card reaches the glass, and the page's white is
-      // drawn over its end as a fade rather than pushing it in.
+      // Inset, not full-bleed: the first card starts where every other block on
+      // the page starts. A row that begins at the glass slices its first card in
+      // half, which is what he saw on his phone.
       final double screen =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
       final bool rtl = locale == 'ar';
       expect(
-        rtl ? first.right : first.left,
-        closeTo(rtl ? screen : 0, 1),
+        rtl ? screen - first.right : first.left,
+        closeTo(AppSpacing.lg, 1),
       );
     });
   }

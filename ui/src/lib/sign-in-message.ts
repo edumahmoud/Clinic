@@ -20,6 +20,6 @@ export function signInFailure(reason: string | undefined): string {
     case "patient_app_only":
       return "حساب المريض يُفتح من تطبيق ClinicFlow فقط، لا من الويب.";
     default:
-      return "تعذّر الوصول إلى الخادم. حاول مرة أخرى.";
+      return "تعذّر الدخول الآن. حاول تاني.";
   }
 }

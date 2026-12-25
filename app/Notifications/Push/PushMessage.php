@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Push;
 
+use App\Notifications\Types\NotificationType;
 use App\Notifications\Types\Registry;
 use Carbon\CarbonImmutable;
 
@@ -55,10 +56,13 @@ final class PushMessage
                 'data' => $data,
             ],
             'message.broadcast' => self::broadcast($payload, $data),
+            // A composed offer is not triggered by anything: a person wrote the words, so
+            // no event maps to it and the event map has nothing to say for it. The type the
+            // composer used carries them, and it is asked by its own key. Without this the
+            // offer was written, delivered in-app, and skipped at push as `nothing_to_say`.
+            'campaign.offer' => self::words((new Registry)->byKey('offer'), $payload, $data),
             // Anything the registry defines and this map has not learned yet: the type
             // owns the words, so a new message does not need a case here to be pushed.
-            // Without this a composed offer was written, delivered in-app, and then
-            // skipped at the push channel as `nothing_to_say`.
             default => self::fromRegistry($eventType, $payload, $data),
         };
     }
@@ -73,18 +77,39 @@ final class PushMessage
     private static function fromRegistry(string $eventType, array $payload, array $data): ?array
     {
         foreach ((new Registry)->forEvent($eventType) as $type) {
-            $words = $type->render($payload, 'ar');
-            $title = trim((string) ($words['title'] ?? ''));
-            $body = trim((string) ($words['body'] ?? ''));
+            $words = self::words($type, $payload, $data);
 
-            if ($title === '' && $body === '') {
-                return null;
+            if ($words !== null) {
+                return $words;
             }
-
-            return ['title' => $title, 'body' => $body, 'data' => $data];
         }
 
         return null;
+    }
+
+    /**
+     * The words one registered type carries, or null when it has nothing to say.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $data
+     * @return array{title: string, body: string, data: array<string, string>}|null
+     */
+    private static function words(?NotificationType $type, array $payload, array $data): ?array
+    {
+        if ($type === null) {
+            return null;
+        }
+
+        $words = $type->render($payload, 'ar');
+        // render() answers with both keys as strings, so there is nothing to coalesce.
+        $title = trim($words['title']);
+        $body = trim($words['body']);
+
+        if ($title === '' && $body === '') {
+            return null;
+        }
+
+        return ['title' => $title, 'body' => $body, 'data' => $data];
     }
 
     /**

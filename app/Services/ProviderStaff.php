@@ -1403,6 +1403,17 @@ final class ProviderStaff
         ]);
     }
 
+    /**
+     * What a supervisor's role carries, provider-wide.
+     *
+     * The same list onboarding writes when a centre is created, and the same list the
+     * backfill migrations wrote - kept here so a supervisor made later, by an edit or an
+     * invite, is not a supervisor with no buttons.
+     *
+     * @var array<int, string>
+     */
+    private const SUPERVISOR_CAPABILITIES = ['booking', 'operations', 'finance', 'collection', 'reports', 'staff'];
+
     private function grantRole(string $providerId, string $membershipId, string $role, ?string $branchId, string $actorId): void
     {
         $scopeKey = $branchId ?? self::PROVIDER_WIDE;
@@ -1445,6 +1456,14 @@ final class ProviderStaff
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        // A supervisor runs the centre, so the centre's work is theirs. The role alone is
+        // not a grant: the booking route asks for `booking` directly, and a supervisor made
+        // without these rows was refused every one of them - including at his own desk.
+        // Provider-wide and only on this provider, so it cannot reach another centre.
+        if ($role === 'provider_supervisor') {
+            $this->grantCapabilities($providerId, $membershipId, self::SUPERVISOR_CAPABILITIES, null, $actorId);
+        }
     }
 
     /**

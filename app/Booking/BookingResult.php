@@ -60,7 +60,11 @@ final readonly class BookingResult
         public bool $replayed = false,
         public bool $created = false,
         public ?string $reference = null,
-        /** The visit already holding that day, when that is why the request was refused. */
+        /**
+         * The visit already holding that day, when that is why the request was refused.
+         *
+         * @var array{appointment_id?: string, reference?: string, time?: string}|null
+         */
         public ?array $conflict = null,
     ) {}
 

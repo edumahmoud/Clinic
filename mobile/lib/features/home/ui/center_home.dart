@@ -730,6 +730,10 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     return SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
+      // The row starts inset like every other block on the screen: a horizontal list
+      // that begins at the frame slices its first card in half, and the peek at the end
+      // is only worth having when the card is whole.
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -804,8 +808,10 @@ class _BranchCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
+          boxShadow: AppElevation.card,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -939,6 +945,10 @@ class _SpecialtyRow extends StatelessWidget {
     final l10n = L10n.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      // The row starts inset like every other block on the screen: a horizontal list
+      // that begins at the frame slices its first card in half, and the peek at the end
+      // is only worth having when the card is whole.
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -952,11 +962,19 @@ class _SpecialtyRow extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    ClipOval(
-                      child: SizedBox(
-                        width: _size,
-                        height: _size,
-                        child: _specialtyArt(specialties[i].name),
+                    // The disc carries the same lift as the doctor card beside it:
+                    // one elevation on the screen, not a shadowed row and a flat one.
+                    Container(
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: AppElevation.card,
+                      ),
+                      child: ClipOval(
+                        child: SizedBox(
+                          width: _size,
+                          height: _size,
+                          child: _specialtyArt(specialties[i].name),
+                        ),
                       ),
                     ),
                     const SizedBox(height: _captionGap),
@@ -1058,7 +1076,8 @@ class _DepartmentRow extends StatelessWidget {
       height: _size + 8 + _captionGap + _captionHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
+        // Same inset as the other rows: the frame must not cut a card.
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         itemCount: departments.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (BuildContext context, int index) {
@@ -1189,7 +1208,8 @@ class _CategoryChips extends StatelessWidget {
       height: _size + 8 + _captionGap + _captionHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
+        // Same inset as the other rows: the frame must not cut a card.
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         itemCount: entries.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (BuildContext context, int index) {

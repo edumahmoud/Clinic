@@ -60,12 +60,12 @@ export function attachmentProblem(file: File): string | null {
 
 /** The API's refusal reasons, said as sentences. */
 const REFUSALS: Record<string, string> = {
-  attachment_required: "لم يصل أي ملف إلى الخادم.",
-  unsupported_attachment_type: `الخادم لا يقبل هذا النوع. المقبول: ${ATTACHMENT_TYPES_LABEL}.`,
-  attachment_too_large: `الخادم يرفض أي ملف أكبر من ${ATTACHMENT_MAX_LABEL}.`,
+  attachment_required: "لم يصل أي ملف. أعد اختياره وحاول تاني.",
+  unsupported_attachment_type: `هذا النوع غير مقبول. المقبول: ${ATTACHMENT_TYPES_LABEL}.`,
+  attachment_too_large: `أقصى حجم للملف ${ATTACHMENT_MAX_LABEL}. اختر ملفًا أصغر.`,
   not_the_record_author: "المرفقات يضيفها كاتب الملاحظة وحده، لا غيرُه.",
   // The API's own reason string for a disk that dies with the instance.
-  attachment_storage_not_durable: "التخزين على الخادم غير مهيّأ بعد، فلا تُحفظ الملفات.",
+  attachment_storage_not_durable: "حفظ الملفات غير متاح حاليًا. أخبر مدير المركز.",
   // The record step's own refusals: the file reached the bucket but the API would not
   // own it, or what arrived is not what was signed.
   attachment_upload_missing: "لم يصل الملف إلى التخزين. أعد المحاولة.",
@@ -127,7 +127,7 @@ export async function uploadAttachment(
     if (file.size > LEGACY_MAX_BYTES) {
       return {
         ok: false,
-        message: `«${file.name}» أكبر من ${ATTACHMENT_FALLBACK_LABEL}، والرفع المباشر إلى التخزين غير متاح على هذا الخادم بعد.`,
+        message: `«${file.name}» أكبر من ${ATTACHMENT_FALLBACK_LABEL}. اختر ملفًا أصغر.`,
       };
     }
 
@@ -163,7 +163,7 @@ async function askToSign(
 
     return "not_signed_yet";
   }
-  if (answer === null) return { ok: false, message: `تعذّر رفع «${file.name}»: تعذّر الوصول إلى الخادم.` };
+  if (answer === null) return { ok: false, message: `تعذّر رفع «${file.name}». تحقّق من الاتصال وحاول تاني.` };
 
   const body = (await answer.json().catch(() => null)) as SignedAnswer | null;
 
@@ -180,7 +180,7 @@ async function askToSign(
     typeof upload.headers !== "object" ||
     upload.headers === null
   ) {
-    return { ok: false, message: `لم يجهّز الخادم مكانًا لـ«${file.name}». حاول مرة أخرى.` };
+    return { ok: false, message: `تعذّر تجهيز مكان لـ«${file.name}». حاول تاني.` };
   }
 
   return { ok: true, upload: { path: upload.path, url: upload.url, method: upload.method, headers: upload.headers } };
@@ -237,7 +237,7 @@ async function record(
   }
 
   const attachment = body?.attachment;
-  if (attachment === undefined) return { ok: false, message: `رُفع «${file.name}» لكن الخادم لم يُرجع المرفق.` };
+  if (attachment === undefined) return { ok: false, message: `رُفع «${file.name}» لكن لم يصل. حاول تاني.` };
 
   done();
   return { ok: true, attachment };
@@ -267,7 +267,7 @@ function uploadThroughApi(base: string, file: File, onProgress: (percent: number
       if (request.status === 201 || request.status === 200) {
         const attachment = (parsed as { attachment?: Attachment } | null)?.attachment;
         if (attachment === undefined) {
-          resolve({ ok: false, message: `رُفع «${file.name}» لكن الخادم لم يُرجع المرفق.` });
+          resolve({ ok: false, message: `رُفع «${file.name}» لكن لم يصل. حاول تاني.` });
           return;
         }
         onProgress(100);
@@ -292,7 +292,7 @@ export async function deleteAttachment(
     { method: "DELETE" },
   ).catch(() => null);
 
-  if (answer === null) return { ok: false, message: "تعذّر الوصول إلى الخادم." };
+  if (answer === null) return { ok: false, message: "تعذّر الاتصال. تحقّق من الشبكة وحاول تاني." };
 
   // The API answers 200 with {deleted:true}; a 204 would be just as good an answer.
   if (answer.ok) return { ok: true, message: null };

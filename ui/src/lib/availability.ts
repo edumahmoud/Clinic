@@ -87,7 +87,7 @@ export function refusalText(raw: string): string {
     if (raw.includes(code)) return text;
   }
 
-  return "رفض الخادم هذا الأسبوع. راجع الساعات والاستراحات.";
+  return "لم يُحفظ هذا الأسبوع. راجع الساعات والاستراحات وحاول تاني.";
 }
 
 export async function saveWeek(

@@ -52,7 +52,7 @@ export default function AccountPage() {
     setBusy("name");
     try {
       await send("auth/me", "PATCH", { name: name.trim() });
-      toast("تم الحفظ", "حدّث الخادم اسم الحساب.", "success");
+      toast("تم الحفظ", "تم تحديث اسم الحساب.", "success");
       reload();
     } catch {
       toast("لم يُحفظ", "تعذّر تعديل الاسم.", "warning");
