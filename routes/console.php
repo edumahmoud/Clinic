@@ -47,3 +47,10 @@ Schedule::command('appointments:send-reminders')
 Schedule::command('appointments:send-day-notices')
     ->everyTenMinutes()
     ->withoutOverlapping();
+
+// The visit ended and nobody said what happened: after the centre's own window, the
+// platform records that nobody said the patient came. Driven by the stored times, so a
+// late or repeated run closes a visit once.
+Schedule::command('appointments:close-unrecorded')
+    ->everyTenMinutes()
+    ->withoutOverlapping();
