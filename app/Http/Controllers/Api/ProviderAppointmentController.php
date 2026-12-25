@@ -641,20 +641,34 @@ final class ProviderAppointmentController extends Controller
             $doctor = $actor['doctor_profile_id'];
         }
 
-        // A member whose `operations` grant is branch-scoped reads one branch at a
-        // time: without a branch the list would show branches they cannot work in.
-        // A doctor reading their own visits has already been narrowed to themselves, so
-        // the operations grant the desk holds is not asked of them.
-        // The call centre works the whole day's list, so the booking grant reads it
-        // provider-wide the way operations does: narrowing it to a branch would leave
-        // the person on the phone unable to see the patients they must call.
-        // A member whose grants are held provider-wide reads the centre's day across all
-        // branches, the way the manager does. The memberships answer already calls them
-        // provider_wide, so refusing them for want of a branch contradicted it.
+        // Who reads the day at all, and who reads it across branches, are two questions.
+        // The first is the grant: the desk and the phone line work the list, the manager
+        // holds everything, a doctor reads their own visits, and the accountant's money
+        // panel hangs off the same rows. A member who holds none of those reads nothing
+        // here, however wide their membership is - a role label alone is not a grant.
+        $readsTheDay = $isSupervisor
+            || $scopedToSelf
+            || $access->isReadOnly($provider)
+            || $access->hasCapabilityOnAnyBranch($provider, 'operations')
+            || $access->hasCapabilityOnAnyBranch($provider, 'booking');
+
+        abort_unless($readsTheDay, 403, 'list_capability_required');
+
+        // The second question is the branch. A member whose `operations` grant is
+        // branch-scoped reads one branch at a time: without a branch the list would show
+        // branches they cannot work in. A doctor reading their own visits has already
+        // been narrowed to themselves, so the operations grant the desk holds is not
+        // asked of them. The call centre works the whole day's list, so the booking grant
+        // reads it provider-wide the way operations does: narrowing it to a branch would
+        // leave the person on the phone unable to see the patients they must call.
+        // A member whose grants are held provider-wide names no branch, because there is
+        // none to name: the memberships answer already calls them provider_wide, and
+        // refusing them for want of a branch contradicted it.
         $providerWide = $isSupervisor
+            || $scopedToSelf
+            || $access->isReadOnly($provider)
             || $access->hasCapability($provider, 'operations')
             || $access->hasCapability($provider, 'booking')
-            || $scopedToSelf
             || $access->isProviderWide($provider);
 
         // A call is one employee's from the moment they take it, and the rule lives
@@ -671,23 +685,12 @@ final class ProviderAppointmentController extends Controller
             abort(response()->json(['reason' => 'branch_scope_required'], 403));
         }
 
-        // Reading the day is the desk's and the phone line's: either grant opens it, on
-        // any branch for the call centre, which works the whole day rather than one
-        // counter. Everything else about a member is refused here, once.
-        abort_unless(
-            $providerWide
-            || $access->hasCapabilityOnAnyBranch($provider, 'operations')
-            || $access->hasCapabilityOnAnyBranch($provider, 'booking'),
-            403,
-            'list_capability_required',
-        );
-
         // A branch the request names is a branch the member must hold the grant in: a
-        // grant made for one branch never reads another's day.
+        // grant made for one branch never reads another's day. A member who already
+        // reads the whole centre is narrowing their own read, not widening it.
         if (is_string($branch) && Str::isUuid($branch)) {
             abort_unless(
-                $isSupervisor
-                || $scopedToSelf
+                $providerWide
                 || $access->hasCapability($provider, 'operations', $branch)
                 || $access->hasCapability($provider, 'booking', $branch),
                 403,
