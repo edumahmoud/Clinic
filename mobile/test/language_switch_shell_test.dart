@@ -32,27 +32,28 @@ void main() {
     expect(find.text('اللغة'), findsOneWidget);
 
     await tester.dragUntilVisible(
-      find.text('العربية (عامية)'),
+      find.text('English'),
       find.byType(CustomScrollView),
       const Offset(0, -200),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('العربية (عامية)'));
+    await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
-    expect(harness.locale.tag, 'ar-EG');
-    // The screen answered the tap: the chosen pill carries the tick, and the
-    // app is reading the colloquial set from now on.
+    expect(harness.locale.tag, 'en');
+    // The screen answered the tap: the chosen pill carries the tick, and the app
+    // is reading English from now on. العامية is not offered at all.
     expect(
       find.descendant(
         of: find.ancestor(
-          of: find.text('العربية (عامية)'),
+          of: find.text('English'),
           matching: find.byType(InkWell),
         ),
         matching: find.byIcon(Icons.check_rounded),
       ),
       findsOneWidget,
     );
+    expect(find.text('العربية (عامية)'), findsNothing);
     expect(find.text('اللغة'), findsOneWidget);
   });
 }
