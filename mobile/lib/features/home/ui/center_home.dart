@@ -730,6 +730,10 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     return SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
+      // The row starts inset like every other block on the screen: a horizontal list
+      // that begins at the frame slices its first card in half, and the peek at the end
+      // is only worth having when the card is whole.
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -939,6 +943,10 @@ class _SpecialtyRow extends StatelessWidget {
     final l10n = L10n.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      // The row starts inset like every other block on the screen: a horizontal list
+      // that begins at the frame slices its first card in half, and the peek at the end
+      // is only worth having when the card is whole.
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1058,7 +1066,8 @@ class _DepartmentRow extends StatelessWidget {
       height: _size + 8 + _captionGap + _captionHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
+        // Same inset as the other rows: the frame must not cut a card.
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         itemCount: departments.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (BuildContext context, int index) {
@@ -1189,7 +1198,8 @@ class _CategoryChips extends StatelessWidget {
       height: _size + 8 + _captionGap + _captionHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
+        // Same inset as the other rows: the frame must not cut a card.
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         itemCount: entries.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (BuildContext context, int index) {
