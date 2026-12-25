@@ -558,7 +558,7 @@ export function AppointmentDrawer({
             </div>
             <p className="mt-1.5 text-[12px] text-[var(--muted)]">
               {released
-                ? "رجعت المكالمة إلى الطابور المشترك."
+                ? "رجعت المكالمة إلى القائمة المشتركة."
                 : appointment.claimedByMe
                   ? "المكالمة في قائمتك"
                   : heldByOther

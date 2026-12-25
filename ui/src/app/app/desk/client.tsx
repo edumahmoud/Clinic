@@ -245,7 +245,7 @@ export default function DeskPage() {
             <section className="border-t border-[var(--line)]">
               <div className="flex items-baseline gap-2 border-b border-[var(--line)] px-3 py-2">
                 <h2 className="text-[14px] font-semibold text-[var(--ink)]">عند الدكتور</h2>
-                <p className="text-[12px] text-[var(--muted)]">ليس في الطابور</p>
+                <p className="text-[12px] text-[var(--muted)]">ليس في القائمة</p>
               </div>
               <div className="divide-y divide-[var(--line-soft)]">
                 {withDoctor.map((item) => (
@@ -261,7 +261,7 @@ export default function DeskPage() {
 
           <section className="border-t border-[var(--line)]">
             <div className="flex items-baseline gap-2 border-b border-[var(--line)] px-3 py-2">
-              <h2 className="text-[14px] font-semibold text-[var(--ink)]">الطابور الآن</h2>
+              <h2 className="text-[14px] font-semibold text-[var(--ink)]">القائمة الآن</h2>
               <p className="text-[12px] text-[var(--muted)] tabular-nums">{waitingNow.length}</p>
             </div>
 
