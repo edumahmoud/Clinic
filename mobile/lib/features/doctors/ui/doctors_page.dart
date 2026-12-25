@@ -467,16 +467,9 @@ class _DoctorCardState extends State<DoctorCard> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.tile),
-          boxShadow: <BoxShadow>[
-            // A neutral shadow only. A shadow in the card's own colour made a
-            // halo around the tile and the whole card read as faded.
-            BoxShadow(
-              color: const Color(0x141F2A33),
-              blurRadius: 14,
-              spreadRadius: -2,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          // A neutral shadow only. A shadow in the card's own colour made a halo
+          // around the tile and the whole card read as faded.
+          boxShadow: AppElevation.card,
         ),
         child: Material(
           // The doctor's colour as the face of the tile, strong enough to read

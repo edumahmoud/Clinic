@@ -808,8 +808,10 @@ class _BranchCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: AppColors.border),
+          boxShadow: AppElevation.card,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -960,11 +962,19 @@ class _SpecialtyRow extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    ClipOval(
-                      child: SizedBox(
-                        width: _size,
-                        height: _size,
-                        child: _specialtyArt(specialties[i].name),
+                    // The disc carries the same lift as the doctor card beside it:
+                    // one elevation on the screen, not a shadowed row and a flat one.
+                    Container(
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: AppElevation.card,
+                      ),
+                      child: ClipOval(
+                        child: SizedBox(
+                          width: _size,
+                          height: _size,
+                          child: _specialtyArt(specialties[i].name),
+                        ),
                       ),
                     ),
                     const SizedBox(height: _captionGap),
