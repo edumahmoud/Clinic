@@ -158,14 +158,20 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     await Future.wait<void>(<Future<void>>[
       () async {
         try {
-          specialties = await repository.specialties(widget.providerId);
+          specialties = await repository.specialties(
+            widget.providerId,
+            strict: true,
+          );
         } catch (error) {
           failure ??= error;
         }
       }(),
       () async {
         try {
-          categories = await repository.categories(widget.providerId);
+          categories = await repository.categories(
+            widget.providerId,
+            strict: true,
+          );
         } catch (error) {
           failure ??= error;
         }

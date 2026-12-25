@@ -25,7 +25,8 @@ void main() {
     expect(_label('ar', 'rescheduled'), 'تم إعادة الجدولة');
     expect(_label('en', 'rescheduled'), 'Rescheduled');
     expect(_label('ar', 'confirmed'), 'مؤكد');
-    expect(_label('ar', 'no_show'), 'لم يحضر');
+    expect(_label('ar', 'no_show'), 'زيارة فائتة');
+    expect(_label('ar', 'completed'), 'زيارة مكتملة');
   });
 
   test('a code the app has no words for is not shown with underscores', () {
