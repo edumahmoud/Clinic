@@ -533,6 +533,61 @@ final class ProviderCatalogue
     }
 
     /**
+     * Withdraw a doctor's week: nothing more is offered, and nothing already booked moves.
+     *
+     * The week is the doctor's, so this reaches every week he has whichever service it was
+     * published through. The slots those weeks generated stop being bookable from now on;
+     * a slot with a patient on it is left alone, because cancelling a visit is a decision
+     * about that patient, not a side effect of a doctor stopping.
+     *
+     * @return array{weeks_retired: int, slots_withdrawn: int}
+     */
+    public function retireWeek(string $providerId, string $doctorProfileId): array
+    {
+        return DB::transaction(function () use ($providerId, $doctorProfileId): array {
+            $now = now();
+
+            $weeks = DB::table('doctor_schedules')
+                ->where('provider_id', $providerId)
+                ->where('doctor_profile_id', $doctorProfileId)
+                ->where('status', 'published')
+                ->get(['id', 'offering_id', 'schedule_version']);
+
+            if ($weeks->isEmpty()) {
+                return ['weeks_retired' => 0, 'slots_withdrawn' => 0];
+            }
+
+            $ids = $weeks->map(static fn (object $week): string => (string) $week->id)->all();
+
+            DB::table('doctor_schedules')
+                ->whereIn('id', $ids)
+                ->update(['status' => 'retired', 'updated_at' => $now]);
+
+            $withdrawn = DB::table('appointment_slots')
+                ->where('provider_id', $providerId)
+                ->where('status', 'open')
+                ->where('starts_at', '>', $now)
+                ->where(function ($slots) use ($weeks): void {
+                    foreach ($weeks as $week) {
+                        $slots->orWhere(function ($weekSlots) use ($week): void {
+                            $weekSlots->where('offering_id', (string) $week->offering_id)
+                                ->where('schedule_version', (int) $week->schedule_version);
+                        });
+                    }
+                })
+                ->whereNotExists(function ($query): void {
+                    $query->select(DB::raw('1'))
+                        ->from('appointments')
+                        ->whereColumn('appointments.slot_id', 'appointment_slots.id')
+                        ->whereIn('appointments.status', ['confirmed', 'checked_in', 'in_progress', 'completed', 'no_show']);
+                })
+                ->update(['status' => 'cancelled', 'updated_at' => $now]);
+
+            return ['weeks_retired' => count($ids), 'slots_withdrawn' => (int) $withdrawn];
+        });
+    }
+
+    /**
      * Materialises slots for a date range from the offering's current schedule.
      * Idempotent: the generator upserts on the natural key.
      *

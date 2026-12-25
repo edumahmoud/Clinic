@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Scheduling\DoctorAvailability;
+use App\Services\ProviderCatalogue;
 use App\Support\CardPalette;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,22 @@ final class DoctorAvailabilityController extends Controller
     public function show(string $provider, string $doctor): JsonResponse
     {
         return response()->json($this->availability->read($provider, $doctor));
+    }
+
+    /**
+     * Withdraw the doctor's week.
+     *
+     * The same door and the same grant that writes it: a centre that can publish a week can
+     * take it back. What a patient can book stops at once; a visit already booked keeps its
+     * time and its service, because that is the patient's, not the week's.
+     */
+    public function destroy(Request $request, string $provider, string $doctor, ProviderCatalogue $catalogue): JsonResponse
+    {
+        $actor = $request->user();
+
+        abort_unless($actor instanceof User, 401);
+
+        return response()->json($catalogue->retireWeek($provider, $doctor));
     }
 
     public function update(Request $request, string $provider, string $doctor): JsonResponse

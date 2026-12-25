@@ -339,6 +339,10 @@ Route::prefix('v1')->group(function (): void {
             Route::put('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'update'])
                 ->middleware(['provider.capability:staff', 'throttle:30,1'])
                 ->name('providers.doctors.availability.update');
+            // Withdrawing the week is the same door as writing it, and the same grant.
+            Route::delete('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'destroy'])
+                ->middleware(['provider.capability:staff', 'throttle:30,1'])
+                ->name('providers.doctors.availability.destroy');
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
             // Reading the day is the desk's and the phone line's, and the call centre
