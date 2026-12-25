@@ -8,6 +8,19 @@ centres. Egypt first (`EG`), designed for more countries later.
 (`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP without
 seeding anything. No web or mobile client lives here.
 
+## How changes land
+
+Work accumulates on a branch and reaches `main` once. Commits are saved to the branch as
+they happen, and nothing is deployed from it: no preview build, no production build. When
+the batch is finished the whole branch is merged into `main` in one merge, and that merge
+is the single deploy.
+
+Both `vercel.json` and `ui/vercel.json` carry `git.deploymentEnabled` with `main` only, so
+Vercel builds `main` and nothing else. Keep it that way when adding projects or branches.
+
+A merge is not approval to run migrations: the production migration procedure in
+`DEPLOYMENT.md` still applies to every migration a merge brings.
+
 ## Exports and their limits
 
 The three reports export as CSV and PDF from the same service the JSON uses, so a file
