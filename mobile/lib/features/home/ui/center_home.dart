@@ -514,7 +514,12 @@ class _CenterHomeState extends State<CenterHome> {
   List<Widget> _padded(List<Widget> children) {
     return <Widget>[
       for (final Widget child in children)
-        if (child is _DoctorsRow)
+        // The three rows of cards and discs carry their own margin - the fade's own
+        // width - so they are not padded twice and their first item lines up with the
+        // doctors row's first card.
+        if (child is _DoctorsRow ||
+            child is _SpecialtyRow ||
+            child is _ServiceDiscsRow)
           child
         else
           Padding(
