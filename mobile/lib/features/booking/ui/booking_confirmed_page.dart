@@ -43,18 +43,26 @@ class BookingConfirmedPage extends StatelessWidget {
               // for motion to be reduced.
               const _DrawnTick(),
               const SizedBox(height: AppSpacing.xl),
-              Text(
-                l10n.t('booking.confirmedTitle'),
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                l10n.t('booking.confirmedBody'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.muted,
-                  height: 1.5,
+              // The mark first, the words after it: a confirmation that arrives all at
+              // once is a flash, and the eye has not reached the tick yet.
+              _AfterTheMark(
+                child: Column(
+                  children: <Widget>[
+                    Text(
+                      l10n.t('booking.confirmedTitle'),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      l10n.t('booking.confirmedBody'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
@@ -181,8 +189,41 @@ class BookingConfirmedPage extends StatelessWidget {
 /// One animation, under a second, and no bounce: the tick is a receipt, not a
 /// celebration. A patient who asked the system for reduced motion gets the finished
 /// mark with no animation at all, which is the only honest way to respect it.
-class _DrawnTick extends StatelessWidget {
+/// The mark, drawn a beat after the screen appears.
+///
+/// The screen is on the phone before the eye is: starting the draw on the first frame
+/// means it is over before anyone sees it. A short beat, then the circle, then the tick
+/// following it - about nine tenths of a second in all, so it reads as a confirmation
+/// rather than a flash. Reduced motion gets the finished mark and no waiting.
+class _DrawnTick extends StatefulWidget {
   const _DrawnTick();
+
+  @override
+  State<_DrawnTick> createState() => _DrawnTickState();
+}
+
+class _DrawnTickState extends State<_DrawnTick> {
+  /// The beat before the mark starts.
+  static const Duration _beat = Duration(milliseconds: 200);
+
+  /// The draw itself: the circle, then the tick behind it.
+  static const Duration _draw = Duration(milliseconds: 900);
+
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      _started = true;
+      return;
+    }
+    Future<void>.delayed(_beat, () {
+      if (mounted) {
+        setState(() => _started = true);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +234,7 @@ class _DrawnTick extends StatelessWidget {
       height: 72,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: still ? 1 : 0, end: 1),
-        duration: still ? Duration.zero : const Duration(milliseconds: 650),
+        duration: still ? Duration.zero : (_started ? _draw : const Duration(milliseconds: 1)),
         curve: Curves.easeOutCubic,
         builder: (BuildContext context, double progress, Widget? child) {
           return CustomPaint(
@@ -201,6 +242,48 @@ class _DrawnTick extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// The words under the mark, arriving once it has settled.
+class _AfterTheMark extends StatefulWidget {
+  const _AfterTheMark({required this.child});
+
+  final Widget child;
+
+  /// The beat plus the draw: the mark is finished when these words start.
+  static const Duration settle = Duration(milliseconds: 1150);
+
+  @override
+  State<_AfterTheMark> createState() => _AfterTheMarkState();
+}
+
+class _AfterTheMarkState extends State<_AfterTheMark> {
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      _shown = true;
+      return;
+    }
+    Future<void>.delayed(_AfterTheMark.settle, () {
+      if (mounted) {
+        setState(() => _shown = true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.of(context).disableAnimations;
+    return AnimatedOpacity(
+      opacity: _shown ? 1 : 0,
+      duration: still ? Duration.zero : const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+      child: widget.child,
     );
   }
 }
