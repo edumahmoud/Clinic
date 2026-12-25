@@ -410,9 +410,12 @@ final class ProviderCatalogue
         }
 
         return DB::transaction(function () use ($providerId, $offeringId, $actorId, $timezone, $rules, $offering): array {
+            // The version counts the doctor's weeks, not the service's: publishing for a
+            // second service is the next version of his one week, not version one of a
+            // second week.
             $version = (int) DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('offering_id', $offeringId)
+                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
                 ->max('schedule_version') + 1;
 
             $scheduleId = (string) Str::uuid();
@@ -422,6 +425,10 @@ final class ProviderCatalogue
                 'id' => $scheduleId,
                 'provider_id' => $providerId,
                 'offering_id' => $offeringId,
+                // The week is the doctor's: the offering is how the screen reached it,
+                // not who owns it. Publishing for any one of his services publishes his
+                // week, and the patient sees every service against that one week.
+                'doctor_profile_id' => (string) ($offering['doctor_profile_id'] ?? ''),
                 'schedule_version' => $version,
                 'timezone' => $timezone,
                 'status' => 'published',
@@ -450,10 +457,13 @@ final class ProviderCatalogue
                 ]);
             }
 
-            // The previous versions stop being the current one.
+            // Republishing replaces the week, and the week is the doctor's: every other
+            // published week he has - whichever service it was published through - stops
+            // being the current one. That is what keeps one grid over his hours instead
+            // of one per service.
             DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('offering_id', $offeringId)
+                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
                 ->where('id', '<>', $scheduleId)
                 ->where('status', 'published')
                 ->update(['status' => 'retired', 'updated_at' => $now]);
@@ -464,7 +474,7 @@ final class ProviderCatalogue
             // patient are untouched: cancelling a visit is a decision, not a side effect.
             DB::table('appointment_slots')
                 ->where('provider_id', $providerId)
-                ->where('offering_id', $offeringId)
+                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
                 ->where('schedule_version', '<', $version)
                 ->where('status', 'open')
                 ->where('starts_at', '>', $now)
