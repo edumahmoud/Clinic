@@ -438,6 +438,12 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware(['gate:G-06'])
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
+            // One tap, one answer: «حاضر» is arrived, started and finished in a single
+            // path through the state machine, so a failure halfway cannot leave a visit
+            // arrived and never closed.
+            Route::post('providers/{provider}/appointments/{appointment}/outcome', [ProviderAppointmentController::class, 'outcome'])
+                ->middleware(['gate:G-06'])
+                ->name('providers.appointments.outcome');
 
             // The clinical note of one visit: the appointment doctor writes and corrects
             // it, and the appointment's doctor or its patient reads it. No capability
