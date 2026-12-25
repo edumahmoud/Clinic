@@ -39,6 +39,23 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Analyze and keep the words
+        working-directory: mobile
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > ci-analyze.log 2>&1
+          echo "exit=$?" >> ci-analyze.log
+          cat ci-analyze.log
+
+      - name: Commit the analyzer words
+        run: |
+          set +e
+          git config user.name "Clinic CI"
+          git config user.email "ci@instinct"
+          git add mobile/ci-analyze.log
+          git commit -m "ci: analyzer words" || true
+          git push
+
       - name: Run the suite, keeping the words
         working-directory: mobile
         run: |
