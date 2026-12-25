@@ -321,7 +321,11 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                             category: department.name,
                             doctors: department.doctors,
                             services: department.services,
-                            onTap: () => _open(department.name, catalogue),
+                            // A failed catalogue read no longer empties the tab, so
+                            // the card opens with the catalogue when there is one.
+                            onTap: catalogue == null
+                                ? null
+                                : () => _open(department.name, catalogue!),
                           ),
                       ],
                     ),
