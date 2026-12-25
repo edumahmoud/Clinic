@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Notifications\OutboxDispatcher;
+use App\Notifications\Push\PushSender;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * Push behind the outbox.
+ *
+ * The rules under test: a switched-off channel queues nothing, an account with no
+ * phone registered is skipped rather than failed, a patient who turned this kind of
+ * event off is not sent it, and a registered phone gets the words and the ids the app
+ * opens the visit with.
+ */
+final class PushChannelTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_switched_off_channel_queues_nothing(): void
+    {
+        config(['notifications.channels.push' => false]);
+
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-1');
+        $this->recordEvent($user);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertSame(0, DB::table('notification_deliveries')->count());
+    }
+
+    public function test_a_phone_that_is_not_registered_is_skipped_not_failed(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $user = $this->makeUser();
+        $this->recordEvent($user);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
+
+        $this->assertNotNull($delivery);
+        $this->assertSame('push', (string) $delivery->channel);
+        $this->assertSame('skipped', (string) $delivery->status);
+        $this->assertSame('no_device_tokens', (string) $delivery->last_error);
+    }
+
+    public function test_a_registered_phone_gets_the_words_and_the_visit(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-1');
+        $this->recordEvent($user, [
+            'appointment_id' => 'appt-1',
+            'doctor_name' => 'د. هالة منصور',
+            'starts_at' => '2027-03-10T10:30:00+02:00',
+        ]);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertCount(1, $sender->sent);
+        $sent = $sender->sent[0];
+
+        $this->assertSame('token-1', $sent['token']);
+        $this->assertSame('تم تأكيد حجزك', $sent['title']);
+        $this->assertStringContainsString('د. هالة منصور', $sent['body']);
+        $this->assertSame('appt-1', $sent['data']['appointment_id']);
+        $this->assertSame('appointment.booked', $sent['data']['event_type']);
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
+        $this->assertSame('sent', (string) $delivery->status);
+    }
+
+    public function test_a_kind_of_event_the_patient_turned_off_is_not_pushed(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-1');
+
+        DB::table('user_notification_preferences')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $user,
+            'category' => 'new_booking',
+            'channel' => 'push',
+            'enabled' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->recordEvent($user);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertCount(0, $sender->sent);
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
+        $this->assertSame('skipped', (string) $delivery->status);
+        $this->assertSame('push_off', (string) $delivery->last_error);
+    }
+
+    private function fakeSender(): object
+    {
+        $sender = new class implements PushSender
+        {
+            /** @var array<int, array{token: string, title: string, body: string, data: array<string, string>}> */
+            public array $sent = [];
+
+            public function send(string $token, string $title, string $body, array $data = []): void
+            {
+                $this->sent[] = ['token' => $token, 'title' => $title, 'body' => $body, 'data' => $data];
+            }
+        };
+
+        $this->app->instance(PushSender::class, $sender);
+
+        return $sender;
+    }
+
+    private function registerToken(string $userId, string $token): void
+    {
+        DB::table('device_tokens')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $userId,
+            'token' => $token,
+            'platform' => 'android',
+            'last_seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function recordEvent(string $userId, array $payload = []): void
+    {
+        DB::table('outbox_events')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => null,
+            'event_type' => 'appointment.booked',
+            'aggregate_type' => 'appointment',
+            'aggregate_id' => 'appt-1',
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'recipients' => json_encode([$userId], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(),
+            'available_at' => now(),
+            'attempts' => 0,
+            'created_at' => now(),
+        ]);
+    }
+}

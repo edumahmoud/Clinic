@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Notifications\Push\FcmPushSender;
+use App\Notifications\Push\PushSender;
 use App\Notifications\Sms\LogSmsGateway;
 use App\Notifications\Sms\SmsGateway;
 use Illuminate\Support\ServiceProvider;
@@ -23,5 +25,9 @@ final class NotificationsServiceProvider extends ServiceProvider
                 default => new LogSmsGateway,
             };
         });
+
+        // Firebase is the only push provider today. A test binds its own sender, so the
+        // channel is proven without a network call.
+        $this->app->bind(PushSender::class, static fn (): PushSender => app(FcmPushSender::class));
     }
 }

@@ -16,6 +16,23 @@ return [
         'in_app' => (bool) env('NOTIFICATIONS_IN_APP', true),
         'email' => (bool) env('NOTIFICATIONS_EMAIL', false),
         'sms' => (bool) env('NOTIFICATIONS_SMS', false),
+        // The phone itself. Off until a Firebase project's key is in the environment:
+        // a deployment without one must not queue a channel it cannot send.
+        'push' => (bool) env('NOTIFICATIONS_PUSH', false),
+    ],
+
+    /*
+    | Firebase Cloud Messaging, for the channel above.
+    |
+    | The key is a service account's private key, so it is an environment value and never
+    | a file in the repository. An environment keeps the PEM's line breaks as the two
+    | characters \n, and the sender turns them back into breaks when it signs.
+    */
+    'fcm' => [
+        'project_id' => env('FCM_PROJECT_ID'),
+        'client_email' => env('FCM_CLIENT_EMAIL'),
+        'private_key' => env('FCM_PRIVATE_KEY'),
+        'token_uri' => env('FCM_TOKEN_URI', 'https://oauth2.googleapis.com/token'),
     ],
 
     'sms' => [

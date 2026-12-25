@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\PushPreference;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,13 +33,6 @@ final class NotificationPreferenceController extends Controller
 
     /** The channels that exist today. Email and SMS are not offered until they are built. */
     private const CHANNELS = ['in_app', 'push'];
-
-    /**
-     * Where the noise would cost more than it is worth, push stays quiet: a completed
-     * visit and a collected payment are things the desk is already looking at. A new
-     * booking is the opposite - missing one is the failure that matters.
-     */
-    private const PUSH_ON = ['new_booking', 'visit_checked_in', 'appointment_reminder'];
 
     public function index(Request $request): JsonResponse
     {
@@ -131,6 +125,8 @@ final class NotificationPreferenceController extends Controller
             return true;
         }
 
-        return in_array($category, self::PUSH_ON, true);
+        // The sender reads the same defaults, so the switch and the send cannot
+        // disagree about what "on" means.
+        return (new PushPreference)->defaultFor($category);
     }
 }
