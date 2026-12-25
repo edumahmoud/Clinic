@@ -54,6 +54,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('العربية (عامية)'), findsNothing);
-    expect(find.text('اللغة'), findsOneWidget);
+    // The page is in English now, so the label reads English too.
+    expect(find.text('Language'), findsOneWidget);
   });
 }
