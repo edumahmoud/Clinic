@@ -410,12 +410,12 @@ final class ProviderCatalogue
         }
 
         return DB::transaction(function () use ($providerId, $offeringId, $actorId, $timezone, $rules, $offering): array {
-            // The version counts the doctor's weeks, not the service's: publishing for a
-            // second service is the next version of his one week, not version one of a
-            // second week.
+            // The version counts the offering's weeks, because that is the key the table
+            // still holds; what makes it the doctor's week is the retire and withdraw
+            // below, which reach across every offering he publishes.
             $version = (int) DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                ->where('offering_id', $offeringId)
                 ->max('schedule_version') + 1;
 
             $scheduleId = (string) Str::uuid();
@@ -461,7 +461,7 @@ final class ProviderCatalogue
             // published week he has - whichever service it was published through - stops
             // being the current one. That is what keeps one grid over his hours instead
             // of one per service.
-            DB::table('doctor_schedules')
+            $retired = DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
                 ->where(function ($doctor) use ($offering, $offeringId): void {
                     // A week written before the doctor column existed names its doctor
@@ -473,7 +473,15 @@ final class ProviderCatalogue
                 })
                 ->where('id', '<>', $scheduleId)
                 ->where('status', 'published')
-                ->update(['status' => 'retired', 'updated_at' => $now]);
+                ->get(['id', 'offering_id', 'schedule_version']);
+
+            $retiredIds = $retired->map(static fn (object $week): string => (string) $week->id)->all();
+
+            if ($retiredIds !== []) {
+                DB::table('doctor_schedules')
+                    ->whereIn('id', $retiredIds)
+                    ->update(['status' => 'retired', 'updated_at' => $now]);
+            }
 
             // Their future slots go with them. A slot is a promise about a time the doctor
             // works; the times changed, so those promises are withdrawn rather than left
@@ -481,13 +489,17 @@ final class ProviderCatalogue
             // patient are untouched: cancelling a visit is a decision, not a side effect.
             DB::table('appointment_slots')
                 ->where('provider_id', $providerId)
-                ->where(function ($doctor) use ($offering, $offeringId): void {
-                    $doctor->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
-                        ->orWhere(function ($legacy) use ($offeringId): void {
-                            $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                ->where(function ($retiring) use ($retired): void {
+                    // Exactly the slots the retired weeks generated: a week is identified
+                    // by the offering it was published through and its own version, so a
+                    // second service's week is not withdrawn by publishing the first.
+                    foreach ($retired as $week) {
+                        $retiring->orWhere(function ($weekSlots) use ($week): void {
+                            $weekSlots->where('offering_id', (string) $week->offering_id)
+                                ->where('schedule_version', (int) $week->schedule_version);
                         });
+                    }
                 })
-                ->where('schedule_version', '<', $version)
                 ->where('status', 'open')
                 ->where('starts_at', '>', $now)
                 ->whereNotExists(function ($query) use ($now): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
+use App\Payments\ObligationService;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,18 @@ final class VisitOutcomeApiTest extends TestCase
         $context = $this->context();
         $appointment = $this->book($context);
 
+        // G-06 is collection first: a visit does not start until the desk has recorded
+        // the money, and «حاضر» walks the visit through start as well.
+        (new ObligationService)->record(
+            $context['provider'],
+            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('id'),
+            ObligationService::PAYMENT,
+            25000,
+            'cash',
+            $context['member'],
+            'cash-'.$appointment,
+        );
+
         $this->actingAsDoctor($context);
 
         $this->postJson($this->base($context, $appointment).'/outcome', ['outcome' => 'attended'])
@@ -53,9 +66,11 @@ final class VisitOutcomeApiTest extends TestCase
 
         $this->actingAsMember($context);
 
-        $this->postJson($this->base($context, $appointment).'/outcome', ['outcome' => 'no_show'])
-            ->assertOk()
-            ->assertJsonPath('status', 'no_show');
+        $answer = $this->postJson($this->base($context, $appointment).'/outcome', ['outcome' => 'no_show']);
+
+        // The body is the message: a conflict here names the reason it refused.
+        $this->assertSame(200, $answer->status(), (string) $answer->getContent());
+        $answer->assertJsonPath('status', 'no_show');
     }
 
     public function test_the_desk_cannot_say_the_patient_came(): void
