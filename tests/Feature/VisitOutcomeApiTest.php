@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
-use App\Payments\ObligationService;
 use App\Booking\BookingService;
 use App\Models\User;
+use App\Payments\ObligationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
