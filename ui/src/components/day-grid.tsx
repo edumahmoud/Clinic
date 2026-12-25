@@ -150,12 +150,14 @@ export function DayGrid({
           pinned time axis, and the header moves with them. The dropped visits sit inside
           the same box, so they scroll with the day instead of pushing the page down. */}
       <div>
-        <div className="min-w-max lg:min-w-0">
+        <div className="w-full">
           <div className="sticky top-0 z-20 flex items-stretch border-b border-[var(--line)] bg-[var(--surface)]">
             <div className="sticky start-0 z-10 w-[64px] shrink-0 border-e border-[var(--line)] bg-[var(--surface)]" />
         {columns.map((column) => (
-          <div key={column.id} className="w-[148px] shrink-0 border-e border-[var(--line)] px-2.5 py-2 lg:w-auto lg:min-w-0 lg:flex-1">
-            <p className="flex items-center gap-1.5 truncate text-[12px] font-semibold text-[var(--ink)]">
+          <div key={column.id} className="min-w-[112px] flex-1 basis-0 border-e border-[var(--line)] px-2.5 py-2">
+            {/* A name that does not fit wraps to a second line before it is cut: a
+                clipped word («يل» for جميل) is worse than no word. */}
+            <p className="flex items-center gap-1.5 text-[12px] font-semibold leading-4 text-[var(--ink)] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
               {column.name}
             </p>
             <p className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
@@ -179,7 +181,7 @@ export function DayGrid({
           {columns.map((column) => (
             <div
               key={column.id}
-              className="relative w-[148px] shrink-0 border-e border-[var(--line)] last:border-e-0 lg:w-auto lg:min-w-0 lg:flex-1"
+              className="relative min-w-[112px] flex-1 basis-0 border-e border-[var(--line)] last:border-e-0"
               style={{ height }}
             >
               {rows.map((minutes) => (
@@ -244,16 +246,10 @@ export function DayGrid({
                       {/* No dot: every block carried one, so it marked nothing. The
                           status is written on the block itself, in words. */}
                       <p className="flex items-baseline gap-1.5 truncate text-[12px] font-semibold" style={{ color: toneOf(visit).ink }}>
-                        <span className="min-w-0 flex-1 truncate">{visit.patientName}</span>
-                        {/* The colour's other half: two letters that say which doctor,
-                            for anyone who cannot separate two tints. */}
-                        <span
-                          aria-hidden
-                          className="shrink-0 rounded-[2px] px-1 text-[10px] font-bold leading-4"
-                          style={{ backgroundColor: toneOf(visit).edge, color: "#ffffff" }}
-                        >
-                          {doctorInitials(visit.doctorName)}
-                        </span>
+                        {/* No initials chip. It read as a cut word - «مش» for
+                            محمود شريف - and the doctor is already the column the block
+                            sits in. The name gets the width it needs instead. */}
+                        <span className="min-w-0 flex-1 line-clamp-2">{visit.patientName}</span>
                       </p>
                       {tall < 40 ? null : (
                         <p className="truncate text-[12px]" style={{ color: toneOf(visit).ink, opacity: 0.75 }}>
