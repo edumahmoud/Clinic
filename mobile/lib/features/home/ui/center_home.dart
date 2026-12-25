@@ -9,6 +9,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/service_thumb.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
@@ -977,23 +978,14 @@ class _ServiceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              child: SizedBox(
-                width: 64,
-                height: 64,
-                child: photoUrl == null || photoUrl!.isEmpty
-                    // A service with no picture gets a neutral tile, never a hole.
-                    ? Container(
-                        color: AppColors.surfaceAlt,
-                        child: const Icon(
-                          Icons.medical_services_outlined,
-                          size: 24,
-                          color: AppColors.muted,
-                        ),
-                      )
-                    : Image.network(photoUrl!, fit: BoxFit.cover),
-              ),
+            // The same picture box the other service lists use: the service's own
+            // photograph, and the icon of the work it is when there is none or the
+            // picture does not arrive. The box is always full, so the row never jumps.
+            ServiceThumb(
+              photoUrl: photoUrl,
+              serviceName: name,
+              size: 64,
+              radius: AppRadius.card,
             ),
           ],
         ),
