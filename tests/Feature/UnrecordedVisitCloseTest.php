@@ -78,7 +78,10 @@ final class UnrecordedVisitCloseTest extends TestCase
             ]),
         ]);
 
-        $cairo = CarbonImmutable::now('Africa/Cairo');
+        // Yesterday, not today: the transition behind the sweep checks the visit against the
+        // real clock, so a visit dated later today cannot be closed while the test runs in
+        // the morning - which made this test pass all evening and fail after midnight.
+        $cairo = CarbonImmutable::now('Africa/Cairo')->subDay();
         $appointment = $this->visit($centre, $cairo->setTime(14, 0)->setTimezone('UTC'));
 
         $visits = app(UnrecordedVisits::class);
