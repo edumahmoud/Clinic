@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
@@ -366,6 +367,21 @@ class _CenterHomeState extends State<CenterHome> {
                             );
                           },
                         ),
+                    ],
+                    if (services.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      Text(l10n.t('home.services'), style: _sectionTitle),
+                      const SizedBox(height: _sectionGap),
+                      _ServicesRow(
+                        offerings: catalogue?.offerings ?? const <Offering>[],
+                        names: <String, String>{
+                          for (final ProviderService service in services)
+                            service.id: service.name(locale),
+                        },
+                        locale: locale,
+                        onOpen: (Offering offering) =>
+                            widget.onOpenDoctors(),
+                      ),
                     ],
                     if (specialties.isNotEmpty ||
                         _departments.isNotEmpty ||
@@ -796,6 +812,133 @@ class _Branch {
   static String? _clean(String? value) {
     final text = (value ?? '').trim();
     return text.isEmpty ? null : text;
+  }
+}
+
+/// The centre's services, as cards of their own.
+///
+/// Each card carries the service's name, how long a visit takes and what it costs - or
+/// «يحدد لاحقاً» when the centre decides the price after the examination. The card takes
+/// the same lift the doctor cards take, so the two rows read as one family on the screen.
+class _ServicesRow extends StatelessWidget {
+  const _ServicesRow({
+    required this.offerings,
+    required this.names,
+    required this.locale,
+    required this.onOpen,
+  });
+
+  final List<Offering> offerings;
+  final Map<String, String> names;
+  final String locale;
+  final ValueChanged<Offering> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    // One card per service: a service offered at two branches is one service.
+    final Map<String, Offering> byService = <String, Offering>{};
+    for (final Offering offering in offerings) {
+      byService.putIfAbsent(offering.serviceId, () => offering);
+    }
+    final List<Offering> cards = byService.values.toList(growable: false);
+
+    if (cards.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (int i = 0; i < cards.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            _ServiceCard(
+              offering: cards[i],
+              name: names[cards[i].serviceId] ?? '',
+              locale: locale,
+              priceLater: l10n.t('booking.priceLater'),
+              minutes: l10n.t('clinics.minutes', <String, Object?>{
+                'count': cards[i].durationMinutes,
+              }),
+              onTap: () => onOpen(cards[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({
+    required this.offering,
+    required this.name,
+    required this.locale,
+    required this.priceLater,
+    required this.minutes,
+    required this.onTap,
+  });
+
+  final Offering offering;
+  final String name;
+  final String locale;
+  final String priceLater;
+  final String minutes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 196,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+          // The doctor cards' lift, not a new one: the two rows are one family.
+          boxShadow: AppElevation.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              minutes,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              offering.priceKnown
+                  ? formatMoney(offering.priceMinor, offering.currency, locale)
+                  : priceLater,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
