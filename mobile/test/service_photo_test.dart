@@ -2,8 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:clinicflow/core/widgets/service_thumb.dart';
-import 'package:clinicflow/core/config.dart';
-import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -128,48 +126,5 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/65_service_photo_fallback_ar.png'),
     );
-  });
-
-  testWidgets('the centre page gives each service its own picture, not a face', (
-    tester,
-  ) async {
-    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
-    addTearDown(() => AppConfig.overrideCenter());
-    final Uint8List picture = File(
-      'test/fixtures/doctor_photo.jpg',
-    ).readAsBytesSync();
-    HttpOverrides.global = ImageHttpOverrides(picture);
-    addTearDown(() => HttpOverrides.global = null);
-    imageCache.clear();
-    imageCache.clearLiveImages();
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    // The centre the home page reads: its own provider row, its catalogue.
-    final FakeBackend backend = FakeBackend();
-    backend.providers.add(<String, dynamic>{
-      'id': FakeBackend.previewProviderId,
-      'display_name': 'مركز إتقان لطب الأسنان',
-      'provider_type': 'clinic',
-      'country_code': 'EG',
-      'default_currency': 'EGP',
-    });
-    final Harness harness = Harness(backend: backend);
-    await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar'));
-    await tester.pumpWidget(
-      harness.screen(CenterHome(onOpenDoctors: () {}, onOpenBookings: () {})),
-    );
-    await _settle(tester);
-
-    // The services row reads the picture off the service it sells. A service card
-    // that showed a doctor's photograph would tell a patient who will treat them,
-    // so the two addresses are pinned apart here.
-    final ServiceThumb thumb = tester.widget<ServiceThumb>(
-      find.byType(ServiceThumb).first,
-    );
-    expect(thumb.photoUrl, contains('services/'));
-    expect(thumb.photoUrl, isNot(contains('doctors/')));
   });
 }

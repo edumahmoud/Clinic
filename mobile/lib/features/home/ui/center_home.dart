@@ -9,7 +9,6 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/service_thumb.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
@@ -333,28 +332,28 @@ class _CenterHomeState extends State<CenterHome> {
                       // column of the grid, so the row reads as a grid with one card
                       // in it rather than a card floating in an empty band.
                       if (doctors.length == 1)
-                        // The card keeps a grid column's width and takes the middle of
-                        // the page: one card alone at the leading edge leaves the rest of
-                        // the row empty and reads as a card that failed to load.
-                        LayoutBuilder(
-                          builder: (BuildContext context, BoxConstraints box) =>
-                              Center(
-                            child: SizedBox(
-                              width: (box.maxWidth - AppSpacing.md) / 2,
-                              child: DoctorCard(
-                                doctor: doctors.first,
-                                cardColor: doctors.first.cardColor,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => DoctorPage(
-                                      doctor: doctors.first,
-                                      providerName: provider.displayName,
-                                      catalogue: catalogue!,
-                                    ),
+                        // The same end margin the row carries, so the one card keeps clear
+                        // of the glass instead of touching the frame.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          child: DoctorGrid(
+                          cards: <Widget>[
+                            DoctorCard(
+                              doctor: doctors.first,
+                              cardColor: doctors.first.cardColor,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctors.first,
+                                    providerName: provider.displayName,
+                                    catalogue: catalogue!,
                                   ),
                                 ),
                               ),
                             ),
+                          ],
                           ),
                         )
                       else
@@ -375,25 +374,6 @@ class _CenterHomeState extends State<CenterHome> {
                             );
                           },
                         ),
-                    ],
-                    if (services.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: _sectionGap),
-                      Text(l10n.t('home.services'), style: _sectionTitle),
-                      const SizedBox(height: _sectionGap),
-                      _ServicesRow(
-                        offerings: catalogue?.offerings ?? const <Offering>[],
-                        names: <String, String>{
-                          for (final ProviderService service in services)
-                            service.id: service.name(locale),
-                        },
-                        photos: <String, String?>{
-                          for (final ProviderService service in services)
-                            service.id: service.photoUrl,
-                        },
-                        locale: locale,
-                        onOpen: (Offering offering) =>
-                            widget.onOpenDoctors?.call(),
-                      ),
                     ],
                     if (specialties.isNotEmpty ||
                         _departments.isNotEmpty ||
@@ -646,7 +626,7 @@ class _DoctorChip extends StatelessWidget {
     return DoctorCard(
       doctor: doctor,
       cardColor: doctor.cardColor,
-      width: 240,
+      width: 172,
       onTap: onTap,
     );
   }
@@ -688,6 +668,11 @@ class _DoctorChip extends StatelessWidget {
 ///
 /// Only the cards the viewport can reach are built, so a centre with forty
 /// doctors costs the same as a centre with four.
+/// The white margin that dissolves a full-bleed row into the page.
+///
+/// Only on a side where the row actually continues: a row that fits, or the
+/// beginning of a row, keeps its first card whole. Fading the edge the row
+/// starts at washed out the first card and read as a broken card, not as air.
 class _DoctorsRow extends StatefulWidget {
   const _DoctorsRow({required this.doctors, required this.onOpen});
 
@@ -701,10 +686,7 @@ class _DoctorsRow extends StatefulWidget {
 class _DoctorsRowState extends State<_DoctorsRow> {
   /// The card's own width, and the air between two cards: enough to separate
   /// them, tight enough that the row reads as one run of cards.
-  // Wider than the list's tile: the centre page shows the doctor, not a directory.
-  // At 240 on a phone one card holds the screen and the next one peeks, which is what
-  // makes the row read as one doctor at a time rather than a strip of small ones.
-  static const double _cardWidth = 240;
+  static const double _cardWidth = 172;
   static const double _gap = 20;
 
   final ScrollController _controller = ScrollController();
@@ -764,20 +746,6 @@ class _DoctorsRowState extends State<_DoctorsRow> {
   }
 
   Widget _row(double width) {
-    if (widget.doctors.length == 1) {
-      // One doctor has nothing to peek at: a lone card at the leading edge leaves the
-      // rest of the row empty and reads as a card that failed to load. Centred, it reads
-      // as the one doctor the centre has.
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        child: Center(
-          child: _DoctorChip(
-            doctor: widget.doctors.first,
-            onTap: () => widget.onOpen(widget.doctors.first),
-          ),
-        ),
-      );
-    }
     final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
       offset: _offset,
       viewportWidth: width,
@@ -785,35 +753,18 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       cardWidth: _cardWidth,
       gap: _gap,
     );
-    return NotificationListener<ScrollEndNotification>(
-      onNotification: (ScrollEndNotification notification) {
-        // One card settles in focus: when the finger lifts the row moves to the
-        // nearest card start instead of stopping wherever it was left.
-        final double step = _cardWidth + _gap;
-        final double target = (_controller.offset / step).roundToDouble() * step;
-
-        if ((target - _controller.offset).abs() > 0.5) {
-          _controller.animateTo(
-            target.clamp(0, _controller.position.maxScrollExtent),
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-          );
-        }
-
-        return false;
-      },
-      child: SingleChildScrollView(
+    return SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
       // is only worth having when the card is whole.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      // The row's end margin is the fade's own width, so a card at the end of its
+      // travel sits clear of the glass and comes out from under the white edge.
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
       child: IntrinsicHeight(
         child: Row(
-          // Each card keeps its own height: stretching them to the tallest one cut the
-          // bottom band off a card whose photograph is taller than its neighbour's.
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: _gap),
@@ -827,7 +778,6 @@ class _DoctorsRowState extends State<_DoctorsRow> {
             ],
           ],
         ),
-      ),
       ),
     );
   }
@@ -873,14 +823,12 @@ class _ServicesRow extends StatelessWidget {
   const _ServicesRow({
     required this.offerings,
     required this.names,
-    required this.photos,
     required this.locale,
     required this.onOpen,
   });
 
   final List<Offering> offerings;
   final Map<String, String> names;
-  final Map<String, String?> photos;
   final String locale;
   final ValueChanged<Offering> onOpen;
 
@@ -912,7 +860,6 @@ class _ServicesRow extends StatelessWidget {
               name: names[cards[i].serviceId] ?? '',
               locale: locale,
               priceLater: l10n.t('booking.priceLater'),
-              photoUrl: photos[cards[i].serviceId],
               minutes: l10n.t('clinics.minutes', <String, Object?>{
                 'count': cards[i].durationMinutes,
               }),
@@ -932,7 +879,6 @@ class _ServiceCard extends StatelessWidget {
     required this.locale,
     required this.priceLater,
     required this.minutes,
-    this.photoUrl,
     required this.onTap,
   });
 
@@ -941,7 +887,6 @@ class _ServiceCard extends StatelessWidget {
   final String locale;
   final String priceLater;
   final String minutes;
-  final String? photoUrl;
   final VoidCallback onTap;
 
   @override
@@ -959,54 +904,35 @@ class _ServiceCard extends StatelessWidget {
           // The doctor cards' lift, not a new one: the two rows are one family.
           boxShadow: AppElevation.card,
         ),
-        // The same structure as the doctor card: a picture on one side and the words
-        // beside it, so the two rows read as one family rather than a photo and a label.
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    minutes,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    offering.priceKnown
-                        ? formatMoney(offering.priceMinor, offering.currency, locale)
-                        : priceLater,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            // The same picture box the other service lists use: the service's own
-            // photograph, and the icon of the work it is when there is none or the
-            // picture does not arrive. The box is always full, so the row never jumps.
-            ServiceThumb(
-              photoUrl: photoUrl,
-              serviceName: name,
-              size: 64,
-              radius: AppRadius.card,
+            const SizedBox(height: 4),
+            Text(
+              minutes,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              offering.priceKnown
+                  ? formatMoney(offering.priceMinor, offering.currency, locale)
+                  : priceLater,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
             ),
           ],
         ),

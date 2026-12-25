@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * This step is the floor the rest stands on: both tables learn which doctor they belong to,
  * and a doctor who somehow has more than one published week keeps one of them - the one
- * carrying the most rules, and the newest of those when they tie - while the rest are marked
+ * carrying the most rules, then the one with appointments on its slots, then the newest - while the rest are marked
  * `superseded`. Nothing is deleted: the archived rows keep their rules, their slots and the
  * bookings on those slots, so every appointment still resolves to its slot, its service and
  * its time. Archiving is reversible; deleting rows is not.
@@ -58,6 +58,15 @@ return new class extends Migration
             WHERE s.doctor_profile_id IS NULL
         SQL);
 
+        // The archive marks a week `superseded`, and the CHECK written when the table was
+        // created only allows draft, published and retired. Widen it first, or the archive
+        // dies on a constraint violation on any database this repository builds.
+        DB::statement('ALTER TABLE `doctor_schedules` DROP CONSTRAINT `doctor_schedules_status_chk`');
+        DB::statement(
+            "ALTER TABLE `doctor_schedules` ADD CONSTRAINT `doctor_schedules_status_chk`
+             CHECK (`status` IN ('draft', 'published', 'retired', 'superseded'))"
+        );
+
         $this->archiveTheSecondWeek();
     }
 
@@ -80,13 +89,22 @@ return new class extends Migration
                 ->where('doctor_profile_id', (string) $group->doctor_profile_id)
                 ->where('schedule_version', (int) $group->schedule_version)
                 ->where('status', 'published')
-                ->get(['id', 'created_at']);
+                ->get(['id', 'created_at', 'provider_id', 'offering_id', 'schedule_version']);
 
             $ranked = [];
             foreach ($rows as $row) {
                 $ranked[] = [
                     'id' => (string) $row->id,
                     'rules' => DB::table('doctor_schedule_rules')->where('schedule_id', (string) $row->id)->count(),
+                    // Slots hang off the offering and the schedule version, so this is how a
+                    // week's own grid is found: a week a patient is booked into is never the
+                    // one archived, whatever its rule count.
+                    'booked' => DB::table('appointment_slots as s')
+                        ->join('appointments as a', 'a.slot_id', '=', 's.id')
+                        ->where('s.provider_id', (string) $row->provider_id)
+                        ->where('s.offering_id', (string) $row->offering_id)
+                        ->where('s.schedule_version', (int) $row->schedule_version)
+                        ->count(),
                     'created_at' => (string) ($row->created_at ?? ''),
                 ];
             }
@@ -94,6 +112,12 @@ return new class extends Migration
             usort($ranked, static function (array $a, array $b): int {
                 if ($a['rules'] !== $b['rules']) {
                     return $b['rules'] <=> $a['rules'];
+                }
+
+                // Two weeks with the same rule count were ranked equal and one was picked
+                // arbitrarily: the week carrying appointments wins first, then the newest.
+                if ($a['booked'] !== $b['booked']) {
+                    return $b['booked'] <=> $a['booked'];
                 }
 
                 return strcmp($b['created_at'], $a['created_at']);
