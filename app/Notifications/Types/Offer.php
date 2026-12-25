@@ -9,8 +9,8 @@ namespace App\Notifications\Types;
  *
  * The words are the person's own, so this type carries no template of its own: it names
  * the channels and the category, and the campaign supplies the text. It travels on push
- * and in-app only, and it is off until a person leaves it on - an offer nobody asked for
- * is how a sender gets blocked.
+ * and in-app only - never SMS while that channel is off - and every one carries the line
+ * that says where the switch is, so leaving is as easy as it was to arrive.
  */
 final class Offer implements NotificationType, ComposedByPerson
 {
@@ -31,7 +31,7 @@ final class Offer implements NotificationType, ComposedByPerson
 
     public function onByDefault(): bool
     {
-        return false;
+        return true;
     }
 
     public function render(array $payload, string $locale): array

@@ -18,8 +18,14 @@ use Illuminate\Support\Facades\DB;
  */
 final class PushPreference
 {
-    /** Where the noise would cost more than it is worth, push stays quiet. */
-    public const PUSH_ON = ['new_booking', 'visit_checked_in', 'appointment_reminder'];
+    /**
+     * What a person gets before they have said otherwise.
+     *
+     * Offers are on: he approved that they go out on push and in-app, with a line in each
+     * one saying they can be turned off. What makes that honest is the switch below and the
+     * line in the message, not a default that quietly sends nothing.
+     */
+    public const PUSH_ON = ['new_booking', 'visit_checked_in', 'appointment_reminder', 'offers'];
 
     /** The event an appointment carries, and the category it belongs to. */
     private const CATEGORIES = [
@@ -35,8 +41,8 @@ final class PushPreference
         'appointment.rescheduled' => 'appointment_reminder',
         'appointment.needs_reschedule' => 'appointment_reminder',
         'appointment.on_its_day' => 'appointment_reminder',
-        // An offer is off until the person leaves it on: it is the one category whose
-        // default is no, and the switch the app shows is this row.
+        // An offer is its own category: the switch the app shows is this row, and turning
+        // it off removes the person from the audience before the next one is composed.
         'campaign.offer' => 'offers',
     ];
 

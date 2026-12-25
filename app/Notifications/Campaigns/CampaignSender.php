@@ -22,6 +22,11 @@ use RuntimeException;
  */
 final class CampaignSender
 {
+    /** Where a person turns these off, said in the message itself. */
+    public const OFF_LINE_AR = 'يمكنك إيقاف هذه العروض من إعدادات الإشعارات في التطبيق.';
+
+    public const OFF_LINE_EN = 'You can turn these offers off in the app\'s notification settings.';
+
     public function __construct(
         private readonly Audience $audience,
         private readonly Registry $types,
@@ -63,10 +68,17 @@ final class CampaignSender
 
         $title = trim((string) ($input['title'] ?? ''));
         $bodyAr = trim((string) ($input['body_ar'] ?? ''));
+        $bodyEn = isset($input['body_en']) && trim((string) $input['body_en']) !== ''
+            ? trim((string) $input['body_en'])."\n\n".self::OFF_LINE_EN
+            : null;
 
         if ($title === '' || $bodyAr === '') {
             throw new RuntimeException('campaign_needs_words');
         }
+
+        // The line is added here, not typed by the sender: a message that leaves without it
+        // is one the person cannot get out of.
+        $bodyAr .= "\n\n".self::OFF_LINE_AR;
 
         $filters = is_array($input['audience'] ?? null) ? $input['audience'] : [];
         $resolved = $this->audience->resolve($providerId, $filters);
@@ -84,7 +96,7 @@ final class CampaignSender
             'type' => $type->key(),
             'title' => $title,
             'body_ar' => $bodyAr,
-            'body_en' => isset($input['body_en']) ? (string) $input['body_en'] : null,
+            'body_en' => $bodyEn,
             'audience' => json_encode($filters, JSON_THROW_ON_ERROR),
             'audience_size' => count($resolved['user_ids']),
             'composed_by_user_id' => $composedBy,
@@ -102,7 +114,7 @@ final class CampaignSender
                 'campaign_id' => $campaignId,
                 'title' => $title,
                 'body_ar' => $bodyAr,
-                'body_en' => $input['body_en'] ?? null,
+                'body_en' => $bodyEn,
             ],
             $resolved['user_ids'],
             $providerId,

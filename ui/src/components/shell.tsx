@@ -9,6 +9,7 @@ import {
   ChartNoAxesCombined,
   ChevronDown,
   ClipboardList,
+  Megaphone,
   FileHeart,
   Hospital,
   LayoutDashboard,
@@ -93,6 +94,7 @@ const PLATFORM_NAV = [
   { href: "/platform", label: "لوحة المنصة", icon: LayoutDashboard, exact: true },
   { href: "/platform/providers", label: "المزوّدون", icon: Hospital, exact: false },
   { href: "/platform/activations", label: "طلبات الانضمام", icon: BadgeCheck, exact: false },
+  { href: "/platform/messages", label: "رسالة يكتبها إنسان", icon: Megaphone, exact: false },
   { href: "/platform/audit", label: "سجل التدقيق", icon: ClipboardList, exact: false },
   { href: "/platform/settings", label: "إعدادات المنصة", icon: Settings, exact: false },
 ];
