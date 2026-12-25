@@ -158,20 +158,14 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     await Future.wait<void>(<Future<void>>[
       () async {
         try {
-          specialties = await repository.specialties(
-            widget.providerId,
-            strict: true,
-          );
+          specialties = await repository.specialties(widget.providerId);
         } catch (error) {
           failure ??= error;
         }
       }(),
       () async {
         try {
-          categories = await repository.categories(
-            widget.providerId,
-            strict: true,
-          );
+          categories = await repository.categories(widget.providerId);
         } catch (error) {
           failure ??= error;
         }
@@ -259,7 +253,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
             ? const LoadingView()
             : _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : catalogue == null || departments.isEmpty
+            : departments.isEmpty
             ? EmptyView(
                 title: l10n.t('departments.empty'),
                 // A tab that says "no departments yet" when the request failed
