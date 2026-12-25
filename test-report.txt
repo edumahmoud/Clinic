@@ -1,0 +1,3032 @@
+
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/booking_details_actions_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/booking_details_actions_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/booking_details_actions_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/phone_state_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/phone_state_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/phone_state_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/l10n_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/l10n_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/l10n_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/day_cards_alignment_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/day_cards_alignment_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/day_cards_alignment_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/code_send_failure_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/code_send_failure_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/code_send_failure_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Clinic/Clinic/mobile/test/notes_test.dart: a sentence a receptionist wrote is kept as it is
+✅ /home/runner/work/Clinic/Clinic/mobile/test/notes_test.dart: an internal reference never reaches the patient
+✅ /home/runner/work/Clinic/Clinic/mobile/test/notes_test.dart: nothing stays nothing
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/booking_same_day_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/booking_same_day_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/booking_same_day_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/language_switch_shell_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/language_switch_shell_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/language_switch_shell_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Clinic/Clinic/mobile/test/branch_hours_windows_test.dart: a day with a midday break arrives as two windows
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/single_provider_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/single_provider_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/single_provider_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/refusal_reasons_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/refusal_reasons_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/refusal_reasons_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/next_appointment_details_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_details_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_details_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_time_test.dart: a timestamp with no zone is UTC, not the phone's wall clock
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_time_test.dart: the same instant written with a T is read the same way
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_time_test.dart: a timestamp that names its zone is taken at its word
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_time_test.dart: an empty or broken value is null, not 1970
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_time_test.dart: a slot from the API lands on the same instant it names
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_time_test.dart: a late slot lands on the next day in the clinic's own time
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/doctor_page_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/doctor_page_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/doctor_page_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_client_test.dart: presents the bearer token and asks for JSON
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_client_test.dart: sends a JSON body and the idempotency header
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_client_test.dart: turns a 422 into field errors
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_client_test.dart: reports an unauthorized answer and tells the session
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_client_test.dart: a dead socket is a network failure, not a server error
+✅ /home/runner/work/Clinic/Clinic/mobile/test/api_client_test.dart: a body that never finishes still times out
+✅ /home/runner/work/Clinic/Clinic/mobile/test/media_test.dart: a relative path hangs off the host, not off /api/v1
+✅ /home/runner/work/Clinic/Clinic/mobile/test/media_test.dart: a full address is left exactly as it is
+✅ /home/runner/work/Clinic/Clinic/mobile/test/media_test.dart: nothing stays nothing
+✅ /home/runner/work/Clinic/Clinic/mobile/test/media_test.dart: the appointment carries the doctor the API sends with it
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/appointment_card_service_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/appointment_card_service_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/appointment_card_service_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/booking_conflict_messages_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/booking_conflict_messages_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/booking_conflict_messages_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/branch_page_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/branch_page_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/branch_page_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/roles_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/roles_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/roles_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/queue_line_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/queue_line_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/queue_line_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/account_groups_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/account_groups_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/account_groups_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/booking_flow_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/booking_flow_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/booking_flow_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/push_registration_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/push_registration_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/push_registration_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/live_shots_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/live_shots_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/live_shots_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/doctor_apology_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/doctor_apology_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/doctor_apology_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/my_plan_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/my_plan_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/my_plan_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/next_appointment_row_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_row_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_row_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/registration_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/registration_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/registration_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/l10n_register_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/l10n_register_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/l10n_register_test.dart: lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/back_button_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/back_button_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/back_button_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/locale_register_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/locale_register_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/locale_register_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/slot_order_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/slot_order_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/slot_order_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/centre_empty_states_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/centre_empty_states_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/centre_empty_states_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/service_photo_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/service_photo_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/service_photo_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/doctors_wheel_window_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/doctors_wheel_window_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/doctors_wheel_window_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/specialties_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/specialties_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/specialties_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/countdown_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/countdown_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/countdown_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/account_header_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/account_header_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/account_header_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/patient_flow_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/patient_flow_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/patient_flow_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/auth_layout_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/auth_layout_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/auth_layout_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/visit_state_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/visit_state_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/visit_state_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/auth_keyboard_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/auth_keyboard_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/auth_keyboard_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/status_label_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/status_label_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/status_label_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Clinic/Clinic/mobile/test/models_test.dart: an offering parses the way the marketplace controller sends it
+✅ /home/runner/work/Clinic/Clinic/mobile/test/models_test.dart: a slot converts the UTC instant to local time
+✅ /home/runner/work/Clinic/Clinic/mobile/test/models_test.dart: an appointment knows whether it is still live
+✅ /home/runner/work/Clinic/Clinic/mobile/test/models_test.dart: a medical record keeps the chain and reports corrections
+✅ /home/runner/work/Clinic/Clinic/mobile/test/models_test.dart: money reads in the language of the reader
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/centre_and_profile_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/centre_and_profile_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/centre_and_profile_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Clinic/Clinic/mobile/test/code_boxes_test.dart: the boxes fill from the left on a rtl screen
+✅ /home/runner/work/Clinic/Clinic/mobile/test/code_boxes_test.dart: the boxes fill from the left on a ltr screen
+✅ /home/runner/work/Clinic/Clinic/mobile/test/code_boxes_test.dart: six boxes take six digits and no more
+✅ /home/runner/work/Clinic/Clinic/mobile/test/code_boxes_test.dart: a four digit code is refused by a six box field
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+✅ /home/runner/work/Clinic/Clinic/mobile/test/code_boxes_test.dart: tapping the boxes asks the keyboard back
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/doctors_row_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/doctors_row_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/doctors_row_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/next_appointment_face_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_face_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_face_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/next_appointment_overflow_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_overflow_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_overflow_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/notifications_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/notifications_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/notifications_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/golden_screens_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/golden_screens_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/golden_screens_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/departments_row_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/departments_row_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/departments_row_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/l10n_keys_used_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/l10n_keys_used_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/l10n_keys_used_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/medical_record_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/medical_record_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/medical_record_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/photo_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/photo_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/photo_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/patient_auth_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/patient_auth_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/patient_auth_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/repositories_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/repositories_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/repositories_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/tab_swipe_test.dart (failed after test completion)
+Error: The Dart compiler exited unexpectedly.
+package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+dart:async/future_impl.dart 990:13               Future._propagateToListeners
+dart:async/future_impl.dart 874:9                Future._propagateToListeners
+dart:async/future_impl.dart 732:5                Future._completeWithValue
+dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+dart:async/zone.dart 474:14                      Zone.runGuarded
+dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+::endgroup::
+lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+::group::❌ loading /home/runner/work/Clinic/Clinic/mobile/test/next_appointment_card_test.dart (failed)
+Failed to load "/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_card_test.dart":
+Compilation failed for testPath=/home/runner/work/Clinic/Clinic/mobile/test/next_appointment_card_test.dart: lib/core/i18n/l10n.dart:95:59: Error: Constant evaluation error:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                          ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/l10n.dart:95:49: Context: While analyzing:
+  static const Map<String, Map<String, String>> strings = kStrings;
+                                                ^
+lib/core/i18n/strings.dart:5:80: Error: Constant evaluation error:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                                                               ^
+lib/core/i18n/strings.dart:886:5: Context: The key '"queue.now"' conflicts with another existing key in the map.
+    "queue.now": "دورك الآن.",
+    ^
+lib/core/i18n/strings.dart:5:40: Context: While analyzing:
+const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
+                                       ^
+.
+
+::endgroup::
+
+::error::30 tests passed, 53 failed.
