@@ -48,8 +48,15 @@ return new class extends Migration
             return;
         }
 
-        if ($this->hasIndex('doctor_service_branches', 'doctor_service_branches_offering_unique')) {
-            DB::statement('ALTER TABLE `doctor_service_branches` DROP INDEX `doctor_service_branches_offering_unique`');
+        // The order matters on an empty database: at this moment `offering_unique` may be
+        // the only index whose leftmost column is doctor_profile_id, and the foreign key
+        // needs one, so it refuses to be dropped until the doctor index exists. Production
+        // never runs the drop, which is why the wrong order survived a schema diff there.
+        if (! $this->hasIndex('doctor_service_branches', 'doctor_service_branches_doctor_foreign')) {
+            DB::statement(
+                'ALTER TABLE `doctor_service_branches`
+                 ADD INDEX `doctor_service_branches_doctor_foreign` (`doctor_profile_id`)'
+            );
         }
 
         if (! $this->hasIndex('doctor_service_branches', 'doctor_service_branches_identity_unique')) {
@@ -60,11 +67,8 @@ return new class extends Migration
             );
         }
 
-        if (! $this->hasIndex('doctor_service_branches', 'doctor_service_branches_doctor_foreign')) {
-            DB::statement(
-                'ALTER TABLE `doctor_service_branches`
-                 ADD INDEX `doctor_service_branches_doctor_foreign` (`doctor_profile_id`)'
-            );
+        if ($this->hasIndex('doctor_service_branches', 'doctor_service_branches_offering_unique')) {
+            DB::statement('ALTER TABLE `doctor_service_branches` DROP INDEX `doctor_service_branches_offering_unique`');
         }
     }
 
