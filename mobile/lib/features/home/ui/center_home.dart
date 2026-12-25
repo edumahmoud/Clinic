@@ -333,22 +333,29 @@ class _CenterHomeState extends State<CenterHome> {
                       // column of the grid, so the row reads as a grid with one card
                       // in it rather than a card floating in an empty band.
                       if (doctors.length == 1)
-                        DoctorGrid(
-                          cards: <Widget>[
-                            DoctorCard(
-                              doctor: doctors.first,
-                              cardColor: doctors.first.cardColor,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => DoctorPage(
-                                    doctor: doctors.first,
-                                    providerName: provider.displayName,
-                                    catalogue: catalogue!,
+                        // The card keeps a grid column's width and takes the middle of
+                        // the page: one card alone at the leading edge leaves the rest of
+                        // the row empty and reads as a card that failed to load.
+                        LayoutBuilder(
+                          builder: (BuildContext context, BoxConstraints box) =>
+                              Center(
+                            child: SizedBox(
+                              width: (box.maxWidth - AppSpacing.md) / 2,
+                              child: DoctorCard(
+                                doctor: doctors.first,
+                                cardColor: doctors.first.cardColor,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => DoctorPage(
+                                      doctor: doctors.first,
+                                      providerName: provider.displayName,
+                                      catalogue: catalogue!,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         )
                       else
                         // The row takes the height of its tallest card instead of a
