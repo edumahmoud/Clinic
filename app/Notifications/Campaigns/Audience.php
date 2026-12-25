@@ -31,6 +31,15 @@ final class Audience
             ->where('a.provider_id', $providerId)
             ->whereNotNull('pt.user_id');
 
+        // «كل المستخدمين»: everyone who has the app for this centre, whatever they did
+        // or when. The centre is the link - a patient record reaches it through a visit -
+        // so the same join answers it and no list is typed by hand.
+        if ($filter === 'all_patients') {
+            $candidates = array_map('strval', $query->distinct()->pluck('u.id')->all());
+
+            return $this->withoutThoseWhoTurnedOffersOff($candidates);
+        }
+
         match ($filter) {
             'upcoming_visit' => $query
                 ->where('a.starts_at', '>=', now())
@@ -45,6 +54,17 @@ final class Audience
 
         $candidates = array_map('strval', $query->distinct()->pluck('u.id')->all());
 
+        return $this->withoutThoseWhoTurnedOffersOff($candidates);
+    }
+
+    /**
+     * The one rule every audience obeys: whoever turned offers off is not reached.
+     *
+     * @param  array<int, string>  $candidates
+     * @return array{user_ids: array<int, string>, excluded: array<string, int>}
+     */
+    private function withoutThoseWhoTurnedOffersOff(array $candidates): array
+    {
         $optedOut = array_map('strval', DB::table('user_notification_preferences')
             ->whereIn('user_id', $candidates)
             ->where('category', 'offers')
