@@ -791,10 +791,16 @@ void main() {
       id: FakeBackend.previewProviderId,
     );
     addTearDown(() => AppConfig.overrideCenter());
-    tester.view.physicalSize = const Size(390, 844);
+    // Taller than a phone, so one frame carries the whole page: the doctor, the
+    // specialties and the services together.
+    tester.view.physicalSize = const Size(390, 1180);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final backend = FakeBackend();
+    // A centre that has given its services no picture. The harness answers every
+    // image request with the same photograph, so a service photo here would
+    // photograph as the doctor's face; the icon tile is what a patient sees for
+    // such a service.
+    final backend = FakeBackend()..servicesWithoutPhoto = true;
     backend.providers.add(<String, dynamic>{
       'id': FakeBackend.previewProviderId,
       'display_name': 'مركز إتقان لطب الأسنان',
