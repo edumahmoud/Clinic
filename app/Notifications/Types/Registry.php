@@ -18,6 +18,7 @@ final class Registry
     {
         return [
             new BookingConfirmed,
+            new VisitCheckedIn,
             new VisitOnItsDay,
             new Offer,
         ];
