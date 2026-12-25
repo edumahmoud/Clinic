@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/media.dart';
 import '../../../core/theme/app_theme.dart';
@@ -456,7 +455,6 @@ class _CenterHomeState extends State<CenterHome> {
                       // «التخصصات» so the page reads as one family of circles.
                       _ServiceDiscsRow(
                         services: services,
-                        offerings: catalogue?.offerings ?? const <Offering>[],
                         locale: locale,
                         onOpen: (ProviderService service) =>
                             widget.onOpenDoctors?.call(),
@@ -516,7 +514,12 @@ class _CenterHomeState extends State<CenterHome> {
   List<Widget> _padded(List<Widget> children) {
     return <Widget>[
       for (final Widget child in children)
-        if (child is _DoctorsRow)
+        // The three rows of cards and discs carry their own margin - the fade's own
+        // width - so they are not padded twice and their first item lines up with the
+        // doctors row's first card.
+        if (child is _DoctorsRow ||
+            child is _SpecialtyRow ||
+            child is _ServiceDiscsRow)
           child
         else
           Padding(
@@ -1069,7 +1072,7 @@ class _SpecialtyRow extends StatelessWidget {
           for (int i = 0; i < specialties.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: AppSpacing.md),
             SizedBox(
-              width: _size + 8,
+              width: _size,
               child: InkWell(
                 onTap: () => onSelect(specialties[i]),
                 borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1122,7 +1125,7 @@ class _SpecialtyRow extends StatelessWidget {
     return _DiscsRow(
       children: discs,
       contentWidth:
-          specialties.length * (_size + 8) +
+          specialties.length * _size +
           (specialties.length - 1).clamp(0, 999) * AppSpacing.md,
     );
   }
@@ -1158,20 +1161,16 @@ class _SpecialtyRow extends StatelessWidget {
 class _ServiceDiscsRow extends StatelessWidget {
   const _ServiceDiscsRow({
     required this.services,
-    required this.offerings,
     required this.locale,
     required this.onOpen,
   });
 
   final List<ProviderService> services;
-  final List<Offering> offerings;
   final String locale;
   final ValueChanged<ProviderService> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
     // One disc per service: a service sold at two branches is one service.
     final Map<String, ProviderService> byId = <String, ProviderService>{
       for (final ProviderService service in services) service.id: service,
@@ -1182,10 +1181,7 @@ class _ServiceDiscsRow extends StatelessWidget {
             if (i > 0) const SizedBox(width: AppSpacing.md),
             _ServiceDisc(
               service: byId.values.elementAt(i),
-              offering: _offeringFor(byId.values.elementAt(i).id),
               locale: locale,
-              priceLater: l10n.t('booking.priceLater'),
-              freeLabel: l10n.t('booking.free'),
               onTap: () => onOpen(byId.values.elementAt(i)),
             ),
           ],
@@ -1194,36 +1190,21 @@ class _ServiceDiscsRow extends StatelessWidget {
     return _DiscsRow(
       children: discs,
       contentWidth:
-          byId.length * (_ServiceDisc._size + 8) +
+          byId.length * _ServiceDisc._size +
           (byId.length - 1).clamp(0, 999) * AppSpacing.md,
     );
-  }
-
-  Offering? _offeringFor(String serviceId) {
-    for (final Offering offering in offerings) {
-      if (offering.serviceId == serviceId) {
-        return offering;
-      }
-    }
-    return null;
   }
 }
 
 class _ServiceDisc extends StatelessWidget {
   const _ServiceDisc({
     required this.service,
-    required this.offering,
     required this.locale,
-    required this.priceLater,
-    required this.freeLabel,
     required this.onTap,
   });
 
   final ProviderService service;
-  final Offering? offering;
   final String locale;
-  final String priceLater;
-  final String freeLabel;
   final VoidCallback onTap;
 
   static const double _size = 76;
@@ -1231,15 +1212,9 @@ class _ServiceDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String name = service.name(locale);
-    final Offering? o = offering;
-    final String price = o == null || !o.priceKnown
-        ? priceLater
-        : o.priceMinor == 0
-        ? freeLabel
-        : formatMoney(o.priceMinor, o.currency, locale);
 
     return SizedBox(
-      width: _size + 8,
+      width: _size,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1269,16 +1244,6 @@ class _ServiceDisc extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.text,
-              ),
-            ),
-            Text(
-              price,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
               ),
             ),
           ],

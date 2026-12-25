@@ -8,6 +8,7 @@ use App\Audit\AuditLog;
 use App\Payments\ObligationService;
 use App\Pricing\Offers;
 use App\Scheduling\VisitDuration;
+use App\Services\TreatmentPlans;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -81,6 +82,9 @@ final class BookingService
         string $idempotencyKey,
         string $channel = 'web',
         string $actorRole = AppointmentHistory::PATIENT,
+        // A staff booking made as a session of a treatment plan: the item it belongs to.
+        // Null for every other booking, which is what keeps the treatment gate shut.
+        ?string $planItemId = null,
     ): BookingResult {
         $fingerprint = hash('sha256', $providerId.'|'.$slotId.'|'.$patientId);
         $keyHash = hash('sha256', $idempotencyKey);
@@ -100,7 +104,8 @@ final class BookingService
                 $keyHash,
                 $fingerprint,
                 $channel,
-                $actorRole
+                $actorRole,
+                $planItemId
             ): BookingResult {
                 $slot = DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
@@ -153,7 +158,24 @@ final class BookingService
                     ->where('id', (string) $offeringRow['provider_service_id'])
                     ->value('kind');
 
-                if (is_string($serviceKind) && $serviceKind !== 'direct') {
+                // The plan is the door to a treatment or a follow-up service: a booking
+                // that names the item it is a session of is that door, and it is the only
+                // way through. Everything else still meets the refusal below.
+                if ($planItemId !== null) {
+                    $belongsToThePlan = DB::table('treatment_plan_items as i')
+                        ->join('treatment_plans as p', 'p.id', '=', 'i.plan_id')
+                        ->where('i.provider_id', $providerId)
+                        ->where('i.id', $planItemId)
+                        ->where('p.patient_id', $patientId)
+                        ->where('p.doctor_profile_id', $doctorId)
+                        ->exists();
+
+                    if (! $belongsToThePlan) {
+                        return new BookingResult('conflict', null, 'plan_item_not_found');
+                    }
+                }
+
+                if ($planItemId === null && is_string($serviceKind) && $serviceKind !== 'direct') {
                     // A treatment is opened by the doctor after the examination, so the
                     // app sends the patient to the doctor instead of a checkout.
                     return new BookingResult(
@@ -454,6 +476,14 @@ final class BookingService
                     $actorUserId,
                     $keyHash,
                 );
+
+                // A session of a plan: the visit hangs on the item it was booked for, and
+                // the service moves the money onto the item rather than leaving a price of
+                // its own on the visit. It runs inside this transaction, so a visit that
+                // never attached is a visit that never happened.
+                if ($planItemId !== null) {
+                    app(TreatmentPlans::class)->attachAppointment($providerId, $appointmentId, $planItemId);
+                }
 
                 if ($offer !== null) {
                     app(Offers::class)->markUsed($offer['id']);
