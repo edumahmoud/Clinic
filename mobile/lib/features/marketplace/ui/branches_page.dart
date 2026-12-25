@@ -374,9 +374,16 @@ class _BranchesPageState extends State<BranchesPage> {
                       const SizedBox(height: AppSpacing.sm),
                       Row(
                         children: <Widget>[
+                          // The same blank band the home card had: a button's tap target
+                          // is taller than its label, and inside a card that reads as an
+                          // empty row under the branch.
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => _openBranch(pin),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 34),
+                                visualDensity: VisualDensity.compact,
+                              ),
                               child: Text(l10n.t('branches.details')),
                             ),
                           ),
@@ -384,6 +391,10 @@ class _BranchesPageState extends State<BranchesPage> {
                           Expanded(
                             child: FilledButton.icon(
                               onPressed: () => _openDirections(pin),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 34),
+                                visualDensity: VisualDensity.compact,
+                              ),
                               icon: const Icon(
                                 Icons.directions_rounded,
                                 size: 18,

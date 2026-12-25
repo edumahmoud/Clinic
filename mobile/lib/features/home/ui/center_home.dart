@@ -895,8 +895,12 @@ class _BranchCard extends StatelessWidget {
                 icon: const Icon(Icons.directions_outlined, size: 18),
                 label: Text(l10n.t('home.directions')),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 34),
+                  // A 12.5px label in a 48px tap target left a blank band under the card's
+                  // last line, which reads as an empty row inside the card. The target stays
+                  // tall enough to hit and the box stops padding it out.
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: const Size(0, 28),
+                  visualDensity: VisualDensity.compact,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   foregroundColor: AppColors.primary,
                   textStyle: const TextStyle(
