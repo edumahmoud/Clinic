@@ -449,6 +449,12 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware(['gate:G-06'])
                 ->name('providers.appointments.outcome');
 
+            // The desk's «تذكير» on a visit row: one reminder per visit per short window,
+            // the same branch authority that lets the desk record its outcome.
+            Route::post('providers/{provider}/appointments/{appointment}/remind', [ProviderAppointmentController::class, 'remind'])
+                ->middleware(['gate:G-06', 'provider.capability:operations'])
+                ->name('providers.appointments.remind');
+
             // The clinical note of one visit: the appointment doctor writes and corrects
             // it, and the appointment's doctor or its patient reads it. No capability
             // grants this - ClinicalAccess decides from the visit itself, and a manager

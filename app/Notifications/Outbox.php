@@ -49,6 +49,9 @@ final class Outbox
     /** The visit is today: the one message the system sends on its own morning. */
     public const ON_ITS_DAY = 'appointment.on_its_day';
 
+    /** The desk pressed «تذكير» on a visit row: a person asked, so it carries his name. */
+    public const DESK_REMINDER = 'appointment.desk_reminder';
+
     /** An offer a person composed, carried by the same outbox as everything else. */
     public const CAMPAIGN_OFFER = 'campaign.offer';
 

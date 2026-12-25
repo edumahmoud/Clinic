@@ -15,6 +15,7 @@ use App\Booking\VisitOutcome;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
+use App\Notifications\DeskReminder;
 use App\Payments\ObligationService;
 use App\Scheduling\OpeningHours;
 use App\Support\PatientPhoto;
@@ -199,6 +200,39 @@ final class ProviderAppointmentController extends Controller
      * no-show is the desk's work on the visit's branch, and saying the patient came is the
      * visit's own doctor's act or the owner's.
      */
+    /**
+     * The desk reminds a patient of a visit he already has.
+     *
+     * The same authority that lets the desk record what happened to the visit: it is
+     * work on the visit's branch, not the doctor's own act. Nothing is composed here -
+     * the notification carries the time, the branch and the doctor, and one tap inside
+     * the window sends nothing at all.
+     */
+    public function remind(Request $request, string $provider, string $appointment, DeskReminder $reminders): JsonResponse
+    {
+        $user = $this->user($request);
+        $access = new ProviderAccess((string) $user->id);
+
+        $branchId = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->value('branch_id');
+
+        if ($branchId === null && ! DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->exists()) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        abort_unless(
+            $access->mayActOnBranch($provider, 'operations', $branchId === null ? null : (string) $branchId),
+            403,
+            'branch_scope_forbidden',
+        );
+
+        $result = $reminders->send($provider, $appointment, (string) $user->id);
+
+        return response()->json($result);
+    }
+
     public function outcome(Request $request, string $provider, string $appointment): JsonResponse
     {
         $data = $request->validate([

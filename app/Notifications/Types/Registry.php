@@ -20,6 +20,7 @@ final class Registry
             new BookingConfirmed,
             new VisitCheckedIn,
             new VisitOnItsDay,
+            new VisitRemindedByDesk,
             new Offer,
         ];
     }

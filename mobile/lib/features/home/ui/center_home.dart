@@ -23,6 +23,7 @@ import '../../departments/ui/departments_page.dart';
 import '../../marketplace/data/service_category.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../../marketplace/ui/branch_page.dart';
+import '../../marketplace/ui/branches_page.dart';
 import 'home_page.dart';
 
 /// The air around a section's title, the same above it and below it, and the
@@ -255,8 +256,9 @@ class _CenterHomeState extends State<CenterHome> {
                   0,
                   AppSpacing.lg,
                   0,
-                  // Room under the last card so the bar never sits on it.
-                  AppSpacing.xxxl + 48,
+                  // Room under the last card so the bar never sits on it, and no
+                  // more: the page ends at the card, not in a band of white.
+                  AppSpacing.xxxl,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate(_padded(<Widget>[
@@ -482,6 +484,19 @@ class _CenterHomeState extends State<CenterHome> {
                                 ),
                               ),
                             ),
+                          ),
+                        ),
+                      if (branches.length > 1)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    BranchesPage(providerId: provider.id),
+                              ),
+                            ),
+                            child: Text(l10n.t('home.viewAll')),
                           ),
                         ),
                     ],
@@ -993,6 +1008,51 @@ class _BranchCard extends StatelessWidget {
 /// The specialties as one row of circles: the same shape the departments row
 /// had, carrying the centre's own specialty names and how many doctors work in
 /// each.
+/// The discs: centred when they fit the page, scrolling under the edge treatment
+/// when they do not.
+///
+/// A row of four discs on a wide phone leaves white at the end of the line and reads
+/// as a row pushed to one side; the same row on a narrow phone has to scroll. Both
+/// are the same row, so the width decides which one is drawn - and when nothing is
+/// hidden there is nothing to fade.
+class _DiscsRow extends StatelessWidget {
+  const _DiscsRow({required this.children, required this.contentWidth});
+
+  final List<Widget> children;
+  final double contentWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        final bool fits = contentWidth + _RowEdgeFade.edge * 2 <= box.maxWidth;
+        if (fits) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _RowEdgeFade.edge),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          );
+        }
+        return _RowEdgeFade(
+          rtl: rtl,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: _RowEdgeFade.edge),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _SpecialtyRow extends StatelessWidget {
   const _SpecialtyRow({required this.specialties, required this.onSelect});
 
@@ -1005,16 +1065,7 @@ class _SpecialtyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    // The doctor row's own edge treatment: the same fade over the same margin.
-    return _RowEdgeFade(
-      rtl: rtl,
-      child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: _RowEdgeFade.edge),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
+    final List<Widget> discs = <Widget>[
           for (int i = 0; i < specialties.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: AppSpacing.md),
             SizedBox(
@@ -1066,9 +1117,13 @@ class _SpecialtyRow extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-      ),
+    ];
+
+    return _DiscsRow(
+      children: discs,
+      contentWidth:
+          specialties.length * (_size + 8) +
+          (specialties.length - 1).clamp(0, 999) * AppSpacing.md,
     );
   }
 
@@ -1122,15 +1177,7 @@ class _ServiceDiscsRow extends StatelessWidget {
       for (final ProviderService service in services) service.id: service,
     };
 
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    return _RowEdgeFade(
-      rtl: rtl,
-      child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: _RowEdgeFade.edge),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
+    final List<Widget> discs = <Widget>[
           for (int i = 0; i < byId.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: AppSpacing.md),
             _ServiceDisc(
@@ -1142,9 +1189,13 @@ class _ServiceDiscsRow extends StatelessWidget {
               onTap: () => onOpen(byId.values.elementAt(i)),
             ),
           ],
-        ],
-      ),
-      ),
+    ];
+
+    return _DiscsRow(
+      children: discs,
+      contentWidth:
+          byId.length * (_ServiceDisc._size + 8) +
+          (byId.length - 1).clamp(0, 999) * AppSpacing.md,
     );
   }
 
