@@ -41,3 +41,9 @@ Schedule::command('idempotency:prune')
 Schedule::command('appointments:send-reminders')
     ->everyMinute()
     ->withoutOverlapping();
+
+// The visit is today: once, on the morning of the visit, in the branch's own clock. The
+// row the command writes is what keeps it to once.
+Schedule::command('appointments:send-day-notices')
+    ->everyTenMinutes()
+    ->withoutOverlapping();
