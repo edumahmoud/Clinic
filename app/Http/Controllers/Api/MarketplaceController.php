@@ -483,9 +483,21 @@ final class MarketplaceController extends Controller
     /** Whether this offering has a published week at all, whatever it holds. */
     private function hasSchedule(string $providerId, string $offeringId): bool
     {
+        $doctorId = (string) DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->value('doctor_profile_id');
+
+        // The week is the doctor's: a doctor who published one has it for every service he
+        // offers, and a doctor who published nothing has none for any of them.
         return DB::table('doctor_schedules')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
+            ->where(function ($doctor) use ($doctorId, $offeringId): void {
+                $doctor->where('doctor_profile_id', $doctorId)
+                    ->orWhere(function ($legacy) use ($offeringId): void {
+                        $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                    });
+            })
             ->exists();
     }
 
