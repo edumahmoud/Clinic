@@ -88,6 +88,45 @@ final class ProviderAccess
     }
 
     /**
+     * Whether this member's grants at the centre are held provider-wide.
+     *
+     * The memberships answer the console reads says `provider_wide` when every role and
+     * capability row of the membership names no branch. A read that then refuses the
+     * same member for want of a branch contradicts the answer this API already gave, so
+     * the refusal asks this first: only a member genuinely scoped to one branch has to
+     * name it.
+     */
+    public function isProviderWide(string $providerId): bool
+    {
+        if ($this->hasActiveMembership($providerId) === false) {
+            return false;
+        }
+
+        $scoped = $this->effectiveQuery('provider_role_assignments', $providerId)
+            ->whereIn('membership_id', function ($sub) use ($providerId): void {
+                $sub->select('id')
+                    ->from('provider_memberships')
+                    ->where('provider_id', $providerId)
+                    ->where('user_id', $this->userId)
+                    ->where('status', 'active');
+            })
+            ->whereNotNull('branch_id')
+            ->exists()
+            || $this->effectiveQuery('provider_capability_assignments', $providerId)
+                ->whereIn('membership_id', function ($sub) use ($providerId): void {
+                    $sub->select('id')
+                        ->from('provider_memberships')
+                        ->where('provider_id', $providerId)
+                        ->where('user_id', $this->userId)
+                        ->where('status', 'active');
+                })
+                ->whereNotNull('branch_id')
+                ->exists();
+
+        return $scoped === false;
+    }
+
+    /**
      * Whether this user may act on a resource that lives in one branch.
      *
      * The branch comes from the resource, never from the request: a grant made for branch

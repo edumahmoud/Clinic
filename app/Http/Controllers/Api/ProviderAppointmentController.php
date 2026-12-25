@@ -648,10 +648,14 @@ final class ProviderAppointmentController extends Controller
         // The call centre works the whole day's list, so the booking grant reads it
         // provider-wide the way operations does: narrowing it to a branch would leave
         // the person on the phone unable to see the patients they must call.
+        // A member whose grants are held provider-wide reads the centre's day across all
+        // branches, the way the manager does. The memberships answer already calls them
+        // provider_wide, so refusing them for want of a branch contradicted it.
         $providerWide = $isSupervisor
             || $access->hasCapability($provider, 'operations')
             || $access->hasCapability($provider, 'booking')
-            || $scopedToSelf;
+            || $scopedToSelf
+            || $access->isProviderWide($provider);
 
         // A call is one employee's from the moment they take it, and the rule lives
         // here rather than in the browser: someone whose only way into this list is the

@@ -67,10 +67,13 @@ final class ProviderPatientController extends Controller
         // The payload carries the branch, so the question is about that branch: a
         // provider-wide member may ask for any of them, and a branch-scoped one only for
         // the branch the grant names. Naming no branch stays the provider-wide read.
+        // A member whose grants are held provider-wide names no branch, because there is
+        // none to name: the memberships answer says provider_wide for them.
         $providerWide = $access->hasRole($provider, 'provider_supervisor')
             || $post === 'doctor'
             || $access->hasCapability($provider, 'operations')
-            || $access->hasCapability($provider, 'booking');
+            || $access->hasCapability($provider, 'booking')
+            || $access->isProviderWide($provider);
 
         if (! $providerWide) {
             if ($branchId === null) {
