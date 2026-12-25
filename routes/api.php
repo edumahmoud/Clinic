@@ -761,6 +761,12 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.notifications.read-all');
         Route::post('me/notifications/{notification}/read', [NotificationController::class, 'markRead'])
             ->name('me.notifications.read');
+        // Taking a notification out of his own inbox. The outbox event the centre
+        // sent stays where it is: this removes his copy, not the campaign record.
+        Route::delete('me/notifications/{notification}', [NotificationController::class, 'destroy'])
+            ->name('me.notifications.destroy');
+        Route::delete('me/notifications', [NotificationController::class, 'clear'])
+            ->name('me.notifications.clear');
 
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])

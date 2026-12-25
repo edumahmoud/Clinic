@@ -39,6 +39,38 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
+  /// Emptying the inbox asks first: it is one press that removes everything.
+  Future<void> _confirmClear() async {
+    final l10n = L10n.of(context);
+    final bool? yes = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.t('notifications.deleteAll')),
+        content: Text(l10n.t('notifications.deleteAllBody')),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.t('common.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.t('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) {
+      return;
+    }
+    await AppScope.of(context).notifications.clearAll();
+    await _load();
+  }
+
+  Future<void> _deleteOne(AppNotification item) async {
+    await AppScope.of(context).notifications.delete(item.id);
+    await _load(keepList: true);
+  }
+
   Future<void> _load({bool keepList = false}) async {
     setState(() {
       _loading = !keepList;
@@ -168,6 +200,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
               },
               child: Text(l10n.t('notifications.markAll')),
             ),
+          if (_items.isNotEmpty)
+            IconButton(
+              tooltip: l10n.t('notifications.deleteAll'),
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: _confirmClear,
+            ),
         ],
       ),
       body: SafeArea(
@@ -249,6 +287,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         height: 1.5,
                                       ),
                                     ),
+                                  ),
+                                  // One line leaves the inbox; the centre's record of
+                                  // what it sent stays with the centre.
+                                  IconButton(
+                                    tooltip: l10n.t('common.delete'),
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: AppColors.muted,
+                                    ),
+                                    onPressed: () => _deleteOne(item),
                                   ),
                                 ],
                               ),

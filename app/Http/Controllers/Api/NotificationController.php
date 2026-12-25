@@ -95,6 +95,46 @@ final class NotificationController extends Controller
         return response()->json(['marked' => $marked]);
     }
 
+    /**
+     * One notification leaves his inbox.
+     *
+     * The row here is the copy the centre delivered to this account; the outbox
+     * event that produced it is the centre's record and is not touched, so a
+     * campaign still knows what it sent and to whom.
+     */
+    public function destroy(Request $request, string $notification): JsonResponse
+    {
+        $userId = $this->user($request);
+
+        $deleted = DB::table('notifications')
+            ->where('user_id', $userId)
+            ->where('id', $notification)
+            ->delete();
+
+        if ($deleted === 0) {
+            return response()->json(['reason' => 'notification_not_found'], 404);
+        }
+
+        return response()->json([
+            'id' => $notification,
+            'deleted' => true,
+            'unread' => DB::table('notifications')->where('user_id', $userId)->whereNull('read_at')->count(),
+        ]);
+    }
+
+    /**
+     * The whole inbox leaves at once, for this account only. Same rule: the
+     * centre's record of what it sent is not his to delete, and not ours.
+     */
+    public function clear(Request $request): JsonResponse
+    {
+        $userId = $this->user($request);
+
+        $deleted = DB::table('notifications')->where('user_id', $userId)->delete();
+
+        return response()->json(['deleted' => $deleted, 'unread' => 0]);
+    }
+
     private function user(Request $request): string
     {
         $user = $request->user();
