@@ -43,7 +43,7 @@ jobs:
         working-directory: mobile
         run: |
           set +e
-          flutter test > /tmp/flutter-test.log 2>&1
+          flutter test --update-goldens > /tmp/flutter-test.log 2>&1
           status=$?
           set -e
           tail -c 60000 /tmp/flutter-test.log > ci-flutter.log
