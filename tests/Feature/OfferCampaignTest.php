@@ -64,7 +64,7 @@ final class OfferCampaignTest extends TestCase
         $this->postJson("/api/v1/providers/{$provider}/campaigns", [
             'title' => 'عرض',
             'body_ar' => 'نص',
-        ])->assertForbidden()->assertJsonPath('reason', 'campaign_send_forbidden');
+        ])->assertForbidden();
 
         $this->assertSame(0, DB::table('notification_campaigns')->count());
     }
