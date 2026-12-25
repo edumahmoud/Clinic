@@ -331,9 +331,6 @@ class _CenterHomeState extends State<CenterHome> {
                       // One doctor wears the same tile the lists use, in the first
                       // column of the grid, so the row reads as a grid with one card
                       // in it rather than a card floating in an empty band.
-                      // One doctor wears the same tile the lists use, in the first
-                      // column of the grid, so the row reads as a grid with one card
-                      // in it rather than a card floating in an empty band.
                       if (doctors.length == 1)
                         DoctorGrid(
                           cards: <Widget>[
@@ -352,7 +349,6 @@ class _CenterHomeState extends State<CenterHome> {
                             ),
                           ],
                         )
-                      else
                       else
                         // The row takes the height of its tallest card instead of a
                         // number: the card is its picture plus its own two lines, and
