@@ -60,8 +60,11 @@ final class BranchProfile
                         'windows' => $windows,
                     ];
 
+                    // A closed day keeps whatever the branch itself wrote - «مغلق» is a
+                    // sentence a person typed, and replacing it with an empty string would
+                    // say "unknown" where the clinic said "shut".
                     $merged[(string) $day] = $windows === []
-                        ? ''
+                        ? (string) (OpeningHours::legacy($own)[(string) $day] ?? '')
                         : implode(', ', array_map(
                             static fn (array $window): string => $window['from'].'-'.$window['to'],
                             $windows,

@@ -260,9 +260,12 @@ final class Availability
             return $timed;
         }
 
+        // Keyed by the instant, not by the string the database returns: a DATETIME(6) row
+        // carries microseconds and a formatted instant does not, and a map that mixes the
+        // two finds nothing and offers nothing.
         $byStart = [];
         foreach ($timed as $row) {
-            $byStart[(string) $row['starts_at']] = $row;
+            $byStart[CarbonImmutable::parse((string) $row['starts_at'], 'UTC')->toDateTimeString()] = $row;
         }
 
         return $timed
