@@ -332,7 +332,13 @@ class _CenterHomeState extends State<CenterHome> {
                       // column of the grid, so the row reads as a grid with one card
                       // in it rather than a card floating in an empty band.
                       if (doctors.length == 1)
-                        DoctorGrid(
+                        // The same end margin the row carries, so the one card keeps clear
+                        // of the glass instead of touching the frame.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          child: DoctorGrid(
                           cards: <Widget>[
                             DoctorCard(
                               doctor: doctors.first,
@@ -348,6 +354,7 @@ class _CenterHomeState extends State<CenterHome> {
                               ),
                             ),
                           ],
+                          ),
                         )
                       else
                         // The row takes the height of its tallest card instead of a
