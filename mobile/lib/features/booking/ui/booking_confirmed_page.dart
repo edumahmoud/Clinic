@@ -36,22 +36,12 @@ class BookingConfirmedPage extends StatelessWidget {
           child: Column(
             children: <Widget>[
               const SizedBox(height: AppSpacing.xxxl),
-              // The visit is booked, not paid for: the mark is the app's teal,
-              // the same family as the confirmed phone, never the coral that
-              // belongs to what you press.
-              Container(
-                width: 72,
-                height: 72,
-                decoration: const BoxDecoration(
-                  color: AppColors.primarySoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  color: AppColors.tealDark,
-                  size: 36,
-                ),
-              ),
+              // The visit is booked, not confirmed: the mark is the app's teal, the
+              // same family as the confirmed phone, never the coral that belongs to
+              // what you press. It draws itself once, quickly, and holds still after
+              // that - and it is simply there, already drawn, when the system asks
+              // for motion to be reduced.
+              const _DrawnTick(),
               const SizedBox(height: AppSpacing.xl),
               Text(
                 l10n.t('booking.confirmedTitle'),
@@ -184,4 +174,88 @@ class BookingConfirmedPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The mark: a circle and a tick, drawn once.
+///
+/// One animation, under a second, and no bounce: the tick is a receipt, not a
+/// celebration. A patient who asked the system for reduced motion gets the finished
+/// mark with no animation at all, which is the only honest way to respect it.
+class _DrawnTick extends StatelessWidget {
+  const _DrawnTick();
+
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.of(context).disableAnimations;
+
+    return SizedBox(
+      width: 72,
+      height: 72,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: still ? 1 : 0, end: 1),
+        duration: still ? Duration.zero : const Duration(milliseconds: 650),
+        curve: Curves.easeOutCubic,
+        builder: (BuildContext context, double progress, Widget? child) {
+          return CustomPaint(
+            painter: _TickPainter(progress: progress),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TickPainter extends CustomPainter {
+  const _TickPainter({required this.progress});
+
+  /// 0 to 1: the circle first, then the tick.
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+
+    canvas.drawCircle(center, radius, Paint()..color = AppColors.primarySoft);
+
+    final circle = (progress / 0.55).clamp(0.0, 1.0);
+    final tick = ((progress - 0.55) / 0.45).clamp(0.0, 1.0);
+
+    if (circle > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius - 1),
+        -1.5708,
+        6.2832 * circle,
+        false,
+        Paint()
+          ..color = AppColors.tealDark
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    if (tick > 0) {
+      // The tick is one polyline, drawn from its start to its end.
+      final path = Path()
+        ..moveTo(size.width * 0.30, size.height * 0.52)
+        ..lineTo(size.width * 0.44, size.height * 0.66)
+        ..lineTo(size.width * 0.71, size.height * 0.36);
+
+      final metric = path.computeMetrics().first;
+
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * tick),
+        Paint()
+          ..color = AppColors.tealDark
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TickPainter old) => old.progress != progress;
 }
