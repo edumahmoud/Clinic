@@ -668,6 +668,58 @@ class _DoctorChip extends StatelessWidget {
 ///
 /// Only the cards the viewport can reach are built, so a centre with forty
 /// doctors costs the same as a centre with four.
+/// The white margin that dissolves a full-bleed row into the page.
+///
+/// Only on a side where the row actually continues: a row that fits, or the
+/// beginning of a row, keeps its first card whole. Fading the edge the row
+/// starts at washed out the first card and read as a broken card, not as air.
+class _RowEdgeFade extends StatelessWidget {
+  const _RowEdgeFade({
+    required this.rtl,
+    required this.fadeStart,
+    required this.fadeEnd,
+    required this.child,
+  });
+
+  final bool rtl;
+
+  /// Whether the row continues past the edge it starts at, and past the one it
+  /// ends at. Both false means the row fits and no margin is drawn.
+  final bool fadeStart;
+  final bool fadeEnd;
+  final Widget child;
+
+  static const double _edge = 24;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!fadeStart && !fadeEnd) {
+      return child;
+    }
+    // In a right-to-left row the start of the content is the right edge.
+    final bool fadeRight = rtl ? fadeStart : fadeEnd;
+    final bool fadeLeft = rtl ? fadeEnd : fadeStart;
+    return ShaderMask(
+      shaderCallback: (Rect bounds) {
+        final double e = _edge / bounds.width;
+        return LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: <Color>[
+            fadeLeft ? const Color(0x00FFFFFF) : const Color(0xFFFFFFFF),
+            const Color(0xFFFFFFFF),
+            const Color(0xFFFFFFFF),
+            fadeRight ? const Color(0x00FFFFFF) : const Color(0xFFFFFFFF),
+          ],
+          stops: <double>[0, e, 1 - e, 1],
+        ).createShader(bounds);
+      },
+      blendMode: BlendMode.dstIn,
+      child: child,
+    );
+  }
+}
+
 class _DoctorsRow extends StatefulWidget {
   const _DoctorsRow({required this.doctors, required this.onOpen});
 
@@ -709,45 +761,18 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     }
   }
 
-  /// How wide the white margin drawn over each end of the row is, and how it
-  /// fades: solid at the glass, clear where the row is readable.
-  static const double _edge = 24;
+  /// Whether the row continues past the edge it ends at: there is more to see
+  /// than what is on screen, so that side dissolves into the page. The side the
+  /// row starts at fades only once the reader has scrolled away from it.
+  bool get _hasMoreAfter =>
+      _controller.hasClients &&
+      _controller.offset < _controller.position.maxScrollExtent - 0.5;
 
   @override
   Widget build(BuildContext context) {
-    // The row is full-bleed, and the page's white is drawn over its ends: a
-    // card meets the glass and dissolves into the white there instead of being
-    // cut by a hard line.
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double width = constraints.maxWidth;
-        // The gradient is built while the row paints, where the reading
-        // direction is not in scope: it is read here, in the build.
-        final bool rtl = Directionality.of(context) == TextDirection.rtl;
-        return ShaderMask(
-          shaderCallback: (Rect bounds) => LinearGradient(
-            begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-            end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-            colors: const <Color>[
-              Color(0x00FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0x00FFFFFF),
-            ],
-            stops: <double>[0, _edge / bounds.width, 1 - _edge / bounds.width, 1],
-          ).createShader(bounds),
-          blendMode: BlendMode.dstIn,
-          child: _row(width),
-        );
-      },
-    );
-  }
-
-  Widget _row(double width) {
     if (widget.doctors.length == 1) {
-      // One doctor has nothing to peek at: a lone card at the leading edge leaves the
-      // rest of the row empty and reads as a card that failed to load. Centred, it reads
-      // as the one doctor the centre has.
+      // One doctor has nothing to peek at and nothing to fade: the card keeps a
+      // grid column's width and takes the middle of the page.
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         child: Center(
@@ -758,6 +783,21 @@ class _DoctorsRowState extends State<_DoctorsRow> {
         ),
       );
     }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // The reading direction is read here, in the build, not inside the shader.
+        final bool rtl = Directionality.of(context) == TextDirection.rtl;
+        return _RowEdgeFade(
+          rtl: rtl,
+          fadeStart: _offset > 0.5,
+          fadeEnd: _hasMoreAfter,
+          child: _row(constraints.maxWidth),
+        );
+      },
+    );
+  }
+
+  Widget _row(double width) {
     final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
       offset: _offset,
       viewportWidth: width,
@@ -989,42 +1029,58 @@ class _BranchCard extends StatelessWidget {
 /// The specialties as one row of circles: the same shape the departments row
 /// had, carrying the centre's own specialty names and how many doctors work in
 /// each.
-class _SpecialtyRow extends StatelessWidget {
+class _SpecialtyRow extends StatefulWidget {
   const _SpecialtyRow({required this.specialties, required this.onSelect});
 
   final List<ProviderSpecialty> specialties;
   final ValueChanged<ProviderSpecialty> onSelect;
 
+  @override
+  State<_SpecialtyRow> createState() => _SpecialtyRowState();
+}
+
+class _SpecialtyRowState extends State<_SpecialtyRow> {
   static const double _size = 76;
   static const double _captionGap = 6;
 
-  /// How wide the white margin drawn over each end of the row is. The same
-  /// number the doctors row uses, so the two rows end the same way.
-  static const double _edge = 24;
+  final ScrollController _controller = ScrollController();
+  double _offset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onScroll);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (mounted) {
+      setState(() => _offset = _controller.offset);
+    }
+  }
+
+  /// Only the side the row continues past dissolves into the page. A row that
+  /// fits, and the edge the row starts at, keep their disc whole.
+  bool get _hasMoreAfter =>
+      _controller.hasClients &&
+      _controller.offset < _controller.position.maxScrollExtent - 0.5;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    // The row is full-bleed and the page's white is drawn over its ends, exactly
-    // as the doctors row does it: a disc meets the glass and dissolves into the
-    // white there instead of being cut by a hard line.
-    return ShaderMask(
-      shaderCallback: (Rect bounds) {
-        final bool rtl = Directionality.of(context) == TextDirection.rtl;
-        return LinearGradient(
-          begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-          end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-          colors: const <Color>[
-            Color(0x00FFFFFF),
-            Color(0xFFFFFFFF),
-            Color(0xFFFFFFFF),
-            Color(0x00FFFFFF),
-          ],
-          stops: <double>[0, _edge / bounds.width, 1 - _edge / bounds.width, 1],
-        ).createShader(bounds);
-      },
-      blendMode: BlendMode.dstIn,
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    return _RowEdgeFade(
+      rtl: rtl,
+      fadeStart: _offset > 0.5,
+      fadeEnd: _hasMoreAfter,
       child: SingleChildScrollView(
+      controller: _controller,
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
@@ -1033,12 +1089,12 @@ class _SpecialtyRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          for (int i = 0; i < specialties.length; i++) ...<Widget>[
+          for (int i = 0; i < widget.specialties.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: AppSpacing.md),
             SizedBox(
               width: _size + 8,
               child: InkWell(
-                onTap: () => onSelect(specialties[i]),
+                onTap: () => onSelect(widget.specialties[i]),
                 borderRadius: BorderRadius.circular(AppRadius.card),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1054,13 +1110,13 @@ class _SpecialtyRow extends StatelessWidget {
                         child: SizedBox(
                           width: _size,
                           height: _size,
-                          child: _specialtyArt(specialties[i].name),
+                          child: _specialtyArt(widget.specialties[i].name),
                         ),
                       ),
                     ),
                     const SizedBox(height: _captionGap),
                     Text(
-                      specialties[i].name,
+                      widget.specialties[i].name,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1071,7 +1127,7 @@ class _SpecialtyRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      doctorCountLabel(l10n, specialties[i].doctorsCount),
+                      doctorCountLabel(l10n, widget.specialties[i].doctorsCount),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1085,7 +1141,6 @@ class _SpecialtyRow extends StatelessWidget {
             ),
           ],
         ],
-      ),
       ),
     );
   }
