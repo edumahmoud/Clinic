@@ -77,7 +77,9 @@ final class VisitOutcomeApiTest extends TestCase
         $appointment = $this->book($context);
 
         $this->actingAsMember($context);
-        $this->postJson($this->base($context, $appointment).'/cancel', ['reason' => 'اختبار'])->assertOk();
+        // Letting a visit go is not a provider-scoped route: the desk and the patient use
+        // the same door, and the controller decides who may open it.
+        $this->postJson('/api/v1/appointments/'.$appointment.'/cancel', ['reason' => 'اختبار'])->assertOk();
 
         $this->actingAsDoctor($context);
         $this->postJson($this->base($context, $appointment).'/outcome', ['outcome' => 'attended'])
