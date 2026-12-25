@@ -331,31 +331,28 @@ class _CenterHomeState extends State<CenterHome> {
                       // One doctor wears the same tile the lists use, in the first
                       // column of the grid, so the row reads as a grid with one card
                       // in it rather than a card floating in an empty band.
+                      // One doctor wears the same tile the lists use, in the first
+                      // column of the grid, so the row reads as a grid with one card
+                      // in it rather than a card floating in an empty band.
                       if (doctors.length == 1)
-                        // The card keeps a grid column's width and takes the middle of
-                        // the page: one card alone at the leading edge leaves the rest of
-                        // the row empty and reads as a card that failed to load.
-                        LayoutBuilder(
-                          builder: (BuildContext context, BoxConstraints box) =>
-                              Center(
-                            child: SizedBox(
-                              width: (box.maxWidth - AppSpacing.md) / 2,
-                              child: DoctorCard(
-                                doctor: doctors.first,
-                                cardColor: doctors.first.cardColor,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => DoctorPage(
-                                      doctor: doctors.first,
-                                      providerName: provider.displayName,
-                                      catalogue: catalogue!,
-                                    ),
+                        DoctorGrid(
+                          cards: <Widget>[
+                            DoctorCard(
+                              doctor: doctors.first,
+                              cardColor: doctors.first.cardColor,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctors.first,
+                                    providerName: provider.displayName,
+                                    catalogue: catalogue!,
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         )
+                      else
                       else
                         // The row takes the height of its tallest card instead of a
                         // number: the card is its picture plus its own two lines, and
@@ -673,53 +670,6 @@ class _DoctorChip extends StatelessWidget {
 /// Only on a side where the row actually continues: a row that fits, or the
 /// beginning of a row, keeps its first card whole. Fading the edge the row
 /// starts at washed out the first card and read as a broken card, not as air.
-class _RowEdgeFade extends StatelessWidget {
-  const _RowEdgeFade({
-    required this.rtl,
-    required this.fadeStart,
-    required this.fadeEnd,
-    required this.child,
-  });
-
-  final bool rtl;
-
-  /// Whether the row continues past the edge it starts at, and past the one it
-  /// ends at. Both false means the row fits and no margin is drawn.
-  final bool fadeStart;
-  final bool fadeEnd;
-  final Widget child;
-
-  static const double _edge = 24;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!fadeStart && !fadeEnd) {
-      return child;
-    }
-    // In a right-to-left row the start of the content is the right edge.
-    final bool fadeRight = rtl ? fadeStart : fadeEnd;
-    final bool fadeLeft = rtl ? fadeEnd : fadeStart;
-    return ShaderMask(
-      shaderCallback: (Rect bounds) {
-        final double e = _edge / bounds.width;
-        return LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: <Color>[
-            fadeLeft ? const Color(0x00FFFFFF) : const Color(0xFFFFFFFF),
-            const Color(0xFFFFFFFF),
-            const Color(0xFFFFFFFF),
-            fadeRight ? const Color(0x00FFFFFF) : const Color(0xFFFFFFFF),
-          ],
-          stops: <double>[0, e, 1 - e, 1],
-        ).createShader(bounds);
-      },
-      blendMode: BlendMode.dstIn,
-      child: child,
-    );
-  }
-}
-
 class _DoctorsRow extends StatefulWidget {
   const _DoctorsRow({required this.doctors, required this.onOpen});
 
@@ -733,7 +683,6 @@ class _DoctorsRow extends StatefulWidget {
 class _DoctorsRowState extends State<_DoctorsRow> {
   /// The card's own width, and the air between two cards: enough to separate
   /// them, tight enough that the row reads as one run of cards.
-  // The size the centre page has always used for a doctor card.
   static const double _cardWidth = 172;
   static const double _gap = 20;
 
@@ -759,37 +708,35 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     }
   }
 
-  /// Whether the row continues past the edge it ends at: there is more to see
-  /// than what is on screen, so that side dissolves into the page. The side the
-  /// row starts at fades only once the reader has scrolled away from it.
-  bool get _hasMoreAfter =>
-      _controller.hasClients &&
-      _controller.offset < _controller.position.maxScrollExtent - 0.5;
+  /// How wide the white margin drawn over each end of the row is, and how it
+  /// fades: solid at the glass, clear where the row is readable.
+  static const double _edge = 24;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.doctors.length == 1) {
-      // One doctor has nothing to peek at and nothing to fade: the card keeps a
-      // grid column's width and takes the middle of the page.
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-        child: Center(
-          child: _DoctorChip(
-            doctor: widget.doctors.first,
-            onTap: () => widget.onOpen(widget.doctors.first),
-          ),
-        ),
-      );
-    }
+    // The row is full-bleed, and the page's white is drawn over its ends: a
+    // card meets the glass and dissolves into the white there instead of being
+    // cut by a hard line.
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        // The reading direction is read here, in the build, not inside the shader.
+        final double width = constraints.maxWidth;
+        // The gradient is built while the row paints, where the reading
+        // direction is not in scope: it is read here, in the build.
         final bool rtl = Directionality.of(context) == TextDirection.rtl;
-        return _RowEdgeFade(
-          rtl: rtl,
-          fadeStart: _offset > 0.5,
-          fadeEnd: _hasMoreAfter,
-          child: _row(constraints.maxWidth),
+        return ShaderMask(
+          shaderCallback: (Rect bounds) => LinearGradient(
+            begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+            end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+            colors: const <Color>[
+              Color(0x00FFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0x00FFFFFF),
+            ],
+            stops: <double>[0, _edge / bounds.width, 1 - _edge / bounds.width, 1],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: _row(width),
         );
       },
     );
@@ -809,12 +756,12 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
       // is only worth having when the card is whole.
+      // The row's end margin is the fade's own width, so a card at the end of its
+      // travel sits clear of the glass and comes out from under the white edge.
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
       child: IntrinsicHeight(
         child: Row(
-          // Each card keeps its own height: stretching them to the tallest one cut the
-          // bottom band off a card whose photograph is taller than its neighbour's.
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: _gap),
@@ -861,6 +808,133 @@ class _Branch {
   static String? _clean(String? value) {
     final text = (value ?? '').trim();
     return text.isEmpty ? null : text;
+  }
+}
+
+/// The centre's services, as cards of their own.
+///
+/// Each card carries the service's name, how long a visit takes and what it costs - or
+/// «يحدد لاحقاً» when the centre decides the price after the examination. The card takes
+/// the same lift the doctor cards take, so the two rows read as one family on the screen.
+class _ServicesRow extends StatelessWidget {
+  const _ServicesRow({
+    required this.offerings,
+    required this.names,
+    required this.locale,
+    required this.onOpen,
+  });
+
+  final List<Offering> offerings;
+  final Map<String, String> names;
+  final String locale;
+  final ValueChanged<Offering> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    // One card per service: a service offered at two branches is one service.
+    final Map<String, Offering> byService = <String, Offering>{};
+    for (final Offering offering in offerings) {
+      byService.putIfAbsent(offering.serviceId, () => offering);
+    }
+    final List<Offering> cards = byService.values.toList(growable: false);
+
+    if (cards.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (int i = 0; i < cards.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            _ServiceCard(
+              offering: cards[i],
+              name: names[cards[i].serviceId] ?? '',
+              locale: locale,
+              priceLater: l10n.t('booking.priceLater'),
+              minutes: l10n.t('clinics.minutes', <String, Object?>{
+                'count': cards[i].durationMinutes,
+              }),
+              onTap: () => onOpen(cards[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({
+    required this.offering,
+    required this.name,
+    required this.locale,
+    required this.priceLater,
+    required this.minutes,
+    required this.onTap,
+  });
+
+  final Offering offering;
+  final String name;
+  final String locale;
+  final String priceLater;
+  final String minutes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 196,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+          // The doctor cards' lift, not a new one: the two rows are one family.
+          boxShadow: AppElevation.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              minutes,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              offering.priceKnown
+                  ? formatMoney(offering.priceMinor, offering.currency, locale)
+                  : priceLater,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1009,72 +1083,33 @@ class _BranchCard extends StatelessWidget {
 /// The specialties as one row of circles: the same shape the departments row
 /// had, carrying the centre's own specialty names and how many doctors work in
 /// each.
-class _SpecialtyRow extends StatefulWidget {
+class _SpecialtyRow extends StatelessWidget {
   const _SpecialtyRow({required this.specialties, required this.onSelect});
 
   final List<ProviderSpecialty> specialties;
   final ValueChanged<ProviderSpecialty> onSelect;
 
-  @override
-  State<_SpecialtyRow> createState() => _SpecialtyRowState();
-}
-
-class _SpecialtyRowState extends State<_SpecialtyRow> {
   static const double _size = 76;
   static const double _captionGap = 6;
-
-  final ScrollController _controller = ScrollController();
-  double _offset = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_onScroll);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    if (mounted) {
-      setState(() => _offset = _controller.offset);
-    }
-  }
-
-  /// Only the side the row continues past dissolves into the page. A row that
-  /// fits, and the edge the row starts at, keep their disc whole.
-  bool get _hasMoreAfter =>
-      _controller.hasClients &&
-      _controller.offset < _controller.position.maxScrollExtent - 0.5;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    return _RowEdgeFade(
-      rtl: rtl,
-      fadeStart: _offset > 0.5,
-      fadeEnd: _hasMoreAfter,
-      child: SingleChildScrollView(
-      controller: _controller,
+    return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
       // is only worth having when the card is whole.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          for (int i = 0; i < widget.specialties.length; i++) ...<Widget>[
+          for (int i = 0; i < specialties.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: AppSpacing.md),
             SizedBox(
               width: _size + 8,
               child: InkWell(
-                onTap: () => onSelect(widget.specialties[i]),
+                onTap: () => onSelect(specialties[i]),
                 borderRadius: BorderRadius.circular(AppRadius.card),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1090,13 +1125,13 @@ class _SpecialtyRowState extends State<_SpecialtyRow> {
                         child: SizedBox(
                           width: _size,
                           height: _size,
-                          child: _specialtyArt(widget.specialties[i].name),
+                          child: _specialtyArt(specialties[i].name),
                         ),
                       ),
                     ),
                     const SizedBox(height: _captionGap),
                     Text(
-                      widget.specialties[i].name,
+                      specialties[i].name,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1107,7 +1142,7 @@ class _SpecialtyRowState extends State<_SpecialtyRow> {
                       ),
                     ),
                     Text(
-                      doctorCountLabel(l10n, widget.specialties[i].doctorsCount),
+                      doctorCountLabel(l10n, specialties[i].doctorsCount),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
