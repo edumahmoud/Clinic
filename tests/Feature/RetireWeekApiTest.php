@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -32,7 +32,7 @@ final class RetireWeekApiTest extends TestCase
         $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
         $this->makeSchedule($provider, $offering);
 
-        $future = \Carbon\CarbonImmutable::now('UTC')->addDays(3)->setTime(9, 0);
+        $future = CarbonImmutable::now('UTC')->addDays(3)->setTime(9, 0);
         $openSlot = $this->makeSlot($provider, $branch, $offering, 1, $future->format('Y-m-d H:i:s'));
         $bookedSlot = $this->makeSlot($provider, $branch, $offering, 1, $future->copy()->addHour()->format('Y-m-d H:i:s'));
 
