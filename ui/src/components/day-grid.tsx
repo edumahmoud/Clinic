@@ -216,7 +216,7 @@ export function DayGrid({
                           <p className="truncate text-[12px] text-[var(--muted)] line-through">{visit.patientName}</p>
                           {tall < 40 ? null : (
                             <p className="truncate text-[12px] text-[var(--muted-light)]">
-                              {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
+                              {visit.status === "no_show" ? "زيارة فائتة" : "ملغي"}
                             </p>
                           )}
                         </button>
@@ -290,7 +290,7 @@ export function DayGrid({
       {week || dropped.length === 0 ? null : (
         <div className="mt-3 border-t border-[var(--line)] pt-2">
           <p className="mb-1 text-[12px] font-semibold text-[var(--muted-strong)]">
-            ملغي ولم يحضر <span className="text-[var(--muted)] tabular-nums">· {dropped.length}</span>
+            ملغاة وفائتة <span className="text-[var(--muted)] tabular-nums">· {dropped.length}</span>
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {dropped.map((visit) => (
@@ -302,7 +302,7 @@ export function DayGrid({
               >
                 {visit.patientName}{" "}
                 <span className="text-[var(--muted)] tabular-nums">
-                  {time12(visit.time)} · {visit.status === "no_show" ? "لم يحضر" : "ملغي"}
+                  {time12(visit.time)} · {visit.status === "no_show" ? "زيارة فائتة" : "ملغي"}
                 </span>
               </button>
             ))}

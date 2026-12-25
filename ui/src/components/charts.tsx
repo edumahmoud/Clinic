@@ -180,7 +180,7 @@ export function StatusDonut({
         {data.map((entry) => (
           <li key={entry.status} className="flex items-center gap-2.5 text-[12px]">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[entry.status] }} />
-            <span className="flex-1 text-[var(--muted-strong)]">{entry.status === "pending_approval" ? "بانتظار الموافقة" : entry.status === "checked_in" ? "تم الحضور" : entry.status === "in_progress" ? "في العيادة" : entry.status === "completed" ? "مكتمل" : entry.status === "no_show" ? "لم يحضر" : "مؤكد"}</span>
+            <span className="flex-1 text-[var(--muted-strong)]">{entry.status === "pending_approval" ? "بانتظار الموافقة" : entry.status === "checked_in" ? "تم الحضور" : entry.status === "in_progress" ? "في العيادة" : entry.status === "completed" ? "زيارة مكتملة" : entry.status === "no_show" ? "زيارة فائتة" : "مؤكد"}</span>
             <span className="font-bold text-[var(--ink)]">{entry.count}</span>
           </li>
         ))}

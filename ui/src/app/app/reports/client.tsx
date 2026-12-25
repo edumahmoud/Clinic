@@ -111,8 +111,8 @@ export default function ReportsPage() {
       <Figures
         items={[
           { label: "المواعيد", value: state === "loading" ? "…" : state === "error" || !hasStatus ? "—" : String(total) },
-          { label: "مكتملة", value: hasStatus ? String(status.completed ?? 0) : "—" },
-          { label: "لم يحضر", value: hasStatus ? String(noShow) : "—" },
+          { label: "زيارات مكتملة", value: hasStatus ? String(status.completed ?? 0) : "—" },
+          { label: "زيارات فائتة", value: hasStatus ? String(noShow) : "—" },
           { label: "ملغاة", value: hasStatus ? String(cancelled) : "—" },
         ]}
       />

@@ -222,7 +222,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
         items={[
           { label: "زيارات في المركز", value: String(stats.visits) },
           { label: "زيارات مكتملة", value: String(stats.completed) },
-          { label: "لم يحضر", value: String(stats.noShows), tone: stats.noShows > 0 ? "coral" : undefined },
+          { label: "زيارات فائتة", value: String(stats.noShows), tone: stats.noShows > 0 ? "coral" : undefined },
           {
             label: "الزيارة القادمة",
             value:

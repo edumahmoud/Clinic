@@ -109,12 +109,12 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   confirmed: "مؤكد",
   checked_in: "تم الحضور",
   in_progress: "في العيادة",
-  completed: "مكتمل",
+  completed: "زيارة مكتملة",
   cancelled: "ملغي",
   cancelled_by_patient: "ألغى المريض",
   cancelled_by_provider: "ألغى المركز",
   cancelled_by_platform: "ألغاه النظام",
-  no_show: "لم يحضر",
+  no_show: "زيارة فائتة",
   needs_reschedule: "إعادة جدولة",
   rescheduled: "نُقل لموعد آخر",
   expired: "انتهى دون حضور",
@@ -166,8 +166,8 @@ export function visitState(
   status: AppointmentStatus,
   confirmation?: string,
 ): { label: string; tone: "green" | "amber" | "coral" | "gray" | "sky" | "violet" | "dark" } {
-  if (status === "completed") return { label: "تمت", tone: "green" };
-  if (status === "no_show") return { label: "لم يحضر", tone: "coral" };
+  if (status === "completed") return { label: "زيارة مكتملة", tone: "green" };
+  if (status === "no_show") return { label: "زيارة فائتة", tone: "coral" };
   if (status === "cancelled") return { label: "ملغي", tone: "gray" };
   if (status === "checked_in") return { label: "في الانتظار", tone: "violet" };
   if (status === "in_progress") return { label: "في العيادة", tone: "sky" };
