@@ -1194,7 +1194,7 @@ class _ServiceDiscsRow extends StatelessWidget {
           (byId.length - 1).clamp(0, 999) * AppSpacing.md,
     );
   }
-
+}
 
 class _ServiceDisc extends StatelessWidget {
   const _ServiceDisc({
