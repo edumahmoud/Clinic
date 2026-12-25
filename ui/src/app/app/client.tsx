@@ -158,10 +158,10 @@ export default function DashboardPage() {
   // The same rule as the desk's queue: the day's work, with the visit that has gone in to
   // the doctor kept as information and the ones that have ended left out entirely.
   const OPEN_STATES = ["confirmed", "checked_in", "in_progress", "awaiting_payment", "pending_approval", "unknown"];
-  const timeline = scoped
+  const openVisits = scoped
     .filter((item) => OPEN_STATES.includes(item.status))
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .slice(0, 10);
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const timeline = openVisits.slice(0, 10);
 
   /**
    * Whether this person may take this step on this visit.
@@ -454,7 +454,16 @@ export default function DashboardPage() {
             })}
           </div>
 
-          {timeline.length === 0 ? (
+          {/* Three different facts, three different sentences: a day still being read, a
+              day with nothing booked, and a day whose visits have all ended or moved. The
+              panel used to say "no appointments in this range" for all three, which is a
+              sentence about the day that the day had not answered yet. */}
+          {timeline.length === 0 && (visitsState === "loading" || visitsState === "idle") ? (
+            <div className="flex min-h-[88px] items-center border-b border-[var(--line-soft)] py-3">
+              <p className="text-[14px] text-[var(--muted)]">جارٍ قراءة مواعيد اليوم…</p>
+            </div>
+          ) : null}
+          {timeline.length === 0 && visitsState === "ready" && scoped.length === 0 ? (
             <div className="flex min-h-[88px] items-center justify-between gap-3 border-b border-[var(--line-soft)] py-3">
               <div>
                 <p className="text-[14px] text-[var(--ink)]">لا مواعيد في هذا النطاق.</p>
@@ -465,12 +474,26 @@ export default function DashboardPage() {
               </Link>
             </div>
           ) : null}
+          {timeline.length === 0 && visitsState === "ready" && scoped.length > 0 ? (
+            <div className="flex min-h-[88px] items-center border-b border-[var(--line-soft)] py-3">
+              <div>
+                <p className="text-[14px] text-[var(--ink)]">لا مواعيد مفتوحة الآن.</p>
+                <p className="mt-0.5 text-[12px] text-[var(--muted)]">
+                  المواعيد التي انتهت أو نُقلت إلى موعد آخر لا تظهر هنا، وتبقى في إدارة المواعيد.
+                </p>
+              </div>
+            </div>
+          ) : null}
+          {/* The link counts what the queue holds, not what the day holds: a moved visit
+              is on the day's record but never in the queue, and a number that promised
+              rows the panel does not show read as a missing row. */}
           {scoped.length > timeline.length ? (
             <Link
               href="/app/appointments"
               className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:text-[var(--brand)]"
             >
-              عرض كل {number(scoped.length)} موعدًا <ChevronLeft size={13} />
+              {openVisits.length > timeline.length ? `عرض كل ${number(openVisits.length)} موعدًا` : "عرض كل المواعيد"}
+              <ChevronLeft size={13} />
             </Link>
           ) : null}
         </section>
