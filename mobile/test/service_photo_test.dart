@@ -135,7 +135,29 @@ void main() {
   ) async {
     AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
     addTearDown(() => AppConfig.overrideCenter());
-    final harness = await _harness(tester, withPhoto: true);
+    final Uint8List picture = File(
+      'test/fixtures/doctor_photo.jpg',
+    ).readAsBytesSync();
+    HttpOverrides.global = ImageHttpOverrides(picture);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // The centre the home page reads: its own provider row, its catalogue.
+    final FakeBackend backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.previewProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(CenterHome(onOpenDoctors: () {}, onOpenBookings: () {})),
     );
