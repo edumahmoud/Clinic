@@ -619,7 +619,7 @@ class _DoctorChip extends StatelessWidget {
     return DoctorCard(
       doctor: doctor,
       cardColor: doctor.cardColor,
-      width: 240,
+      width: 172,
       onTap: onTap,
     );
   }
