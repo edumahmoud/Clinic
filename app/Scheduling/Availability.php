@@ -268,7 +268,13 @@ final class Availability
             $byStart[CarbonImmutable::parse((string) $row['starts_at'], 'UTC')->toDateTimeString()] = $row;
         }
 
-        return $timed
+        // The fit only decides what may be *taken*. A cell that is taken, held or outside
+        // the week is still answered as such: hiding it would tell a patient the hour does
+        // not exist when it exists and is busy.
+        $busy = $timed->filter(static fn (array $row): bool => $row['state'] !== self::STATE_AVAILABLE);
+        $open = $timed->filter(static fn (array $row): bool => $row['state'] === self::STATE_AVAILABLE);
+
+        return $open
             ->filter(function (array $row) use ($byStart, $minutes): bool {
                 $cursor = CarbonImmutable::parse((string) $row['starts_at'], 'UTC');
                 $end = $cursor->addMinutes($minutes);
@@ -296,6 +302,8 @@ final class Availability
 
                 return $row;
             })
+            ->concat($busy)
+            ->sortBy(static fn (array $row): string => (string) $row['starts_at'])
             ->values();
     }
 
