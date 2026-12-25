@@ -9,7 +9,6 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/service_thumb.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
@@ -375,25 +374,6 @@ class _CenterHomeState extends State<CenterHome> {
                             );
                           },
                         ),
-                    ],
-                    if (services.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: _sectionGap),
-                      Text(l10n.t('home.services'), style: _sectionTitle),
-                      const SizedBox(height: _sectionGap),
-                      _ServicesRow(
-                        offerings: catalogue?.offerings ?? const <Offering>[],
-                        names: <String, String>{
-                          for (final ProviderService service in services)
-                            service.id: service.name(locale),
-                        },
-                        photos: <String, String?>{
-                          for (final ProviderService service in services)
-                            service.id: service.photoUrl,
-                        },
-                        locale: locale,
-                        onOpen: (Offering offering) =>
-                            widget.onOpenDoctors?.call(),
-                      ),
                     ],
                     if (specialties.isNotEmpty ||
                         _departments.isNotEmpty ||
@@ -864,157 +844,6 @@ class _Branch {
   }
 }
 
-/// The centre's services, as cards of their own.
-///
-/// Each card carries the service's name, how long a visit takes and what it costs - or
-/// «يحدد لاحقاً» when the centre decides the price after the examination. The card takes
-/// the same lift the doctor cards take, so the two rows read as one family on the screen.
-class _ServicesRow extends StatelessWidget {
-  const _ServicesRow({
-    required this.offerings,
-    required this.names,
-    required this.photos,
-    required this.locale,
-    required this.onOpen,
-  });
-
-  final List<Offering> offerings;
-  final Map<String, String> names;
-  final Map<String, String?> photos;
-  final String locale;
-  final ValueChanged<Offering> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
-    // One card per service: a service offered at two branches is one service.
-    final Map<String, Offering> byService = <String, Offering>{};
-    for (final Offering offering in offerings) {
-      byService.putIfAbsent(offering.serviceId, () => offering);
-    }
-    final List<Offering> cards = byService.values.toList(growable: false);
-
-    if (cards.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          for (int i = 0; i < cards.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: AppSpacing.md),
-            _ServiceCard(
-              offering: cards[i],
-              name: names[cards[i].serviceId] ?? '',
-              locale: locale,
-              priceLater: l10n.t('booking.priceLater'),
-              photoUrl: photos[cards[i].serviceId],
-              minutes: l10n.t('clinics.minutes', <String, Object?>{
-                'count': cards[i].durationMinutes,
-              }),
-              onTap: () => onOpen(cards[i]),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({
-    required this.offering,
-    required this.name,
-    required this.locale,
-    required this.priceLater,
-    required this.minutes,
-    this.photoUrl,
-    required this.onTap,
-  });
-
-  final Offering offering;
-  final String name;
-  final String locale;
-  final String priceLater;
-  final String minutes;
-  final String? photoUrl;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 196,
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-          // The doctor cards' lift, not a new one: the two rows are one family.
-          boxShadow: AppElevation.card,
-        ),
-        // The same structure as the doctor card: a picture on one side and the words
-        // beside it, so the two rows read as one family rather than a photo and a label.
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    minutes,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    offering.priceKnown
-                        ? formatMoney(offering.priceMinor, offering.currency, locale)
-                        : priceLater,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            // The same picture box the other service lists use: the service's own
-            // photograph, and the icon of the work it is when there is none or the
-            // picture does not arrive. The box is always full, so the row never jumps.
-            ServiceThumb(
-              photoUrl: photoUrl,
-              serviceName: name,
-              size: 64,
-              radius: AppRadius.card,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _BranchCard extends StatelessWidget {
   const _BranchCard({required this.branch, required this.onTap});
 
@@ -1169,10 +998,33 @@ class _SpecialtyRow extends StatelessWidget {
   static const double _size = 76;
   static const double _captionGap = 6;
 
+  /// How wide the white margin drawn over each end of the row is. The same
+  /// number the doctors row uses, so the two rows end the same way.
+  static const double _edge = 24;
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return SingleChildScrollView(
+    // The row is full-bleed and the page's white is drawn over its ends, exactly
+    // as the doctors row does it: a disc meets the glass and dissolves into the
+    // white there instead of being cut by a hard line.
+    return ShaderMask(
+      shaderCallback: (Rect bounds) {
+        final bool rtl = Directionality.of(context) == TextDirection.rtl;
+        return LinearGradient(
+          begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+          end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+          colors: const <Color>[
+            Color(0x00FFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0xFFFFFFFF),
+            Color(0x00FFFFFF),
+          ],
+          stops: <double>[0, _edge / bounds.width, 1 - _edge / bounds.width, 1],
+        ).createShader(bounds);
+      },
+      blendMode: BlendMode.dstIn,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
@@ -1233,6 +1085,7 @@ class _SpecialtyRow extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }
