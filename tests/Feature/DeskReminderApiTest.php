@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
+use App\Models\User;
 use App\Notifications\Outbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -170,5 +171,12 @@ final class DeskReminderApiTest extends TestCase
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'operations');
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'booking');
         $this->authenticate($context['member']);
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+        $this->app['auth']->forgetGuards();
+        $this->withToken((string) $user->createToken('desk-reminder-test')->plainTextToken);
     }
 }
