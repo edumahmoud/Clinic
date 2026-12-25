@@ -49,22 +49,22 @@ void main() {
       expect(cards.evaluate().length, greaterThan(1));
 
       // The card is its own size: no scale step on it.
-      expect(tester.getSize(cards.at(0)).width, closeTo(240, 1));
+      expect(tester.getSize(cards.at(0)).width, closeTo(172, 1));
 
       // And the air between two cards is the gap, nothing more.
       final Rect first = tester.getRect(cards.at(0));
       final Rect second = tester.getRect(cards.at(1));
-      expect((first.left - second.left).abs(), closeTo(260, 1));
+      expect((first.left - second.left).abs(), closeTo(192, 1));
 
-      // Inset, not full-bleed: the first card starts where every other block on
-      // the page starts. A row that begins at the glass slices its first card in
-      // half, which is what he saw on his phone.
+      // Inset, not full-bleed: the row's end margin is the fade's own width, so a
+      // card at either end of its travel comes out from under the white edge
+      // instead of touching the glass, which is what he saw on his phone.
       final double screen =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
       final bool rtl = locale == 'ar';
       expect(
         rtl ? screen - first.right : first.left,
-        closeTo(AppSpacing.lg, 1),
+        closeTo(AppSpacing.xxl, 1),
       );
     });
   }
