@@ -755,6 +755,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
+        // The queue card: where this visit stands among the people already in the building.
+        Route::get('me/appointments/{appointment}/queue', [PatientAppointmentController::class, 'queue'])
+            ->name('me.appointments.queue');
         Route::post('me/appointments/{appointment}/cancel', [PatientAppointmentController::class, 'cancel'])
             ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
