@@ -82,10 +82,18 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "suite exit status: $status"
 
-      - name: Commit what the suite said
+      - name: Fix the code style the gate would refuse
+        run: |
+          set +e
+          ./vendor/bin/pint > /tmp/pint.log 2>&1
+          echo "pint exit: $?"
+          set -e
+          tail -n 40 /tmp/pint.log >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Commit what the suite said, and the style it fixed
         run: |
           git config user.name "Clinic CI"
           git config user.email "agent@instinct"
-          git add -f ci-failure.log
-          git diff --cached --quiet || git commit -m "The PHP suite's own words on this head"
+          git add -A
+          git diff --cached --quiet || git commit -m "The PHP suite's words, and the code style the gate refuses"
           git push origin HEAD:tmp/php-log
