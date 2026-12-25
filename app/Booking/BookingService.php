@@ -261,10 +261,17 @@ final class BookingService
                     ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
                     ->where('starts_at', '>=', $dayStart)
                     ->where('starts_at', '<=', $dayEnd)
-                    ->exists();
+                    ->orderBy('starts_at')
+                    ->first(['id', 'starts_at', 'booking_reference']);
 
-                if ($alreadyBooked) {
-                    return new BookingResult('conflict', null, 'already_booked_that_day');
+                if ($alreadyBooked !== null) {
+                    return new BookingResult('conflict', null, 'already_booked_that_day', false, false, null, [
+                        'appointment_id' => (string) $alreadyBooked->id,
+                        'reference' => (string) $alreadyBooked->booking_reference,
+                        'time' => CarbonImmutable::parse((string) $alreadyBooked->starts_at, 'UTC')
+                            ->setTimezone($dayZone)
+                            ->format('H:i'),
+                    ]);
                 }
 
                 $overlap = DB::table('doctor_occupancy_blocks')
@@ -756,10 +763,17 @@ final class BookingService
                     ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
                     ->where('starts_at', '>=', $dayStart)
                     ->where('starts_at', '<=', $dayEnd)
-                    ->exists();
+                    ->orderBy('starts_at')
+                    ->first(['id', 'starts_at', 'booking_reference']);
 
-                if ($alreadyBooked) {
-                    return new BookingResult('conflict', null, 'already_booked_that_day');
+                if ($alreadyBooked !== null) {
+                    return new BookingResult('conflict', null, 'already_booked_that_day', false, false, null, [
+                        'appointment_id' => (string) $alreadyBooked->id,
+                        'reference' => (string) $alreadyBooked->booking_reference,
+                        'time' => CarbonImmutable::parse((string) $alreadyBooked->starts_at, 'UTC')
+                            ->setTimezone($dayZone)
+                            ->format('H:i'),
+                    ]);
                 }
 
                 // Both intervals, in one sorted set, so a move and a booking can never

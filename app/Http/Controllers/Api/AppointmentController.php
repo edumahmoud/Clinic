@@ -284,6 +284,9 @@ final class AppointmentController extends Controller
             'reason' => $result->reason,
             // The app shows this sentence as it is, so the server owns the wording.
             'message' => $result->message(),
+            // When a refusal is about a visit that already holds the day, the row it means
+            // travels with it: a screen can name it or offer to open it.
+            'conflict' => $result->conflict,
             'replayed' => $result->replayed,
         ];
 

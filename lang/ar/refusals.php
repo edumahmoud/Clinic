@@ -53,7 +53,7 @@ return [
     'slot_in_the_past' => 'هذا الوقت مضى. اختر وقتًا قادمًا.',
     'slot_not_open' => 'هذا الوقت لم يعد متاحًا.',
     'slot_already_reserved' => 'هذا الوقت محجوز لشخص آخر.',
-    'already_booked_that_day' => 'لديك موعد في هذا اليوم. ألغِه أولًا ثم احجز من جديد.',
+    'already_booked_that_day' => 'لديك موعد في هذا اليوم الساعة :time. ألغِه أولًا ثم احجز من جديد.',
     'reschedule_across_doctors' => 'الانتقال إلى طبيب آخر حجز جديد، وليس تغيير موعد.',
     'reschedule_across_booking_modes' => 'لا يمكن تغيير الموعد بين طريقتين مختلفتين للحجز.',
     'reschedule_same_slot' => 'الوقت الجديد هو الوقت نفسه.',

@@ -46,6 +46,8 @@ final readonly class BookingResult
         'offering_not_found',
         'offering_not_bookable',
         'service_requires_doctor',
+        // A second visit on the same clinic day, which is refused by name and time.
+        'already_booked_that_day',
         // A registered patient is bookable by a centre that already holds a visit for them,
         // or while nobody holds one yet; not by a centre that only has their id.
         'patient_not_known_here',
@@ -58,6 +60,8 @@ final readonly class BookingResult
         public bool $replayed = false,
         public bool $created = false,
         public ?string $reference = null,
+        /** The visit already holding that day, when that is why the request was refused. */
+        public ?array $conflict = null,
     ) {}
 
     public function isSuccess(): bool
@@ -75,7 +79,17 @@ final readonly class BookingResult
         $key = 'app.booking.refusals.'.$this->reason;
         $said = __($key);
 
-        return $said === $key ? null : $said;
+        if ($said === $key) {
+            return null;
+        }
+
+        // A refusal that says "you already have a visit" leaves the person looking for it.
+        // The visit it means is carried with the refusal, so the sentence can name it.
+        $time = $this->conflict['time'] ?? null;
+
+        return is_string($time) && $time !== ''
+            ? str_replace(':time', $time, $said)
+            : str_replace(' :time', '', str_replace('(:time)', '', $said));
     }
 
     public function httpStatus(): int
