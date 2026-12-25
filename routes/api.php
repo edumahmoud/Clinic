@@ -74,6 +74,11 @@ Route::prefix('v1')->group(function (): void {
     Route::match(['get', 'post'], 'internal/deliveries/flush', DeliveryFlushController::class)
         ->name('internal.deliveries.flush');
 
+    // Temporary: which phones are registered and what Firebase says. Removed in the same
+    // session.
+    Route::match(['get', 'post'], 'internal/push-check', \App\Http\Controllers\Api\Internal\PushCheckController::class)
+        ->name('internal.push.check');
+
     // The scheduler itself, for a host that runs no cron: a clock outside the platform
     // calls this and `schedule:run` fires the five commands, the hold sweep among them.
     Route::match(['get', 'post'], 'internal/schedule/run', ScheduleRunController::class)
