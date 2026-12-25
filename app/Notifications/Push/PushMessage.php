@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Push;
 
+use App\Notifications\Types\Registry;
 use Carbon\CarbonImmutable;
 
 /**
@@ -54,7 +55,11 @@ final class PushMessage
                 'data' => $data,
             ],
             'message.broadcast' => self::broadcast($payload, $data),
-            default => null,
+            // Anything the registry defines and this map has not learned yet: the type
+            // owns the words, so a new message does not need a case here to be pushed.
+            // Without this a composed offer was written, delivered in-app, and then
+            // skipped at the push channel as `nothing_to_say`.
+            default => self::fromRegistry($eventType, $payload, $data),
         };
     }
 
