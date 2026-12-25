@@ -133,6 +133,11 @@ final class AppointmentController extends Controller
         // A booking the phone line takes is مؤكد from the moment it exists, because the
         // operator has the patient on the call. Any other post takes it at the desk, and
         // the visit stays محجوز.
+        // A session of a treatment plan: the doctor names the item this visit belongs to,
+        // and that is the only way a follow-up service becomes bookable from the desk.
+        $planItemId = $request->input('plan_item_id');
+        $planItemId = is_string($planItemId) && $planItemId !== '' ? $planItemId : null;
+
         $result = $this->bookings->book(
             $provider,
             $slotId,
@@ -141,6 +146,7 @@ final class AppointmentController extends Controller
             $request->idempotencyKey(),
             $channel,
             AppointmentHistory::PROVIDER,
+            $planItemId,
         );
 
         return $this->respond($result);

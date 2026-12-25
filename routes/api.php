@@ -59,6 +59,7 @@ use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
 use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\SetupController;
+use App\Http\Controllers\Api\ProviderTreatmentPlanController;
 use App\Http\Controllers\Api\TreatmentPlanController;
 use App\Http\Middleware\ResolveCentreSlug;
 use Illuminate\Support\Facades\Route;
@@ -804,6 +805,21 @@ Route::prefix('v1')->group(function (): void {
         // against them, and what each one costs and still owes. Read-only.
         Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
             ->name('me.treatment-plans.index');
+
+        // The doctor's side of a plan: he opens it, adds what it will take, and hangs each
+        // session on an item. A plan is his decision about a patient he is treating.
+        Route::post('providers/{provider}/treatment-plans', [ProviderTreatmentPlanController::class, 'open'])
+            ->middleware(['gate:G-06', 'provider.capability:clinical'])
+            ->name('providers.treatment-plans.open');
+        Route::get('providers/{provider}/treatment-plans/{plan}', [ProviderTreatmentPlanController::class, 'show'])
+            ->middleware(['gate:G-06', 'provider.capability:clinical'])
+            ->name('providers.treatment-plans.show');
+        Route::post('providers/{provider}/treatment-plans/{plan}/items', [ProviderTreatmentPlanController::class, 'addItem'])
+            ->middleware(['gate:G-06', 'provider.capability:clinical'])
+            ->name('providers.treatment-plans.items.store');
+        Route::post('providers/{provider}/appointments/{appointment}/plan-item', [ProviderTreatmentPlanController::class, 'attach'])
+            ->middleware(['gate:G-06', 'provider.capability:clinical'])
+            ->name('providers.appointments.plan-item');
         Route::get('me/appointments/{appointment}/prescriptions', [PrescriptionController::class, 'forPatient'])
             ->name('me.appointments.prescriptions');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
