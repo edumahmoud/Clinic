@@ -53,7 +53,7 @@ return [
     'slot_in_the_past' => 'That time has passed. Pick a time ahead.',
     'slot_not_open' => 'That time is no longer open.',
     'slot_already_reserved' => 'That time is taken by somebody else.',
-    'already_booked_that_day' => 'You already have a visit that day at :time. Cancel it first, then book again.',
+    'already_booked_that_day' => 'You already have a visit with this doctor that day at :time. Cancel it first, then book again.',
     'reschedule_across_doctors' => 'Moving to another doctor is a new booking, not a move.',
     'reschedule_across_booking_modes' => 'A visit cannot move between two different booking modes.',
     'reschedule_same_slot' => 'The new time is the same time.',
