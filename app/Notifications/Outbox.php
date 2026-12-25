@@ -216,6 +216,13 @@ final class Outbox
             'branch_timezone' => $row['branch_timezone'] ?? null,
         ];
 
+        // A session of a treatment plan says where the plan stands: which session this
+        // was, how many there are, and when the next one is if it is already booked. An
+        // ordinary visit carries none of this and stays as silent as it is today.
+        if ($eventType === self::COMPLETED && ($row['plan_item_id'] ?? null) !== null) {
+            $payload = array_merge($payload, self::planSessionWords($appointmentId, (string) $row['plan_item_id']));
+        }
+
         // A confirmed booking carries the words the patient is sent, in the same event
         // that records it: the channel that delivers it reads them here rather than
         // rebuilding them, and the app and the desk produce the same message.
@@ -228,6 +235,54 @@ final class Outbox
         }
 
         self::record($eventType, 'appointment', $appointmentId, $payload, $recipients, $providerId);
+    }
+
+    /**
+     * Where the plan stands when one of its sessions is finished.
+     *
+     * The numbers are read from the visits that hang on the item, so nothing is stored
+     * twice and a replayed completion reads the same answer rather than counting again.
+     *
+     * @return array<string, mixed>
+     */
+    private static function planSessionWords(string $appointmentId, string $planItemId): array
+    {
+        $item = DB::table('treatment_plan_items')
+            ->where('id', $planItemId)
+            ->first(['sessions']);
+
+        if ($item === null) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $item;
+
+        $thisVisit = DB::table('appointments')->where('id', $appointmentId)->value('starts_at');
+
+        // The session number is how many completed sessions of this item end at or before
+        // this one, so a plan whose middle session was finished first still counts once.
+        $done = DB::table('appointments')
+            ->where('plan_item_id', $planItemId)
+            ->where('status', 'completed')
+            ->when($thisVisit !== null, static fn ($query) => $query->where('starts_at', '<=', (string) $thisVisit))
+            ->count();
+
+        $next = DB::table('appointments as a')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->where('a.plan_item_id', $planItemId)
+            ->whereNotIn('a.status', ['completed', 'no_show'])
+            ->when($thisVisit !== null, static fn ($query) => $query->where('a.starts_at', '>', (string) $thisVisit))
+            ->orderBy('a.starts_at')
+            ->first(['a.starts_at', 'b.timezone as branch_timezone']);
+
+        return [
+            'plan_item_id' => $planItemId,
+            'session_number' => max(1, $done),
+            'sessions_total' => (int) $row['sessions'],
+            'next_session_at' => $next === null ? null : (string) $next->starts_at,
+            'next_session_timezone' => $next === null ? null : (string) $next->branch_timezone,
+        ];
     }
 
     public static function eventForTransition(?string $fromStatus, string $toStatus): ?string

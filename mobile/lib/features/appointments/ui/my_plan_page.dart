@@ -271,6 +271,17 @@ class _ItemCard extends StatelessWidget {
               'count': item.sessions,
             }),
           ),
+          // How far the plan has got, read from the visits the item carries: the
+          // counter the console shows is the same count over the same visits.
+          _Line(
+            label: l10n.t('plan.done'),
+            value: l10n.t('plan.doneOf', <String, Object?>{
+              'done': item.visits
+                  .where((PlanVisit visit) => visit.status == 'completed')
+                  .length,
+              'total': item.sessions,
+            }),
+          ),
           _Line(
             label: l10n.t('plan.price'),
             value: formatMoney(item.priceMinor, item.currency, locale),
