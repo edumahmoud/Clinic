@@ -32,7 +32,43 @@ final class BranchProfile
             static fn (string $part): bool => $part !== '',
         ));
 
-        $hours = $branch['opening_hours'] ?? null;
+        $own = $branch['opening_hours'] ?? null;
+
+        // The hours a patient reads are the hours the centre keeps: the centre's own week
+        // with the branch's overrides on top, which is the same week the slots are cut
+        // from. A centre that set 09:00-23:00 for the week has said when it is open, even
+        // when no branch row repeats it - and a branch page that answers «—» to a patient
+        // deciding whether to come at nine at night is the worst possible answer.
+        $providerId = isset($branch['provider_id']) ? (string) $branch['provider_id'] : '';
+        $branchId = isset($branch['id']) ? (string) $branch['id'] : '';
+
+        $merged = null;
+        $mergedWeek = null;
+
+        if ($providerId !== '' && $branchId !== '') {
+            $week = OpeningHours::forBranch($providerId, $branchId);
+
+            if ($week !== []) {
+                $merged = [];
+                $mergedWeek = [];
+
+                foreach ($week as $day => $windows) {
+                    $windows = is_array($windows) ? array_values($windows) : [];
+
+                    $mergedWeek[(string) $day] = [
+                        'closed' => $windows === [],
+                        'windows' => $windows,
+                    ];
+
+                    $merged[(string) $day] = $windows === []
+                        ? ''
+                        : implode(', ', array_map(
+                            static fn (array $window): string => $window['from'].'-'.$window['to'],
+                            $windows,
+                        ));
+                }
+            }
+        }
 
         return [
             'id' => isset($branch['id']) ? (string) $branch['id'] : null,
@@ -47,12 +83,12 @@ final class BranchProfile
             'city' => $city,
             'phone' => $branch['phone'] ?? null,
             // The week as the platform has always returned it: one string per day.
-            'opening_hours' => OpeningHours::legacy($hours),
+            'opening_hours' => $merged ?? OpeningHours::legacy($own),
             // The same week, normalised: every day of the seven is named, with whether
             // it is closed and the windows it is open for. A midday break is simply two
             // windows, which a single string cannot say. Both are returned so a caller
             // reading the string keeps working while the console reads this one.
-            'hours' => OpeningHours::normalised($hours),
+            'hours' => $mergedWeek ?? OpeningHours::normalised($own),
             'latitude' => isset($branch['latitude']) ? (float) $branch['latitude'] : null,
             'longitude' => isset($branch['longitude']) ? (float) $branch['longitude'] : null,
             'timezone' => $branch['timezone'] ?? null,

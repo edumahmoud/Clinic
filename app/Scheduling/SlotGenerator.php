@@ -248,6 +248,20 @@ final class SlotGenerator
      */
     private function shortestService(string $providerId, string $doctorId, array $offeringRow): int
     {
+        // The doctor's own consultation length is the natural granularity when he has set
+        // one: it is the unit his week has always been cut in, and a service longer than it
+        // simply takes more cells. Only a doctor who has not set one falls back to the
+        // shortest service he offers.
+        if ($doctorId !== '') {
+            $consultation = DB::table('doctor_profiles')
+                ->where('id', $doctorId)
+                ->value('consultation_duration_minutes');
+
+            if ($consultation !== null && (int) $consultation >= 5) {
+                return (int) $consultation;
+            }
+        }
+
         $durations = [$this->serviceMinutes($doctorId, $offeringRow['duration_minutes'] ?? null)];
 
         if ($doctorId !== '') {

@@ -265,7 +265,20 @@ final class CashBookingTest extends TestCase
 
         $recorded = (int) DB::table('appointments')->where('id', $appointmentId)->value('duration_minutes');
 
-        $this->assertSame($slotMinutes, $recorded, 'A visit must be as long as the slot it was booked on.');
+        // The slot is a cell of the doctor's grid; the visit is as long as its service.
+        // They agree when the service is cut at the grid's own length, and the visit is
+        // longer when the service is: a 30-minute service booked on a 20-minute cell
+        // records 30 minutes and covers both cells.
+        $serviceMinutes = (int) DB::table('appointment_slots')
+            ->join('doctor_service_branches as offerings', function ($join): void {
+                $join->on('offerings.id', '=', 'appointment_slots.offering_id')
+                    ->on('offerings.provider_id', '=', 'appointment_slots.provider_id');
+            })
+            ->where('appointment_slots.id', $context['slot'])
+            ->value('offerings.duration_minutes');
+
+        $this->assertSame($serviceMinutes, $recorded, 'A visit must be as long as the service it was booked for.');
+        $this->assertGreaterThanOrEqual($slotMinutes, $recorded);
 
         // And the card the patient reads says the same length.
         $this->getJson('/api/v1/me/appointments/'.$appointmentId)
