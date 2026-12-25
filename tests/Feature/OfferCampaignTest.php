@@ -145,14 +145,11 @@ final class OfferCampaignTest extends TestCase
 
     public function test_every_user_of_the_centre_is_one_choice_and_the_count_is_what_arrives(): void
     {
-        [$provider, $attended] = $this->centreWithAnAttendedPatient();
-
         // Someone who came here two years ago: outside every window, and still one of the
         // centre's users, because the app is what «كل المستخدمين» means.
-        $branch = $this->makeBranch($provider);
-        $service = $this->makeService($provider);
-        $doctor = $this->makeDoctorProfile();
-        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        // The centre already has its branch, doctor and offering; a second branch would
+        // collide on its own code, and the audience does not care which one it is.
+        [$provider, $attended, $branch, $offering, $doctor] = $this->centreWithAnAttendedPatient();
 
         $longAgo = $this->makeUser();
         $longAgoPatient = $this->makePatient($longAgo);
@@ -210,7 +207,7 @@ final class OfferCampaignTest extends TestCase
     }
 
     /**
-     * @return array{0: string, 1: string}
+     * @return array{0: string, 1: string, 2: string, 3: string, 4: string}
      */
     private function centreWithAnAttendedPatient(): array
     {
@@ -229,7 +226,9 @@ final class OfferCampaignTest extends TestCase
             'starts_at' => now()->subDays(3),
         ]);
 
-        return [$provider, $patientUser];
+        // The parts as well as the people: a test that needs a second visit here reuses
+        // this centre's own branch, doctor and offering rather than making a rival one.
+        return [$provider, $patientUser, $branch, $offering, $doctor];
     }
 
     /**
