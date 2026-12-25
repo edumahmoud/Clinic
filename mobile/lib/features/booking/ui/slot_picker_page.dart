@@ -212,9 +212,15 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
   Widget _buildSlots(L10n l10n, bool isReschedule) {
     final availability = _availability;
     if (availability == null || availability.slots.isEmpty) {
+      // Two different truths: a week that was never published for this service,
+      // and a published week with nothing free in it. Saying "no free times"
+      // over the first sends the patient back to retry a calendar that does
+      // not exist.
+      final bool published = availability?.hasSchedule ?? true;
+
       return EmptyView(
-        title: l10n.t('booking.noSlots'),
-        body: l10n.t('booking.noSlotsBody'),
+        title: l10n.t(published ? 'booking.noSlots' : 'booking.noSchedule'),
+        body: l10n.t(published ? 'booking.noSlotsBody' : 'booking.noScheduleBody'),
         icon: Icons.event_busy_outlined,
         actionLabel: l10n.t('common.retry'),
         onAction: _load,

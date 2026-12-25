@@ -569,6 +569,7 @@ class Availability {
     required this.offeringId,
     required this.timezone,
     required this.slots,
+    this.hasSchedule = true,
     this.doctorName,
     this.branchName,
     this.from,
@@ -578,6 +579,11 @@ class Availability {
   final String offeringId;
   final String timezone;
   final List<Slot> slots;
+
+  /// Whether the doctor published a week for this service at all. An empty
+  /// calendar because nothing was published is not the same as one that is
+  /// full, and the screen says which: the API decides it, not this client.
+  final bool hasSchedule;
   final String? doctorName;
   final String? branchName;
 
@@ -594,6 +600,7 @@ class Availability {
 
   factory Availability.fromJson(Map<String, dynamic> json) => Availability(
     offeringId: '${json['offering_id']}',
+    hasSchedule: json['has_schedule'] as bool? ?? true,
     timezone: (json['timezone'] as String?) ?? 'Africa/Cairo',
     doctorName: json['doctor_name'] as String?,
     branchName: json['branch_name'] as String?,
@@ -617,6 +624,7 @@ class Availability {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'offering_id': offeringId,
+    'has_schedule': hasSchedule,
     'timezone': timezone,
     'doctor_name': doctorName,
     'branch_name': branchName,
