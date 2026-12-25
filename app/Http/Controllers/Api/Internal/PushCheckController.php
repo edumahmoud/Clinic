@@ -19,6 +19,15 @@ final class PushCheckController extends Controller
 {
     public function __invoke(Request $request, PushSender $sender): JsonResponse
     {
+        try {
+            return $this->report($request, $sender);
+        } catch (\Throwable $error) {
+            return response()->json(['error' => $error->getMessage()]);
+        }
+    }
+
+    private function report(Request $request, PushSender $sender): JsonResponse
+    {
         $rows = DB::table('device_tokens')
             ->orderByDesc('last_seen_at')
             ->limit(10)
