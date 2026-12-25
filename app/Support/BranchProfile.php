@@ -53,7 +53,7 @@ final class BranchProfile
                 $mergedWeek = [];
 
                 foreach ($week as $day => $windows) {
-                    $windows = is_array($windows) ? array_values($windows) : [];
+                    $windows = is_array($windows) ? $windows : [];
 
                     $mergedWeek[(string) $day] = [
                         'closed' => $windows === [],
