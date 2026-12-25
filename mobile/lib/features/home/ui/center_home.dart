@@ -733,10 +733,8 @@ class _DoctorsRow extends StatefulWidget {
 class _DoctorsRowState extends State<_DoctorsRow> {
   /// The card's own width, and the air between two cards: enough to separate
   /// them, tight enough that the row reads as one run of cards.
-  // Wider than the list's tile: the centre page shows the doctor, not a directory.
-  // At 240 on a phone one card holds the screen and the next one peeks, which is what
-  // makes the row read as one doctor at a time rather than a strip of small ones.
-  static const double _cardWidth = 240;
+  // The size the centre page has always used for a doctor card.
+  static const double _cardWidth = 172;
   static const double _gap = 20;
 
   final ScrollController _controller = ScrollController();
@@ -774,7 +772,7 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       // One doctor has nothing to peek at and nothing to fade: the card keeps a
       // grid column's width and takes the middle of the page.
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
         child: Center(
           child: _DoctorChip(
             doctor: widget.doctors.first,
@@ -805,30 +803,13 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       cardWidth: _cardWidth,
       gap: _gap,
     );
-    return NotificationListener<ScrollEndNotification>(
-      onNotification: (ScrollEndNotification notification) {
-        // One card settles in focus: when the finger lifts the row moves to the
-        // nearest card start instead of stopping wherever it was left.
-        final double step = _cardWidth + _gap;
-        final double target = (_controller.offset / step).roundToDouble() * step;
-
-        if ((target - _controller.offset).abs() > 0.5) {
-          _controller.animateTo(
-            target.clamp(0, _controller.position.maxScrollExtent),
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-          );
-        }
-
-        return false;
-      },
-      child: SingleChildScrollView(
+    return SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
       // is only worth having when the card is whole.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
       child: IntrinsicHeight(
         child: Row(
           // Each card keeps its own height: stretching them to the tallest one cut the
@@ -847,7 +828,6 @@ class _DoctorsRowState extends State<_DoctorsRow> {
             ],
           ],
         ),
-      ),
       ),
     );
   }
@@ -1085,7 +1065,7 @@ class _SpecialtyRowState extends State<_SpecialtyRow> {
       // The row starts inset like every other block on the screen: a horizontal list
       // that begins at the frame slices its first card in half, and the peek at the end
       // is only worth having when the card is whole.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
