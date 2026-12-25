@@ -35,6 +35,7 @@ return [
     'phone_taken' => 'That number already belongs to another account. Check it, or use a different number.',
     'email_taken' => 'That email already belongs to another account. Use a different one.',
     'last_supervisor' => 'A centre cannot be left without a manager. Make somebody else a manager first.',
+    'self_lockout' => 'You cannot take every permission off yourself: nothing would be left to open the console with.',
     'self_change' => 'You cannot change your own role or grants. Ask another manager.',
     'supervisor_required' => 'This change needs the centre\'s manager.',
     'supervisor_holds_every_capability' => 'The manager\'s role holds every capability, so it is not edited one by one.',

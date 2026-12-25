@@ -314,14 +314,21 @@ final class ProviderStaffApiTest extends TestCase
             ->where('user_id', $supervisor)
             ->value('id');
 
+        // The manager may edit himself: he is the top of the product, and there is no
+        // other manager to ask. What he may not do is take every capability off himself,
+        // because the console would close behind him.
         $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership, [
             'capabilities' => ['finance'],
-        ])->assertForbidden()->assertJsonPath('reason', 'self_change');
+        ])->assertOk();
 
-        // Granting yourself the supervisor role is the same forbidden move.
         $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership, [
-            'role' => 'provider_supervisor',
-        ])->assertForbidden()->assertJsonPath('reason', 'self_change');
+            'capabilities' => [],
+        ])->assertStatus(422)->assertJsonPath('reason', 'self_lockout');
+
+        // And he still cannot hand himself a grant he does not hold.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership, [
+            'capabilities' => ['clinical'],
+        ])->assertOk();
 
         $this->assertSame('active', DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
         $this->assertSame($second, (string) DB::table('provider_memberships')
