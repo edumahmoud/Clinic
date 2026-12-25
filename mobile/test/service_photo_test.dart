@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:clinicflow/core/widgets/service_thumb.dart';
+import 'package:clinicflow/core/config.dart';
+import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -126,5 +128,26 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/65_service_photo_fallback_ar.png'),
     );
+  });
+
+  testWidgets('the centre page gives each service its own picture, not a face', (
+    tester,
+  ) async {
+    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+    addTearDown(() => AppConfig.overrideCenter());
+    final harness = await _harness(tester, withPhoto: true);
+    await tester.pumpWidget(
+      harness.screen(CenterHome(onOpenDoctors: () {}, onOpenBookings: () {})),
+    );
+    await _settle(tester);
+
+    // The services row reads the picture off the service it sells. A service card
+    // that showed a doctor's photograph would tell a patient who will treat them,
+    // so the two addresses are pinned apart here.
+    final ServiceThumb thumb = tester.widget<ServiceThumb>(
+      find.byType(ServiceThumb).first,
+    );
+    expect(thumb.photoUrl, contains('services/'));
+    expect(thumb.photoUrl, isNot(contains('doctors/')));
   });
 }

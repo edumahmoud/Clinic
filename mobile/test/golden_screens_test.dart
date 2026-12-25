@@ -794,7 +794,12 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final backend = FakeBackend();
+    // A centre that has given its services no picture. The test harness answers
+    // every image request with the same photograph, so a service photo here would
+    // photograph as the doctor's face and say nothing true about the screen; the
+    // icon tile is what a patient actually sees for such a service, and the
+    // picture path is pinned by the service card's own test.
+    final backend = FakeBackend()..servicesWithoutPhoto = true;
     backend.providers.add(<String, dynamic>{
       'id': FakeBackend.previewProviderId,
       'display_name': 'مركز إتقان لطب الأسنان',

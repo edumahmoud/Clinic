@@ -757,6 +757,20 @@ class _DoctorsRowState extends State<_DoctorsRow> {
   }
 
   Widget _row(double width) {
+    if (widget.doctors.length == 1) {
+      // One doctor has nothing to peek at: a lone card at the leading edge leaves the
+      // rest of the row empty and reads as a card that failed to load. Centred, it reads
+      // as the one doctor the centre has.
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        child: Center(
+          child: _DoctorChip(
+            doctor: widget.doctors.first,
+            onTap: () => widget.onOpen(widget.doctors.first),
+          ),
+        ),
+      );
+    }
     final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
       offset: _offset,
       viewportWidth: width,
