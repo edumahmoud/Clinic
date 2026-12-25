@@ -1,10 +1,12 @@
 /**
  * The images and PDFs that hang off one clinical note.
  *
- * Bytes do not travel through the API any more: the browser asks for a signed upload,
- * puts the file straight into the bucket, and then tells the API to record it. That is
- * what lifts the old 4 MB ceiling - the ceiling was the serverless function refusing a
- * request body over 4.5 MB, not the centre's rule - to 50 MB.
+ * A file the API can carry in one request goes through the API: a scan that has to be
+ * attached today cannot wait on the bucket's browser-upload rule. A file the API cannot
+ * carry - anything over 4 MB, because the serverless function refuses a body over 4.5 MB,
+ * not because of any rule of the centre's - asks for a signed upload, goes straight into
+ * the bucket, and then tells the API to record it. That is what keeps the old 4 MB
+ * ceiling from being the ceiling at all: up to 50 MB.
  *
  * The steps are the API's, and so are the numbers: PDF, JPEG and PNG, 50 MB, a signed
  * URL that lives 15 minutes, and the same author check on the signing step as on the
@@ -119,29 +121,57 @@ export async function uploadAttachment(
   const base = `/api/proxy/providers/${encodeURIComponent(providerId)}/medical-records/${encodeURIComponent(recordId)}/attachments`;
 
   onProgress(0);
+
+  // A file the API can carry in one request goes through the API, not the bucket. The
+  // bucket's CORS rule is not the console's to set, and a scan the desk needs attached
+  // today cannot wait for it to be set. The signed path stays for what the API cannot
+  // carry: the function refuses a body over 4.5 MB, so anything above 4 MB still goes
+  // straight to the bucket.
+  if (file.size <= LEGACY_MAX_BYTES) {
+    const throughApi = await uploadThroughApi(base, file, onProgress);
+
+    if (throughApi.ok || signedRouteMissing) return throughApi;
+
+    // The API refused it. If the refusal names the file, it will be refused the same way
+    // by the bucket, so it is the answer; if it does not, one try the other way costs
+    // less than a second refusal in the desk's face.
+    if (throughApi.message.includes("«")) return throughApi;
+
+    const signed = await askToSign(`${base}/sign`, file);
+    if (signed !== "not_signed_yet" && signed.ok) return putAndRecord(base, signed.upload, file, onProgress);
+
+    return throughApi;
+  }
+
   const signed = await askToSign(`${base}/sign`, file);
 
-  // A deployment that has not got the signed route yet still takes a small file through
-  // the API itself. Saying so is better than telling the desk the upload is broken.
+  // A deployment that has not got the signed route yet cannot take a file this size at
+  // all, and saying so is better than telling the desk the upload is broken.
   if (signed === "not_signed_yet") {
-    if (file.size > LEGACY_MAX_BYTES) {
-      return {
-        ok: false,
-        message: `«${file.name}» أكبر من ${ATTACHMENT_FALLBACK_LABEL}. اختر ملفًا أصغر.`,
-      };
-    }
-
-    return uploadThroughApi(base, file, onProgress);
+    return {
+      ok: false,
+      message: `«${file.name}» أكبر من ${ATTACHMENT_FALLBACK_LABEL}. اختر ملفًا أصغر.`,
+    };
   }
 
   if (signed.ok === false) return signed;
 
+  return putAndRecord(base, signed.upload, file, onProgress);
+}
+
+/** The signed path: the bytes to the bucket, then the API records what arrived. */
+async function putAndRecord(
+  base: string,
+  upload: SignedUpload,
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<UploadAnswer> {
   onProgress(5);
-  const put = await putBytes(signed.upload, file, (percent) => onProgress(5 + Math.round(percent * 0.9)));
+  const put = await putBytes(upload, file, (percent) => onProgress(5 + Math.round(percent * 0.9)));
   if (put !== null) return { ok: false, message: put };
 
   onProgress(95);
-  return record(base, signed.upload, file, () => onProgress(100));
+  return record(base, upload, file, () => onProgress(100));
 }
 
 /** Step one: what the API will accept, and where it wants the bytes. */
