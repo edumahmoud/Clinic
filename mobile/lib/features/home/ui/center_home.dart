@@ -455,7 +455,6 @@ class _CenterHomeState extends State<CenterHome> {
                       // «التخصصات» so the page reads as one family of circles.
                       _ServiceDiscsRow(
                         services: services,
-                        offerings: catalogue?.offerings ?? const <Offering>[],
                         locale: locale,
                         onOpen: (ProviderService service) =>
                             widget.onOpenDoctors?.call(),
@@ -1157,13 +1156,11 @@ class _SpecialtyRow extends StatelessWidget {
 class _ServiceDiscsRow extends StatelessWidget {
   const _ServiceDiscsRow({
     required this.services,
-    required this.offerings,
     required this.locale,
     required this.onOpen,
   });
 
   final List<ProviderService> services;
-  final List<Offering> offerings;
   final String locale;
   final ValueChanged<ProviderService> onOpen;
 
