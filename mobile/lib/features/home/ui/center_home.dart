@@ -689,6 +689,42 @@ class _DoctorChip extends StatelessWidget {
 /// Only on a side where the row actually continues: a row that fits, or the
 /// beginning of a row, keeps its first card whole. Fading the edge the row
 /// starts at washed out the first card and read as a broken card, not as air.
+/// The white margin that dissolves a full-bleed row into the page.
+///
+/// One implementation for every row on this page: the same width, the same
+/// gradient, drawn over the same end margin. The doctor row, the specialties and
+/// the services all end the way the page begins, so the three read as one screen
+/// rather than a shadowed row among flat ones.
+class _RowEdgeFade extends StatelessWidget {
+  const _RowEdgeFade({required this.rtl, required this.child});
+
+  final bool rtl;
+  final Widget child;
+
+  /// The fade's width, and the end margin each row keeps so a card or a disc
+  /// comes out from under the white instead of touching the glass.
+  static const double edge = 24;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      shaderCallback: (Rect bounds) => LinearGradient(
+        begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+        end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+        colors: const <Color>[
+          Color(0x00FFFFFF),
+          Color(0xFFFFFFFF),
+          Color(0xFFFFFFFF),
+          Color(0x00FFFFFF),
+        ],
+        stops: <double>[0, edge / bounds.width, 1 - edge / bounds.width, 1],
+      ).createShader(bounds),
+      blendMode: BlendMode.dstIn,
+      child: child,
+    );
+  }
+}
+
 class _DoctorsRow extends StatefulWidget {
   const _DoctorsRow({required this.doctors, required this.onOpen});
 
@@ -727,10 +763,6 @@ class _DoctorsRowState extends State<_DoctorsRow> {
     }
   }
 
-  /// How wide the white margin drawn over each end of the row is, and how it
-  /// fades: solid at the glass, clear where the row is readable.
-  static const double _edge = 24;
-
   @override
   Widget build(BuildContext context) {
     // The row is full-bleed, and the page's white is drawn over its ends: a
@@ -742,21 +774,7 @@ class _DoctorsRowState extends State<_DoctorsRow> {
         // The gradient is built while the row paints, where the reading
         // direction is not in scope: it is read here, in the build.
         final bool rtl = Directionality.of(context) == TextDirection.rtl;
-        return ShaderMask(
-          shaderCallback: (Rect bounds) => LinearGradient(
-            begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-            end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-            colors: const <Color>[
-              Color(0x00FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0x00FFFFFF),
-            ],
-            stops: <double>[0, _edge / bounds.width, 1 - _edge / bounds.width, 1],
-          ).createShader(bounds),
-          blendMode: BlendMode.dstIn,
-          child: _row(width),
-        );
+        return _RowEdgeFade(rtl: rtl, child: _row(width));
       },
     );
   }
@@ -987,12 +1005,13 @@ class _SpecialtyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return SingleChildScrollView(
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    // The doctor row's own edge treatment: the same fade over the same margin.
+    return _RowEdgeFade(
+      rtl: rtl,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      // The row starts inset like every other block on the screen: a horizontal list
-      // that begins at the frame slices its first card in half, and the peek at the end
-      // is only worth having when the card is whole.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: _RowEdgeFade.edge),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1049,6 +1068,7 @@ class _SpecialtyRow extends StatelessWidget {
           ],
         ],
       ),
+      ),
     );
   }
 
@@ -1102,10 +1122,12 @@ class _ServiceDiscsRow extends StatelessWidget {
       for (final ProviderService service in services) service.id: service,
     };
 
-    return SingleChildScrollView(
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    return _RowEdgeFade(
+      rtl: rtl,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      // The same side margin the doctors and specialties rows carry.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: _RowEdgeFade.edge),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1121,6 +1143,7 @@ class _ServiceDiscsRow extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }
