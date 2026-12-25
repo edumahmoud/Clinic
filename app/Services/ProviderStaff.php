@@ -460,15 +460,14 @@ final class ProviderStaff
                 $capabilities = $this->defaultsFor($providerId, (string) $namedPost);
             }
 
-            // Granting yourself anything is out. Reducing your own role is a
-            // step-down, which is allowed only while someone else can still run
-            // the provider.
-            if ($isSelf && $capabilities !== null) {
-                throw new StaffRefused('self_change', 403);
-            }
-
-            if ($isSelf && $role === 'provider_supervisor') {
-                throw new StaffRefused('self_change', 403);
+            // A manager edits himself like anyone else: he is the top of the product, and
+            // telling him to ask another manager named somebody who does not exist. Two
+            // things still hold. He cannot give himself a grant he does not already hold -
+            // that is assertCapabilitiesHeld, which runs for every actor. And he cannot
+            // take his own last capability away: the console would close behind him and
+            // nobody above him could reopen it.
+            if ($isSelf && $capabilities === []) {
+                throw new StaffRefused('self_lockout', 422);
             }
 
             $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities ?? []);

@@ -72,7 +72,7 @@ void main() {
     await tester.tap(find.ancestor(of: find.byWidgetPredicate((Widget w) => w is Text && (w.data ?? '').startsWith('Confirm')), matching: find.byType(FilledButton)));
     await settle(tester);
 
-    expect(find.text('Booking confirmed'), findsOneWidget);
+    expect(find.text('Booked'), findsOneWidget);
     expect(backend.bookings, 1);
     expect(backend.idempotencyKeys, hasLength(1));
     expect(backend.idempotencyKeys.single, startsWith('mobile-'));

@@ -5,6 +5,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
 import '../../marketplace/data/marketplace_repository.dart' show Cached;
 import '../models/appointment.dart';
+import '../models/queue_place.dart';
 
 /// The patient's own appointments and the clinical notes that come with them.
 class AppointmentsRepository {
@@ -44,6 +45,13 @@ class AppointmentsRepository {
       }
       rethrow;
     }
+  }
+
+  /// Where this visit stands among the people already checked in with the same
+  /// doctor today, and how long the wait is likely to be.
+  Future<QueuePlace> queue(String appointmentId) async {
+    final json = await _api.get('/me/appointments/$appointmentId/queue');
+    return QueuePlace.fromJson(json);
   }
 
   Future<Appointment> show(String appointmentId) async {

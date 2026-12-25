@@ -116,9 +116,22 @@ final class Availability
         CarbonImmutable $fromUtc,
         CarbonImmutable $toUtc
     ): Collection {
+        // The week is the doctor's, so it is found through the doctor, not through the
+        // service the patient happened to open. A week written before the doctor column
+        // existed is still his, and is reached through the offering.
+        $doctorId = (string) DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->value('doctor_profile_id');
+
         $schedule = DB::table('doctor_schedules')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
+            ->where(function ($doctor) use ($doctorId, $offeringId): void {
+                $doctor->where('doctor_profile_id', $doctorId)
+                    ->orWhere(function ($legacy) use ($offeringId): void {
+                        $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                    });
+            })
             ->where('status', 'published')
             ->orderByDesc('schedule_version')
             ->first();
@@ -132,13 +145,19 @@ final class Availability
         /** @var array<string, mixed> $scheduleRow */
         $scheduleRow = (array) $schedule;
         $scheduleId = (string) $scheduleRow['id'];
-        $version = (int) $scheduleRow['schedule_version'];
         $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
 
+        // The doctor's cells, whichever service they were generated from: one grid covers
+        // every service, and the service in hand decides how much of it a visit takes.
         $rows = DB::table('appointment_slots')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('schedule_version', $version)
+            ->where(function ($doctor) use ($doctorId, $offeringId): void {
+                $doctor->where('doctor_profile_id', $doctorId)
+                    ->orWhere(function ($legacy) use ($offeringId): void {
+                        $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                    });
+            })
+            ->where('status', '<>', 'cancelled')
             ->whereBetween('starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
             ->orderBy('starts_at')
             ->get(['id', 'starts_at', 'ends_at', 'status']);
@@ -202,7 +221,7 @@ final class Availability
 
         $now = CarbonImmutable::now('UTC');
 
-        return $rows->map(function (object $row) use (
+        $timed = $rows->map(function (object $row) use (
             $booked,
             $held,
             $rules,
@@ -228,6 +247,64 @@ final class Availability
                 'reason' => $reason,
             ];
         });
+
+        // A visit takes the time its service needs, so a start is only a start if the whole
+        // visit fits: every cell the visit would cover must exist and be free. Without this
+        // a 60-minute filling is offered at 09:30 on a grid cut for 30-minute cleanings.
+        $minutes = app(VisitDuration::class)->forService(
+            $doctorId,
+            DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $offeringId)->value('duration_minutes'),
+        )['minutes'];
+
+        if ($minutes <= 0) {
+            return $timed;
+        }
+
+        // Keyed by the instant, not by the string the database returns: a DATETIME(6) row
+        // carries microseconds and a formatted instant does not, and a map that mixes the
+        // two finds nothing and offers nothing.
+        $byStart = [];
+        foreach ($timed as $row) {
+            $byStart[CarbonImmutable::parse((string) $row['starts_at'], 'UTC')->toDateTimeString()] = $row;
+        }
+
+        // The fit only decides what may be *taken*. A cell that is taken, held or outside
+        // the week is still answered as such: hiding it would tell a patient the hour does
+        // not exist when it exists and is busy.
+        $busy = $timed->filter(static fn (array $row): bool => $row['state'] !== self::STATE_AVAILABLE);
+        $open = $timed->filter(static fn (array $row): bool => $row['state'] === self::STATE_AVAILABLE);
+
+        return $open
+            ->filter(function (array $row) use ($byStart, $minutes): bool {
+                $cursor = CarbonImmutable::parse((string) $row['starts_at'], 'UTC');
+                $end = $cursor->addMinutes($minutes);
+
+                while ($cursor->lessThan($end)) {
+                    $cell = $byStart[$cursor->toDateTimeString()] ?? null;
+
+                    // A gap in the grid is a gap in the visit: no cell, no booking.
+                    if ($cell === null || $cell['state'] !== self::STATE_AVAILABLE) {
+                        return false;
+                    }
+
+                    $cellEnd = CarbonImmutable::parse((string) $cell['ends_at'], 'UTC');
+                    $cursor = $cellEnd->greaterThan($cursor) ? $cellEnd : $cursor->addMinutes(5);
+                }
+
+                return true;
+            })
+            // What the patient is offered is the visit, not the cell it starts on: a
+            // 60-minute filling reads 09:00–10:00, not 09:00–09:30.
+            ->map(static function (array $row) use ($minutes): array {
+                $start = CarbonImmutable::parse((string) $row['starts_at'], 'UTC');
+
+                $row['ends_at'] = $start->addMinutes($minutes)->toDateTimeString();
+
+                return $row;
+            })
+            ->concat($busy)
+            ->sortBy(static fn (array $row): string => (string) $row['starts_at'])
+            ->values();
     }
 
     /**
@@ -514,9 +591,21 @@ final class Availability
         CarbonImmutable $fromUtc,
         CarbonImmutable $toUtc
     ): Collection {
+        // The doctor's taken cells, whichever service they came from: a filling at 09:00
+        // takes the cleaning's 09:30 with it.
+        $doctorId = (string) DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->value('doctor_profile_id');
+
         return DB::table('appointment_slots as slots')
             ->where('slots.provider_id', $providerId)
-            ->where('slots.offering_id', $offeringId)
+            ->where(function ($doctor) use ($doctorId, $offeringId): void {
+                $doctor->where('slots.doctor_profile_id', $doctorId)
+                    ->orWhere(function ($legacy) use ($offeringId): void {
+                        $legacy->whereNull('slots.doctor_profile_id')->where('slots.offering_id', $offeringId);
+                    });
+            })
             ->where('slots.starts_at', '>', CarbonImmutable::now('UTC')->toDateTimeString())
             ->whereBetween('slots.starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
             ->where(function ($query): void {

@@ -63,6 +63,45 @@ export default function SchedulePage() {
   }, [byReference, missing, doctorId, doctors]);
 
   const { data: week, state } = useDoctorWeek(providerId, selected);
+  // Withdrawing the week: a centre that published one must be able to take it back, and
+  // the same grant that writes it is the one that withdraws it. What is already booked
+  // stays booked; what was on sale stops being on sale.
+  const [retiring, setRetiring] = useState(false);
+  const [retireNote, setRetireNote] = useState<string | null>(null);
+
+  const retireWeek = async (): Promise<void> => {
+    if (selected === null || providerId === null) return;
+
+    const sure = window.confirm(
+      "سحب الأسبوع يعني ألا يُحجز للطبيب وقت جديد من الآن. المواعيد المحجوزة تبقى كما هي. أسحب؟",
+    );
+
+    if (!sure) return;
+
+    setRetiring(true);
+    setRetireNote(null);
+
+    const answer = await fetch(`/api/proxy/providers/${providerId}/doctors/${selected}/availability`, {
+      method: "DELETE",
+    }).catch(() => null);
+
+    setRetiring(false);
+
+    if (answer === null || !answer.ok) {
+      // The API's own sentence, not a bare failure: the reason is what tells the desk
+      // whether to fix a permission or a week.
+      const body = answer === null ? null : ((await answer.json().catch(() => null)) as { message?: string } | null);
+
+      setRetireNote(body?.message ?? "تعذّر سحب الأسبوع. حاول مرة أخرى.");
+
+      return;
+    }
+
+    setRetireNote("سُحب الأسبوع: لا يُحجز للطبيب وقت جديد، والمواعيد المحجوزة كما هي.");
+
+    // The week the screen shows is read once; re-reading is what makes the change visible.
+    window.setTimeout(() => window.location.reload(), 900);
+  };
   const doctor = doctors.find((row) => row.id === selected);
 
   // Picking another doctor rewrites the address with that doctor's number, so what is in
@@ -172,8 +211,21 @@ export default function SchedulePage() {
             </div>
             {state === "error" ? (
               <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل الأسبوع</span>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={() => void retireWeek()}
+                disabled={retiring || week === null || week.branches.length === 0}
+                className="ms-auto rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] disabled:opacity-40"
+              >
+                {retiring ? "جارٍ السحب…" : "سحب الأسبوع"}
+              </button>
+            )}
           </div>
+
+          {retireNote === null ? null : (
+            <p className="mb-3 text-[12px] font-semibold text-[var(--muted-strong)]">{retireNote}</p>
+          )}
 
           {week !== null && week.branches.length === 0 ? (
             <EmptyState

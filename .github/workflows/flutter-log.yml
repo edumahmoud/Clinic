@@ -1,0 +1,64 @@
+name: flutter-log
+
+# Reads a failing Flutter suite instead of guessing at it: this token cannot read job logs,
+# and the annotations name only the count. It runs the suite here and commits its words to
+# the branch, the same way the PHP diagnostic does.
+
+on:
+  push:
+    branches:
+      - tmp/flutter-log
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  flutter:
+    name: Run the suite and keep its words
+    runs-on: ubuntu-24.04
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Run the suite, keeping the words
+        working-directory: mobile
+        run: |
+          set +e
+          flutter test --update-goldens > /tmp/flutter-test.log 2>&1
+          status=$?
+          set -e
+          tail -c 60000 /tmp/flutter-test.log > ci-flutter.log
+          {
+            echo "## Flutter suite (exit $status)"
+            echo '```'
+            grep -E "^\s*[0-9]+:[0-9]+ \+|Some tests failed|failed|Expected|Actual" /tmp/flutter-test.log | tail -n 40
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "suite exit: $status"
+
+      - name: Commit what the suite said
+        run: |
+          git config user.name "Clinic CI"
+          git config user.email "agent@instinct"
+          git add -f mobile/ci-flutter.log
+          git diff --cached --quiet || git commit -m "The Flutter suite's own words on this head"
+          git push origin HEAD:tmp/flutter-log

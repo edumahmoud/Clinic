@@ -1,0 +1,99 @@
+name: php-log
+
+# Reads a failing PHP suite instead of guessing at it.
+#
+# This token cannot read job logs, and annotations carry no test name, so the one way to see
+# a failing assertion is to run the suite here and put its output where it can be read: the
+# job summary, and a file committed back to this branch. It is a diagnostic, not a gate - the
+# real gate stays ci.yml.
+
+on:
+  push:
+    branches:
+      - tmp/php-log
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  php:
+    name: Run the suite and keep its words
+    runs-on: ubuntu-24.04
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: clinicflow_test
+          MYSQL_USER: clinicflow
+          MYSQL_PASSWORD: clinicflow
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: clinicflow_test
+      DB_USERNAME: clinicflow
+      DB_PASSWORD: clinicflow
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+          coverage: none
+
+      - name: Allow the application user to create triggers
+        run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Migrate and run the suite, keeping the words
+        run: |
+          set +e
+          php artisan test --without-tty > /tmp/php-test.log 2>&1
+          status=$?
+          set -e
+          tail -c 60000 /tmp/php-test.log > ci-failure.log
+          {
+            echo "## PHP suite (exit $status)"
+            echo '```'
+            tail -n 60 /tmp/php-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "suite exit status: $status"
+
+      - name: Fix the code style the gate would refuse
+        run: |
+          set +e
+          ./vendor/bin/pint > /tmp/pint.log 2>&1
+          echo "pint exit: $?"
+          set -e
+          tail -n 40 /tmp/pint.log >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Commit what the suite said, and the style it fixed
+        run: |
+          git config user.name "Clinic CI"
+          git config user.email "agent@instinct"
+          git add -A
+          git diff --cached --quiet || git commit -m "The PHP suite's words, and the code style the gate refuses"
+          git push origin HEAD:tmp/php-log

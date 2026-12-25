@@ -117,6 +117,10 @@ final class BookingService
                 $branchId = (string) $slotRow['branch_id'];
                 $offeringId = (string) $slotRow['offering_id'];
                 $startsAt = CarbonImmutable::parse((string) $slotRow['starts_at'], 'UTC');
+                // The cell is the doctor's grid, not the visit: a 60-minute filling booked
+                // on a 30-minute cell ends an hour later, and the cells it covers stop
+                // being offered. The service's own length decides, with the doctor's
+                // consultation as the fallback when the service does not name one.
                 $endsAt = CarbonImmutable::parse((string) $slotRow['ends_at'], 'UTC');
 
                 $offering = DB::table('doctor_service_branches')
@@ -131,6 +135,15 @@ final class BookingService
                 /** @var array<string, mixed> $offeringRow */
                 $offeringRow = (array) $offering;
                 $doctorId = (string) $offeringRow['doctor_profile_id'];
+
+                // How much of the doctor's week this visit takes, decided in one place.
+                $visitMinutes = app(VisitDuration::class)->forService(
+                    $doctorId,
+                    $offeringRow['duration_minutes'] ?? null,
+                    $this->ruleDurationFor($providerId, $offeringId, $startsAt),
+                )['minutes'];
+
+                $endsAt = $startsAt->addMinutes($visitMinutes);
 
                 // A treatment is reached through the doctor's plan, never through the
                 // booking page: a slot on a treatment service is not a visit a patient
@@ -348,11 +361,7 @@ final class BookingService
                     // then the doctor's own consultation time, then the service's, then
                     // the deployment's default. A visit that says 30 while its slot was
                     // 20 is a lie the desk has to explain.
-                    'duration_minutes' => app(VisitDuration::class)->resolve(
-                        (string) ($offeringRow['doctor_profile_id'] ?? ''),
-                        $offeringRow['duration_minutes'] ?? null,
-                        $this->ruleDurationFor($providerId, $offeringId, $startsAt),
-                    )['minutes'],
+                    'duration_minutes' => $visitMinutes,
                     // What the service was called the day it was booked. A rename later
                     // changes the catalogue, not the history.
                     'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),

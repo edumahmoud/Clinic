@@ -13,18 +13,16 @@ import 'support/harness.dart';
 /// sets are not decoration: a choice that leaves the same words on the screen
 /// is not a choice.
 void main() {
-  testWidgets('العامية المصرية reads the patient their own words', (
-    tester,
-  ) async {
+  // العامية is no longer a choice: a patient who had chosen it reads فصحى, not English.
+  testWidgets('a saved العامية choice reads as فصحى', (tester) async {
     final harness = Harness(backend: FakeBackend()..emptyTreatmentPlans = true);
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar', 'EG'));
     await tester.pumpWidget(harness.screen(const MyPlanPage()));
     await tester.pumpAndSettle();
 
-    expect(harness.locale.tag, 'ar-EG');
-    expect(find.text('مفيش خطة علاج لسه'), findsOneWidget);
-    expect(find.text('لا توجد خطة علاج بعد'), findsNothing);
+    expect(harness.locale.tag, 'ar');
+    expect(find.text('لا توجد خطة علاج بعد'), findsOneWidget);
   });
 
   testWidgets('فصحى reads the standard sentence for the same screen', (
@@ -40,7 +38,7 @@ void main() {
     expect(find.text('مفيش خطة علاج لسه'), findsNothing);
   });
 
-  testWidgets('the language switch offers all three and keeps the choice', (
+  testWidgets('the language switch offers فصحى and English, and keeps the choice', (
     tester,
   ) async {
     final harness = Harness(backend: FakeBackend());
@@ -60,14 +58,14 @@ void main() {
 
     // فصحى is the one the app opens in, so it is the one that is filled.
     expect(find.text('العربية (فصحى)'), findsOneWidget);
-    expect(find.text('العربية (عامية)'), findsOneWidget);
+    expect(find.text('العربية (عامية)'), findsNothing);
     expect(find.text('English'), findsOneWidget);
 
-    await tester.tap(find.text('العربية (عامية)'));
+    await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
-    expect(harness.locale.tag, 'ar-EG');
-    // And it is the tag that is remembered, not the Arabic language alone.
-    expect(L10n.tagOf(harness.locale.locale), 'ar-EG');
+    expect(harness.locale.tag, 'en');
+    // And it is the tag that is remembered, not the language alone.
+    expect(L10n.tagOf(harness.locale.locale), 'en');
   });
 }

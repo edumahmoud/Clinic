@@ -473,7 +473,32 @@ final class MarketplaceController extends Controller
             'slots' => $slots,
             'taken' => $taken,
             'unavailable_slots' => $unavailable,
+            // An empty calendar has two causes, and they are not the same thing to a
+            // patient: a week that was never published for this service, and a week
+            // that is published and full. The app must not guess from an empty list.
+            'has_schedule' => $this->hasSchedule($providerId, $offering),
         ]);
+    }
+
+    /** Whether this offering has a published week at all, whatever it holds. */
+    private function hasSchedule(string $providerId, string $offeringId): bool
+    {
+        $doctorId = (string) DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->value('doctor_profile_id');
+
+        // The week is the doctor's: a doctor who published one has it for every service he
+        // offers, and a doctor who published nothing has none for any of them.
+        return DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where(function ($doctor) use ($doctorId, $offeringId): void {
+                $doctor->where('doctor_profile_id', $doctorId)
+                    ->orWhere(function ($legacy) use ($offeringId): void {
+                        $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                    });
+            })
+            ->exists();
     }
 
     private function assertActiveProvider(string $providerId): void

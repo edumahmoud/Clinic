@@ -118,6 +118,39 @@ final class MarketplaceApiTest extends TestCase
         ]))->assertUnprocessable();
     }
 
+    public function test_an_empty_calendar_says_whether_a_week_was_ever_published(): void
+    {
+        $context = $this->context();
+        $this->makeSchedule($context['provider'], $context['offering']);
+        $this->authenticate($this->makeUser());
+
+        $url = '/api/v1/marketplace/offerings/'.$context['offering'].'/availability?'.http_build_query([
+            'from' => '2027-06-01',
+            'to' => '2027-06-30',
+        ]);
+
+        // A published week, with a free time in the window.
+        $this->getJson($url)->assertOk()->assertJsonPath('has_schedule', true);
+
+        // A published week with nothing free in the window: the patient is told the
+        // period is full, not that the doctor never published anything.
+        $quiet = $this->getJson('/api/v1/marketplace/offerings/'.$context['offering'].'/availability?'.http_build_query([
+            'from' => '2027-09-01',
+            'to' => '2027-09-30',
+        ]));
+        $quiet->assertOk();
+        $quiet->assertJsonCount(0, 'slots');
+        $quiet->assertJsonPath('has_schedule', true);
+
+        // No week at all: the calendar is empty because nothing was published, which is
+        // a different sentence to a patient than a full one.
+        DB::table('doctor_schedules')->where('offering_id', $context['offering'])->delete();
+
+        $none = $this->getJson($url);
+        $none->assertOk();
+        $none->assertJsonPath('has_schedule', false);
+    }
+
     public function test_every_booking_returns_a_unique_readable_reference(): void
     {
         $context = $this->context();

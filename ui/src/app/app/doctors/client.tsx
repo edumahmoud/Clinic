@@ -497,7 +497,13 @@ export default function DoctorsPage() {
             body: JSON.stringify({ status: "inactive" }),
           }).catch(() => null);
 
-          if (answer === null || !answer.ok) notes.push(`${service.nameAr}: لم يُزل`);
+          if (answer === null || !answer.ok) {
+            // The API's own sentence: a bare "did not remove" leaves the manager with no
+            // idea whether it was a permission, a price, or the network.
+            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { message?: string } | null);
+
+            notes.push(`${service.nameAr}: ${body?.message ?? "لم يُزل، ولم يقل الخادم السبب."}`);
+          }
         }
       }
 

@@ -25,7 +25,8 @@ final class AppointmentLifecycle
         string $providerId,
         string $appointmentId,
         string $action,
-        string $actorUserId,
+        // Null when nobody acted: the platform closing a visit the desk never recorded.
+        ?string $actorUserId,
         string $actorRole,
         ?string $reason = null,
         ?string $correlationId = null,

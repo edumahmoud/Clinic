@@ -11,6 +11,7 @@ use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingChannels;
 use App\Booking\BookingResult;
 use App\Booking\VisitActions;
+use App\Booking\VisitOutcome;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
@@ -182,6 +183,103 @@ final class ProviderAppointmentController extends Controller
             $request->reason(),
             $request->correlationId(),
         );
+
+        return $this->respond($result);
+    }
+
+    /**
+     * The one tap that says what happened to a visit whose time has passed.
+     *
+     * The desk's strip asks a person for one answer, and the visit needs three transitions
+     * to reach it: arrived, started, finished. Asking the screen to send three requests
+     * would leave a visit arrived and never started if the second one failed, so the whole
+     * answer is one request and one path through the state machine.
+     *
+     * Authority is the same as the single transitions it stands for, not wider: recording a
+     * no-show is the desk's work on the visit's branch, and saying the patient came is the
+     * visit's own doctor's act or the owner's.
+     */
+    public function outcome(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $data = $request->validate([
+            'outcome' => ['required', 'string', 'in:attended,no_show'],
+        ]);
+
+        $user = $this->user($request);
+        $access = new ProviderAccess((string) $user->id);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['branch_id', 'status']);
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+        $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
+
+        if ((string) $data['outcome'] === 'no_show') {
+            abort_unless(
+                $access->mayActOnBranch($provider, 'operations', $branchId),
+                403,
+                'branch_scope_forbidden',
+            );
+
+            return $this->respond($this->lifecycle->transition(
+                $provider,
+                $appointment,
+                'no-show',
+                (string) $user->id,
+                AppointmentHistory::PROVIDER,
+            ));
+        }
+
+        $isTheVisitsDoctor = DB::table('appointments as a')
+            ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.id', $appointment)
+            ->where('d.user_id', (string) $user->id)
+            ->exists();
+
+        abort_unless(
+            $isTheVisitsDoctor || $access->hasRole($provider, 'provider_supervisor'),
+            403,
+            'not_the_appointment_doctor',
+        );
+
+        // Where the visit stands decides which of the three are still owed: a patient the
+        // desk already arrived is not arrived again.
+        $steps = match ((string) $visit['status']) {
+            'confirmed' => ['check-in', 'start', 'complete'],
+            'checked_in' => ['start', 'complete'],
+            'in_progress' => ['complete'],
+            default => [],
+        };
+
+        if ($steps === []) {
+            return response()->json([
+                'reason' => 'transition_not_allowed',
+                'message' => __('refusals.transition_not_allowed'),
+            ], 409);
+        }
+
+        $result = null;
+        foreach ($steps as $action) {
+            $result = $this->lifecycle->transition(
+                $provider,
+                $appointment,
+                $action,
+                (string) $user->id,
+                AppointmentHistory::PROVIDER,
+            );
+
+            if (! $result->isSuccess()) {
+                return $this->respond($result);
+            }
+        }
 
         return $this->respond($result);
     }
@@ -1134,6 +1232,10 @@ final class ProviderAppointmentController extends Controller
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],
             'status' => (string) $row['status'],
+            // A visit past its end with nothing recorded is not upcoming any more, and it
+            // is not history either: the desk still owes it an answer. Worked out from the
+            // stored times, so the grid says so before any closer has run.
+            'needs_outcome' => VisitOutcome::isMissing($row['status'] ?? null, $row['ends_at'] ?? null),
             // The confirmation call's own answer: booked until the call centre decides.
             'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
             // How the booking arrived: the booker's post. A screen uses it to keep the

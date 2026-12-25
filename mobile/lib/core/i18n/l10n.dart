@@ -31,9 +31,11 @@ class L10n {
     return Localizations.of<L10n>(context, L10n) ?? const L10n(Locale('ar'));
   }
 
+  // فصحى and English. The colloquial set is still in the repository, but nothing reaches
+  // it: the picker does not offer it and a saved choice of it reads as فصحى, so a patient
+  // who once chose عامية is not dropped into English by the change.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
-    Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG'),
     Locale('en'),
   ];
 
@@ -142,11 +144,12 @@ class LocaleController extends ChangeNotifier {
 
   bool get isArabic => _locale.languageCode == 'ar';
 
-  static const List<String> tags = <String>['ar', 'ar-EG', 'en'];
+  static const List<String> tags = <String>['ar', 'en'];
 
   static Locale localeFor(String tag) {
+    // A saved عامية choice is read as فصحى rather than as English: the person chose Arabic.
     if (tag == 'ar-EG') {
-      return const Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG');
+      return const Locale('ar');
     }
     if (tag == 'en') {
       return const Locale('en');

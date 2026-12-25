@@ -22,11 +22,6 @@ use RuntimeException;
  */
 final class CampaignSender
 {
-    /** Where a person turns these off, said in the message itself. */
-    public const OFF_LINE_AR = 'يمكنك إيقاف هذه العروض من إعدادات الإشعارات في التطبيق.';
-
-    public const OFF_LINE_EN = 'You can turn these offers off in the app\'s notification settings.';
-
     public function __construct(
         private readonly Audience $audience,
         private readonly Registry $types,
@@ -68,17 +63,17 @@ final class CampaignSender
 
         $title = trim((string) ($input['title'] ?? ''));
         $bodyAr = trim((string) ($input['body_ar'] ?? ''));
+        // The body is the person's own words and nothing else. The way out of these
+        // messages is the switch in the app's notification settings, and the audience
+        // already leaves out everyone who turned it off: a sentence telling the patient
+        // where the switch is does not belong in the message he is reading.
         $bodyEn = isset($input['body_en']) && trim((string) $input['body_en']) !== ''
-            ? trim((string) $input['body_en'])."\n\n".self::OFF_LINE_EN
+            ? trim((string) $input['body_en'])
             : null;
 
         if ($title === '' || $bodyAr === '') {
             throw new RuntimeException('campaign_needs_words');
         }
-
-        // The line is added here, not typed by the sender: a message that leaves without it
-        // is one the person cannot get out of.
-        $bodyAr .= "\n\n".self::OFF_LINE_AR;
 
         $filters = is_array($input['audience'] ?? null) ? $input['audience'] : [];
         $resolved = $this->audience->resolve($providerId, $filters);

@@ -49,12 +49,12 @@ void main() {
       expect(cards.evaluate().length, greaterThan(1));
 
       // The card is its own size: no scale step on it.
-      expect(tester.getSize(cards.at(0)).width, closeTo(172, 1));
+      expect(tester.getSize(cards.at(0)).width, closeTo(240, 1));
 
       // And the air between two cards is the gap, nothing more.
       final Rect first = tester.getRect(cards.at(0));
       final Rect second = tester.getRect(cards.at(1));
-      expect((first.left - second.left).abs(), closeTo(192, 1));
+      expect((first.left - second.left).abs(), closeTo(260, 1));
 
       // Inset, not full-bleed: the first card starts where every other block on
       // the page starts. A row that begins at the glass slices its first card in

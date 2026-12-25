@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { proxied } from "@/lib/url";
 import type { LoadState } from "@/lib/visits";
 
 const get = async <T,>(path: string): Promise<T> => {
@@ -75,7 +76,11 @@ export function useTeam(providerId: string | null): {
             jobTitle: row.job_title,
             post: row.post ?? "reception",
             specialty: row.specialty,
-            photoUrl: row.photo_url ?? null,
+            // The API answers its own path (`/v1/doctors/…/photo`); the browser reads
+            // from this app's origin, so the face has to come through the proxy that
+            // carries the session. Without this the row drew initials over a photograph
+            // that exists - which is what he saw on the staff list.
+            photoUrl: row.photo_url ? proxied(row.photo_url) : null,
             status: row.status,
             roles: row.roles ?? [],
             capabilities: row.capabilities ?? [],

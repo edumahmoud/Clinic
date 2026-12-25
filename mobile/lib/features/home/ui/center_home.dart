@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/service_thumb.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
 import '../../appointments/models/appointment.dart';
+import 'queue_strip.dart';
 import '../../auth/ui/brand_mark.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
@@ -284,6 +287,18 @@ class _CenterHomeState extends State<CenterHome> {
                         onOpen: _openNext,
                         actionLabel: l10n.t('home.details'),
                       ),
+                    // Once the patient is in the building, the card is followed by
+                    // the one thing he wants to know: his place, and how long. It
+                    // asks again every minute and takes itself away when the visit
+                    // is over - the visit stays in his history either way.
+                    if (_upcoming.isNotEmpty &&
+                        (_upcoming.first.appointment.status == 'checked_in' ||
+                            _upcoming.first.appointment.status == 'in_progress'))
+                      QueueStrip(
+                        load: () => AppScope.of(context)
+                            .appointments
+                            .queue(_upcoming.first.appointment.id),
+                      ),
                     if (doctors.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
                       Row(
@@ -318,22 +333,29 @@ class _CenterHomeState extends State<CenterHome> {
                       // column of the grid, so the row reads as a grid with one card
                       // in it rather than a card floating in an empty band.
                       if (doctors.length == 1)
-                        DoctorGrid(
-                          cards: <Widget>[
-                            DoctorCard(
-                              doctor: doctors.first,
-                              cardColor: doctors.first.cardColor,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => DoctorPage(
-                                    doctor: doctors.first,
-                                    providerName: provider.displayName,
-                                    catalogue: catalogue!,
+                        // The card keeps a grid column's width and takes the middle of
+                        // the page: one card alone at the leading edge leaves the rest of
+                        // the row empty and reads as a card that failed to load.
+                        LayoutBuilder(
+                          builder: (BuildContext context, BoxConstraints box) =>
+                              Center(
+                            child: SizedBox(
+                              width: (box.maxWidth - AppSpacing.md) / 2,
+                              child: DoctorCard(
+                                doctor: doctors.first,
+                                cardColor: doctors.first.cardColor,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => DoctorPage(
+                                      doctor: doctors.first,
+                                      providerName: provider.displayName,
+                                      catalogue: catalogue!,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         )
                       else
                         // The row takes the height of its tallest card instead of a
@@ -353,6 +375,25 @@ class _CenterHomeState extends State<CenterHome> {
                             );
                           },
                         ),
+                    ],
+                    if (services.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      Text(l10n.t('home.services'), style: _sectionTitle),
+                      const SizedBox(height: _sectionGap),
+                      _ServicesRow(
+                        offerings: catalogue?.offerings ?? const <Offering>[],
+                        names: <String, String>{
+                          for (final ProviderService service in services)
+                            service.id: service.name(locale),
+                        },
+                        photos: <String, String?>{
+                          for (final ProviderService service in services)
+                            service.id: service.photoUrl,
+                        },
+                        locale: locale,
+                        onOpen: (Offering offering) =>
+                            widget.onOpenDoctors?.call(),
+                      ),
                     ],
                     if (specialties.isNotEmpty ||
                         _departments.isNotEmpty ||
@@ -605,7 +646,7 @@ class _DoctorChip extends StatelessWidget {
     return DoctorCard(
       doctor: doctor,
       cardColor: doctor.cardColor,
-      width: 172,
+      width: 240,
       onTap: onTap,
     );
   }
@@ -660,7 +701,10 @@ class _DoctorsRow extends StatefulWidget {
 class _DoctorsRowState extends State<_DoctorsRow> {
   /// The card's own width, and the air between two cards: enough to separate
   /// them, tight enough that the row reads as one run of cards.
-  static const double _cardWidth = 172;
+  // Wider than the list's tile: the centre page shows the doctor, not a directory.
+  // At 240 on a phone one card holds the screen and the next one peeks, which is what
+  // makes the row read as one doctor at a time rather than a strip of small ones.
+  static const double _cardWidth = 240;
   static const double _gap = 20;
 
   final ScrollController _controller = ScrollController();
@@ -720,6 +764,20 @@ class _DoctorsRowState extends State<_DoctorsRow> {
   }
 
   Widget _row(double width) {
+    if (widget.doctors.length == 1) {
+      // One doctor has nothing to peek at: a lone card at the leading edge leaves the
+      // rest of the row empty and reads as a card that failed to load. Centred, it reads
+      // as the one doctor the centre has.
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        child: Center(
+          child: _DoctorChip(
+            doctor: widget.doctors.first,
+            onTap: () => widget.onOpen(widget.doctors.first),
+          ),
+        ),
+      );
+    }
     final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
       offset: _offset,
       viewportWidth: width,
@@ -727,7 +785,24 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       cardWidth: _cardWidth,
       gap: _gap,
     );
-    return SingleChildScrollView(
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: (ScrollEndNotification notification) {
+        // One card settles in focus: when the finger lifts the row moves to the
+        // nearest card start instead of stopping wherever it was left.
+        final double step = _cardWidth + _gap;
+        final double target = (_controller.offset / step).roundToDouble() * step;
+
+        if ((target - _controller.offset).abs() > 0.5) {
+          _controller.animateTo(
+            target.clamp(0, _controller.position.maxScrollExtent),
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+          );
+        }
+
+        return false;
+      },
+      child: SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
       // The row starts inset like every other block on the screen: a horizontal list
@@ -736,7 +811,9 @@ class _DoctorsRowState extends State<_DoctorsRow> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: IntrinsicHeight(
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          // Each card keeps its own height: stretching them to the tallest one cut the
+          // bottom band off a card whose photograph is taller than its neighbour's.
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (int i = 0; i < widget.doctors.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: _gap),
@@ -750,6 +827,7 @@ class _DoctorsRowState extends State<_DoctorsRow> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -783,6 +861,157 @@ class _Branch {
   static String? _clean(String? value) {
     final text = (value ?? '').trim();
     return text.isEmpty ? null : text;
+  }
+}
+
+/// The centre's services, as cards of their own.
+///
+/// Each card carries the service's name, how long a visit takes and what it costs - or
+/// «يحدد لاحقاً» when the centre decides the price after the examination. The card takes
+/// the same lift the doctor cards take, so the two rows read as one family on the screen.
+class _ServicesRow extends StatelessWidget {
+  const _ServicesRow({
+    required this.offerings,
+    required this.names,
+    required this.photos,
+    required this.locale,
+    required this.onOpen,
+  });
+
+  final List<Offering> offerings;
+  final Map<String, String> names;
+  final Map<String, String?> photos;
+  final String locale;
+  final ValueChanged<Offering> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    // One card per service: a service offered at two branches is one service.
+    final Map<String, Offering> byService = <String, Offering>{};
+    for (final Offering offering in offerings) {
+      byService.putIfAbsent(offering.serviceId, () => offering);
+    }
+    final List<Offering> cards = byService.values.toList(growable: false);
+
+    if (cards.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (int i = 0; i < cards.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            _ServiceCard(
+              offering: cards[i],
+              name: names[cards[i].serviceId] ?? '',
+              locale: locale,
+              priceLater: l10n.t('booking.priceLater'),
+              photoUrl: photos[cards[i].serviceId],
+              minutes: l10n.t('clinics.minutes', <String, Object?>{
+                'count': cards[i].durationMinutes,
+              }),
+              onTap: () => onOpen(cards[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({
+    required this.offering,
+    required this.name,
+    required this.locale,
+    required this.priceLater,
+    required this.minutes,
+    this.photoUrl,
+    required this.onTap,
+  });
+
+  final Offering offering;
+  final String name;
+  final String locale;
+  final String priceLater;
+  final String minutes;
+  final String? photoUrl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 196,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+          // The doctor cards' lift, not a new one: the two rows are one family.
+          boxShadow: AppElevation.card,
+        ),
+        // The same structure as the doctor card: a picture on one side and the words
+        // beside it, so the two rows read as one family rather than a photo and a label.
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    minutes,
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    offering.priceKnown
+                        ? formatMoney(offering.priceMinor, offering.currency, locale)
+                        : priceLater,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            // The same picture box the other service lists use: the service's own
+            // photograph, and the icon of the work it is when there is none or the
+            // picture does not arrive. The box is always full, so the row never jumps.
+            ServiceThumb(
+              photoUrl: photoUrl,
+              serviceName: name,
+              size: 64,
+              radius: AppRadius.card,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

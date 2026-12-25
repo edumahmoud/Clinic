@@ -112,14 +112,13 @@ final class SlotGenerator
         /** @var array<string, mixed> $offeringRow */
         $offeringRow = (array) $offering;
 
-        // A visit is the doctor's length, not the service's: the same consultation is
-        // the same minutes under every service name. A rule that names its own length
-        // overrides both, for that weekday only. VisitDuration is the one place that
-        // order lives, so the generator cannot drift from the length a booking records.
+        // One grid for the doctor, not one per service: the week is his, and each service
+        // takes the time it needs out of it. The cells are cut at his shortest service, so
+        // a 30-minute cleaning can start on the half hour and a 60-minute filling takes two
+        // cells; a rule that names its own length for a weekday still cuts that day itself.
         $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
 
-        $offeringDuration = app(VisitDuration::class)
-            ->resolve($doctorId, $offeringRow['duration_minutes'] ?? null)['minutes'];
+        $offeringDuration = $this->shortestService($providerId, $doctorId, $offeringRow);
 
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
@@ -171,7 +170,7 @@ final class SlotGenerator
 
                 $duration = $ruleDuration === null
                     ? $offeringDuration
-                    : app(VisitDuration::class)->resolve($doctorId, $offeringRow['duration_minutes'] ?? null, $ruleDuration)['minutes'];
+                    : app(VisitDuration::class)->forService($doctorId, $offeringRow['duration_minutes'] ?? null, $ruleDuration)['minutes'];
 
                 for ($start = $windowStart; $start->addMinutes($duration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($duration)) {
                     $end = $start->addMinutes($duration);
@@ -204,6 +203,9 @@ final class SlotGenerator
                         'provider_id' => $providerId,
                         'branch_id' => $branchId,
                         'offering_id' => $offeringId,
+                        // The week belongs to the doctor: the offering is how this grid was
+                        // reached, not who it belongs to.
+                        'doctor_profile_id' => $doctorId,
                         'schedule_version' => $scheduleVersion,
                         'starts_at' => $start->utc()->toDateTimeString(),
                         'ends_at' => $end->utc()->toDateTimeString(),
@@ -232,6 +234,55 @@ final class SlotGenerator
         );
 
         return count($rows);
+    }
+
+    /**
+     * The cell length for this doctor's grid: his shortest service.
+     *
+     * A grid cut at the longest service cannot offer a short one at every start it could
+     * take; cut at the shortest, every service fits and the long ones simply occupy more
+     * cells. The offering in hand is included, so a doctor whose other services are longer
+     * still gets a grid for this one.
+     *
+     * @param  array<string, mixed>  $offeringRow
+     */
+    private function shortestService(string $providerId, string $doctorId, array $offeringRow): int
+    {
+        // The doctor's own consultation length is the natural granularity when he has set
+        // one: it is the unit his week has always been cut in, and a service longer than it
+        // simply takes more cells. Only a doctor who has not set one falls back to the
+        // shortest service he offers.
+        if ($doctorId !== '') {
+            $consultation = DB::table('doctor_profiles')
+                ->where('id', $doctorId)
+                ->value('consultation_duration_minutes');
+
+            if ($consultation !== null && (int) $consultation >= 5) {
+                return (int) $consultation;
+            }
+        }
+
+        $durations = [$this->serviceMinutes($doctorId, $offeringRow['duration_minutes'] ?? null)];
+
+        if ($doctorId !== '') {
+            $others = DB::table('doctor_service_branches')
+                ->where('provider_id', $providerId)
+                ->where('doctor_profile_id', $doctorId)
+                ->where('status', 'active')
+                ->pluck('duration_minutes')
+                ->all();
+
+            foreach ($others as $minutes) {
+                $durations[] = $this->serviceMinutes($doctorId, $minutes);
+            }
+        }
+
+        return max(5, min($durations));
+    }
+
+    private function serviceMinutes(string $doctorId, mixed $offeringDuration): int
+    {
+        return app(VisitDuration::class)->forService($doctorId, $offeringDuration)['minutes'];
     }
 
     private function atLocalTime(CarbonImmutable $localDate, string $time, string $timezone): CarbonImmutable

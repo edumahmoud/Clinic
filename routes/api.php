@@ -339,6 +339,10 @@ Route::prefix('v1')->group(function (): void {
             Route::put('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'update'])
                 ->middleware(['provider.capability:staff', 'throttle:30,1'])
                 ->name('providers.doctors.availability.update');
+            // Withdrawing the week is the same door as writing it, and the same grant.
+            Route::delete('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'destroy'])
+                ->middleware(['provider.capability:staff', 'throttle:30,1'])
+                ->name('providers.doctors.availability.destroy');
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
             // Reading the day is the desk's and the phone line's, and the call centre
@@ -438,6 +442,12 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware(['gate:G-06'])
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
+            // One tap, one answer: «حاضر» is arrived, started and finished in a single
+            // path through the state machine, so a failure halfway cannot leave a visit
+            // arrived and never closed.
+            Route::post('providers/{provider}/appointments/{appointment}/outcome', [ProviderAppointmentController::class, 'outcome'])
+                ->middleware(['gate:G-06'])
+                ->name('providers.appointments.outcome');
 
             // The clinical note of one visit: the appointment doctor writes and corrects
             // it, and the appointment's doctor or its patient reads it. No capability
