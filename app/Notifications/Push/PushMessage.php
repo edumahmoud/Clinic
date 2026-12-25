@@ -72,21 +72,19 @@ final class PushMessage
      */
     private static function fromRegistry(string $eventType, array $payload, array $data): ?array
     {
-        $types = (new Registry)->forEvent($eventType);
+        foreach ((new Registry)->forEvent($eventType) as $type) {
+            $words = $type->render($payload, 'ar');
+            $title = trim((string) ($words['title'] ?? ''));
+            $body = trim((string) ($words['body'] ?? ''));
 
-        if ($types === []) {
-            return null;
+            if ($title === '' && $body === '') {
+                return null;
+            }
+
+            return ['title' => $title, 'body' => $body, 'data' => $data];
         }
 
-        $words = $types[0]->render($payload, 'ar');
-        $title = trim((string) ($words['title'] ?? ''));
-        $body = trim((string) ($words['body'] ?? ''));
-
-        if ($title === '' && $body === '') {
-            return null;
-        }
-
-        return ['title' => $title, 'body' => $body, 'data' => $data];
+        return null;
     }
 
     /**
