@@ -52,9 +52,9 @@ jobs:
           set +e
           git config user.name "Clinic CI"
           git config user.email "ci@instinct"
-          git add mobile/ci-analyze.log
-          git commit -m "ci: analyzer words" || true
-          git push
+          git add -f mobile/ci-analyze.log
+          git diff --cached --quiet || git commit -m "ci: analyzer words"
+          git push origin HEAD:tmp/flutter-log
 
       - name: Run the suite, keeping the words
         working-directory: mobile
