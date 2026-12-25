@@ -422,15 +422,11 @@ class _ActionRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-
-  /// A number that is waiting behind this row, such as unread notifications.
-  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -458,29 +454,6 @@ class _ActionRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (badge > 0) ...<Widget>[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    L10n.of(context).t('notifications.badge', <String, Object?>{
-                      'value': '$badge',
-                    }),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
               const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
             ],
           ),
