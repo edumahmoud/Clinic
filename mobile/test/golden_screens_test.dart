@@ -541,7 +541,10 @@ void main() {
     );
   });
 
-  testWidgets('golden: booking confirmed, English', (tester) async {
+  // The result screen animates its mark, so a pixel golden of it is a test of when the
+  // shutter happened rather than of what the screen says. It is checked by what it says:
+  // the heading, the one line under it, the reference, and the mark being there at all.
+  testWidgets('booking confirmed: says booked, not confirmed', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     final slot = Slot(
       id: 'slot-0',
@@ -564,10 +567,13 @@ void main() {
       ),
     );
     await _settle(tester);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/08_confirmed_en.png'),
-    );
+
+    // A booking is not confirmed until the centre calls: the screen must not say it is.
+    expect(find.text('Booked'), findsOneWidget);
+    expect(find.textContaining('call centre'), findsOneWidget);
+    expect(find.textContaining('confirmed after'), findsOneWidget);
+    expect(find.textContaining('BK-1001'), findsWidgets);
+    expect(find.byType(CustomPaint), findsWidgets);
   });
 
   testWidgets('golden: my bookings, Arabic', (tester) async {
