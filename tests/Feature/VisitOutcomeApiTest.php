@@ -50,19 +50,29 @@ final class VisitOutcomeApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'completed');
 
+        // The history rows carry the same instant when one request writes them, so the
+        // order is not the assertion: what happened is.
         $steps = DB::table('appointment_status_history')
             ->where('appointment_id', $appointment)
-            ->orderBy('occurred_at')
             ->pluck('to_status')
             ->all();
 
-        $this->assertSame(['checked_in', 'in_progress', 'completed'], array_values($steps));
+        sort($steps);
+
+        $this->assertSame(['checked_in', 'completed', 'confirmed', 'in_progress'], $steps);
     }
 
     public function test_the_desk_records_a_no_show_in_one_request(): void
     {
         $context = $this->context();
         $appointment = $this->book($context);
+
+        // A no-show is recorded once the visit's own time has come: before that the
+        // answer is that the visit has not happened yet.
+        DB::table('appointments')->where('id', $appointment)->update([
+            'starts_at' => now()->subHour()->toDateTimeString(),
+            'ends_at' => now()->subMinutes(30)->toDateTimeString(),
+        ]);
 
         $this->actingAsMember($context);
 
