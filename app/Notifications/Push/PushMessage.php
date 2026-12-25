@@ -74,8 +74,9 @@ final class PushMessage
     {
         foreach ((new Registry)->forEvent($eventType) as $type) {
             $words = $type->render($payload, 'ar');
-            $title = trim((string) ($words['title'] ?? ''));
-            $body = trim((string) ($words['body'] ?? ''));
+            // render() answers with both keys as strings, so there is nothing to coalesce.
+            $title = trim($words['title']);
+            $body = trim($words['body']);
 
             if ($title === '' && $body === '') {
                 return null;
