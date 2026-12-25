@@ -29,6 +29,7 @@ const reception = profile("reception", ["booking_employee"], ["booking", "collec
 const manager = profile(null, ["provider_supervisor"], ["finance", "collection", "clinical", "staff", "reports", "operations"]);
 const callCentre = profile("call_centre", ["booking_employee"], ["booking", "collection", "operations"]);
 const accountant = profile("accountant", ["accountant"], ["finance", "reports"]);
+const doctor = profile("doctor", ["doctor"], ["clinical"]);
 
 test("reception looks a patient up by phone and is never given the list", () => {
   assert.equal(patientLookupIsPhoneOnly(reception), true);
@@ -42,13 +43,18 @@ test("the manager and the call centre read the directory", () => {
   assert.equal(hasPatientDirectory(callCentre), true);
 });
 
+test("a doctor reads the directory, not the desk's phone lookup", () => {
+  assert.equal(patientLookupIsPhoneOnly(doctor), false);
+  assert.equal(hasPatientDirectory(doctor), true);
+});
+
 test("the accountant gets neither the list nor the lookup", () => {
   assert.equal(patientLookupIsPhoneOnly(accountant), false);
   assert.equal(hasPatientDirectory(accountant), false);
 });
 
 test("the two answers cannot drift apart", () => {
-  for (const one of [reception, manager, callCentre, accountant]) {
+  for (const one of [reception, manager, callCentre, accountant, doctor]) {
     if (patientLookupIsPhoneOnly(one)) assert.equal(hasPatientDirectory(one), false);
   }
 });

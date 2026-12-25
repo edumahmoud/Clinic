@@ -21,6 +21,12 @@ export function patientLookupIsPhoneOnly(profile) {
 export function hasPatientDirectory(profile) {
   if (patientLookupIsPhoneOnly(profile)) return false;
 
+  // A doctor reads the directory too: they open the record of the person they are
+  // about to see, and the API answers them the list. Their grant is `clinical`, so a
+  // test built only from operations and booking handed the doctor the desk's phone
+  // lookup - a door the API would have opened.
+  if (profile.post === "doctor") return true;
+
   return (
     (profile.roles ?? []).includes("provider_supervisor") ||
     canCapability(profile, "operations") ||
