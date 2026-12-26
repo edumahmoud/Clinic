@@ -104,6 +104,19 @@ class MarketplaceRepository {
     ];
   }
 
+  /// What the centre is saying on its home page today.
+  ///
+  /// Only what is running now: a paused ad, one that has not started and one
+  /// that has ended are all absent. An empty list is a home page with no ads
+  /// block at all, so the page asks and draws nothing when nothing is running.
+  Future<List<CentreAd>> ads(String providerId) async {
+    final json = await _api.get('/marketplace/providers/$providerId/ads');
+    return <CentreAd>[
+      for (final Map<String, dynamic> row in _mapList(json['data']))
+        if ('${row['title'] ?? ''}'.trim().isNotEmpty) CentreAd.fromJson(row),
+    ];
+  }
+
   /// The centre's specialties, as the API names them: the rows the specialties
   /// tab is built from, each with how many doctors are reachable in it.
   Future<List<ProviderSpecialty>> specialties(

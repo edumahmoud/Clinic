@@ -640,3 +640,37 @@ List<Map<String, dynamic>> _list(Object? value) {
   }
   return value.whereType<Map<String, dynamic>>().toList(growable: false);
 }
+
+/// One ad on the centre's home page: a picture, a line of words and a link.
+///
+/// The API sends only what is running today, so an empty list means the home
+/// page draws no ads block at all rather than an empty one.
+class CentreAd {
+  const CentreAd({
+    required this.id,
+    required this.title,
+    this.body,
+    this.linkUrl,
+    this.imageUrl,
+  });
+
+  final String id;
+  final String title;
+  final String? body;
+  final String? linkUrl;
+  final String? imageUrl;
+
+  factory CentreAd.fromJson(Map<String, dynamic> json) => CentreAd(
+    id: '${json['id']}',
+    title: (json['title'] as String?) ?? '',
+    body: (json['body'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : (json['body'] as String).trim(),
+    linkUrl: (json['link_url'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : (json['link_url'] as String).trim(),
+    imageUrl: (json['image_url'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : (json['image_url'] as String).trim(),
+  );
+}

@@ -62,6 +62,10 @@ class _CenterHomeState extends State<CenterHome> {
   /// The centre's specialties, which is what the row under the doctors shows.
   List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
 
+  /// What the centre is saying today: ads the manager wrote for this page. The
+  /// block is drawn only when the list has something in it.
+  List<CentreAd> _ads = const <CentreAd>[];
+
   /// Every upcoming visit, nearest first. The home shows them as a row of
   /// cards the patient can swipe through; one visit is a single card.
   List<AppointmentView> _upcoming = const <AppointmentView>[];
@@ -114,12 +118,17 @@ class _CenterHomeState extends State<CenterHome> {
         scope.marketplace
             .specialties(id)
             .catchError((Object _) => const <ProviderSpecialty>[]),
+        // The ads are the centre's own words on this page. No ads running is
+        // the normal state, and it is not an error: the block simply is not
+        // drawn, so the page reads as if ads never existed.
+        scope.marketplace.ads(id).catchError((Object _) => const <CentreAd>[]),
       ]);
       final clinics = answers[0] as Cached<List<ClinicProvider>>;
       final catalogue = answers[1] as Cached<ClinicCatalogue>;
       final upcoming = answers[2] as Cached<List<Appointment>>;
       final departments = answers[3] as List<ServiceCategory>;
       final specialties = answers[4] as List<ProviderSpecialty>;
+      final ads = answers[5] as List<CentreAd>;
       final match = clinics.value
           .where((ClinicProvider p) => p.id == id)
           .toList();
@@ -147,6 +156,7 @@ class _CenterHomeState extends State<CenterHome> {
         _catalogue = catalogue;
         _departments = departments;
         _specialties = specialties;
+        _ads = ads;
         _upcoming = views;
         _error = match.isEmpty ? StateError('provider_missing') : null;
         _loading = false;
@@ -300,6 +310,12 @@ class _CenterHomeState extends State<CenterHome> {
                             .appointments
                             .queue(_upcoming.first.appointment.id),
                       ),
+                    // The centre's ads, when it has any running. Nothing is drawn
+                    // when it has none: no title, no gap, no empty frame.
+                    if (_ads.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      _AdsRow(ads: _ads),
+                    ],
                     if (doctors.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
                       Row(
@@ -1701,6 +1717,124 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The centre's ads: a row of what it is saying today.
+///
+/// One card per ad - the picture, the words the manager wrote, and a tap that
+/// hands the link to the phone. The row is drawn only when the API sends
+/// something running, so a centre with no ads has no block at all.
+class _AdsRow extends StatelessWidget {
+  const _AdsRow({required this.ads});
+
+  final List<CentreAd> ads;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+
+    return _RowEdgeFade(
+      rtl: rtl,
+      child: SizedBox(
+        height: 176,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 0,
+          ),
+          itemCount: ads.length,
+          separatorBuilder: (BuildContext context, int index) =>
+              const SizedBox(width: AppSpacing.sm),
+          itemBuilder: (BuildContext context, int index) =>
+              _AdCard(ad: ads[index]),
+        ),
+      ),
+    );
+  }
+}
+
+/// One ad: a picture, a title, a line of words, and the link behind the whole card.
+class _AdCard extends StatelessWidget {
+  const _AdCard({required this.ad});
+
+  final CentreAd ad;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? link = ad.linkUrl;
+    final String? picture = mediaUrl(ad.imageUrl);
+
+    return SizedBox(
+      width: 264,
+      child: Material(
+        color: AppColors.background,
+        // On a white page the lift is the rule, not a white shadow: the card is
+        // told apart by its edge, the same way every other block on this page is.
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          onTap: link == null ? null : () => openExternal(link),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.card),
+                ),
+                child: SizedBox(
+                  height: 96,
+                  width: double.infinity,
+                  child: picture == null
+                      ? Container(color: AppColors.primarySoft)
+                      : Image.network(
+                          picture,
+                          fit: BoxFit.cover,
+                          errorBuilder:
+                              (BuildContext context, Object error, StackTrace? stack) =>
+                                  Container(color: AppColors.primarySoft),
+                        ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      ad.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    if (ad.body != null) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        ad.body!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
