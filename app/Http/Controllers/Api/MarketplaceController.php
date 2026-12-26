@@ -521,4 +521,49 @@ final class MarketplaceController extends Controller
 
         return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
     }
+    /**
+     * What the centre is saying on its home page today.
+     *
+     * Only what is running now: a paused ad, one that has not started and one that has
+     * ended are all absent, and an empty list is a home page with no ads block at all.
+     */
+    public function ads(string $provider): JsonResponse
+    {
+        $now = now()->toDateTimeString();
+
+        $rows = DB::table('ads')
+            ->where('provider_id', $provider)
+            ->where('status', 'active')
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+            })
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+            })
+            ->orderBy('position')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'body', 'link_url', 'checksum'])
+            ->all();
+
+        return response()->json([
+            'data' => array_map(static function (object $row): array {
+                /** @var array<string, mixed> $ad */
+                $ad = (array) $row;
+
+                return [
+                    'id' => (string) $ad['id'],
+                    'title' => (string) $ad['title'],
+                    'body' => $ad['body'] === null ? null : (string) $ad['body'],
+                    'link_url' => $ad['link_url'] === null ? null : (string) $ad['link_url'],
+                    'image_url' => $ad['checksum'] === null
+                        ? null
+                        : route('marketplace.ads.image', [
+                            'ad' => (string) $ad['id'],
+                            'v' => substr((string) $ad['checksum'], 0, 12),
+                        ], false),
+                ];
+            }, $rows),
+        ]);
+    }
+
 }

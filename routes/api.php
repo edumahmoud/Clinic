@@ -58,6 +58,8 @@ use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
+use App\Http\Controllers\Api\AdImageController;
+use App\Http\Controllers\Api\ProviderAdController;
 use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\SetupController;
 use App\Http\Controllers\Api\TreatmentPlanController;
@@ -199,6 +201,12 @@ Route::prefix('v1')->group(function (): void {
     Route::get('services/{service}/photo', [ServicePhotoController::class, 'show'])
         ->middleware('throttle:120,1')
         ->name('services.photo.show');
+
+    // An ad's picture: public and versioned by the bytes, the same shape as the service
+    // picture, because the home page draws it before anything else has loaded.
+    Route::get('ads/{ad}/image', [AdImageController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('marketplace.ads.image');
 
     // A patient's face is not public: a picture plus a visit is an identity, and a
     // patient id travels through every clinic that has seen them. The link is minted for
@@ -663,6 +671,19 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.campaigns.preview');
                 Route::post('providers/{provider}/campaigns', [ProviderCampaignController::class, 'store'])
                     ->name('providers.campaigns.store');
+
+                // The home page's ads: the manager writes the picture, the words, the
+                // link and the days, and the app shows what is running today.
+                Route::get('providers/{provider}/ads', [ProviderAdController::class, 'index'])
+                    ->name('providers.ads.index');
+                Route::post('providers/{provider}/ads', [ProviderAdController::class, 'store'])
+                    ->name('providers.ads.store');
+                Route::put('providers/{provider}/ads/{ad}', [ProviderAdController::class, 'update'])
+                    ->name('providers.ads.update');
+                Route::delete('providers/{provider}/ads/{ad}', [ProviderAdController::class, 'destroy'])
+                    ->name('providers.ads.destroy');
+                Route::post('providers/{provider}/ads/{ad}/image', [ProviderAdController::class, 'image'])
+                    ->name('providers.ads.image');
                 // Keyed by the post, not the role: the desk and the call centre hold the
                 // same role and must be edited as the two jobs they are.
                 Route::put('providers/{provider}/roles/{post}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])
@@ -689,6 +710,10 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.branches');
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
+            // What the centre is saying today. An empty list is a home page with no
+            // ads block, not a block waiting for something to fill it.
+            Route::get('providers/{provider}/ads', [MarketplaceController::class, 'ads'])
+                ->name('marketplace.ads');
         });
 
         // These clinical read routes deliberately sit outside provider.access:
