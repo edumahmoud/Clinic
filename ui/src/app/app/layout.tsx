@@ -98,9 +98,9 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
   const labels: Record<ScreenKey, string> = {
     dashboard: "الرئيسية",
     book: "حجز موعد",
-    calls: "مكالمات اليوم",
+    calls: "تأكيد الحجز",
     desk: "مكتب الاستقبال",
-    appointments: "المواعيد",
+    appointments: "المواعيد المؤكدة",
     patients: "المرضى",
     records: "السجلات الطبية",
     messages: "رسالة للمرضى",
@@ -118,10 +118,10 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
   };
   if (!key) return "الشاشة";
 
-  // The calls screen is named for the person reading it, the same way its sidebar entry is.
-  if (key === "calls" && profile) {
-    return profile.capabilities.includes("calls") ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
-  }
+  // The worklist is one screen with one name: it holds the calls still owed, whoever is
+  // reading it. The old split - «مكالمات الكول سنتر» for the caller and «الزيارات
+  // المؤكدة» for the desk - named the screen after its result, which is what the owner
+  // caught: the label said confirmed while the work was unconfirmed.
 
   return labels[key];
 }

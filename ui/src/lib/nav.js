@@ -8,10 +8,12 @@
 
 export const NAV_ITEMS = [
   { key: "dashboard", label: "الرئيسية", href: "/app", group: "main" },
-  { key: "book", label: "حجز موعد", href: "/app/book", group: "main" },
-  { key: "calls", label: "مكالمات اليوم", href: "/app/calls", group: "main" },
+  // «الحجز والمواعيد» is one section with three jobs: take a booking, make the calls the
+  // bookings still owe, and read the diary they produced.
+  { key: "book", label: "حجز موعد", href: "/app/book", group: "booking" },
+  { key: "calls", label: "تأكيد الحجز", href: "/app/calls", group: "booking" },
+  { key: "appointments", label: "المواعيد المؤكدة", href: "/app/appointments", group: "booking" },
   { key: "desk", label: "مكتب الاستقبال", href: "/app/desk", group: "main" },
-  { key: "appointments", label: "المواعيد", href: "/app/appointments", group: "main" },
   { key: "patients", label: "المرضى", href: "/app/patients", group: "main" },
   { key: "records", label: "السجلات الطبية", href: "/app/records", group: "clinical" },
   { key: "doctors", label: "الأطباء", href: "/app/doctors", group: "clinical" },
@@ -39,7 +41,7 @@ export function navLabel(item, profile) {
 
   const works = profile?.capabilities?.includes("calls") === true;
 
-  return works ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
+  return "تأكيد الحجز";
 }
 
 /**

@@ -101,8 +101,14 @@ export default function AppointmentsPage() {
 
   // The API narrows a doctor to their own visits; the desk's branch is the filter this
   // screen still applies itself.
+  // The calendar is the centre's confirmed diary: a visit still waiting for its call is
+  // work, and its work lives in «تأكيد الحجز». The moment a visit is confirmed it leaves
+  // that list and appears here, on its own day.
   const scoped = useMemo(
-    () => (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)),
+    () =>
+      (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)).filter(
+        (item) => item.confirmation === "confirmed",
+      ),
     [visits, branchId],
   );
 
@@ -124,7 +130,7 @@ export default function AppointmentsPage() {
     <div className="page-enter">
       <PageHeader
         eyebrow="المواعيد"
-        title="إدارة المواعيد"
+        title="المواعيد المؤكدة"
         actions={
           <>
             <button type="button" onClick={() => exportCsv(filtered)} className="btn btn-ghost">
