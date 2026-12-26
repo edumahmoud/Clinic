@@ -690,6 +690,61 @@ final class ConfirmationCallApiTest extends TestCase
             ->assertOk();
     }
 
+    public function test_once_the_call_confirms_only_the_manager_may_cancel_the_visit(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertOk();
+
+        // The phone line decided what the call said; ending the visit afterwards is the
+        // manager's decision, and the refusal names it rather than hiding behind a 404.
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'the patient called back'])
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'manager_only');
+
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+        $this->assertSame(0, DB::table('appointment_status_history')->where('appointment_id', $context['appointment'])->where('to_status', 'like', 'cancelled_by_%')->count());
+    }
+
+    public function test_the_manager_cancels_a_visit_the_call_centre_confirmed(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertOk();
+
+        $this->authenticate($this->makeSupervisor($context));
+
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'طلب المريض'])
+            ->assertOk()
+            ->assertJsonPath('status', 'cancelled_by_provider');
+
+        $row = (array) DB::table('appointments')->where('id', $context['appointment'])->first(['confirmation_state', 'status', 'booking_reference']);
+
+        // The same cancel as everywhere: the call is off, the visit is cancelled, and the
+        // reference stays on the row rather than dying with it.
+        $this->assertSame('cancelled', (string) $row['confirmation_state']);
+        $this->assertSame('cancelled_by_provider', (string) $row['status']);
+        $this->assertNotSame('', (string) $row['booking_reference']);
+
+        // The slot goes back to the doctor's week.
+        $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+
+        // One history row, with the actor and the reason on it.
+        $history = (array) DB::table('appointment_status_history')
+            ->where('appointment_id', $context['appointment'])
+            ->where('to_status', 'cancelled_by_provider')
+            ->first(['actor_user_id', 'reason']);
+
+        $this->assertNotNull($history);
+        $this->assertSame('طلب المريض', (string) $history['reason']);
+    }
+
     public function test_the_desk_cannot_cancel_a_visit(): void
     {
         $context = $this->context();

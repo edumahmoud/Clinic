@@ -64,9 +64,16 @@ final class VisitActions
         // operations by a capability he cannot grant himself. A list asks this once per
         // branch and hands the answer down: a capability lookup per row is a query per row.
         $booking = $canConfirm ?? $access->mayActOnBranch($providerId, 'booking', $branchId);
+
+        // Ending a visit the call centre has already confirmed is the manager's own
+        // decision: the desk's phone line decided what the call said, and the manager is
+        // who answers for the centre afterwards. The role, not a capability: this is the
+        // one action a capability cannot hand to somebody else.
+        $manager = $gate && $access->hasRole($providerId, 'provider_supervisor');
         $phoneBooked = ! BookingChannels::takenAtDesk(isset($row['booking_channel']) ? (string) $row['booking_channel'] : null);
         $confirmation = (string) ($row['confirmation_state'] ?? 'booked');
         $live = in_array($status, ['confirmed', 'checked_in', 'in_progress'], true);
+        $cancellable = in_array($status, ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'], true);
 
         return [
             'check_in' => $desk && AppointmentTransitions::target('check-in', $status) !== null,
@@ -87,6 +94,10 @@ final class VisitActions
             'confirm_booking' => $booking && $phoneBooked && $live && $confirmation !== 'confirmed',
             'not_confirmed' => $booking && $phoneBooked && $live && $confirmation !== 'not_confirmed',
             'cancel_booking' => $booking && $live && $confirmation !== 'cancelled',
+            // Any live visit, confirmed or still waiting for its call. The status set is
+            // the one the cancellation itself accepts: in progress, finished and absent
+            // are not bookings to cancel.
+            'cancel_booking_manager' => $manager && $cancellable && $confirmation !== 'cancelled',
         ];
     }
 
