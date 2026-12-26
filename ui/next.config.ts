@@ -38,6 +38,10 @@ const nextConfig: NextConfig = {
         source: "/api/v1/:path*",
         destination: `${apiBase}/api/v1/:path*`,
       },
+      // The address a browser asks for on its own, before it reads any declared icon.
+      // It answered 404, so the tab's icon arrived only after the page had parsed and
+      // the link tags had been read - one of the two reasons it blinked.
+      { source: "/favicon.ico", destination: "/icon" },
     ];
   },
 };
