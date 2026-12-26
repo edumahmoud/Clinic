@@ -129,6 +129,15 @@ export interface CatalogueOffering {
   priceMinor: number | null;
   currency: string;
   collectionPolicy: string;
+  // An offer is shown as an offer: the published price stays, and this is what
+  // comes off it and what the patient pays instead.
+  offer: PriceOffer | null;
+}
+
+export interface PriceOffer {
+  label: string;
+  discountMinor: number;
+  finalMinor: number;
 }
 
 export interface CatalogueDoctor {
@@ -183,6 +192,11 @@ interface ApiCatalogue {
     price_minor: number | null;
     currency: string;
     collection_policy: string;
+    offer?: {
+      label: string;
+      discount_minor: number;
+      final_minor: number;
+    } | null;
   }[];
   doctors?: {
     id: string;
@@ -237,6 +251,13 @@ export function useCatalogue(providerId: string | null): {
         priceMinor: row.price_minor,
         currency: row.currency,
         collectionPolicy: row.collection_policy,
+        offer: row.offer
+          ? {
+              label: row.offer.label,
+              discountMinor: row.offer.discount_minor,
+              finalMinor: row.offer.final_minor,
+            }
+          : null,
       })),
       doctors: (data?.doctors ?? []).map((row) => ({
         id: row.id,
@@ -882,6 +903,8 @@ export interface MarketOffering {
   priceMinor: number;
   currency: string;
   bookingMode: string;
+  /** The live offer on this price, or null when the centre has none. */
+  offer: PriceOffer | null;
 }
 
 export interface MarketBranch {
@@ -914,6 +937,11 @@ interface ApiOffering {
   service_code?: string | null;
   category_id?: string | null;
   category_name?: string | null;
+  offer?: {
+    label: string;
+    discount_minor: number;
+    final_minor: number;
+  } | null;
 }
 
 /**
@@ -960,6 +988,13 @@ export function useMarketCatalogue(providerId: string | null): {
       priceMinor: row.price_minor,
       currency: row.currency,
       bookingMode: row.booking_mode,
+      offer: row.offer
+        ? {
+            label: row.offer.label,
+            discountMinor: row.offer.discount_minor,
+            finalMinor: row.offer.final_minor,
+          }
+        : null,
     })),
     branches: (branches.data?.data ?? []).map((row) => ({
       id: row.id,

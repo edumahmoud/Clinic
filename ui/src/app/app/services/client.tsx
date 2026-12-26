@@ -466,9 +466,26 @@ export default function ServicesPage() {
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              <span className="text-[12px] font-bold text-[var(--brand)]">
-                                {priceText(offering.priceMinor, offering.currency)}
-                              </span>
+                              {offering.offer === null ? (
+                                <span className="text-[12px] font-bold text-[var(--brand)]">
+                                  {priceText(offering.priceMinor, offering.currency)}
+                                </span>
+                              ) : (
+                                // The offer is shown as an offer: the published price stays
+                                // visible, struck, and the number the patient pays is the one
+                                // that reads as the price.
+                                <span className="flex items-baseline gap-2">
+                                  <span className="text-[12px] text-[var(--muted)] line-through">
+                                    {priceText(offering.priceMinor, offering.currency)}
+                                  </span>
+                                  <span className="text-[12px] font-bold text-[var(--brand)]">
+                                    {priceText(offering.offer.finalMinor, offering.currency)}
+                                  </span>
+                                  <span className="rounded border border-[var(--brand)] px-1 text-[10px] font-semibold leading-4 text-[var(--brand)]">
+                                    عرض
+                                  </span>
+                                </span>
+                              )}
                               {canPrice ? (
                                 <button
                                   type="button"
