@@ -453,7 +453,7 @@ final class BookingApiTest extends TestCase
         $this->assertSame(1, DB::table('appointments')->count());
     }
 
-    public function test_the_supervisor_does_not_book_by_role(): void
+    public function test_the_supervisor_books_by_role_and_the_desk_still_needs_the_grant(): void
     {
         $context = $this->context();
 
@@ -471,10 +471,27 @@ final class BookingApiTest extends TestCase
         ]);
         $this->authenticate($supervisor);
 
-        $this->postJson('/api/v1/appointments', [
+        // The owner's rule: the centre's manager books by role, the way they already
+        // cancel and reschedule by role. Their own authority over their diary is the
+        // role, not a capability somebody handed them.
+        $booked = $this->postJson('/api/v1/appointments', [
             'slot_id' => $context['slot'],
             'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'supervisor-without-booking'])->assertForbidden();
+        ], ['Idempotency-Key' => 'supervisor-books-by-role']);
+
+        $this->assertSame(201, $booked->status(), (string) json_encode($booked->json()));
+
+        // Everyone else is still held to the grant: the desk's operations is not booking.
+        $desk = $this->makeUser();
+        $deskMembership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $deskMembership, 'operations');
+        $this->authenticate($desk);
+
+        // The refusal is the authorisation's, before any question about the slot.
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $this->makePatient(),
+        ], ['Idempotency-Key' => 'desk-without-booking'])->assertForbidden();
     }
 
     /**
