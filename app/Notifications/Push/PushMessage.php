@@ -155,7 +155,11 @@ final class PushMessage
      *
      * @param  array<string, mixed>  $payload
      */
-    /** The booking's own reference, on its own line, when the event carries one. */
+    /**
+     * The booking's own reference, on its own line, when the event carries one.
+     *
+     * @param  array<string, mixed>  $payload
+     */
     private static function reference(array $payload): string
     {
         $reference = trim((string) ($payload['booking_reference'] ?? ''));
@@ -163,6 +167,9 @@ final class PushMessage
         return $reference === '' ? '' : "\nرقم الحجز: ".$reference;
     }
 
+    /**
+     * @param  array<string, mixed>  $payload
+     */
     private static function when(array $payload, string $lead): string
     {
         $doctor = trim((string) ($payload['doctor_name'] ?? ''));
