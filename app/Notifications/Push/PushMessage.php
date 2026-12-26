@@ -40,6 +40,14 @@ final class PushMessage
                 'body' => self::when($payload, 'موعدك مع '),
                 'data' => $data,
             ],
+            // A visit that moved: the patient is told it moved, and told when it moved
+            // to. Without this the event fell to the registry, found nothing to say and
+            // the push was skipped as `nothing_to_say` - a silent move.
+            'appointment.rescheduled' => [
+                'title' => 'تم تأجيل موعدك',
+                'body' => 'الموعد الجديد '.self::when($payload, 'مع '),
+                'data' => $data,
+            ],
             'appointment.cancelled' => [
                 'title' => 'تم إلغاء الموعد',
                 'body' => self::when($payload, 'الموعد مع ').' اتلغى. تقدر تحجز موعد تاني من التطبيق.',
@@ -137,7 +145,10 @@ final class PushMessage
     private static function when(array $payload, string $lead): string
     {
         $doctor = trim((string) ($payload['doctor_name'] ?? ''));
-        $line = $doctor === '' ? trim($lead) : $lead.$doctor;
+        // A doctor is «د. فلان» wherever a patient reads the name: the title is part of
+        // the name, not a courtesy the message may drop.
+        $named = $doctor === '' ? '' : (str_starts_with($doctor, 'د.') ? $doctor : 'د. '.$doctor);
+        $line = $named === '' ? trim($lead) : $lead.$named;
 
         $startsAt = (string) ($payload['starts_at'] ?? '');
 
