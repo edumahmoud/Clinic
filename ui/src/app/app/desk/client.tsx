@@ -198,6 +198,12 @@ export default function DeskPage() {
         }
         actions={
           <>
+            {/* The wall screen: the same day, read by the room rather than by the desk,
+                and with no patient names on it. It opens on its own page because that is
+                where it lives - outside the console's shell. */}
+            <a href="/queue" target="_blank" rel="noreferrer" className="btn btn-ghost">
+              شاشة الانتظار
+            </a>
             <button type="button" onClick={() => window.print()} className="btn btn-ghost">
               <Printer size={16} /> طباعة
             </button>

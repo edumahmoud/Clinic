@@ -20,7 +20,7 @@ const row = (over: Partial<Visit>): Visit =>
     patientPhotoUrl: null,
     patientPhone: "",
     doctorId: "",
-    doctorName: over.doctorName ?? "سارة عبد الرحمن",
+    doctorName: over.doctorName ?? "طبيب ١",
     serviceId: "",
     serviceName: over.serviceName ?? "حشو",
     branchId: "",
@@ -44,10 +44,10 @@ const row = (over: Partial<Visit>): Visit =>
   }) as Visit;
 
 const ROWS: Visit[] = [
-  row({ id: "1", ref: "A-0004", status: "in_progress", startedAt: new Date().toISOString(), checkedInAt: new Date().toISOString(), doctorName: "سارة عبد الرحمن", serviceName: "حشو" }),
-  row({ id: "2", ref: "K-0011", status: "checked_in", time: "12:30 م", checkedInAt: new Date(Date.now() - 9 * 60000).toISOString(), doctorName: "كريم منصور", serviceName: "كشف" }),
-  row({ id: "3", ref: "T-0007", status: "checked_in", time: "12:45 م", checkedInAt: new Date(Date.now() - 5 * 60000).toISOString(), doctorName: "سارة عبد الرحمن", serviceName: "تنظيف وتبييض" }),
-  row({ id: "4", ref: "A-0005", status: "confirmed", time: "01:00 م", doctorName: "كريم منصور", serviceName: "حشو" }),
+  row({ id: "1", ref: "A-0004", status: "in_progress", startedAt: new Date().toISOString(), checkedInAt: new Date().toISOString(), doctorName: "طبيب ١", serviceName: "حشو" }),
+  row({ id: "2", ref: "K-0011", status: "checked_in", time: "12:30 م", checkedInAt: new Date(Date.now() - 9 * 60000).toISOString(), doctorName: "طبيب ٢", serviceName: "كشف" }),
+  row({ id: "3", ref: "T-0007", status: "checked_in", time: "12:45 م", checkedInAt: new Date(Date.now() - 5 * 60000).toISOString(), doctorName: "طبيب ١", serviceName: "تنظيف وتبييض" }),
+  row({ id: "4", ref: "A-0005", status: "confirmed", time: "01:00 م", doctorName: "طبيب ٢", serviceName: "حشو" }),
 ];
 
 export default function QueuePreviewPage() {
