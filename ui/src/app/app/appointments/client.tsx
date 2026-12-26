@@ -77,8 +77,13 @@ export default function AppointmentsPage() {
   const router = useRouter();
   const [confirmation, setConfirmation] = useState("all");
   const [range, setRange] = useState<"day" | "week">("day");
+  // The day the board is showing. It starts at today and it is the manager's to move: a
+  // board that can only show today cannot look at the visit somebody booked for next
+  // week, and an empty screen then reads as a broken one rather than as a quiet day.
+  const [anchor, setAnchor] = useState(() => todayInBranch());
+  const isToday = anchor === todayInBranch();
   // The week is one read: the appointments endpoint already answers a from/to range.
-  const weekStart = todayInBranch();
+  const weekStart = anchor;
   const weekRead = useWeekVisits(providerId, weekStart, branchId ?? "");
   const [shownDoctors, setShownDoctors] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
@@ -88,9 +93,10 @@ export default function AppointmentsPage() {
   // minute while the tab is visible, and never in the background.
   const { visits, state: visitsState, staleSince, reload: reloadVisits } = useDayVisits(
     providerId,
-    todayInBranch(),
+    anchor,
     branchId ?? "",
-    true,
+    // A day that is not today does not change while it is watched, so it does not poll.
+    isToday,
   );
 
   // The API narrows a doctor to their own visits; the desk's branch is the filter this
@@ -131,13 +137,53 @@ export default function AppointmentsPage() {
       {/* The list is not the day until the read has answered: a failed read, a stale list
           and "no centre yet" each say so here, above the grid they would otherwise fill
           with zeros. */}
-      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what="زيارات اليوم" />
+      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what={isToday ? "زيارات اليوم" : "زيارات هذا اليوم"} />
 
       {/* A failed read is not a day with nothing booked. The counts, the tabs and the
           grid are the day's own claims, so none of them is drawn until the day is read:
           the notice above and its retry are the whole screen. */}
       {visitsState === "error" ? null : (
         <>
+      {/* Which day this is, said out loud: the screen is read all morning, and a board
+          that does not name its day is a board somebody misreads once a week. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setAnchor(shiftDay(anchor, -1))}
+          aria-label="اليوم السابق"
+          className="rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
+        >
+          ‹
+        </button>
+        <p className="text-[14px] font-semibold tabular-nums text-[var(--ink)]">{dayLabel(anchor)}</p>
+        <button
+          type="button"
+          onClick={() => setAnchor(shiftDay(anchor, 1))}
+          aria-label="اليوم التالي"
+          className="rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
+        >
+          ›
+        </button>
+        {isToday ? null : (
+          <button
+            type="button"
+            onClick={() => setAnchor(todayInBranch())}
+            className="rounded-[4px] px-2 py-1 text-[12px] font-semibold text-[var(--brand)] hover:bg-[var(--wash)]"
+          >
+            اليوم
+          </button>
+        )}
+        <input
+          type="date"
+          value={anchor}
+          onChange={(event) => {
+            if (event.target.value !== "") setAnchor(event.target.value);
+          }}
+          aria-label="اختر اليوم"
+          className="ms-auto rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] tabular-nums text-[var(--muted-strong)]"
+        />
+      </div>
+
       {/* The day, and the question the day does not answer by itself: which of these
           visits is still waiting for a call. The filter is the call centre's queue read
           on the same screen, not a second list of its own. */}
