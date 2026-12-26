@@ -61,6 +61,25 @@ final class ProviderPatientPageApiTest extends TestCase
         $this->assertStringStartsWith($near, (string) $response->json('stats.next_visit_at'));
     }
 
+    public function test_a_booked_visit_is_answered_as_booked_not_as_confirmed(): void
+    {
+        $context = $this->context();
+
+        // The patient booked from their own phone at 12:33: the row says confirmed
+        // because that is the visit's standing, and booked because nobody has rung yet.
+        // The page that draws the file must be handed both, or it draws the wrong word.
+        $id = $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $context['patient'], null, now()->addDays(3)->format('Y-m-d H:i:00'));
+        DB::table('appointments')->where('id', $id)->update(['status' => 'confirmed', 'confirmation_state' => 'booked']);
+
+        $this->authenticate($this->supervisorFor($context['provider']));
+        $visits = $this->getJson($this->path($context))->assertOk()->json('visits');
+
+        $mine = collect($visits)->firstWhere('id', $id);
+        $this->assertNotNull($mine, 'the visit the patient made is on the page');
+        $this->assertSame('confirmed', $mine['status']);
+        $this->assertSame('booked', $mine['confirmation_state']);
+    }
+
     public function test_reception_with_the_operations_grant_reads_the_page(): void
     {
         $context = $this->context();
