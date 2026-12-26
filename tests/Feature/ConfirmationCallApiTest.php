@@ -225,6 +225,47 @@ final class ConfirmationCallApiTest extends TestCase
         $owned->assertJsonPath('data.0.confirmation_claimed_by_me', true);
     }
 
+    public function test_one_employees_load_is_the_managers_filter_and_never_the_phone_lines(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($first);
+        $this->claim($context)->assertOk();
+
+        // The three filters the phone line is given are the pool, everything it may see,
+        // and its own. Naming a colleague is not a fourth one: the answer is a refusal,
+        // not a list that quietly means something else.
+        $this->authenticate($second);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_owner='.$first)
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'claim_filter_forbidden');
+
+        // The manager reads every load, so the name is his to sort by.
+        $supervisor = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $supervisor);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->authenticate($supervisor);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_owner='.$first)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.confirmation_claimed_by_me', false);
+    }
+
     public function test_cancelling_releases_the_call(): void
     {
         $context = $this->context();
