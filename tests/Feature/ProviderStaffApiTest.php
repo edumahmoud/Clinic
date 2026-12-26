@@ -254,6 +254,40 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame('+201000000002', (string) DB::table('users')->where('id', $other)->value('phone'));
     }
 
+    public function test_suspending_a_member_puts_their_calls_back_in_the_queue(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $patient = $this->makePatient();
+        $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-03-02 10:00:00');
+
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $membershipId = $this->membershipWithRole($provider, $employee, 'booking_employee');
+
+        // The employee holds the call: a patient nobody else will ring while they are out.
+        DB::table('appointments')->where('id', $visit)->update([
+            'confirmation_state' => 'booked',
+            'confirmation_owner_user_id' => $employee,
+        ]);
+
+        $this->authenticate($supervisor);
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/suspend')
+            ->assertOk()
+            ->assertJsonPath('status', 'suspended');
+
+        // Back in the queue, still waiting for the call - and the release is on the record
+        // with the person who was holding it.
+        $this->assertNull(DB::table('appointments')->where('id', $visit)->value('confirmation_owner_user_id'));
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('action', 'appointment.claim.released_on_suspend')->where('entity_id', $visit)->count(),
+        );
+    }
+
     public function test_suspending_a_member_denies_the_next_request(): void
     {
         $provider = $this->makeProvider();
