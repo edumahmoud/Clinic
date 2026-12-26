@@ -11,6 +11,7 @@ import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
 import { HoursEditor, HoursRows, blankWeek, namedDays, type HoursWeek, weekIssue } from "@/components/hours";
 import { MapPin } from "@/components/map-pin";
+import { DisplayLinks } from "@/components/display-links";
 import { MessagingCredentials } from "@/components/messaging-credentials";
 import { isManager } from "@/lib/permissions";
 
@@ -539,7 +540,10 @@ export default function SettingsPage() {
       {/* The key a patient's code is sent with. The manager's own, on the manager's own
           screen: it is the centre's secret, and nobody else can read or replace it. */}
       {providerId !== null && profile !== null && isManager(profile) ? (
-        <MessagingCredentials providerId={providerId} phone={account.phone} />
+        <>
+          <DisplayLinks providerId={providerId} branches={branches} />
+          <MessagingCredentials providerId={providerId} phone={account.phone} />
+        </>
       ) : null}
 
       <Modal

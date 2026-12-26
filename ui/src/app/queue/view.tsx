@@ -114,7 +114,7 @@ export function QueueView({
                   </p>
                   <p className="mt-2 text-[clamp(16px,2.6vh,24px)] font-semibold text-[var(--ink-soft)]">{doctor(serving)}</p>
                   <p className="mt-1 text-[clamp(12px,1.7vh,16px)] text-[var(--muted)]">
-                    {serving.serviceName} — دخل {time(serving.startedAt ?? serving.checkedInAt)}
+                    {serving.serviceName === "" ? "" : `${serving.serviceName} — `}دخل {time(serving.startedAt ?? serving.checkedInAt)}
                   </p>
                 </>
               )}
@@ -133,7 +133,7 @@ export function QueueView({
                   </p>
                   <p className="mt-2 text-[clamp(14px,2.2vh,20px)] font-semibold text-[var(--ink-soft)]">{doctor(next)}</p>
                   <p className="mt-1 text-[clamp(12px,1.6vh,15px)] text-[var(--muted)]">
-                    {next.serviceName} — {roomDigits(next.time)}
+                    {next.serviceName === "" ? roomDigits(next.time) : `${next.serviceName} — ${roomDigits(next.time)}`}
                   </p>
                 </>
               )}
