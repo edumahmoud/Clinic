@@ -194,7 +194,15 @@ final class Outbox
         // The desk hears about what the patient did, and about a no-show it has to act
         // on. Its own actions are already in front of it, and a booking it just watched
         // being made is not news either: the confirmation is the patient's.
-        if ($eventType !== self::BOOKED && ($actorRole === 'patient' || $eventType === self::NO_SHOW)) {
+        // A move reaches the desk too, whoever made it. When the patient has no app
+        // account the patient's own entry is absent, and the desk is the only channel that
+        // can tell them at all: an empty list there would be a lost message rather than a
+        // quiet one.
+        if ($eventType !== self::BOOKED && (
+            $actorRole === 'patient'
+            || $eventType === self::NO_SHOW
+            || $eventType === self::RESCHEDULED
+        )) {
             $recipients = array_merge($recipients, Recipients::desk($providerId));
         }
 

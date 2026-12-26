@@ -159,6 +159,22 @@ const slotStamp = (startsAt: string): string => {
  * is the visit's own hour in the branch's timezone, because the sentence says the part of
  * the day rather than a clock face.
  */
+/** A slot's instant, read as the branch's date and clock: the same shape a visit row has. */
+const stampOf = (startsAt: string): { date: string; time: string } => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(startsAt.replace(" ", "T") + "Z"));
+  const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? "00";
+
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+};
+
 const whatsappMessage = (
   visit: Visit,
   centreName: string,
@@ -254,6 +270,9 @@ export function AppointmentDrawer({
   const [newSlotId, setNewSlotId] = useState<string | null>(null);
   const [moveBusy, setMoveBusy] = useState(false);
   const [moveFailure, setMoveFailure] = useState<string | null>(null);
+  // Where the visit landed, once it has moved: the sheet stays open on it so the message
+  // the patient is owed can be sent from the new time rather than the old one.
+  const [movedTo, setMovedTo] = useState<{ date: string; time: string } | null>(null);
   // The plan this patient is on, and the item whose next session is being booked: the
   // doctor chooses a time and the visit is created as a session of that item.
   const [sessionItem, setSessionItem] = useState<PlanItem | null>(null);
@@ -462,8 +481,23 @@ export function AppointmentDrawer({
       return;
     }
 
+    // The message to the patient is written after the move has committed and from the
+    // time the visit now holds: a sentence that says «تم تأجيل موعدك» and then names the
+    // old time is worse than no sentence at all.
+    const landed = moveSlots.find((slot) => slot.id === newSlotId) ?? null;
+    setMovedTo(landed === null ? null : stampOf(landed.startsAt));
+    setWaOpen(true);
+    setWaText(
+      landed === null
+        ? ""
+        : whatsappMessage(
+            { ...appointment, date: stampOf(landed.startsAt).date, time: stampOf(landed.startsAt).time },
+            centre?.nameAr ?? centre?.displayName ?? "",
+            branchPhone,
+            true,
+          ),
+    );
     onMove();
-    onClose();
   };
 
   // The sheet belongs to the window: inside a wrapper it would anchor to the wrapper, so
