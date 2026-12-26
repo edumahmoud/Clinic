@@ -26,6 +26,7 @@ import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:clinicflow/features/departments/ui/departments_page.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
+import 'package:clinicflow/core/widgets/offer_price.dart';
 import 'package:clinicflow/features/marketplace/ui/branch_page.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:clinicflow/features/marketplace/ui/search_page.dart';
@@ -1811,6 +1812,64 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/86_branch_hours_partly_written_ar.png'),
+    );
+  });
+
+  testWidgets('golden: a price with an offer, drawn as an offer', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        // The row as the clinic page and the doctor list draw it: the published
+        // price struck, the price the patient pays, and «عرض» beside them. Inside
+        // a page, because that is where the type family comes from.
+        Scaffold(
+          body: Center(
+            child: OfferPrice(
+              priceMinor: 30000,
+              currency: 'EGP',
+              priceKnown: true,
+              locale: 'ar',
+              offer: const PriceOffer(
+                label: 'عرض الشتاء',
+                discountMinor: 5000,
+                finalMinor: 25000,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/88_offer_price_ar.png'),
+    );
+  });
+
+  testWidgets('golden: a price with no offer is the price, and nothing else', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        const Scaffold(
+          body: Center(
+            child: OfferPrice(
+              priceMinor: 30000,
+              currency: 'EGP',
+              priceKnown: true,
+              locale: 'ar',
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/89_price_without_offer_ar.png'),
     );
   });
 
