@@ -128,12 +128,12 @@ final class ProviderPatientController extends Controller
             })
             // Every visit this centre holds, whatever the branch: a patient seen at
             // another branch has been seen, and the mark that says otherwise would be a
-            // false statement about a person on a screen the desk reads out loud.
-            ->leftJoin('appointments as all_a', function ($join) use ($provider): void {
-                $join->on('all_a.patient_id', '=', 'pt.id')->where('all_a.provider_id', '=', $provider);
-            })
-            ->leftJoin('provider_patient_links as l', function ($join) use ($provider): void {
-                $join->on('l.patient_id', '=', 'pt.id')->where('l.provider_id', '=', $provider);
+            // false statement about a person on a screen the desk reads out loud. With no
+            // branch named the two sets are the same rows, and the join is not made twice.
+            ->when($branchId !== null, function (Builder $query) use ($provider): void {
+                $query->leftJoin('appointments as all_a', function ($join) use ($provider): void {
+                    $join->on('all_a.patient_id', '=', 'pt.id')->where('all_a.provider_id', '=', $provider);
+                });
             })
             ->when($phoneOnly !== null, function (Builder $query) use ($phoneOnly): void {
                 $query->where(function (Builder $inner) use ($phoneOnly): void {
@@ -150,7 +150,7 @@ final class ProviderPatientController extends Controller
                 });
             })
             ->groupBy('pt.id', 'pt.display_name', 'pt.phone', 'pu.phone')
-            ->when($onlyNoVisits, static fn (Builder $query): Builder => $query->havingRaw('COUNT(all_a.id) = 0'))
+            ->when($onlyNoVisits, static fn (Builder $query): Builder => $query->havingRaw($branchId === null ? 'COUNT(a.id) = 0' : 'COUNT(all_a.id) = 0'))
             ->when($recentFirst, static fn (Builder $query): Builder => $query->orderByDesc('last_visit_at'))
             ->when(! $recentFirst, static fn (Builder $query): Builder => $query->orderBy('pt.display_name'))
             ->select([
@@ -158,9 +158,8 @@ final class ProviderPatientController extends Controller
                 'pt.display_name',
                 DB::raw('COALESCE(pt.phone, pu.phone) as phone'),
                 DB::raw('COUNT(DISTINCT a.id) as appointment_count'),
-                DB::raw('COUNT(DISTINCT all_a.id) as visit_total'),
-                DB::raw('MAX(all_a.starts_at) as last_visit_at'),
-                DB::raw('MAX(l.created_at) as registered_at'),
+                DB::raw($branchId === null ? 'COUNT(DISTINCT a.id)' : 'COUNT(DISTINCT all_a.id)').' as visit_total',
+                DB::raw(($branchId === null ? 'MAX(a.starts_at)' : 'MAX(all_a.starts_at)').' as last_visit_at'),
             ])
             ->paginate($perPage);
 
@@ -182,7 +181,6 @@ final class ProviderPatientController extends Controller
             // reason this row is on the list at all.
             'registered_no_visit' => (int) $row->visit_total === 0,
             'last_visit_at' => $row->last_visit_at === null ? null : (string) $row->last_visit_at,
-            'registered_at' => $row->registered_at === null ? null : (string) $row->registered_at,
             // Drawn now, from the row that holds the bytes: the console puts it
             // straight into an image, and a link minted at upload time died
             // minutes later. The links were read for the page in one query.
@@ -220,7 +218,6 @@ final class ProviderPatientController extends Controller
                     'appointment_count' => 0,
                     'registered_no_visit' => true,
                     'last_visit_at' => null,
-                    'registered_at' => null,
                     'photo_url' => null,
                 ];
             }
