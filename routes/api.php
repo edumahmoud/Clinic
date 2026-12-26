@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\CentreController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\ClosedRegistrationController;
 use App\Http\Controllers\Api\DeviceTokenController;
+use App\Http\Controllers\Api\DisplayQueueController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
@@ -45,6 +46,7 @@ use App\Http\Controllers\Api\ProviderBroadcastController;
 use App\Http\Controllers\Api\ProviderCampaignController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ProviderDisplayTokenController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderMemberPhotoController;
@@ -89,6 +91,13 @@ Route::prefix('v1')->group(function (): void {
     // the notification the screen said it sent.
     Route::match(['get', 'post'], 'internal/outbox/dispatch', OutboxDispatchController::class)
         ->name('internal.outbox.dispatch');
+
+    // The waiting room's monitor. A link per branch, read-only, one branch's day and
+    // nothing else: a wall screen cannot hold a session that expires at midnight, and a
+    // link on a wall must not be a way into the clinic. GET only, and throttled per token.
+    Route::get('display/{token}', DisplayQueueController::class)
+        ->middleware('throttle:display')
+        ->name('display.queue');
 
     // Whether anybody has an account here yet. The only question a fresh deployment may
     // ask, and it answers with a boolean: no address, no count, no names.
@@ -581,6 +590,14 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])
                     ->name('providers.branches.update');
+                // The link the monitor in this branch uses: made here, revoked here, one
+                // per screen, shown once and never readable again.
+                Route::get('providers/{provider}/branches/{branch}/display-tokens', [ProviderDisplayTokenController::class, 'index'])
+                    ->name('providers.display-tokens.index');
+                Route::post('providers/{provider}/branches/{branch}/display-tokens', [ProviderDisplayTokenController::class, 'store'])
+                    ->name('providers.display-tokens.store');
+                Route::delete('providers/{provider}/branches/{branch}/display-tokens/{token}', [ProviderDisplayTokenController::class, 'destroy'])
+                    ->name('providers.display-tokens.destroy');
                 Route::post('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'storeCategory'])
                     ->name('providers.service-categories.store');
                 Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
