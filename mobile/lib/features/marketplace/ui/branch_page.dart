@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/clock.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
@@ -190,7 +191,10 @@ class _Hours extends StatelessWidget {
       DateTime.saturday: 'sat',
       DateTime.sunday: 'sun',
     };
-    return byWeekday[DateTime.now().weekday] ?? '';
+    // The app's own clock, not the machine's: a golden image photographed with
+    // "today" read straight from DateTime.now() moves its marked row at midnight
+    // and the image stops matching the code that drew it.
+    return byWeekday[appNow().weekday] ?? '';
   }
 
   @override

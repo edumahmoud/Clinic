@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'package:clinicflow/core/clock.dart';
+
 import 'support/fake_backend.dart';
 import 'support/harness.dart';
 
@@ -74,6 +76,15 @@ Future<void> _loadFonts() async {
 }
 
 void main() {
+  // The week marks the day it is today; the image is photographed at a fixed
+  // moment so it does not move at midnight.
+  setUp(() {
+    appNow = () => DateTime(2027, 3, 1, 9);
+  });
+  tearDown(() {
+    appNow = DateTime.now;
+  });
+
   setUpAll(() async {
     await initializeDateFormatting();
     await _loadFonts();
