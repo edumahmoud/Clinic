@@ -318,8 +318,15 @@ class _BottomBar extends StatelessWidget {
         : const Duration(milliseconds: 260);
     final count = destinations.length;
 
+    // The device's own bottom inset is added to the bar, not taken out of it: the bar
+    // used to be a fixed 68 pixels with the inset subtracted inside it, so on a phone with
+    // three navigation buttons the icons were clipped at the top edge and the labels sat
+    // under the system buttons. The content keeps its full height and the inset is space
+    // below it.
+    final double inset = MediaQuery.paddingOf(context).bottom;
+
     return SizedBox(
-      height: _height,
+      height: _height + inset,
       child: Stack(
         children: <Widget>[
           const Positioned(
@@ -339,8 +346,8 @@ class _BottomBar extends StatelessWidget {
             right: 0,
             top: 0,
             bottom: 0,
-            child: SafeArea(
-              top: false,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: inset),
               child: SizedBox(
                 height: _height,
                 child: LayoutBuilder(
