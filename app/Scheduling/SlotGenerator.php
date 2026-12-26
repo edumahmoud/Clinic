@@ -84,9 +84,27 @@ final class SlotGenerator
         CarbonImmutable $fromDate,
         CarbonImmutable $toDate
     ): int {
-        $schedule = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
+            ->where('id', $offeringId)
+            ->first();
+
+        if ($offering === null) {
+            return 0;
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        // The week is the doctor's in this branch, and the offering is only what a slot is
+        // sold as: a week published for him without a service fills the services he takes
+        // on here, and his week in another branch fills nothing here.
+        $schedule = DoctorWeekScope::inBranch(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            $branchId,
+        )
             ->where('schedule_version', $scheduleVersion)
             ->where('status', 'published')
             ->first();
@@ -99,18 +117,6 @@ final class SlotGenerator
         $scheduleRow = (array) $schedule;
         $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
         $scheduleId = (string) $scheduleRow['id'];
-
-        $offering = DB::table('doctor_service_branches')
-            ->where('provider_id', $providerId)
-            ->where('id', $offeringId)
-            ->first();
-
-        if ($offering === null) {
-            return 0;
-        }
-
-        /** @var array<string, mixed> $offeringRow */
-        $offeringRow = (array) $offering;
 
         // One grid for the doctor, not one per service: the week is his, and each service
         // takes the time it needs out of it. The cells are cut at his shortest service, so

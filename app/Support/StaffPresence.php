@@ -206,18 +206,24 @@ final class StaffPresence
      */
     private static function windows(string $providerId, array $profiles, int $weekday): array
     {
-        $rows = DB::table('doctor_service_branches as o')
-            ->join('doctor_schedules as s', function ($join): void {
-                $join->on('s.offering_id', '=', 'o.id')
-                    ->on('s.provider_id', '=', 'o.provider_id')
-                    ->where('s.status', '=', 'published');
+        // The week names its doctor now, and only reaches an offering when it was published
+        // through one, so both are read: a doctor's hours here are his in the branch he
+        // works, whichever way the week was written.
+        $rows = DB::table('doctor_schedules as s')
+            ->leftJoin('doctor_service_branches as o', function ($join): void {
+                $join->on('o.id', '=', 's.offering_id')
+                    ->on('o.provider_id', '=', 's.provider_id');
             })
             ->join('doctor_schedule_rules as r', 'r.schedule_id', '=', 's.id')
-            ->where('o.provider_id', '=', $providerId)
-            ->whereIn('o.doctor_profile_id', $profiles)
+            ->where('s.provider_id', '=', $providerId)
+            ->where('s.status', '=', 'published')
             ->where('r.weekday', '=', $weekday)
+            ->where(function ($doctor) use ($profiles): void {
+                $doctor->whereIn('s.doctor_profile_id', $profiles)
+                    ->orWhereIn('o.doctor_profile_id', $profiles);
+            })
             ->get([
-                'o.doctor_profile_id as profile_id',
+                DB::raw('coalesce(s.doctor_profile_id, o.doctor_profile_id) as profile_id'),
                 'r.local_start as local_start',
                 'r.local_end as local_end',
                 'r.break_start as break_start',

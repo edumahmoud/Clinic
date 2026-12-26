@@ -70,7 +70,7 @@ final class DoctorAvailability
             $branches[$branchId] = [
                 'branch_id' => $branchId,
                 'branch_name' => (string) (DB::table('branches')->where('id', $branchId)->value('name') ?? ''),
-                'days' => $this->daysOf($providerId, (string) $offeringRow['id']),
+                'days' => $this->daysOf($providerId, $doctorId, $branchId),
             ];
         }
 
@@ -142,10 +142,13 @@ final class DoctorAvailability
         $from = CarbonImmutable::now($timezone)->startOfDay()->utc();
         $to = CarbonImmutable::now($timezone)->addDays(self::GENERATE_DAYS)->endOfDay()->utc();
 
-        foreach ($offerings as $offeringId) {
-            $published = $this->catalogue->publishSchedule($providerId, (string) $offeringId, $actorId, $timezone, $rules);
-            $firstVersion ??= $published['version'];
+        // One week for the doctor in this branch, not one per service: the services he takes
+        // on here are what the slots are sold as, and they all fill the same week. Publishing
+        // per offering would retire the week the previous offering just published.
+        $published = $this->catalogue->publishWeek($providerId, $doctorId, null, $branchId, $actorId, $timezone, $rules);
+        $firstVersion = $published['version'];
 
+        foreach ($offerings as $offeringId) {
             $generated = $this->catalogue->generateSlots(
                 $providerId,
                 (string) $offeringId,
@@ -166,25 +169,17 @@ final class DoctorAvailability
     /**
      * @return list<array<string, mixed>>
      */
-    private function daysOf(string $providerId, string $offeringId): array
+    private function daysOf(string $providerId, string $doctorId, string $branchId): array
     {
-        $schedule = DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('status', 'published')
-            ->orderByDesc('schedule_version')
-            ->first();
+        $schedule = DoctorWeekScope::published($providerId, $doctorId, null, $branchId);
 
         if ($schedule === null) {
             return [];
         }
 
-        /** @var array<string, mixed> $scheduleRow */
-        $scheduleRow = (array) $schedule;
-
         return DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
-            ->where('schedule_id', (string) $scheduleRow['id'])
+            ->where('schedule_id', (string) $schedule['id'])
             ->orderBy('weekday')
             ->orderBy('local_start')
             ->get()
@@ -198,6 +193,8 @@ final class DoctorAvailability
                     'to' => substr((string) $row['local_end'], 0, 5),
                     'break_from' => $row['break_start'] === null ? null : substr((string) $row['break_start'], 0, 5),
                     'break_to' => $row['break_end'] === null ? null : substr((string) $row['break_end'], 0, 5),
+                    // The day's own number of visits, when the clinic set one.
+                    'max_appointments' => $row['max_appointments'] === null ? null : (int) $row['max_appointments'],
                 ];
             })
             ->values()
@@ -219,6 +216,10 @@ final class DoctorAvailability
                 'local_end' => $this->time((string) $day['to']),
                 'break_start' => isset($day['break_from']) && $day['break_from'] !== '' ? $this->time((string) $day['break_from']) : null,
                 'break_end' => isset($day['break_to']) && $day['break_to'] !== '' ? $this->time((string) $day['break_to']) : null,
+                // A day the client left alone keeps no number of its own.
+                'max_appointments' => isset($day['max_appointments']) && $day['max_appointments'] !== ''
+                    ? (int) $day['max_appointments']
+                    : null,
             ];
         }
 

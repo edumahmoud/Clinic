@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Scheduling\DoctorApology;
+use App\Scheduling\DoctorWeekScope;
 use App\Scheduling\ScheduleLeaves;
 use App\Scheduling\ScheduleRefused;
 use Carbon\CarbonImmutable;
@@ -161,19 +162,32 @@ final class MeDoctorDiaryController extends Controller
      */
     private function publishedSchedule(string $providerId, string $offeringId): array
     {
-        $schedule = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('status', 'published')
-            ->orderByDesc('schedule_version')
-            ->first();
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
+
+        if ($offering === null) {
+            return ['version' => null, 'timezone' => null, 'rules' => []];
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        // The week is the doctor's in the branch, not the service's: two services in one
+        // branch read the same week, and a week published before he had a service counts.
+        $schedule = DoctorWeekScope::published(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        );
 
         if ($schedule === null) {
             return ['version' => null, 'timezone' => null, 'rules' => []];
         }
 
-        /** @var array<string, mixed> $row */
-        $row = (array) $schedule;
+        $row = $schedule;
 
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
@@ -191,6 +205,7 @@ final class MeDoctorDiaryController extends Controller
                     'local_end' => (string) $data['local_end'],
                     'break_start' => $data['break_start'] === null ? null : (string) $data['break_start'],
                     'break_end' => $data['break_end'] === null ? null : (string) $data['break_end'],
+                    'max_appointments' => $data['max_appointments'] === null ? null : (int) $data['max_appointments'],
                 ];
             })
             ->values()
@@ -205,12 +220,27 @@ final class MeDoctorDiaryController extends Controller
 
     private function scheduleTimezone(string $providerId, string $offeringId): string
     {
-        $timezone = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->orderByDesc('schedule_version')
-            ->value('timezone');
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
 
-        return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
+        if ($offering === null) {
+            return 'Africa/Cairo';
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        $week = DoctorWeekScope::published(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        );
+
+        $timezone = $week === null ? null : (string) $week['timezone'];
+
+        return $timezone !== '' ? $timezone : 'Africa/Cairo';
     }
 }

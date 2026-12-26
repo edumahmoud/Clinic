@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Scheduling\WeekOverlapException;
 use App\Services\ProviderCatalogue;
 use App\Support\BranchProfile;
 use App\Support\DoctorPhoto;
@@ -254,6 +255,8 @@ final class ProviderCatalogueController extends Controller
             'rules.*.break_end' => ['nullable', 'date_format:H:i'],
             // A day may name its own visit length. Empty means it inherits the doctor's.
             'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
+            // A day may name how many visits it takes. Empty means the doctor's own cap.
+            'rules.*.max_appointments' => ['nullable', 'integer', 'between:1,200'],
         ]);
 
         /** @var array<int, array<string, mixed>> $rules */
@@ -308,6 +311,8 @@ final class ProviderCatalogueController extends Controller
             'rules.*.break_start' => ['nullable', 'date_format:H:i'],
             'rules.*.break_end' => ['nullable', 'date_format:H:i'],
             'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
+            // A day may name how many visits it takes. Empty means the doctor's own cap.
+            'rules.*.max_appointments' => ['nullable', 'integer', 'between:1,200'],
         ]);
 
         /** @var array<int, array<string, mixed>> $rules */
@@ -752,6 +757,10 @@ final class ProviderCatalogueController extends Controller
     {
         try {
             return $work();
+        } catch (WeekOverlapException $exception) {
+            // The week is refused with the branch and the hour it clashes with, so the
+            // person who wrote it can see what to change without reading the whole week.
+            return response()->json($exception->context(), 422);
         } catch (InvalidArgumentException $exception) {
             $reason = $exception->getMessage();
             $status = str_ends_with($reason, '_not_found') ? 404 : 422;

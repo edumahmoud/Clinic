@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Booking\BranchTime;
 use App\Booking\CapacityRelease;
+use App\Scheduling\DoctorWeekScope;
 use App\Scheduling\SlotGenerator;
+use App\Scheduling\WeekOverlapException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -493,12 +496,16 @@ final class ProviderCatalogue
             throw new InvalidArgumentException('schedule_needs_rules');
         }
 
+        // A doctor works in one place at a time: the same hours in another branch are
+        // refused before anything is written, so a saved week is never half a week.
+        $this->refuseOverlappingWeek($providerId, $doctorProfileId, $offeringId, $branchId, $timezone, $rules);
+
         return DB::transaction(function () use ($providerId, $doctorProfileId, $offeringId, $branchId, $actorId, $timezone, $rules): array {
             // The version counts the weeks this doctor already has in this branch: the
             // week is his in a branch, and the offering is only how the screen got here.
             // A week written before the branch column existed is counted too, because the
             // key on (provider, offering, version) does not know it moved.
-            $version = (int) $this->doctorWeeksInBranch($providerId, $doctorProfileId, $offeringId, $branchId)
+            $version = (int) DoctorWeekScope::inBranch($providerId, $doctorProfileId, $offeringId, $branchId)
                 ->max('schedule_version') + 1;
 
             $scheduleId = (string) Str::uuid();
@@ -536,6 +543,11 @@ final class ProviderCatalogue
                     'duration_minutes' => ($rule['duration_minutes'] ?? null) === null
                         ? null
                         : (int) $rule['duration_minutes'],
+                    // The day's own number of visits, when the clinic set one. Empty means
+                    // the doctor's own cap decides, and a doctor with neither has no cap.
+                    'max_appointments' => ($rule['max_appointments'] ?? null) === null
+                        ? null
+                        : (int) $rule['max_appointments'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -544,7 +556,7 @@ final class ProviderCatalogue
             // Republishing replaces the week in this branch: every other published week he
             // has here - whichever service it was published through - stops being the
             // current one. His week in another branch is that branch's, and it stays.
-            $retired = $this->doctorWeeksInBranch($providerId, $doctorProfileId, $offeringId, $branchId)
+            $retired = DoctorWeekScope::inBranch($providerId, $doctorProfileId, $offeringId, $branchId)
                 ->where('id', '<>', $scheduleId)
                 ->where('status', 'published')
                 ->get(['id', 'offering_id', 'schedule_version']);
@@ -563,18 +575,31 @@ final class ProviderCatalogue
             // patient are untouched: cancelling a visit is a decision, not a side effect.
             DB::table('appointment_slots')
                 ->where('provider_id', $providerId)
-                ->where(function ($retiring) use ($retired): void {
-                    // Exactly the slots the retired weeks generated: a week is identified
-                    // by the offering it was published through and its own version, so a
-                    // second service's week is not withdrawn by publishing the first.
+                ->when(
+                    $branchId === '',
+                    static fn ($slots) => $slots->whereNull('branch_id'),
+                    static fn ($slots) => $slots->where('branch_id', $branchId),
+                )
+                ->where(function ($retiring) use ($retired, $doctorProfileId): void {
+                    // Exactly the slots the retired weeks generated. A version is the week,
+                    // and it is his in this branch: the slots cut from it are his too,
+                    // whichever service they were generated for - a week published without
+                    // a service still holds the hours those services are sold in.
                     foreach ($retired as $week) {
-                        if ($week->offering_id === null) {
-                            continue;
-                        }
+                        $retiring->orWhere(function ($weekSlots) use ($week, $doctorProfileId): void {
+                            $weekSlots->where('schedule_version', (int) $week->schedule_version)
+                                ->where(function ($doctor) use ($doctorProfileId, $week): void {
+                                    $doctor->where('doctor_profile_id', $doctorProfileId);
 
-                        $retiring->orWhere(function ($weekSlots) use ($week): void {
-                            $weekSlots->where('offering_id', (string) $week->offering_id)
-                                ->where('schedule_version', (int) $week->schedule_version);
+                                    // A slot written before the doctor column existed is
+                                    // reached through the offering the week came through.
+                                    if ($week->offering_id !== null) {
+                                        $doctor->orWhere(function ($legacy) use ($week): void {
+                                            $legacy->whereNull('doctor_profile_id')
+                                                ->where('offering_id', (string) $week->offering_id);
+                                        });
+                                    }
+                                });
                         });
                     }
                 })
@@ -609,62 +634,171 @@ final class ProviderCatalogue
     }
 
     /**
-     * The weeks one doctor has in one branch.
+     * Refuse a week that puts the doctor in two places at once.
      *
-     * The week is his in a branch, so a week in another branch is that branch's and stays
-     * out of this. A week written before the doctor and branch columns existed names both
-     * only through its offering, and it is still his week here: it counts when it was
-     * published through the offering the caller came through, or through any offering he
-     * has in this branch.
+     * The branches may keep different clocks, so the comparison is on absolute time: each
+     * window becomes the instant it names in its own branch's zone, over a reference week,
+     * and two windows clash when those instants overlap. A window that runs past midnight
+     * in another zone is caught the same way, because a week is laid out as instants rather
+     * than as clock readings.
+     *
+     * @param  array<int, array<string, mixed>>  $rules
      */
-    private function doctorWeeksInBranch(
+    private function refuseOverlappingWeek(
         string $providerId,
         string $doctorProfileId,
         ?string $offeringId,
         string $branchId,
-    ): Builder {
-        $offeringsInBranch = DB::table('doctor_service_branches')
-            ->where('provider_id', $providerId)
-            ->where('doctor_profile_id', $doctorProfileId)
-            ->where('branch_id', $branchId)
-            ->select('id');
+        string $timezone,
+        array $rules,
+    ): void {
+        // A day written twice is one day, and the second copy would sell the hour twice.
+        $incoming = $this->weekInstants($rules, $timezone, '2026-01-04');
 
-        $reachedThroughItsOffering = static function (Builder $reach) use ($offeringId, $offeringsInBranch): void {
-            $reach->whereIn('offering_id', $offeringsInBranch);
-
-            if ($offeringId !== null) {
-                $reach->orWhere('offering_id', $offeringId);
-            }
-        };
-
-        return DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where(function (Builder $doctor) use ($doctorProfileId, $reachedThroughItsOffering): void {
-                // A week written before the doctor column existed names its doctor only
-                // through its offering, and it is still his week.
-                $doctor->where('doctor_profile_id', $doctorProfileId)
-                    ->orWhere(function (Builder $legacy) use ($reachedThroughItsOffering): void {
-                        $legacy->whereNull('doctor_profile_id')
-                            ->where(function (Builder $reach) use ($reachedThroughItsOffering): void {
-                                $reachedThroughItsOffering($reach);
-                            });
-                    });
-            })
-            ->where(function (Builder $branch) use ($branchId, $reachedThroughItsOffering): void {
-                if ($branchId === '') {
-                    $branch->whereNull('branch_id');
-
-                    return;
+        foreach ($incoming as $index => $window) {
+            foreach ($incoming as $otherIndex => $other) {
+                if ($otherIndex <= $index) {
+                    continue;
                 }
 
-                $branch->where('branch_id', $branchId)
-                    ->orWhere(function (Builder $legacy) use ($reachedThroughItsOffering): void {
-                        $legacy->whereNull('branch_id')
-                            ->where(function (Builder $reach) use ($reachedThroughItsOffering): void {
-                                $reachedThroughItsOffering($reach);
-                            });
+                if ($window['start']->lessThan($other['end']) && $window['end']->greaterThan($other['start'])) {
+                    throw new WeekOverlapException(
+                        'week_overlaps_itself',
+                        $branchId,
+                        $this->branchName($providerId, $branchId),
+                        $window['weekday'],
+                        $window['from'],
+                        $window['to'],
+                        $other['from'],
+                        $other['to'],
+                    );
+                }
+            }
+        }
+
+        // Every published week of this doctor that is not in this branch is another place
+        // he is already expected: his week in another branch, and - for a week written
+        // before the columns existed - the week he was given through an offering.
+        $thisBranch = DoctorWeekScope::inBranch($providerId, $doctorProfileId, $offeringId, $branchId)
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+
+        $elsewhere = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('status', 'published')
+            ->when(
+                $thisBranch !== [],
+                static fn ($weeks) => $weeks->whereNotIn('id', $thisBranch),
+            )
+            ->where(function ($doctor) use ($providerId, $doctorProfileId): void {
+                $doctor->where('doctor_profile_id', $doctorProfileId)
+                    ->orWhere(function ($legacy) use ($providerId, $doctorProfileId): void {
+                        $legacy->whereNull('doctor_profile_id')->whereIn(
+                            'offering_id',
+                            DB::table('doctor_service_branches')
+                                ->where('provider_id', $providerId)
+                                ->where('doctor_profile_id', $doctorProfileId)
+                                ->select('id'),
+                        );
                     });
-            });
+            })
+            ->get(['id', 'offering_id', 'branch_id', 'schedule_version', 'timezone']);
+
+        if ($elsewhere->isEmpty()) {
+            return;
+        }
+
+        // One reference week in winter and one in summer: a pair of zones whose offset
+        // moves with the season is compared at both ends, not at one of them.
+        foreach (['2026-01-04', '2026-07-05'] as $anchor) {
+            $incoming = $this->weekInstants($rules, $timezone, $anchor);
+
+            foreach ($elsewhere as $row) {
+                /** @var array<string, mixed> $week */
+                $week = (array) $row;
+
+                $theirRules = DB::table('doctor_schedule_rules')
+                    ->where('provider_id', $providerId)
+                    ->where('schedule_id', (string) $week['id'])
+                    ->get(['weekday', 'local_start', 'local_end'])
+                    ->map(static fn (object $rule): array => (array) $rule)
+                    ->all();
+
+                if ($theirRules === []) {
+                    continue;
+                }
+
+                $theirBranch = (string) ($week['branch_id'] ?? '');
+                $theirTimezone = (string) ($week['timezone'] ?? '');
+
+                if ($theirTimezone === '') {
+                    $theirTimezone = BranchTime::timezone($providerId, $theirBranch);
+                }
+
+                foreach ($this->weekInstants($theirRules, $theirTimezone, $anchor) as $theirs) {
+                    foreach ($incoming as $window) {
+                        if (! $window['start']->lessThan($theirs['end']) || ! $window['end']->greaterThan($theirs['start'])) {
+                            continue;
+                        }
+
+                        throw new WeekOverlapException(
+                            'week_overlaps_branch',
+                            $theirBranch,
+                            $this->branchName($providerId, $theirBranch),
+                            $theirs['weekday'],
+                            $window['from'],
+                            $window['to'],
+                            $theirs['from'],
+                            $theirs['to'],
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A week's windows as the instants they name, laid over one reference week.
+     *
+     * @param  array<int, array<string, mixed>>  $rules
+     * @return list<array{weekday: int, start: CarbonImmutable, end: CarbonImmutable, from: string, to: string}>
+     */
+    private function weekInstants(array $rules, string $timezone, string $anchor): array
+    {
+        $zone = $timezone === '' ? 'Africa/Cairo' : $timezone;
+        $first = CarbonImmutable::parse($anchor, $zone)->startOfDay();
+        $windows = [];
+
+        foreach ($rules as $rule) {
+            $weekday = (int) $rule['weekday'];
+            $from = substr((string) $rule['local_start'], 0, 5);
+            $to = substr((string) $rule['local_end'], 0, 5);
+
+            // The reference week is laid out from its own weekday, so a rule always lands
+            // on the day it names, whichever date the anchor falls on.
+            $day = $first->addDays(($weekday - $first->dayOfWeek + 7) % 7);
+
+            $windows[] = [
+                'weekday' => $weekday,
+                'start' => CarbonImmutable::parse($day->format('Y-m-d').' '.$from, $zone)->utc(),
+                'end' => CarbonImmutable::parse($day->format('Y-m-d').' '.$to, $zone)->utc(),
+                'from' => $from,
+                'to' => $to,
+            ];
+        }
+
+        return $windows;
+    }
+
+    private function branchName(string $providerId, string $branchId): string
+    {
+        $name = DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $branchId)
+            ->value('name');
+
+        return is_string($name) ? $name : '';
     }
 
     /**
@@ -749,15 +883,16 @@ final class ProviderCatalogue
             throw new InvalidArgumentException('offering_needs_a_branch');
         }
 
-        $version = (int) DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('status', 'published')
-            ->max('schedule_version');
+        // The week is the doctor's in this branch, so a week published for him without a
+        // service still fills every service he takes on here: the offering is what a slot
+        // is sold as, not where the hours live.
+        $week = DoctorWeekScope::published($providerId, (string) ($offering['doctor_profile_id'] ?? ''), $offeringId, $branchId);
 
-        if ($version === 0) {
+        if ($week === null) {
             throw new InvalidArgumentException('schedule_not_published');
         }
+
+        $version = (int) $week['schedule_version'];
 
         $written = $this->generator->generate(
             $providerId,
