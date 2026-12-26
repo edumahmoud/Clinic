@@ -24,7 +24,7 @@ void main() {
   test('the codes he saw on screen say what they mean', () {
     expect(_label('ar', 'rescheduled'), 'تم إعادة الجدولة');
     expect(_label('en', 'rescheduled'), 'Rescheduled');
-    expect(_label('ar', 'confirmed'), 'مؤكد');
+    expect(_label('ar', 'confirmed'), 'تم التأكيد');
     expect(_label('ar', 'no_show'), 'زيارة فائتة');
     expect(_label('ar', 'completed'), 'زيارة مكتملة');
   });
