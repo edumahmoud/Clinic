@@ -1246,6 +1246,36 @@ final class ProviderAppointmentController extends Controller
     }
 
     /**
+     * When each of these visits reached a status, in one query.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, string>
+     */
+    private function momentsOf(string $providerId, array $appointmentIds, string $status): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('appointment_status_history')
+            ->where('provider_id', $providerId)
+            ->whereIn('appointment_id', $appointmentIds)
+            ->where('to_status', $status)
+            ->selectRaw('appointment_id, max(occurred_at) as moment')
+            ->groupBy('appointment_id')
+            ->pluck('moment', 'appointment_id')
+            ->all();
+
+        $moments = [];
+
+        foreach ($rows as $id => $moment) {
+            $moments[(string) $id] = (string) $moment;
+        }
+
+        return $moments;
+    }
+
+    /**
      * One visit, as a screen reads it.
      *
      * @param  array<string, mixed>  $row
@@ -1254,26 +1284,6 @@ final class ProviderAppointmentController extends Controller
      * @param  array<string, mixed>  $actor
      * @return array<string, mixed>
      */
-    /**
-     * When each of these visits reached a status, in one query.
-     */
-    private function momentsOf(string $providerId, array $appointmentIds, string $status): array
-    {
-        if ($appointmentIds === []) {
-            return [];
-        }
-
-        return DB::table('appointment_status_history')
-            ->where('provider_id', $providerId)
-            ->whereIn('appointment_id', $appointmentIds)
-            ->where('to_status', $status)
-            ->selectRaw('appointment_id, max(occurred_at) as moment')
-            ->groupBy('appointment_id')
-            ->pluck('moment', 'appointment_id')
-            ->map(static fn ($moment): string => (string) $moment)
-            ->all();
-    }
-
     private function present(
         array $row,
         ProviderAccess $access,
