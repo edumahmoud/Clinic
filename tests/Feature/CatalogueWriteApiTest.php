@@ -40,7 +40,7 @@ final class CatalogueWriteApiTest extends TestCase
         $this->assertSame('Edited', DB::table('branches')->where('id', $branchId)->value('name'));
 
         $service = $this->postJson("/api/v1/providers/{$provider}/services", [
-            'service_code' => 'consult', 'name_ar' => 'استشارة', 'name_en' => 'Consultation', 'default_duration_minutes' => 30,
+            'service_code' => 'consult', 'name_ar' => 'استشارة', 'name_en' => 'Consultation', 'booking_letter' => 'C', 'default_duration_minutes' => 30,
         ]);
         $service->assertCreated();
         $serviceId = (string) $service->json('service_id');
@@ -134,7 +134,7 @@ final class CatalogueWriteApiTest extends TestCase
         $this->authenticate($employee);
 
         $this->postJson("/api/v1/providers/{$provider}/services", [
-            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'default_duration_minutes' => 30,
+            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'booking_letter' => 'X', 'default_duration_minutes' => 30,
         ])->assertForbidden();
 
         // The doctor profile is only reachable inside the provider that builds the
@@ -170,6 +170,44 @@ final class CatalogueWriteApiTest extends TestCase
         $this->assertSame(0, DB::table('doctor_service_branches')->count());
     }
 
+    public function test_a_service_needs_a_letter_before_it_can_exist(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        // No letter, no service: the letter is what every reference of it starts with, and
+        // a service without one cannot issue a reference the desk can read back.
+        $answer = $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'default_duration_minutes' => 30,
+        ]);
+
+        $answer->assertUnprocessable();
+        $this->assertArrayHasKey('booking_letter', (array) $answer->json('errors'));
+        $this->assertSame(0, DB::table('provider_services')->count());
+
+        // A letter the centre already gave away is refused by name, not by a constraint.
+        $first = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x',
+            'booking_letter' => 'K', 'default_duration_minutes' => 30,
+        ])->assertCreated()->json('service_id');
+
+        $taken = $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'Y', 'name_ar' => 'y', 'name_en' => 'y',
+            'booking_letter' => 'K', 'default_duration_minutes' => 30,
+        ]);
+
+        $taken->assertUnprocessable();
+        $this->assertSame('letter_taken', $taken->json('reason'));
+        $this->assertSame(1, DB::table('provider_services')->count());
+
+        // And a letter, once given, cannot be cleared: that would leave the service
+        // unable to mint a reference for the bookings the desk takes.
+        $this->patchJson("/api/v1/providers/{$provider}/services/{$first}", ['booking_letter' => null])
+            ->assertUnprocessable();
+
+        $this->assertSame('K', (string) DB::table('provider_services')->where('id', $first)->value('booking_letter'));
+    }
+
     public function test_bad_input_is_refused(): void
     {
         $provider = $this->makeProvider();
@@ -177,7 +215,7 @@ final class CatalogueWriteApiTest extends TestCase
 
         $this->postJson("/api/v1/providers/{$provider}/branches", ['name' => 'No code'])->assertUnprocessable();
         $this->postJson("/api/v1/providers/{$provider}/services", [
-            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'default_duration_minutes' => 2,
+            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'booking_letter' => 'X', 'default_duration_minutes' => 2,
         ])->assertUnprocessable();
         $this->postJson("/api/v1/providers/{$provider}/offerings", [
             'doctor_profile_id' => (string) Str::uuid(),

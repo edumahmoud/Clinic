@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Booking\BookingReference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,7 +37,7 @@ final class AppointmentStatusDefaultTest extends TestCase
         // Deliberately no `status` key: the row is whatever the column says it is.
         DB::table('appointments')->insert([
             'id' => $id,
-            'booking_reference' => BookingReference::generate(),
+            'booking_reference' => 'T-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
             'provider_id' => $provider,
             'branch_id' => $branch,
             'patient_id' => $patient,

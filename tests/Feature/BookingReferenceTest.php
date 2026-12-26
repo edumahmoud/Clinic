@@ -54,14 +54,42 @@ final class BookingReferenceTest extends TestCase
         $this->assertSame('K-10000', $this->mint($provider, $service));
     }
 
-    public function test_a_service_without_a_letter_still_mints_a_reference(): void
+    public function test_a_service_without_a_letter_mints_nothing_and_the_booking_is_refused(): void
     {
         $provider = $this->makeProvider();
         $service = $this->makeService($provider, 'CONSULT');
 
-        // A catalogue gap is not a reason to refuse a patient a booking.
-        $this->assertStringStartsWith('CF-', $this->mint($provider, $service));
-        $this->assertStringStartsWith('CF-', $this->mint($provider, null));
+        // The old shape was six random characters, which named no service. A service the
+        // centre never gave a letter to now mints nothing at all.
+        DB::table('provider_services')->where('id', $service)->update(['booking_letter' => null]);
+
+        $this->assertNull($this->mint($provider, $service));
+        $this->assertNull($this->mint($provider, null));
+
+        // And the desk is told which service needs a letter rather than handed a code.
+        $context = $this->context();
+        DB::table('provider_services')->where('id', $context['service'])->update(['booking_letter' => null]);
+
+        $slot = $this->makeSlot(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            1,
+            CarbonImmutable::now('Africa/Cairo')->addDays(2)->setTime(11, 0)->utc()->toDateTimeString(),
+        );
+
+        $result = app(BookingService::class)->book(
+            $context['provider'],
+            $slot,
+            $context['patient'],
+            $context['patient_user'],
+            'no-letter-key',
+        );
+
+        $this->assertFalse($result->isSuccess());
+        $this->assertSame('service_has_no_letter', $result->reason);
+        $this->assertStringContainsString('حرف', (string) $result->message());
+        $this->assertSame(0, DB::table('appointments')->where('slot_id', $slot)->count());
     }
 
     public function test_a_booking_carries_the_reference_of_the_service_it_books(): void
@@ -101,9 +129,9 @@ final class BookingReferenceTest extends TestCase
     }
 
     /** Minting needs a transaction: the counter row is locked until it commits. */
-    private function mint(string $providerId, ?string $serviceId): string
+    private function mint(string $providerId, ?string $serviceId): ?string
     {
-        return DB::transaction(static fn (): string => BookingReference::mint($providerId, $serviceId));
+        return DB::transaction(static fn (): ?string => BookingReference::mint($providerId, $serviceId));
     }
 
     private function book(array $context, string $key, int $inDays = 2): BookingResult

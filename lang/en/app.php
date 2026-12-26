@@ -761,6 +761,7 @@ return [
             'offering_not_found' => 'That service is not available for booking.',
             'offering_not_bookable' => 'A doctor opens this service after an examination, so it is not booked directly.',
             'service_requires_doctor' => 'A doctor opens this service after an examination, so it is not booked directly.',
+            'service_has_no_letter' => 'This service has no letter in the catalogue, so a booking reference cannot be issued. Give it one on the services screen.',
             'slot_already_reserved' => 'That time is taken.',
             'slot_not_open' => 'That time is not open for booking.',
             'slot_in_the_past' => 'That time has passed.',

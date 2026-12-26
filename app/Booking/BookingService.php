@@ -350,6 +350,15 @@ final class BookingService
                     $providerId,
                     isset($offeringRow['provider_service_id']) ? (string) $offeringRow['provider_service_id'] : null,
                 );
+
+                // A service the centre never gave a letter to cannot mint one, and the
+                // desk is told which service needs it instead of being handed a code
+                // nobody can read back. The letter is asked for when the service is made,
+                // so this is a row older than the rule, not a booking that failed.
+                if ($reference === null) {
+                    return new BookingResult('service_has_no_letter', null, 'service_has_no_letter');
+                }
+
                 $now = now();
 
                 // What this visit costs, decided here and never again: the catalogue

@@ -250,7 +250,7 @@ final class WritePathPersistenceTest extends TestCase
 
         // A service with its own picture.
         $service = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
-            'service_code' => 'clean', 'name_ar' => 'تنظيف الأسنان', 'name_en' => 'Cleaning', 'default_duration_minutes' => 30,
+            'service_code' => 'clean', 'name_ar' => 'تنظيف الأسنان', 'name_en' => 'Cleaning', 'booking_letter' => 'C', 'default_duration_minutes' => 30,
         ])->assertCreated()->json('service_id');
 
         $this->assertSame('تنظيف الأسنان', $this->show('after: service', 'provider_services', ['id' => $service], ['name_ar'])['name_ar']);
@@ -284,7 +284,7 @@ final class WritePathPersistenceTest extends TestCase
         // A price nobody has set yet is stored as no number, and read back as no number:
         // zero means free, and the two must never be the same row.
         $xray = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
-            'service_code' => 'XRAY', 'name_ar' => 'أشعة', 'name_en' => 'X-ray', 'default_duration_minutes' => 15,
+            'service_code' => 'XRAY', 'name_ar' => 'أشعة', 'name_en' => 'X-ray', 'booking_letter' => 'X', 'default_duration_minutes' => 15,
         ])->assertCreated()->json('service_id');
 
         $later = $this->postJson("/api/v1/providers/{$provider}/offerings", [

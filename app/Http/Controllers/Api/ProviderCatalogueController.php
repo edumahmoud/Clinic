@@ -118,9 +118,10 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['required', 'string', 'max:40'],
-            // The letter every reference of this service starts with. One Latin capital;
-            // the console asks for it, and a service that has none mints the old shape.
-            'booking_letter' => ['nullable', 'string', 'size:1', 'regex:/^[A-Za-z]$/'],
+            // The letter every reference of this service starts with. One Latin capital,
+            // and not optional: a service without one cannot mint a reference, so the
+            // screen asks for it before the service exists.
+            'booking_letter' => ['required', 'string', 'size:1', 'regex:/^[A-Za-z]$/'],
             'category_id' => ['nullable', 'uuid'],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['required', 'string', 'max:255'],
@@ -128,6 +129,10 @@ final class ProviderCatalogueController extends Controller
             'description_en' => ['nullable', 'string', 'max:2000'],
             'default_duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
             'status' => ['nullable', 'in:active,inactive'],
+        ], [
+            'booking_letter.required' => 'الخدمة تحتاج حرفًا: كل حجز عليها يبدأ به. اختر حرفًا واحدًا من A إلى Z.',
+            'booking_letter.size' => 'حرف لاتيني واحد فقط.',
+            'booking_letter.regex' => 'حرف لاتيني واحد فقط.',
         ]);
 
         return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
@@ -147,7 +152,9 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['sometimes', 'string', 'max:40'],
-            'booking_letter' => ['sometimes', 'nullable', 'string', 'size:1', 'regex:/^[A-Za-z]$/'],
+            // Changing the letter is allowed; clearing it is not, because a service with
+            // no letter cannot mint a reference for the bookings the desk takes.
+            'booking_letter' => ['sometimes', 'required', 'string', 'size:1', 'regex:/^[A-Za-z]$/'],
             'category_id' => ['sometimes', 'nullable', 'uuid'],
             'name_ar' => ['sometimes', 'string', 'max:255'],
             'name_en' => ['sometimes', 'string', 'max:255'],
