@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
+use App\Media\UploadedImage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,13 +56,19 @@ final class ProviderLogoController extends Controller
         }
 
         $bytes = (string) file_get_contents((string) $file->getRealPath());
+
+        // One format on the way in: whatever the phone sent, the row keeps WebP, and the
+        // answer says image/webp so every reader decodes the same thing.
+        $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
+        $bytes = $image['bytes'];
+
         $now = now();
 
         DB::table('provider_logos')->updateOrInsert(
             ['provider_id' => $provider],
             [
                 'id' => (string) Str::uuid(),
-                'mime_type' => (string) $file->getMimeType(),
+                'mime_type' => $image['mime_type'],
                 'byte_size' => strlen($bytes),
                 'bytes_base64' => base64_encode($bytes),
                 'checksum' => hash('sha256', $bytes),

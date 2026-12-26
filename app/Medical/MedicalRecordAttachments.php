@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
+use App\Media\UploadedImage;
 use App\Support\ProviderSlug;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -78,10 +79,22 @@ final class MedicalRecordAttachments
             throw new MedicalRefused('attachment_too_large', 422);
         }
 
+        $bytes = (string) file_get_contents($file->getRealPath());
+
+        // A picture attached to a visit is stored the way every other picture here is;
+        // a PDF or a document is stored exactly as it arrived, and says so.
+        $image = UploadedImage::webp($bytes, $mime);
+
+        if ($image['converted']) {
+            $bytes = $image['bytes'];
+            $mime = $image['mime_type'];
+            $size = strlen($bytes);
+        }
+
         $id = (string) Str::uuid();
         $path = $this->pathFor($providerId, $recordId, $id, $mime);
 
-        Storage::disk($this->disk())->put($path, (string) file_get_contents($file->getRealPath()));
+        Storage::disk($this->disk())->put($path, $bytes);
 
         DB::table('medical_record_attachments')->insert([
             'id' => $id,
@@ -93,7 +106,7 @@ final class MedicalRecordAttachments
             'byte_size' => $size,
             'disk' => $this->disk(),
             'path' => $path,
-            'checksum_sha256' => hash('sha256', (string) file_get_contents($file->getRealPath())),
+            'checksum_sha256' => hash('sha256', $bytes),
             'uploaded_by_user_id' => $actorId,
             'created_at' => now(),
         ]);

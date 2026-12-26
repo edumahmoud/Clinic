@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
+use App\Media\UploadedImage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,9 +43,14 @@ final class ProviderDoctorPhotoController extends Controller
             throw ValidationException::withMessages(['photo' => 'photo_required']);
         }
 
-        $bytes = file_get_contents($file->getRealPath());
+        $bytes = (string) file_get_contents($file->getRealPath());
 
-        if (! is_string($bytes) || $bytes === '') {
+        // One format on the way in: whatever the phone sent, the row keeps WebP, and the
+        // answer says image/webp so every reader decodes the same thing.
+        $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
+        $bytes = $image['bytes'];
+
+        if ($bytes === '') {
             return response()->json(['reason' => 'photo_not_stored'], 500);
         }
 
@@ -54,7 +60,7 @@ final class ProviderDoctorPhotoController extends Controller
         DB::table('user_avatars')->upsert([[
             'id' => (string) Str::uuid(),
             'user_id' => $userId,
-            'mime_type' => (string) ($file->getMimeType() ?: 'image/jpeg'),
+            'mime_type' => $image['mime_type'],
             'byte_size' => strlen($bytes),
             'bytes_base64' => base64_encode($bytes),
             'checksum' => $checksum,

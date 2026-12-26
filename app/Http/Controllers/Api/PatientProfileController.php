@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Auth\PatientLogin;
 use App\Auth\PatientLoginRefused;
 use App\Http\Controllers\Controller;
+use App\Media\UploadedImage;
 use App\Models\User;
 use App\Patient\PatientProfile;
 use App\Support\PatientPhoto;
@@ -174,9 +175,14 @@ final class PatientProfileController extends Controller
             throw ValidationException::withMessages(['photo' => 'photo_required']);
         }
 
-        $bytes = file_get_contents($file->getRealPath());
+        $bytes = (string) file_get_contents($file->getRealPath());
 
-        if (! is_string($bytes) || $bytes === '') {
+        // One format on the way in: whatever the phone sent, the row keeps WebP, and the
+        // answer says image/webp so every reader decodes the same thing.
+        $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
+        $bytes = $image['bytes'];
+
+        if ($bytes === '') {
             return response()->json(['reason' => 'photo_not_stored'], 500);
         }
 
@@ -189,7 +195,7 @@ final class PatientProfileController extends Controller
         DB::table('patient_photos')->upsert([[
             'id' => (string) Str::uuid(),
             'patient_id' => $patientId,
-            'mime_type' => (string) ($file->getMimeType() ?: 'image/jpeg'),
+            'mime_type' => $image['mime_type'],
             'byte_size' => strlen($bytes),
             'bytes_base64' => base64_encode($bytes),
             'created_at' => $now,

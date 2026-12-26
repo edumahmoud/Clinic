@@ -107,7 +107,7 @@ final class WritePathPersistenceTest extends TestCase
         $this->assertNotNull($logo['checksum']);
 
         // The public picture the app loads before anybody signs in.
-        $this->get("/api/v1/providers/{$provider}/logo")->assertOk()->assertHeader('content-type', 'image/png');
+        $this->get("/api/v1/providers/{$provider}/logo")->assertOk()->assertHeader('content-type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
         $this->assertNotNull($this->getJson('/api/v1/branding')->json('logo_url'));
     }
 
