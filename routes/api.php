@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderMemberPhotoController;
+use App\Http\Controllers\Api\ProviderMessagingController;
 use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
@@ -291,6 +292,18 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('providers/{provider}', [ProviderController::class, 'update'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.update');
+            // The messaging credential the centre's patient codes are sent with: read its
+            // state, replace the key, and send one real message so the provider answers
+            // for itself. Manager only - it is the centre's own secret.
+            Route::get('providers/{provider}/messaging', [ProviderMessagingController::class, 'show'])
+                ->middleware(['provider.staff', 'throttle:60,1'])
+                ->name('providers.messaging.show');
+            Route::put('providers/{provider}/messaging', [ProviderMessagingController::class, 'update'])
+                ->middleware(['provider.staff', 'throttle:20,1'])
+                ->name('providers.messaging.update');
+            Route::post('providers/{provider}/messaging/test', [ProviderMessagingController::class, 'test'])
+                ->middleware(['provider.staff', 'throttle:10,1'])
+                ->name('providers.messaging.test');
             // A face for each doctor and a picture for each service: the supervisor sets
             // them, because a doctor who has never signed in cannot set their own, and the
             // patient choosing between two names is reading faces.

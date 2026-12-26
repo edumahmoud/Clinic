@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Messaging\MessagingCredentials;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -20,6 +21,10 @@ use Throwable;
  * The code itself is never written to the log: the phone number, the provider's
  * message id and its error code are what a support question needs, and a code in a
  * log is a credential in a log.
+ *
+ * Which key carries it is the centre's decision, not this class's: the manager's own
+ * row answers when it exists, the deployment's environment answers when it does not.
+ * See MessagingCredentials.
  */
 final class PatientCodeDelivery
 {
@@ -40,7 +45,8 @@ final class PatientCodeDelivery
      */
     public function deliver(string $phone, string $code): array
     {
-        $key = (string) config('services.authevo.key', '');
+        $credential = $this->credential();
+        $key = $credential['key'];
 
         if ($key === '') {
             Log::info('patient login code not delivered: no provider configured', ['phone' => $phone]);
@@ -56,10 +62,10 @@ final class PatientCodeDelivery
             // said - or that it said nothing - is recorded on the row.
             ->timeout(10)
             ->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
-            ->post(rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/').'/v1/otp/deliver', [
+            ->post(rtrim($credential['base_url'], '/').'/v1/otp/deliver', [
                 'phone' => $phone,
                 'code' => $code,
-                'language' => (string) config('services.authevo.language', 'ar'),
+                'language' => $credential['language'],
             ]);
 
         if (! $response->successful()) {
@@ -105,6 +111,17 @@ final class PatientCodeDelivery
     }
 
     /**
+     * The credential in force, resolved once per call so a send and its status check
+     * cannot disagree about which key they are using.
+     *
+     * @return array{gateway: string, key: string, base_url: string, language: string, source: string, last4: string|null, updated_at: string|null, updated_by: string|null}
+     */
+    private function credential(): array
+    {
+        return MessagingCredentials::forProvider(MessagingCredentials::deploymentProviderId());
+    }
+
+    /**
      * What the provider says about one message now.
      *
      * `status` is null when the answer could not be read: that is not a failure, it is
@@ -114,13 +131,14 @@ final class PatientCodeDelivery
      */
     public function statusOf(string $messageId): array
     {
-        $key = (string) config('services.authevo.key', '');
+        $credential = $this->credential();
+        $key = $credential['key'];
 
         if ($key === '' || $messageId === '') {
             return ['status' => null, 'reason' => null];
         }
 
-        $url = rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/')
+        $url = rtrim($credential['base_url'], '/')
             .'/v1/otp/status/'.rawurlencode($messageId);
 
         try {
