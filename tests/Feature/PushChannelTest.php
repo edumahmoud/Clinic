@@ -135,6 +135,36 @@ final class PushChannelTest extends TestCase
         $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
     }
 
+    public function test_a_move_the_centre_made_reaches_the_desk_too(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+        $staff = $this->makeUser();
+        $membership = $this->makeMembership($provider, $staff);
+        $this->makeCapabilityGrant($provider, $membership, 'staff');
+        $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-04-01 09:00:00');
+
+        Outbox::recordTransition($provider, $visit, 'confirmed', 'rescheduled', AppointmentHistory::PROVIDER);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        // The patient is told the visit moved, and so is the desk: a visit that moves
+        // without the patient on the phone is a change the centre has to see in its own
+        // list, not only in the patient's.
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $patientUser)->count());
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $staff)->count());
+        $this->assertSame(
+            'appointment.rescheduled',
+            (string) DB::table('notifications')->where('user_id', $staff)->value('event_type'),
+        );
+    }
+
     public function test_a_kind_of_event_the_patient_turned_off_is_not_pushed(): void
     {
         config(['notifications.channels.push' => true]);
