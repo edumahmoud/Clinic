@@ -181,15 +181,11 @@ export default function DoctorsPage() {
       return;
     }
 
-    // The app lists the doctors a patient can actually book: a doctor with no service is
-    // a row nobody can reach from the phone. So the step is not finished without one.
+    // A doctor is added on their own. Their services are theirs to take on afterwards -
+    // the edit screen attaches one, a price and a branch to the doctor - and asking for a
+    // service here made the two screens lock each other: a service wanted a doctor's
+    // price, a doctor wanted a service, and a new centre could start with neither.
     const chosen = Object.entries(picked).filter(([id, price]) => later[id] === true || price.trim() !== "");
-
-    if (chosen.length === 0) {
-      toast("اختر خدمة", "الطبيب يظهر في تطبيق المرضى بمجرد إضافته، ولا يُحجز إلا بخدمة. اختر خدمة واكتب سعرها.", "warning");
-
-      return;
-    }
 
     if (chosen.some(([id, price]) => later[id] !== true && (!Number.isFinite(Number(price)) || Number(price) < 0))) {
       toast("سعر غير صحيح", "اكتب سعرًا رقميًا لكل خدمة مختارة.", "warning");
