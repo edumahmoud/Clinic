@@ -664,22 +664,28 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               const SizedBox(width: AppSpacing.sm),
               // The action shares the date's row, at the card's own end:
               // the left in Arabic, the right in English.
-              TextButton(
-                onPressed: onOpen,
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
+              // The button sits a little lower than the line it shares: sixteen
+              // pixels, which the card's own floor absorbs, so it reads as the card's
+              // action rather than as another line of its text.
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 16),
+                child: TextButton(
+                  onPressed: onOpen,
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  // The button opens the visit: that is what the caller wires it to
+                  // on every screen that draws this card. Its word has to be the
+                  // action, so the fallback is the visit, not the change inside it.
+                  child: Text(actionLabel ?? l10n.t('home.details')),
                 ),
-                // The button opens the visit: that is what the caller wires it to on
-                // every screen that draws this card. Its word has to be the action, so
-                // the fallback is the visit, not the change that lives inside it.
-                child: Text(actionLabel ?? l10n.t('home.details')),
               ),
             ],
           ),
