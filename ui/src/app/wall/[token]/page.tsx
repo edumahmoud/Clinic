@@ -9,6 +9,10 @@ import { WallScreen } from "./screen";
  * else - so the browser on the wall holds no account that can expire at midnight.
  */
 
+// Nothing here may be prerendered or cached: the address is a token, and a page built at
+// deploy time would be a page for a token nobody had yet.
+export const dynamic = "force-dynamic";
+
 // The token is in the URL, so the page must not let it travel: no referrer to anything it
 // ever links to, and no search engine that could put a centre's queue in an index.
 export const metadata: Metadata = {
