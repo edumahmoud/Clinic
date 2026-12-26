@@ -521,6 +521,7 @@ final class MarketplaceController extends Controller
 
         return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
     }
+
     /**
      * What the centre is saying on its home page today.
      *
