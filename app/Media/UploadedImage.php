@@ -86,6 +86,8 @@ final class UploadedImage
             return ['bytes' => $bytes, 'mime_type' => 'image/heic', 'converted' => false, 'reason' => 'heic_unsupported'];
         }
 
+        $encoded = '';
+
         try {
             $image = new \Imagick;
             $image->readImageBlob($bytes);
@@ -97,7 +99,7 @@ final class UploadedImage
             return ['bytes' => $bytes, 'mime_type' => 'image/heic', 'converted' => false, 'reason' => 'heic_unreadable'];
         }
 
-        if (! is_string($encoded) || $encoded === '') {
+        if ($encoded === '') {
             return ['bytes' => $bytes, 'mime_type' => 'image/heic', 'converted' => false, 'reason' => 'heic_unreadable'];
         }
 

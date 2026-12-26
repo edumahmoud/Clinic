@@ -41,14 +41,14 @@ final class ProviderSpecialtyPhotoController extends Controller
             throw ValidationException::withMessages(['photo' => 'photo_required']);
         }
 
-        $bytes = file_get_contents($file->getRealPath());
+        $bytes = (string) file_get_contents($file->getRealPath());
 
         // One format on the way in: whatever the phone sent, the row keeps WebP, and the
         // answer says image/webp so every reader decodes the same thing.
         $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
         $bytes = $image['bytes'];
 
-        if (! is_string($bytes) || $bytes === '') {
+        if ($bytes === '') {
             return response()->json(['reason' => 'photo_not_stored'], 500);
         }
 
