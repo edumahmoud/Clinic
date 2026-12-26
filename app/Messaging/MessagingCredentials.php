@@ -7,6 +7,7 @@ namespace App\Messaging;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
@@ -181,7 +182,7 @@ final class MessagingCredentials
         ];
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withToken($key)
+            $response = Http::withToken($key)
                 ->acceptJson()
                 ->asJson()
                 ->timeout(12)
