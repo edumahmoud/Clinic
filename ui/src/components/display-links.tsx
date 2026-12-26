@@ -16,6 +16,9 @@ import type { BranchRow } from "@/lib/centre";
  * the only place it can be copied from, and the screen says so plainly.
  *
  * Revoking is per device: the other branches' screens do not notice.
+ *
+ * The link itself is not a staff door: whoever holds it opens that one branch's screen
+ * without signing in, and it can be revoked here the moment the device stops being ours.
  */
 interface DisplayToken {
   id: string;
