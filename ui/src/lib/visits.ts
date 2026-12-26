@@ -1,5 +1,6 @@
 "use client";
 
+import { readThrough, forgetReads } from "@/lib/read-cache";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppointmentStatus } from "@/lib/types";
 import { shiftDay, todayInBranch, visitDay } from "@/lib/days";
@@ -211,13 +212,18 @@ const mapVisit = (row: ApiVisit): Visit => {
   };
 };
 
-const get = async <T,>(path: string): Promise<T> => {
-  const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
+const get = async <T,>(path: string, fresh = false): Promise<T> =>
+  readThrough(
+    path,
+    async () => {
+      const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
 
-  if (!answer.ok) throw new Error(String(answer.status));
+      if (!answer.ok) throw new Error(String(answer.status));
 
-  return (await answer.json()) as T;
-};
+      return (await answer.json()) as T;
+    },
+    { fresh },
+  );
 
 /**
  * One day's visits for the signed-in person's centre.
@@ -318,7 +324,7 @@ export function useDayVisits(
      */
     const probe = async (): Promise<void> => {
       try {
-        const body = await get<{ revision?: string }>(`providers/${providerId}/appointments/revision?${range}`);
+        const body = await get<{ revision?: string }>(`providers/${providerId}/appointments/revision?${range}`, true);
         const token = typeof body.revision === "string" ? body.revision : "";
 
         if (!live) return;
@@ -581,6 +587,8 @@ export const transition = async (
   if (answer === null) return { ok: false, status: 0, message: "تعذّر تحميل البيانات. حاول تاني." };
 
   const body = (await answer.json().catch(() => ({}))) as { message?: string; reason?: string };
+
+  if (answer.ok) forgetReads();
 
   return { ok: answer.ok, status: answer.status, message: body.message ?? body.reason ?? null };
 };
