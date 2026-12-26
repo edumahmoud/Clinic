@@ -878,7 +878,15 @@ export function useProviderPatients(
   /** Wait for a query before asking at all: a screen that must not open on the whole
    *  directory passes true, and no request is made until something is typed. */
   requireQuery = false,
-): { patients: PatientRow[]; total: number; state: LoadState; refusal: string | null } {
+): {
+  patients: PatientRow[];
+  total: number;
+  state: LoadState;
+  refusal: string | null;
+  /** Ask the same question again - after a file was opened, the list is a new answer. */
+  reload: () => void;
+} {
+  const [tick, setTick] = useState(0);
   const [patients, setPatients] = useState<PatientRow[]>([]);
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<LoadState>("idle");
@@ -948,7 +956,13 @@ export function useProviderPatients(
       live = false;
       window.clearTimeout(timer);
     };
-  }, [providerId, query, requireQuery]);
+  }, [providerId, query, requireQuery, tick]);
 
-  return { patients, total, state, refusal };
+  return {
+    patients,
+    total,
+    state,
+    refusal,
+    reload: () => setTick((value) => value + 1),
+  };
 }
