@@ -84,7 +84,7 @@ export function QueueView({
                   </p>
                   <p className="mt-2 text-[clamp(14px,2.2vh,20px)] font-semibold text-[var(--ink-soft)]">{doctor(next)}</p>
                   <p className="mt-1 text-[clamp(12px,1.6vh,15px)] text-[var(--muted)]">
-                    {next.serviceName} — {next.time}
+                    {next.serviceName} — {roomDigits(next.time)}
                   </p>
                 </>
               )}
@@ -95,7 +95,7 @@ export function QueueView({
         <section aria-labelledby="waiting" className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-baseline justify-between">
             <h2 id="waiting" className="text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide text-[var(--muted)]">في الانتظار</h2>
-            <span className="text-[clamp(12px,1.6vh,15px)] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : `${waiting.length}`}</span>
+            <span className="text-[clamp(12px,1.6vh,15px)] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : roomDigits(`${waiting.length}`)}</span>
           </div>
 
           {waiting.length === 0 ? (
@@ -110,7 +110,7 @@ export function QueueView({
                     {row.ref}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[clamp(13px,2vh,19px)] font-semibold text-[var(--ink-soft)]">{doctor(row)}</span>
-                  <span className="text-[clamp(12px,1.7vh,16px)] tabular-nums text-[var(--muted)]">{row.time}</span>
+                  <span className="text-[clamp(12px,1.7vh,16px)] tabular-nums text-[var(--muted)]">{roomDigits(row.time)}</span>
                 </li>
               ))}
             </ol>
@@ -121,7 +121,7 @@ export function QueueView({
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-[clamp(6px,1.2vh,16px)] text-[clamp(11px,1.5vh,14px)] text-[var(--muted)]">
         <p>{statusLine(state, staleSince, now)}</p>
         <p className="tabular-nums">
-          {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${rows.length} — انتهى ${finished}`}
+          {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${roomDigits(`${rows.length}`)} — انتهى ${roomDigits(`${finished}`)}`}
         </p>
       </footer>
     </main>
@@ -181,6 +181,17 @@ function pickNext(rows: Visit[]): Visit | null {
   const ahead = rows.filter((row) => row.status === "confirmed" || row.status === "pending_approval");
   if (ahead.length === 0) return null;
   return [...ahead].sort((a, b) => a.time.localeCompare(b.time))[0];
+}
+
+/**
+ * Digits the room reads: Arabic-Indic, on this screen only.
+ *
+ * The console's lists keep the Latin digits its staff read all day; this screen is read
+ * from across a waiting room by a patient, so a time here is «١٢:٣٠ م». The booking
+ * reference stays as it is printed on the card the patient is holding.
+ */
+function roomDigits(value: string): string {
+  return value.replace(/[0-9]/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
 }
 
 function clock(now: Date | null): string {
