@@ -36,31 +36,35 @@ export function QueueView({
   const finished = rows.filter((row) => row.status === "completed").length;
 
   return (
-    <main className="flex min-h-screen flex-col gap-8 p-8 lg:p-12">
-      <header className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--line)] pb-6">
+    // One screen and no page scrollbar: a monitor by a door is read from across a room,
+    // and a scrollbar on it means the bottom row is a person nobody can see. So the page
+    // is exactly the viewport, the type scales with its height, and the only thing that
+    // ever scrolls is the waiting list itself.
+    <main className="flex min-h-0 flex-1 flex-col gap-[clamp(10px,2.2vh,32px)] overflow-hidden p-[clamp(14px,3vh,48px)]">
+      <header className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--line)] pb-[clamp(8px,1.6vh,24px)]">
         <div>
-          <p className="text-[15px] font-semibold text-[var(--muted)]">{centre}</p>
-          <h1 className="mt-1 text-[34px] font-bold leading-tight text-[var(--ink)] lg:text-[42px]">قائمة الانتظار</h1>
+          <p className="text-[clamp(12px,1.6vh,15px)] font-semibold text-[var(--muted)]">{centre}</p>
+          <h1 className="mt-1 text-[clamp(22px,4.4vh,42px)] font-bold leading-tight text-[var(--ink)]">قائمة الانتظار</h1>
         </div>
-        <p className="text-[30px] font-bold tabular-nums text-[var(--ink-soft)] lg:text-[38px]" dir="ltr">
+        <p className="text-[clamp(20px,4vh,38px)] font-bold tabular-nums text-[var(--ink-soft)]" dir="ltr">
           {clock(now)}
         </p>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-8">
-          <section aria-labelledby="serving">
-            <h2 id="serving" className="text-[15px] font-semibold tracking-wide text-[var(--muted)]">الآن في العيادة</h2>
+      <div className="grid min-h-0 flex-1 items-stretch gap-[clamp(12px,2.4vh,32px)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col gap-[clamp(10px,2vh,32px)]">
+          <section aria-labelledby="serving" className="flex min-h-0 flex-1 flex-col">
+            <h2 id="serving" className="text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide text-[var(--muted)]">الآن في العيادة</h2>
             <Panel quiet={serving === null}>
               {serving === null ? (
-                <p className="text-[26px] font-semibold text-[var(--muted)]">لا أحد داخل العيادة الآن</p>
+                <p className="text-[clamp(17px,3vh,26px)] font-semibold text-[var(--muted)]">لا أحد داخل العيادة الآن</p>
               ) : (
                 <>
-                  <p className="text-[52px] font-bold leading-none tabular-nums text-[var(--ink)] lg:text-[64px]" dir="ltr">
+                  <p className="text-[clamp(30px,7vh,64px)] font-bold leading-none tabular-nums text-[var(--ink)]" dir="ltr">
                     {serving.ref}
                   </p>
-                  <p className="mt-3 text-[24px] font-semibold text-[var(--ink-soft)]">{doctor(serving)}</p>
-                  <p className="mt-1 text-[16px] text-[var(--muted)]">
+                  <p className="mt-2 text-[clamp(16px,2.6vh,24px)] font-semibold text-[var(--ink-soft)]">{doctor(serving)}</p>
+                  <p className="mt-1 text-[clamp(12px,1.7vh,16px)] text-[var(--muted)]">
                     {serving.serviceName} — دخل {time(serving.startedAt ?? serving.checkedInAt)}
                   </p>
                 </>
@@ -68,18 +72,18 @@ export function QueueView({
             </Panel>
           </section>
 
-          <section aria-labelledby="next">
-            <h2 id="next" className="text-[15px] font-semibold tracking-wide text-[var(--muted)]">التالي</h2>
+          <section aria-labelledby="next" className="flex min-h-0 flex-1 flex-col">
+            <h2 id="next" className="text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide text-[var(--muted)]">التالي</h2>
             <Panel quiet={next === null}>
               {next === null ? (
-                <p className="text-[24px] font-semibold text-[var(--muted)]">لا موعد تالٍ اليوم</p>
+                <p className="text-[clamp(16px,2.8vh,24px)] font-semibold text-[var(--muted)]">لا موعد تالٍ اليوم</p>
               ) : (
                 <>
-                  <p className="text-[40px] font-bold leading-none tabular-nums text-[var(--ink)]" dir="ltr">
+                  <p className="text-[clamp(24px,5vh,40px)] font-bold leading-none tabular-nums text-[var(--ink)]" dir="ltr">
                     {next.ref}
                   </p>
-                  <p className="mt-2 text-[20px] font-semibold text-[var(--ink-soft)]">{doctor(next)}</p>
-                  <p className="mt-1 text-[15px] text-[var(--muted)]">
+                  <p className="mt-2 text-[clamp(14px,2.2vh,20px)] font-semibold text-[var(--ink-soft)]">{doctor(next)}</p>
+                  <p className="mt-1 text-[clamp(12px,1.6vh,15px)] text-[var(--muted)]">
                     {next.serviceName} — {next.time}
                   </p>
                 </>
@@ -88,25 +92,25 @@ export function QueueView({
           </section>
         </div>
 
-        <section aria-labelledby="waiting" className="flex min-h-0 flex-col">
+        <section aria-labelledby="waiting" className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-baseline justify-between">
-            <h2 id="waiting" className="text-[15px] font-semibold tracking-wide text-[var(--muted)]">في الانتظار</h2>
-            <span className="text-[15px] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : `${waiting.length}`}</span>
+            <h2 id="waiting" className="text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide text-[var(--muted)]">في الانتظار</h2>
+            <span className="text-[clamp(12px,1.6vh,15px)] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : `${waiting.length}`}</span>
           </div>
 
           {waiting.length === 0 ? (
-            <div className="mt-3 flex flex-1 items-center justify-center rounded-[4px] border border-dashed border-[var(--line)] px-6 py-16">
-              <p className="text-[24px] font-semibold text-[var(--muted)]">لا يوجد أحد في الانتظار</p>
+            <div className="mt-3 flex min-h-0 flex-1 items-center justify-center rounded-[4px] border border-dashed border-[var(--line)] px-6 py-6">
+              <p className="text-[clamp(16px,2.8vh,24px)] font-semibold text-[var(--muted)]">لا يوجد أحد في الانتظار</p>
             </div>
           ) : (
-            <ol className="mt-3 flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            <ol className="mt-3 flex min-h-0 flex-1 flex-col divide-y divide-[var(--line)] overflow-y-auto border-y border-[var(--line)]">
               {waiting.map((row) => (
-                <li key={row.id} className="flex items-baseline justify-between gap-4 py-4">
-                  <span className="text-[34px] font-bold tabular-nums text-[var(--ink)]" dir="ltr">
+                <li key={row.id} className="flex shrink-0 items-baseline justify-between gap-4 py-[clamp(6px,1.3vh,16px)]">
+                  <span className="text-[clamp(20px,3.4vh,34px)] font-bold tabular-nums text-[var(--ink)]" dir="ltr">
                     {row.ref}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[19px] font-semibold text-[var(--ink-soft)]">{doctor(row)}</span>
-                  <span className="text-[16px] tabular-nums text-[var(--muted)]">{row.time}</span>
+                  <span className="min-w-0 flex-1 truncate text-[clamp(13px,2vh,19px)] font-semibold text-[var(--ink-soft)]">{doctor(row)}</span>
+                  <span className="text-[clamp(12px,1.7vh,16px)] tabular-nums text-[var(--muted)]">{row.time}</span>
                 </li>
               ))}
             </ol>
@@ -114,7 +118,7 @@ export function QueueView({
         </section>
       </div>
 
-      <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4 text-[14px] text-[var(--muted)]">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-[clamp(6px,1.2vh,16px)] text-[clamp(11px,1.5vh,14px)] text-[var(--muted)]">
         <p>{statusLine(state, staleSince, now)}</p>
         <p className="tabular-nums">
           {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${rows.length} — انتهى ${finished}`}
@@ -130,8 +134,8 @@ function Panel({ quiet, children }: { quiet: boolean; children: React.ReactNode 
     <div
       className={
         quiet
-          ? "mt-3 flex min-h-[190px] flex-col justify-center rounded-[4px] border border-dashed border-[var(--line)] px-6 py-8"
-          : "mt-3 flex min-h-[190px] flex-col justify-center rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-6 py-8"
+          ? "mt-3 flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-[4px] border border-dashed border-[var(--line)] px-6 py-4"
+          : "mt-3 flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-6 py-4"
       }
     >
       {children}
