@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useSession } from "@/components/session";
+import { useCatalogue } from "@/lib/centre";
 import { useDayVisits } from "@/lib/visits";
 import { todayInBranch } from "@/lib/days";
 import { QueueView, useClock } from "./view";
@@ -20,7 +21,15 @@ export function QueueLive() {
   const { mounted, signedIn, providerId, branding, branchId } = useSession();
   const router = useRouter();
   const now = useClock();
-  const day = todayInBranch(branchId);
+
+  // The day on the wall is the branch's day, and a branch is asked for its timezone - a
+  // branch id is not a timezone, and passing one here is what emptied this screen. Until
+  // the catalogue answers, the day falls back to the clinic's own, and `dayIn` refuses a
+  // zone it cannot read rather than throwing inside the render.
+  const catalogue = useCatalogue(providerId);
+  const branches = catalogue.data.branches;
+  const branch = branches.find((one) => one.id === branchId) ?? branches[0];
+  const day = todayInBranch(branch?.timezone ?? "");
   const { visits, state, staleSince } = useDayVisits(providerId, day, branchId, true);
 
   // A screen with no session can only draw refusals: send it to the door to be signed in.
