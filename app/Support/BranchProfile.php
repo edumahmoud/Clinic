@@ -27,8 +27,17 @@ final class BranchProfile
         $line = $branch['address_line'] ?? null;
         $city = $branch['city'] ?? null;
 
+        // The city is added to the line only when the line does not already name it. A
+        // centre types its address the way it says it - «... طامية , الفيوم» - and the
+        // city column repeats it, so a patient was reading «الفيوم، الفيوم» on every
+        // branch card. The city stays in `city`, where a map or a filter can use it.
+        $lineText = is_string($line) ? trim($line) : '';
+        $cityText = is_string($city) ? trim($city) : '';
+        $cityAlreadySaid = $cityText !== '' && $lineText !== ''
+            && mb_stripos($lineText, $cityText) !== false;
+
         $parts = array_values(array_filter(
-            [is_string($line) ? trim($line) : '', is_string($city) ? trim($city) : ''],
+            [$lineText, $cityAlreadySaid ? '' : $cityText],
             static fn (string $part): bool => $part !== '',
         ));
 
