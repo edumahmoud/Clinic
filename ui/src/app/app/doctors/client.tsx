@@ -4,6 +4,7 @@ import { Pencil, CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } fr
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { PhotoView } from "@/components/photo-view";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
@@ -792,7 +793,9 @@ export default function DoctorsPage() {
                 ) : editRemovePhoto || editing.photoUrl === null ? (
                   <Stethoscope size={20} className="text-[var(--muted-light)]" />
                 ) : (
-                  <img src={proxied(editing.photoUrl) ?? ""} alt={editing.name} className="size-14 object-cover" />
+                  <PhotoView name={editing.name} photoUrl={proxied(editing.photoUrl) ?? ""} size={56}>
+                    <img src={proxied(editing.photoUrl) ?? ""} alt={editing.name} className="size-14 object-cover" />
+                  </PhotoView>
                 )}
               </span>
               <div className="flex flex-wrap items-center gap-2">

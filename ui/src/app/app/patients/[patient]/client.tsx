@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Avatar, EmptyState, Figures, PageHeader, StatusBadge } from "@/components/ui";
+import { PhotoView } from "@/components/photo-view";
 import { useSession } from "@/components/session";
 import { isDoctor } from "@/lib/permissions";
 import { STATUS_LABEL } from "@/lib/format";
@@ -177,7 +178,13 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
 
       <section className="panel mb-4 overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 p-5">
-          <Avatar name={patient.name} size={64} photoUrl={patient.photoUrl} />
+          {patient.photoUrl === null ? (
+            <Avatar name={patient.name} size={64} photoUrl={null} />
+          ) : (
+            <PhotoView name={patient.name} photoUrl={patient.photoUrl} size={64}>
+              <Avatar name={patient.name} size={64} photoUrl={patient.photoUrl} />
+            </PhotoView>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {nextVisit ? <span className="badge badge-green">موعد قادم</span> : <span className="badge badge-gray">لا موعد قادم</span>}

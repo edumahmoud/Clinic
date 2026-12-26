@@ -11,6 +11,7 @@ import { useMarketCatalogue } from "@/lib/centre";
 import { useTeam, type Member } from "@/lib/reports";
 import { counted, MEMBER_COUNT } from "@/lib/format";
 import { InitialsAvatar } from "@/components/initials-avatar";
+import { PhotoView } from "@/components/photo-view";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { addMember, CAPABILITIES, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
@@ -405,7 +406,13 @@ export default function TeamPage() {
                 onClick={() => openEdit(member)}
                 className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-start transition-colors hover:border-[var(--ink)] focus-visible:border-[var(--ink)] focus-visible:outline-none"
               >
-                <InitialsAvatar name={member.name} photoUrl={member.photoUrl} size={40} />
+                {member.photoUrl === null ? (
+                  <InitialsAvatar name={member.name} photoUrl={null} size={40} />
+                ) : (
+                  <PhotoView name={member.name} photoUrl={member.photoUrl} size={40}>
+                    <InitialsAvatar name={member.name} photoUrl={member.photoUrl} size={40} />
+                  </PhotoView>
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--ink)]">{member.name}</span>
