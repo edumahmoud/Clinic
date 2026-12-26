@@ -55,11 +55,12 @@ final class ConfirmationCallApiTest extends TestCase
     public function test_the_patient_is_told_the_visit_is_confirmed(): void
     {
         $context = $this->context();
-        $this->actingAsCallCenter($context);
 
         // The patient has an app account, so the message is theirs.
-        $patientUser = (string) DB::table('patients')->where('id', $context['patient'])->value('user_id');
-        $this->assertNotSame('', $patientUser);
+        $patientUser = $this->makeUser();
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $patientUser]);
+
+        $this->actingAsCallCenter($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
             ->assertOk();
