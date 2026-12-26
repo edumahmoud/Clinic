@@ -90,7 +90,7 @@ void main() {
     expect(find.text('روح للموعد الجديد'), findsOneWidget);
     // The rule the patient needs before he travels: when it was moved to, why,
     // and what happens if he is late.
-    expect(find.textContaining('تم تأجيل موعدك إلى الساعة'), findsOneWidget);
+    expect(find.textContaining('تم تغيير الموعد إلى الساعة'), findsOneWidget);
     expect(find.textContaining('ملاحظة المركز'), findsOneWidget);
     expect(find.textContaining('يُلغى الحجز تلقائيًا'), findsOneWidget);
 
@@ -134,7 +134,7 @@ void main() {
     expect(find.textContaining('ملاحظة المركز'), findsNothing);
     expect(find.textContaining('rescheduled_to'), findsNothing);
     // The move itself is still stated, in the patient's words.
-    expect(find.textContaining('تم تأجيل موعدك'), findsOneWidget);
+    expect(find.textContaining('تم تغيير الموعد'), findsOneWidget);
   });
 
   testWidgets('the money the centre recorded is on the booking', (

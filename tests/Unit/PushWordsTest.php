@@ -33,8 +33,25 @@ final class PushWordsTest extends TestCase
         $words = PushMessage::for('appointment.rescheduled', $this->payload());
 
         $this->assertNotNull($words, 'a reschedule must have something to say');
-        $this->assertStringContainsString('تأجيل', (string) $words['title']);
+        // One wording for both directions: a visit moved earlier is not postponed, and
+        // «تأجيل» told patients the opposite of what happened.
+        $this->assertSame('تم تغيير الموعد', (string) $words['title']);
         $this->assertStringContainsString('د. محمود شريف', (string) $words['body']);
+    }
+
+    public function test_a_move_names_the_time_it_came_from(): void
+    {
+        $payload = $this->payload();
+        $payload['previous_starts_at'] = '2027-01-01 15:00:00';
+
+        $words = PushMessage::for('appointment.rescheduled', $payload);
+
+        $this->assertNotNull($words);
+        // The new time leads, and the time it moved from follows it on the same line.
+        $this->assertStringContainsString('الموعد الجديد', (string) $words['body']);
+        $this->assertStringContainsString('كان', (string) $words['body']);
+        $this->assertStringContainsString('٣:٠٠ م', (string) $words['body']);
+        $this->assertStringContainsString('١٢:٠٠ م', (string) $words['body']);
     }
 
     public function test_a_doctor_is_a_doctor_in_every_sentence(): void
