@@ -5,14 +5,16 @@ import { parseHours, type HoursWeek } from "@/components/hours";
 import type { LoadState } from "@/lib/visits";
 import { proxied } from "@/lib/url";
 import { ApiFailure } from "@/lib/validation";
+import { readThrough, forgetReads } from "@/lib/read-cache";
 
-const base = async <T,>(path: string): Promise<T> => {
-  const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
+const base = async <T,>(path: string): Promise<T> =>
+  readThrough(path, async () => {
+    const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
 
-  if (!answer.ok) throw new Error(String(answer.status));
+    if (!answer.ok) throw new Error(String(answer.status));
 
-  return (await answer.json()) as T;
-};
+    return (await answer.json()) as T;
+  });
 
 export const send = async <T,>(
   path: string,
@@ -41,6 +43,10 @@ export const send = async <T,>(
 
     throw new ApiFailure(answer.status, parsed, text);
   }
+
+  // A write makes every list on screen one action out of date, so the next read of any
+  // of them goes to the API rather than to the minute we kept.
+  forgetReads();
 
   return (await answer.json()) as T;
 };

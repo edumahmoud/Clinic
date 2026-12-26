@@ -2,15 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { proxied } from "@/lib/url";
+import { readThrough } from "@/lib/read-cache";
 import type { LoadState } from "@/lib/visits";
 
-const get = async <T,>(path: string): Promise<T> => {
-  const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
+const get = async <T,>(path: string): Promise<T> =>
+  readThrough(path, async () => {
+    const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
 
-  if (!answer.ok) throw new Error(String(answer.status));
+    if (!answer.ok) throw new Error(String(answer.status));
 
-  return (await answer.json()) as T;
-};
+    return (await answer.json()) as T;
+  });
 
 export interface Member {
   membershipId: string;
