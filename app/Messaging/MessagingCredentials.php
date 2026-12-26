@@ -46,8 +46,8 @@ final class MessagingCredentials
                 'language' => self::orEnv($row['language'] ?? null, 'services.authevo.language', 'ar'),
                 'source' => 'database',
                 'last4' => (string) ($row['api_key_last4'] ?? substr($stored, -4)),
-                'updated_at' => $row['updated_at'] === null ? null : (string) $row['updated_at'],
-                'updated_by' => $row['updated_by'] === null ? null : (string) $row['updated_by'],
+                'updated_at' => ($row['updated_at'] ?? null) === null ? null : (string) $row['updated_at'],
+                'updated_by' => ($row['updated_by_user_id'] ?? null) === null ? null : (string) $row['updated_by_user_id'],
             ];
         }
 
@@ -63,7 +63,7 @@ final class MessagingCredentials
             'source' => 'environment',
             'last4' => $envKey === '' ? null : substr($envKey, -4),
             'updated_at' => $row === null ? null : (string) $row['updated_at'],
-            'updated_by' => null,
+            'updated_by' => $row === null || ($row['updated_by_user_id'] ?? null) === null ? null : (string) $row['updated_by_user_id'],
         ];
     }
 
