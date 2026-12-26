@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Empty, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { BookingRefused, bookSlot, createPatient, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { BookingRefused, bookSlot, createPatient, useAccount, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { bookingRefusal } from "@/lib/booking-refusal";
 import { price, time12 } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
@@ -318,6 +318,12 @@ export default function BookPage() {
           : slotId === null
             ? 5
             : 6;
+
+  // Booking is refused by the API until the booker's own number is verified, and that
+  // rule is the product's: it is said here, before the button, so nobody presses a
+  // button that was never going to work.
+  const { account } = useAccount();
+  const phoneVerified = account === null || account.phoneVerified;
 
   const confirm = async () => {
     if (slotId === null || patient === null) return;
@@ -776,9 +782,15 @@ export default function BookPage() {
               </div>
             </dl>
 
+            {phoneVerified ? null : (
+              <p className="mt-3 rounded-[4px] border border-[var(--line)] bg-[var(--wash)] px-3 py-2 text-[12px] leading-5 text-[var(--alert)]">
+                لا يمكن الحجز قبل تأكيد رقم موبايلك. أكّد الرقم من حسابك، ثم عُد إلى هذه الصفحة.
+              </p>
+            )}
+
             <button
               type="button"
-              disabled={busy || slotId === null || patient === null}
+              disabled={busy || slotId === null || patient === null || !phoneVerified}
               onClick={() => void confirm()}
               className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
             >
