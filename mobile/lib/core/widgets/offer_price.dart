@@ -65,29 +65,14 @@ class OfferPrice extends StatelessWidget {
       );
     }
 
+    // The reading order is the order of the children: in Arabic the row lays out
+    // right to left, so «عرض» comes first and reads rightmost, then what the
+    // patient pays, and the price he no longer pays last - struck, on the left.
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
-        Text(
-          formatMoney(priceMinor, currency, locale),
-          style: TextStyle(
-            fontSize: fontSize - 2,
-            color: AppColors.muted,
-            decoration: TextDecoration.lineThrough,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          formatMoney(live.finalMinor, currency, locale),
-          style: TextStyle(
-            fontSize: fontSize,
-            fontWeight: weight,
-            color: AppColors.primary,
-          ),
-        ),
-        const SizedBox(width: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
           decoration: BoxDecoration(
@@ -101,6 +86,24 @@ class OfferPrice extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: AppColors.primary,
             ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          formatMoney(live.finalMinor, currency, locale),
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: weight,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          formatMoney(priceMinor, currency, locale),
+          style: TextStyle(
+            fontSize: fontSize - 2,
+            color: AppColors.muted,
+            decoration: TextDecoration.lineThrough,
           ),
         ),
       ],
