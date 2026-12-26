@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,10 @@ final class SchedulePublishKeepsOtherDoctorsSlotsTest extends TestCase
         $member = $this->makeUser();
         $membership = $this->makeMembership($provider, $member);
         $this->makeCapabilityGrant($provider, $membership, 'staff');
-        $this->authenticate($member);
+
+        // The same door the console's week editor uses: a staff member's own token.
+        $user = User::query()->findOrFail($member);
+        $this->withToken((string) $user->createToken('schedule-publish')->plainTextToken);
 
         $day = CarbonImmutable::now('Africa/Cairo')->addDays(3);
 
