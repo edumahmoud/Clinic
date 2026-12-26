@@ -511,6 +511,11 @@ final class BookingApiTest extends TestCase
      */
     private function authenticate(string $userId): void
     {
+        // Two identities in one test: the resolved guard is cached on the application, so
+        // it has to be forgotten before the next request or the second person would be
+        // answered as the first one.
+        $this->app['auth']->forgetGuards();
+
         $user = User::query()->findOrFail($userId);
 
         $this->withToken((string) $user->createToken('booking-api-test')->plainTextToken);
