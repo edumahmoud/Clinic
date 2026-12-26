@@ -751,13 +751,26 @@ export const shortDay = (day: string): string => {
 
 /** One row of `GET /providers/{provider}/patients`. */
 export interface PatientRow {
-  id: string;
+  /** Null for a registered person the desk may not open: the row says the account
+   *  exists and carries no address, so there is nothing to click through to. */
+  id: string | null;
   name: string;
   phone: string;
   visits: number;
+  /** Registered here and never seen. The manager's list carries these rows and says so
+   *  on the row; nobody else is given them at all. */
+  registeredNoVisit: boolean;
+  /** The last visit this centre holds, whatever the branch. */
+  lastVisitAt: string | null;
   /** The patient's picture, when the centre has one; null draws the initials. */
   photoUrl: string | null;
 }
+
+/** The directory's two questions about visits: everyone, or only the never-seen. */
+export type PatientVisitFilter = "all" | "none";
+
+/** The directory's order: the name, or the most recently seen first. */
+export type PatientSort = "name" | "recent";
 
 /**
  * A patient's picture, as the API hands it.
@@ -948,6 +961,9 @@ export function useProviderPatients(
   /** Wait for a query before asking at all: a screen that must not open on the whole
    *  directory passes true, and no request is made until something is typed. */
   requireQuery = false,
+  /** Everyone, or only the people this centre has registered and never seen. */
+  filter: PatientVisitFilter = "all",
+  sort: PatientSort = "name",
 ): {
   patients: PatientRow[];
   total: number;
@@ -986,25 +1002,31 @@ export function useProviderPatients(
       void (async () => {
         try {
           const search = query.trim() === "" ? "" : `&q=${encodeURIComponent(query.trim())}`;
+          const only = filter === "none" ? "&visits=none" : "";
+          const order = sort === "recent" ? "&sort=recent" : "";
           const body = await get<{
             data?: {
-              patient_id: string;
+              patient_id: string | null;
               display_name: string;
               phone: string | null;
               appointment_count: number;
+              registered_no_visit?: boolean;
+              last_visit_at?: string | null;
               photo_url?: string | null;
             }[];
             meta?: { total?: number };
-          }>(`providers/${providerId}/patients?per_page=100${search}`);
+          }>(`providers/${providerId}/patients?per_page=100${search}${only}${order}`);
 
           if (!live) return;
 
           setPatients(
             (body.data ?? []).map((row) => ({
-              id: row.patient_id,
+              id: row.patient_id ?? null,
               name: row.display_name,
               phone: row.phone ?? "",
               visits: row.appointment_count,
+              registeredNoVisit: row.registered_no_visit === true,
+              lastVisitAt: row.last_visit_at ?? null,
               photoUrl: patientPhoto(row.photo_url),
             })),
           );
@@ -1026,7 +1048,7 @@ export function useProviderPatients(
       live = false;
       window.clearTimeout(timer);
     };
-  }, [providerId, query, requireQuery, tick]);
+  }, [providerId, query, requireQuery, filter, sort, tick]);
 
   return {
     patients,

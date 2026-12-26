@@ -10,7 +10,7 @@ import { bookingRefusal } from "@/lib/booking-refusal";
 import { price, time12 } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
 import { refusalMessage } from "@/lib/validation";
-import { useProviderPatients } from "@/lib/visits";
+import { useProviderPatients, type PatientRow } from "@/lib/visits";
 import { patientSearchQuery } from "@/lib/phone";
 
 const dayOffset = (days: number): string =>
@@ -170,7 +170,22 @@ export default function BookPage() {
   }, [offerings, offeringId]);
 
   // A search answers what was typed, and nothing is offered before that.
-  const patientChoices = useMemo(() => (asked ? patients.slice(0, 20) : []), [patients, asked]);
+  // Only the people this desk can book: a registered account nobody has seen yet comes
+  // back as a name with no id, and a row that cannot be chosen is not offered as one.
+  const patientChoices = useMemo(
+    () =>
+      asked
+        ? patients.filter((row): row is PatientRow & { id: string } => row.id !== null).slice(0, 20)
+        : [],
+    [patients, asked],
+  );
+  // ...but it is not silently dropped either: a number that is registered and has no
+  // visit reads as "no such patient" otherwise, and the desk says so to the person on
+  // the line while the account plainly exists.
+  const unbookable = useMemo(
+    () => (asked ? patients.filter((row) => row.id === null) : []),
+    [patients, asked],
+  );
 
   const addPatient = async (): Promise<void> => {
     if (providerId === null) return;
@@ -470,7 +485,12 @@ export default function BookPage() {
                         <ChevronLeft size={14} className="shrink-0 text-[var(--muted)]" />
                       </button>
                     ))}
-                    {asked && patientsState === "ready" && patientChoices.length === 0 && !adding ? (
+                    {unbookable.length === 0 ? null : (
+                      <p className="border-b border-[var(--wash)] px-1 py-2 text-[12px] text-[var(--muted)]">
+                        {`${unbookable[0].name} · ${unbookable[0].phone} — حساب مسجّل ولم يأتِ بعد، فلا يمكن حجزه من هنا.`}
+                      </p>
+                    )}
+                    {asked && patientsState === "ready" && patientChoices.length === 0 && unbookable.length === 0 && !adding ? (
                       <div className="border-b border-[var(--wash)] px-1 py-3">
                         <p className="text-[14px] text-[var(--ink-soft)]">لا يوجد مريض بهذا الاسم أو الرقم.</p>
                         <button

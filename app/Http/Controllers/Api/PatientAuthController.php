@@ -132,6 +132,10 @@ final class PatientAuthController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'phone' => ['required', 'string', 'max:20'],
             'password' => ['required', 'string', Password::min(12), 'confirmed'],
+            // The centre the person signed up at, when the flow that started the sign-up
+            // knows one. Optional: the account is the person's either way, and a client
+            // that names nothing simply attaches no centre.
+            'provider_id' => ['nullable', 'uuid'],
             // The date is required at sign-up, and the window is the one a clinic can
             // act on: today or earlier, and not more than a hundred and twenty years back.
             'birthdate' => [
@@ -149,6 +153,7 @@ final class PatientAuthController extends Controller
                 (string) $data['password'],
                 $request->ip(),
                 (string) $data['birthdate'],
+                is_string($data['provider_id'] ?? null) ? (string) $data['provider_id'] : null,
             );
         } catch (PatientLoginRefused $refused) {
             return $this->refused($refused);

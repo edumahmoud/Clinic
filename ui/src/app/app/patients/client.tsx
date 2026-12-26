@@ -8,8 +8,8 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { createPatient } from "@/lib/centre";
 import { normalisePhone } from "@/lib/phone";
-import { useProviderPatients } from "@/lib/visits";
-import { canAddPatient, hasPatientDirectory } from "@/lib/permissions";
+import { useProviderPatients, type PatientSort, type PatientVisitFilter } from "@/lib/visits";
+import { canAddPatient, hasPatientDirectory, isManager } from "@/lib/permissions";
 
 /**
  * The centre's patients.
@@ -27,7 +27,19 @@ export default function PatientsPage() {
   // to nobody else. Reception's reach is one phone number, so the screen stops offering a
   // name search it cannot serve and does not ask for the list until a number is typed.
   const directory = profile !== null && hasPatientDirectory(profile);
-  const { patients, total, state, refusal, reload } = useProviderPatients(providerId, query, !directory);
+  // The never-seen rows are the manager's, on the API's own rule. The screen keeps the
+  // filter for that list: asking the question the API already answers differently for
+  // everybody else would offer a control that changes nothing.
+  const manager = profile !== null && isManager(profile);
+  const [visitFilter, setVisitFilter] = useState<PatientVisitFilter>("all");
+  const [sort, setSort] = useState<PatientSort>("name");
+  const { patients, total, state, refusal, reload } = useProviderPatients(
+    providerId,
+    query,
+    !directory,
+    manager ? visitFilter : "all",
+    sort,
+  );
   const { toast } = useToast();
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
@@ -64,7 +76,9 @@ export default function PatientsPage() {
               ? "بحث برقم الموبايل"
               : state === "loading"
                 ? "جارٍ التحميل"
-                : `${total} مريض · ${visits} زيارة`}
+                : visitFilter === "none"
+                  ? `${total} بلا زيارة بعد`
+                  : `${total} مريض · ${visits} زيارة`}
           </p>
           {mayAdd ? (
             <button
@@ -112,6 +126,37 @@ export default function PatientsPage() {
             مسح
           </button>
         )}
+        {manager && directory ? (
+          <div className="flex items-center gap-1 border-s border-[var(--line)] ps-2">
+            {(
+              [
+                ["all", "الكل"],
+                ["none", "بلا زيارة بعد"],
+              ] as [PatientVisitFilter, string][]
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setVisitFilter(value)}
+                aria-pressed={visitFilter === value}
+                className={
+                  visitFilter === value
+                    ? "rounded-[4px] bg-[var(--wash)] px-2 py-1 text-[12px] font-semibold text-[var(--ink)]"
+                    : "rounded-[4px] px-2 py-1 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
+                }
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSort(sort === "name" ? "recent" : "name")}
+              className="rounded-[4px] px-2 py-1 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              {sort === "name" ? "الاسم" : "الأحدث زيارة"}
+            </button>
+          </div>
+        ) : null}
         {state === "error" ? (
           <p className="text-[12px] font-semibold text-[var(--alert)]">
             {refusal === "403" && !directory
@@ -129,7 +174,7 @@ export default function PatientsPage() {
           open
           onClose={() => setAdding(false)}
           title="مريض جديد"
-          subtitle="ملف باسم ورقم. لا يظهر في القائمة إلا بعد أن تُحجز له أول زيارة."
+          subtitle="ملف باسم ورقم. يظهر في القائمة فوراً، ويُعلَّم «بلا زيارة بعد» حتى تُحجز له أول زيارة."
         >
           <div className="space-y-3">
             <label className="block">
@@ -234,30 +279,57 @@ export default function PatientsPage() {
             ? "لا مريض بهذا الرقم."
             : query.trim() === ""
               ? "لا مرضى في هذا المركز بعد. يُسجَّل المريض من مكتب الاستقبال."
-              : "لا نتائج لهذا البحث."}
+              : visitFilter === "none"
+                ? "كل من في القائمة له زيارة واحدة على الأقل."
+                : "لا نتائج لهذا البحث."}
         </p>
       ) : (
         /* One surface with rules between the rows, like every other list in the
            console: a directory of people is a list, and a grid of bordered cards made
            eight names look like eight things to act on. */
         <ul className="mt-3 border-t border-[var(--line-soft)]">
-          {patients.map((patient) => (
-            <li key={patient.id}>
-              <Link
-                href={`/app/patients/${patient.id}`}
-                className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] px-1 py-2 transition-colors hover:bg-[var(--wash)] focus-visible:outline-none"
-              >
+          {patients.map((patient) => {
+            const row = (
+              <>
                 <InitialsAvatar name={patient.name} photoUrl={patient.photoUrl} size={28} />
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--ink)]">{patient.name}</span>
                 <span className="w-[150px] shrink-0 text-[12px] tabular-nums text-[var(--muted)]" dir="ltr">
                   {patient.phone === "" ? "—" : patient.phone}
                 </span>
-                <span className="w-[86px] shrink-0 text-end text-[12px] text-[var(--muted)]">
-                  {patient.visits === 0 ? "لا زيارات بعد" : `${patient.visits} ${patient.visits === 1 ? "زيارة" : "زيارات"}`}
+                <span className="w-[110px] shrink-0 text-end text-[12px] text-[var(--muted)]">
+                  {patient.registeredNoVisit ? (
+                    <span className="rounded-[4px] border border-[var(--line-strong)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted-strong)]">
+                      بلا زيارة بعد
+                    </span>
+                  ) : patient.visits === 0 ? (
+                    "لا زيارات هنا"
+                  ) : (
+                    `${patient.visits} ${patient.visits === 1 ? "زيارة" : "زيارات"}`
+                  )}
                 </span>
-              </Link>
-            </li>
-          ))}
+              </>
+            );
+
+            // A registered person the reader may not open arrives as a name with no
+            // address. The row is still drawn, because "no such patient" would be a lie
+            // the desk then argues with; it simply leads nowhere.
+            return (
+              <li key={patient.id ?? `${patient.name}-${patient.phone}`}>
+                {patient.id === null ? (
+                  <div className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] px-1 py-2">
+                    {row}
+                  </div>
+                ) : (
+                  <Link
+                    href={`/app/patients/${patient.id}`}
+                    className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] px-1 py-2 transition-colors hover:bg-[var(--wash)] focus-visible:outline-none"
+                  >
+                    {row}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

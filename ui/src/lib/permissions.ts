@@ -184,6 +184,18 @@ export function canAddPatient(profile: RoleProfile): boolean {
   );
 }
 
+/**
+ * Whether this member is the centre's manager.
+ *
+ * The API's own rule for the rows that carry no visit: a patient who registered here and
+ * has not been seen is the manager's to read, and nobody else is sent the row. The screen
+ * asks so it draws the filter that belongs to that list rather than offering one the API
+ * will answer with the same rows either way.
+ */
+export function isManager(profile: RoleProfile): boolean {
+  return profile.roles.includes("provider_supervisor");
+}
+
 export function canManageStaff(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "staff");
 }
