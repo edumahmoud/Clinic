@@ -189,11 +189,11 @@ class PushService {
       },
     );
 
-    final AndroidFlutterLocalNotificationsPlugin? android =
+    final AndroidFlutterLocalNotificationsPlugin? androidPlugin =
         _local.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
 
-    await android?.createNotificationChannel(
+    await androidPlugin?.createNotificationChannel(
       const AndroidNotificationChannel(
         _channelId,
         _channelName,
@@ -201,7 +201,7 @@ class PushService {
         importance: Importance.high,
       ),
     );
-    await android?.requestNotificationsPermission();
+    await androidPlugin?.requestNotificationsPermission();
   }
 
   /// The same message the server sent, drawn by us because the app was in front.
