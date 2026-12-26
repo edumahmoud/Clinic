@@ -951,12 +951,13 @@ final class ProviderStaff
                 (new AuditLog)->record(
                     $providerId,
                     $actorId,
-                    $row['branch_id'] === null ? null : (string) $row['branch_id'],
+                    null,
                     'appointment.claim.released_on_suspend',
                     'appointment',
                     (string) $row['id'],
                     ['confirmation_owner_user_id' => (string) $membership['user_id']],
                     ['confirmation_owner_user_id' => null],
+                    $row['branch_id'] === null ? null : (string) $row['branch_id'],
                 );
             }
         });
