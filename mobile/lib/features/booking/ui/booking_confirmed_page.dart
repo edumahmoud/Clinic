@@ -98,6 +98,7 @@ class _BookingConfirmedPageState extends State<BookingConfirmedPage>
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     // The mark is the anchor: it takes the room a receipt's stamp takes,
@@ -255,7 +256,7 @@ class _Receipt extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           _FactRow(
-            label: l10n.t('booking.payment'),
+            label: l10n.t('booking.total'),
             value: formatMoney(offering.priceMinor, offering.currency, locale),
             valueColor: AppColors.primary,
             valueWeight: FontWeight.w700,
@@ -280,7 +281,7 @@ class _Receipt extends StatelessWidget {
             Directionality(
               textDirection: TextDirection.ltr,
               child: Align(
-                alignment: AlignmentDirectional.centerStart,
+                alignment: Alignment.centerRight,
                 child: SelectableText(
                   reference,
                   style: const TextStyle(
