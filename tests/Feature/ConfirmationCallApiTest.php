@@ -693,8 +693,9 @@ final class ConfirmationCallApiTest extends TestCase
     public function test_once_the_call_confirms_only_the_manager_may_cancel_the_visit(): void
     {
         $context = $this->context();
-        $employee = $this->makeCallCenterEmployee($context);
-        $this->authenticate($employee);
+        // The call is the employee's own: claiming it first is what the screen does, and a
+        // call somebody else holds is the case the manager's role is meant to clear.
+        $this->actingAsCallCenter($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
             ->assertOk();
@@ -712,12 +713,12 @@ final class ConfirmationCallApiTest extends TestCase
     public function test_the_manager_cancels_a_visit_the_call_centre_confirmed(): void
     {
         $context = $this->context();
-        $employee = $this->makeCallCenterEmployee($context);
-        $this->authenticate($employee);
+        $this->actingAsCallCenter($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
             ->assertOk();
 
+        // The manager is above the claim: the call centre's employee still holds this one.
         $this->authenticate($this->makeSupervisor($context));
 
         $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'طلب المريض'])
