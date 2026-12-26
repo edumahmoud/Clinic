@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Messaging;
 
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -231,7 +232,14 @@ final class MessagingCredentials
             return null;
         }
 
-        $row = DB::table('provider_messaging_credentials')->where('provider_id', $providerId)->first();
+        try {
+            $row = DB::table('provider_messaging_credentials')->where('provider_id', $providerId)->first();
+        } catch (QueryException) {
+            // The table is the migration's, and a deployment can land before it runs. A
+            // centre whose row cannot be read sends with its environment settings, which
+            // is exactly what it did before this table existed.
+            return null;
+        }
 
         return $row === null ? null : (array) $row;
     }
