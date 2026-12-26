@@ -53,7 +53,7 @@ export async function GET(request: Request): Promise<Response> {
         status: 200,
         headers: {
           "Content-Type": type,
-          "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=86400",
+          "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
         },
       });
     }
@@ -67,7 +67,7 @@ export async function GET(request: Request): Promise<Response> {
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml",
-      "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=86400",
+      "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
       "X-Icon-Size": String(size),
     },
   });

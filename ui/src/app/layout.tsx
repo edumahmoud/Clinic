@@ -23,10 +23,10 @@ export const metadata: Metadata = {
   // the institution rather than the deployment. The sizes are the ones browsers ask for,
   // and the apple icon is the one a home-screen shortcut takes.
   icons: {
+    // One address, not four: every size was its own URL and its own round trip to the
+    // API, so the tab had four chances to blink while the bytes arrived.
     icon: [
-      { url: "/icon?size=16", sizes: "16x16", type: "image/svg+xml" },
-      { url: "/icon?size=32", sizes: "32x32", type: "image/svg+xml" },
-      { url: "/icon?size=48", sizes: "48x48", type: "image/svg+xml" },
+      { url: "/icon", sizes: "any", type: "image/svg+xml" },
     ],
     apple: [{ url: "/icon?size=180", sizes: "180x180" }],
     shortcut: [{ url: "/icon?size=32" }],
