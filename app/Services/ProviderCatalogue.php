@@ -420,9 +420,20 @@ final class ProviderCatalogue
      * @param  array<int, array<string, mixed>>  $rules
      * @return array{schedule_id: string, version: int}
      */
-    public function publishSchedule(string $providerId, string $offeringId, string $actorId, string $timezone, array $rules): array
-    {
+    public function publishSchedule(
+        string $providerId,
+        string $offeringId,
+        string $actorId,
+        string $timezone,
+        array $rules,
+        ?string $branchId = null,
+    ): array {
         $offering = $this->requireOffering($providerId, $offeringId);
+
+        // The week is kept for a doctor in a branch. The offering is how the screen reached
+        // it, and it names the branch when the caller does not; a week with neither is a
+        // week nobody could work.
+        $branchId = $branchId ?? (string) ($offering['branch_id'] ?? '');
 
         if ($rules === []) {
             throw new InvalidArgumentException('schedule_needs_rules');
@@ -434,7 +445,12 @@ final class ProviderCatalogue
             // below, which reach across every offering he publishes.
             $version = (int) DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('offering_id', $offeringId)
+                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                ->when(
+                    $branchId === '',
+                    static fn ($week) => $week->whereNull('branch_id'),
+                    static fn ($week) => $week->where('branch_id', $branchId),
+                )
                 ->max('schedule_version') + 1;
 
             $scheduleId = (string) Str::uuid();
@@ -444,6 +460,7 @@ final class ProviderCatalogue
                 'id' => $scheduleId,
                 'provider_id' => $providerId,
                 'offering_id' => $offeringId,
+                'branch_id' => $branchId === '' ? null : $branchId,
                 // The week is the doctor's: the offering is how the screen reached it,
                 // not who owns it. Publishing for any one of his services publishes his
                 // week, and the patient sees every service against that one week.
@@ -491,6 +508,13 @@ final class ProviderCatalogue
                         });
                 })
                 ->where('id', '<>', $scheduleId)
+                // A week in another branch is that branch's, and publishing here leaves it
+                // alone: a doctor who works in two places keeps two weeks.
+                ->when(
+                    $branchId === '',
+                    static fn ($week) => $week->whereNull('branch_id'),
+                    static fn ($week) => $week->where('branch_id', $branchId),
+                )
                 ->where('status', 'published')
                 ->get(['id', 'offering_id', 'schedule_version']);
 
