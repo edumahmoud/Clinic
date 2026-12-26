@@ -108,6 +108,7 @@ class Offering {
     this.branchOpeningHours,
     this.branchLat,
     this.branchLng,
+    this.offer,
   });
 
   final String id;
@@ -163,6 +164,11 @@ class Offering {
   final String? branchOpeningHours;
   final double? branchLat;
   final double? branchLng;
+
+  /// The live offer on this price, when the centre is running one. The price
+  /// itself stays the published price: an offer is shown next to it, struck,
+  /// never instead of it.
+  final PriceOffer? offer;
 
   bool get paidOnline => collectionPolicy == 'online';
 
@@ -226,6 +232,7 @@ class Offering {
     branchLng:
         double.tryParse('${json['branch_lng'] ?? ''}') ??
         _nestedNumber(json, 'branch', 'longitude'),
+    offer: PriceOffer.fromJson(json['offer']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -639,4 +646,33 @@ List<Map<String, dynamic>> _list(Object? value) {
     return const <Map<String, dynamic>>[];
   }
   return value.whereType<Map<String, dynamic>>().toList(growable: false);
+}
+
+/// An offer on a price: what the centre calls it, what comes off, and what the
+/// patient pays. A row carries at most one, because offers never stack.
+class PriceOffer {
+  const PriceOffer({
+    required this.label,
+    required this.discountMinor,
+    required this.finalMinor,
+  });
+
+  final String label;
+  final int discountMinor;
+  final int finalMinor;
+
+  static PriceOffer? fromJson(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final int finalMinor = int.tryParse('${raw['final_minor']}') ?? 0;
+    if (finalMinor <= 0) {
+      return null;
+    }
+    return PriceOffer(
+      label: (raw['label'] as String?) ?? '',
+      discountMinor: int.tryParse('${raw['discount_minor']}') ?? 0,
+      finalMinor: finalMinor,
+    );
+  }
 }

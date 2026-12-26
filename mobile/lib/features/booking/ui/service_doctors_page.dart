@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/offer_price.dart';
 import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../marketplace/models/marketplace.dart';
@@ -294,21 +295,14 @@ class _DoctorCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    !offering.priceKnown
-                        ? l10n.t('booking.priceLater')
-                        : offering.priceMinor == 0
-                        ? l10n.t('booking.free')
-                        : formatMoney(
-                            offering.priceMinor,
-                            offering.currency,
-                            locale,
-                          ),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
+                  OfferPrice(
+                    priceMinor: offering.priceMinor,
+                    currency: offering.currency,
+                    priceKnown: offering.priceKnown,
+                    locale: locale,
+                    offer: offering.offer,
+                    freeLabel: l10n.t('booking.free'),
+                    laterLabel: l10n.t('booking.priceLater'),
                   ),
                 ],
               ),
