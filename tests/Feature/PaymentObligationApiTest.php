@@ -299,9 +299,9 @@ final class PaymentObligationApiTest extends TestCase
         $this->assertSame($otherOffering, $newAppointment['offering_id']);
         $this->assertSame(40000, (int) $newAppointment['price_minor']);
 
-        // The old obligation is closed, not deleted, and the new one carries the
-        // price of the service the patient is actually moving to.
-        $this->assertSame('void', DB::table('payment_obligations')->where('id', $oldObligation)->value('state'));
+        // The one obligation is repriced to the service the patient is moving to, and
+        // the change is written into its history rather than replacing the row.
+        $this->assertSame('unpaid', DB::table('payment_obligations')->where('id', $oldObligation)->value('state'));
         $this->assertSame(
             1,
             DB::table('payment_obligation_status_history')
