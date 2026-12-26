@@ -178,6 +178,16 @@ class AppointmentCard extends StatelessWidget {
                     ),
                 ],
               ),
+              // The reference on every card, not only a moved one: it is what the
+              // patient reads out on the phone, and the booking is the card they are
+              // looking at when they call.
+              if ((appointment.bookingReference ?? '').trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${l10n.t('booking.reference')}: ${appointment.bookingReference!.trim()}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ],
             ],
           ),
         ),
@@ -232,6 +242,19 @@ class StatusPill extends StatelessWidget {
   (Color, Color) _colors() {
     if (status.startsWith('cancelled') || status == 'no_show') {
       return (AppColors.dangerSoft, AppColors.danger);
+    }
+    // The three live states read in order, so the best of them does not look like the
+    // worst: a booking nobody has called about is quiet, a confirmed one is the mint
+    // pair the theme uses for good news, and a visit that moved is a notice - it needs
+    // reading, it is not a problem.
+    if (status == 'booked') {
+      return (AppColors.surfaceAlt, AppColors.muted);
+    }
+    if (status == 'confirmed') {
+      return (AppColors.primarySoft, AppColors.tealDark);
+    }
+    if (status == 'moved') {
+      return (AppColors.cautionSoft, AppColors.caution);
     }
     if (status == 'completed' ||
         status == 'checked_in' ||
