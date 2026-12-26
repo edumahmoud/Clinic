@@ -8,6 +8,7 @@ use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -210,8 +211,15 @@ final class ProviderAdController extends Controller
             'link_url' => isset($data['link_url']) && is_string($data['link_url']) && trim($data['link_url']) !== ''
                 ? trim($data['link_url'])
                 : null,
-            'starts_at' => isset($data['starts_at']) && is_string($data['starts_at']) ? $data['starts_at'] : null,
-            'ends_at' => isset($data['ends_at']) && is_string($data['ends_at']) ? $data['ends_at'] : null,
+            // A day the manager picks is stored as the moment it starts, in UTC: the
+            // app compares it with the clock, so the shape has to be one number, not a
+            // string two readers interpret differently.
+            'starts_at' => isset($data['starts_at']) && is_string($data['starts_at']) && trim($data['starts_at']) !== ''
+                ? CarbonImmutable::parse($data['starts_at'])->utc()->toDateTimeString()
+                : null,
+            'ends_at' => isset($data['ends_at']) && is_string($data['ends_at']) && trim($data['ends_at']) !== ''
+                ? CarbonImmutable::parse($data['ends_at'])->utc()->toDateTimeString()
+                : null,
             'status' => $status,
             'position' => isset($data['position']) ? (int) $data['position'] : 0,
         ];

@@ -52,6 +52,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   doctors: Stethoscope,
   schedule: CalendarDays,
   services: Sparkles,
+  ads: Megaphone,
   specialties: Stethoscope,
   branches: MapPin,
   finance: Wallet,
@@ -88,7 +89,7 @@ const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "يوم العمل", keys: ["dashboard", "desk", "appointments", "book", "calls"] },
   { label: "المرضى والسجلات", keys: ["patients", "records"] },
   { label: "العيادة", keys: ["doctors", "schedule", "services", "specialties", "branches"] },
-  { label: "الإدارة", keys: ["finance", "reports", "team", "messages", "settings"] },
+  { label: "الإدارة", keys: ["finance", "reports", "team", "messages", "ads", "settings"] },
 ];
 
 const PLATFORM_NAV = [

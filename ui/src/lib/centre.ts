@@ -403,6 +403,61 @@ export function useMedicalOrders(providerId: string | null, appointmentId: strin
 
 /* ── the signed-in account ─────────────────────────────────────────────────── */
 
+export interface AdRow {
+  id: string;
+  title: string;
+  body: string | null;
+  linkUrl: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  status: string;
+  position: number;
+  imageUrl: string | null;
+  /** Whether the app's home page draws it right now, worked out by the API. */
+  running: boolean;
+}
+
+interface ApiAd {
+  id: string;
+  title: string;
+  body?: string | null;
+  link_url?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  status?: string;
+  position?: number;
+  image_url?: string | null;
+  running?: boolean;
+}
+
+/** The home page's ads, as the manager's screen reads them. */
+export function useAds(providerId: string | null): {
+  ads: AdRow[];
+  state: LoadState;
+  reload: () => void;
+} {
+  const { data, state, reload } = useOne<{ data?: ApiAd[] }>(
+    providerId === null ? null : `providers/${providerId}/ads`,
+  );
+
+  return {
+    ads: (data?.data ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      body: row.body ?? null,
+      linkUrl: row.link_url ?? null,
+      startsAt: row.starts_at ?? null,
+      endsAt: row.ends_at ?? null,
+      status: row.status ?? "active",
+      position: row.position ?? 0,
+      imageUrl: row.image_url ?? null,
+      running: row.running === true,
+    })),
+    state,
+    reload,
+  };
+}
+
 export interface Account {
   id: string;
   name: string;

@@ -23,6 +23,7 @@ export const NAV_ITEMS = [
   { key: "reports", label: "التقارير", href: "/app/reports", group: "admin" },
   { key: "team", label: "الموظفين", href: "/app/team", group: "admin" },
   { key: "messages", label: "رسالة للمرضى", href: "/app/messages", group: "admin" },
+  { key: "ads", label: "الإعلانات", href: "/app/ads", group: "admin" },
   { key: "settings", label: "إعدادات المركز", href: "/app/settings", group: "admin" },
   { key: "notifications", label: "الإشعارات", href: "/app/notifications", group: "personal" },
   { key: "account", label: "حسابي", href: "/app/account", group: "personal" },
@@ -100,6 +101,9 @@ export function canScreen(profile, screen) {
     // The composed message is the manager's alone: an offer written by the centre is
     // the manager's word, and the API refuses everyone else on the same rule.
     case "messages":
+      return supervisor;
+    // The home page's ads are the manager's word on the app, like the composed message.
+    case "ads":
       return supervisor;
     case "records":
       return supervisor || has("clinical");
