@@ -22,7 +22,10 @@ import { counted, dueLabel, money, time12, VISIT_COUNT } from "@/lib/format";
  */
 export default function FinancePage() {
   const { providerId, profile, branchId, branding } = useSession();
-  const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId, branchId);
+  // A payment recorded here moves the ledger this strip reads, and the strip's own request
+  // would not ask again: the counter is the ask.
+  const [ledgerRevision, setLedgerRevision] = useState(0);
+  const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId, branchId, ledgerRevision);
   const { visits, state: visitsState, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [recording, setRecording] = useState<Visit | null>(null);
 
@@ -163,6 +166,7 @@ export default function FinancePage() {
           onClose={() => setRecording(null)}
           onDone={() => {
             setRecording(null);
+            setLedgerRevision((count) => count + 1);
             reload();
           }}
         />
