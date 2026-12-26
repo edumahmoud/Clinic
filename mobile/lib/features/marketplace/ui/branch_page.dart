@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
@@ -152,6 +153,14 @@ class _Field extends StatelessWidget {
 }
 
 /// The week as the branch states it, or a dash when the data carries none.
+/// The branch's week as a table: a day column and an hours column, one row a
+/// day, the day it is today marked, and a day the clinic shut written as shut
+/// rather than dropped from the list.
+///
+/// The hours arrive as "09:00-23:00" - the clinic's own clock, written in the
+/// 24-hour form the console keeps. A patient reads twelve hours with ص/م, the
+/// same as every other time in the app, so each window goes through the same
+/// formatter the appointment times go through.
 class _Hours extends StatelessWidget {
   const _Hours({required this.hours, required this.week, this.days});
 
@@ -170,16 +179,66 @@ class _Hours extends StatelessWidget {
     'fri',
   ];
 
+  /// The API's code for the day it is now, in the phone's own zone.
+  static String get _todayCode {
+    const Map<int, String> byWeekday = <int, String>{
+      DateTime.monday: 'mon',
+      DateTime.tuesday: 'tue',
+      DateTime.wednesday: 'wed',
+      DateTime.thursday: 'thu',
+      DateTime.friday: 'fri',
+      DateTime.saturday: 'sat',
+      DateTime.sunday: 'sun',
+    };
+    return byWeekday[DateTime.now().weekday] ?? '';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
-    final List<Widget> rows = _rows(l10n);
+    final L10n l10n = L10n.of(context);
+    final String locale = Localizations.localeOf(context).languageCode;
+    final List<_HoursRow> rows = _rows(l10n, locale);
 
     // A clinic that has not told us its hours has not told us anything: no card
     // rather than an empty frame with a title over nothing.
     if (rows.isEmpty) {
       return const SizedBox.shrink();
+    }
+
+    final String today = _todayCode;
+    final bool someUnsaid = rows.length < _order.length;
+
+    // One line with no day to name it: the centre wrote its week as a single
+    // string, so there is no column to align and nothing to mark.
+    if (rows.length == 1 && rows.first.day.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              l10n.t('branch.hours'),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              rows.first.hours,
+              style: TextStyle(
+                fontSize: 13,
+                color: rows.first.subtle ? AppColors.subtle : AppColors.text,
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     return Container(
@@ -200,122 +259,139 @@ class _Hours extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          ...rows,
+          Table(
+            columnWidths: const <int, TableColumnWidth>{
+              0: FixedColumnWidth(92),
+              1: FlexColumnWidth(),
+            },
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: <TableRow>[
+              for (final _HoursRow row in rows)
+                TableRow(
+                  decoration: row.day == today
+                      ? BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                        )
+                      : null,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 7,
+                        horizontal: 6,
+                      ),
+                      child: Text(
+                        l10n.t('day.${row.day}'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: row.day == today
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: row.day == today
+                              ? AppColors.primary
+                              : AppColors.text,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 7,
+                        horizontal: 6,
+                      ),
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          row.hours,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: row.day == today
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: row.subtle
+                                ? AppColors.subtle
+                                : AppColors.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          if (someUnsaid)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.t('branch.hoursByAvailability'),
+                style: const TextStyle(fontSize: 12, color: AppColors.subtle),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  /// The week as rows: the normalised one when the API sends it, the flat one
-  /// when it does not, and a single line when neither is there.
+  /// The rows the table draws: the normalised week when the API sends it, the
+  /// flat one when it does not, and a single line when neither is there.
   ///
-  /// A day nobody wrote is not a row. An unset day restricts nothing - the
-  /// branch may well be open - so printing it as a blank line, or as shut, would
-  /// tell a patient something the clinic never said. When the week is only
-  /// partly written, one quiet line under the rows says the unlisted days are
-  /// by availability, which is the honest version of the same fact.
-  List<Widget> _rows(L10n l10n) {
+  /// A day the clinic shut is a row that says so. A day nobody wrote is not a
+  /// row at all - an unset day restricts nothing, and printing it as shut would
+  /// tell a patient something the clinic never said - and one quiet line under
+  /// the table says the unlisted days are by availability.
+  List<_HoursRow> _rows(L10n l10n, String locale) {
     final Map<String, BranchDay>? normalised = days;
 
     if (normalised != null && normalised.isNotEmpty) {
-      final List<String> written = <String>[
+      return <_HoursRow>[
         for (final String day in _order)
-          if (normalised[day] != null && !normalised[day]!.notSaid) day,
-      ];
-
-      return <Widget>[
-        for (final String day in written) _dayRow(l10n, day),
-        if (written.isNotEmpty && written.length < _order.length)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              l10n.t('branch.hoursByAvailability'),
-              style: const TextStyle(fontSize: 12, color: AppColors.subtle),
+          if (normalised[day] != null && !normalised[day]!.notSaid)
+            _HoursRow(
+              day: day,
+              hours: normalised[day]!.closed
+                  ? l10n.t('branch.closed')
+                  : normalised[day]!.windows
+                        .map((String window) => formatWindow(window, locale))
+                        .join(' · '),
+              subtle: normalised[day]!.closed,
             ),
-          ),
       ];
     }
 
     final Map<String, String>? flat = week;
 
     if (flat != null && flat.isNotEmpty) {
-      return <Widget>[
+      return <_HoursRow>[
         for (final String day in _order)
-          if (flat.containsKey(day)) _flatRow(l10n, day, flat[day]!),
+          if ((flat[day] ?? '').trim().isNotEmpty)
+            _HoursRow(
+              day: day,
+              hours: formatWindow(flat[day]!.trim(), locale),
+            ),
       ];
     }
 
     final String line = (hours ?? '').trim();
 
-    return <Widget>[
-      Text(
-        line.isEmpty ? l10n.t('branch.empty') : line,
-        style: const TextStyle(fontSize: 13, color: AppColors.text),
+    return <_HoursRow>[
+      _HoursRow(
+        day: '',
+        hours: line.isEmpty ? l10n.t('branch.empty') : formatWindow(line, locale),
+        subtle: line.isEmpty,
       ),
     ];
   }
+}
 
-  /// One day, in the normalised week.
-  ///
-  /// Three states on one row: shut, open with every window it keeps (a midday
-  /// break makes two), and not written down at all, which is a dash because
-  /// unknown is not the same answer as shut.
-  Widget _dayRow(L10n l10n, String day) {
-    final BranchDay? entry = days?[day];
+/// One row of the week: the day's code and the hours it keeps.
+class _HoursRow {
+  const _HoursRow({
+    required this.day,
+    required this.hours,
+    this.subtle = false,
+  });
 
-    if (entry == null || entry.notSaid) {
-      return _line(l10n, day, l10n.t('branch.empty'), subtle: true);
-    }
-
-    if (entry.closed) {
-      return _line(l10n, day, l10n.t('branch.closed'), subtle: true);
-    }
-
-    return _line(l10n, day, entry.windows.join(' · '));
-  }
-
-  /// One day, in the flat week: the shape the API sent before the normalised
-  /// one, kept so a deployment without it still draws.
-  Widget _flatRow(L10n l10n, String day, String flat) {
-    final String text = flat.trim();
-    return _line(
-      l10n,
-      day,
-      text.isEmpty ? l10n.t('branch.closed') : text,
-      subtle: text.isEmpty,
-    );
-  }
-
-  Widget _line(L10n l10n, String day, String text, {bool subtle = false}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      // The day keeps its own width and the hours take the rest, so two windows
-      // still sit on one line and four wrap onto a second rather than being
-      // truncated or shrunk.
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            l10n.t('day.$day'),
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                text,
-                textAlign: TextAlign.end,
-                softWrap: true,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: subtle ? AppColors.subtle : AppColors.text,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  final String day;
+  final String hours;
+  final bool subtle;
 }

@@ -571,19 +571,20 @@ final class ProviderCatalogue
 
             $retiredIds = $retired->map(static fn (object $week): string => (string) $week->id)->all();
 
+            // Nothing retired means nothing to withdraw - and that is the case the
+            // guard below is really for. A first week published for a doctor retires
+            // no week at all, and the withdrawal query, built from an empty set, loses
+            // its only condition: it would reach every open future slot the centre has
+            // and cancel the other doctors' weeks along with it. Saving one doctor's
+            // hours would empty every other doctor's diary.
             if ($retiredIds !== []) {
                 DB::table('doctor_schedules')
                     ->whereIn('id', $retiredIds)
                     ->update(['status' => 'retired', 'updated_at' => $now]);
-            }
-
-            // Their future slots go with them. A slot is a promise about a time the doctor
-            // works; the times changed, so those promises are withdrawn rather than left
-            // bookable in a schedule nobody works any more. Slots that already have a
-            // patient are untouched: cancelling a visit is a decision, not a side effect.
-            // Nothing retired is nothing to withdraw: an empty list of weeks would leave
-            // the filter below with no condition, which cancels the whole branch's day.
-            if ($retired->isNotEmpty()) {
+                // Their future slots go with them. A slot is a promise about a time the doctor
+                // works; the times changed, so those promises are withdrawn rather than left
+                // bookable in a schedule nobody works any more. Slots that already have a
+                // patient are untouched: cancelling a visit is a decision, not a side effect.
                 DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
                     ->when(
@@ -640,6 +641,7 @@ final class ProviderCatalogue
                     })
                     ->update(['status' => 'cancelled', 'updated_at' => $now]);
             }
+
 
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });

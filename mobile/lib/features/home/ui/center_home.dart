@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
+import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
 import '../../../core/media.dart';
@@ -20,6 +21,7 @@ import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/data/provider_specialty.dart';
 import '../../departments/ui/departments_page.dart';
 import '../../marketplace/data/service_category.dart';
+import '../../marketplace/models/branch.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../../marketplace/ui/branch_page.dart';
 import '../../marketplace/ui/branches_page.dart';
@@ -58,6 +60,10 @@ class _CenterHomeState extends State<CenterHome> {
   ClinicProvider? _provider;
   Cached<ClinicCatalogue>? _catalogue;
   List<ServiceCategory> _departments = const <ServiceCategory>[];
+
+  /// The centre's own branches, as the branches route returns them: the rows
+  /// the console shows, whether or not anything is sold at them yet.
+  List<Branch> _branches = const <Branch>[];
 
   /// The centre's specialties, which is what the row under the doctors shows.
   List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
@@ -114,12 +120,19 @@ class _CenterHomeState extends State<CenterHome> {
         scope.marketplace
             .specialties(id)
             .catchError((Object _) => const <ProviderSpecialty>[]),
+        // The branches are the centre's own rows, not a view of its offers: a
+        // branch it has added and priced nothing at yet is still a branch, and
+        // the console lists it. Its failure is not the page's either.
+        scope.marketplace
+            .branches(id)
+            .catchError((Object _) => const <Branch>[]),
       ]);
       final clinics = answers[0] as Cached<List<ClinicProvider>>;
       final catalogue = answers[1] as Cached<ClinicCatalogue>;
       final upcoming = answers[2] as Cached<List<Appointment>>;
       final departments = answers[3] as List<ServiceCategory>;
       final specialties = answers[4] as List<ProviderSpecialty>;
+      final branches = answers[5] as List<Branch>;
       final match = clinics.value
           .where((ClinicProvider p) => p.id == id)
           .toList();
@@ -147,6 +160,7 @@ class _CenterHomeState extends State<CenterHome> {
         _catalogue = catalogue;
         _departments = departments;
         _specialties = specialties;
+        _branches = branches;
         _upcoming = views;
         _error = match.isEmpty ? StateError('provider_missing') : null;
         _loading = false;
@@ -233,6 +247,13 @@ class _CenterHomeState extends State<CenterHome> {
           category,
     ];
     final branches = <String, _Branch>{};
+    for (final Branch row in _branches) {
+      final String name = row.name.trim();
+      if (name.isEmpty) {
+        continue;
+      }
+      branches.putIfAbsent(name, () => _Branch(name: name)).fill(row);
+    }
     for (final Offering offering
         in catalogue?.offerings ?? const <Offering>[]) {
       final name = (offering.branchName ?? '').trim();
@@ -860,6 +881,17 @@ class _Branch {
     lng ??= offering.branchLng;
   }
 
+  /// The branch's own row, which is where the address, the phone and the pin
+  /// come from when nothing is sold there yet: the offers only ever repeated
+  /// what this row says, so a branch without one is a branch with no card.
+  void fill(Branch row) {
+    address ??= _clean(row.address);
+    phone ??= _clean(row.phone);
+    week ??= row.openingHours;
+    lat ??= row.latitude;
+    lng ??= row.longitude;
+  }
+
   static String? _clean(String? value) {
     final text = (value ?? '').trim();
     return text.isEmpty ? null : text;
@@ -876,7 +908,11 @@ class _BranchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
-    final count = branch.services.length == 1
+    // A branch nothing is sold at yet has no count to print: «0 خدمة» reads as
+    // a fault, and the card is the branch's name, its address and its phone.
+    final String? count = branch.services.isEmpty
+        ? null
+        : branch.services.length == 1
         ? l10n.t('home.branchServiceOne')
         : l10n.t('home.branchServices', <String, Object?>{
             'count': branch.services.length,
@@ -926,14 +962,16 @@ class _BranchCard extends StatelessWidget {
                           color: AppColors.text,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        count,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
+                      if (count != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          count,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -958,7 +996,10 @@ class _BranchCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      branch.hours!,
+                      formatWindow(
+                        branch.hours!,
+                        Localizations.localeOf(context).languageCode,
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,

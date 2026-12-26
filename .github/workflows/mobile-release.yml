@@ -25,10 +25,14 @@ on:
         required: false
         default: ''
         type: string
+      # Required, with no default on purpose. A number kept here is a centre
+      # nobody chose: build 32 was dispatched without naming one, took the
+      # default, and carried the id of a centre that had since been deleted -
+      # an APK that could reach no centre at all. A build that names no centre
+      # now fails here instead of shipping.
       centre_provider_id:
-        description: 'The centre this build belongs to. A build without it is the multi-centre app, not the centre app.'
-        required: false
-        default: '9795dbc8-4245-489f-bdf6-71bc06b6d4b3'
+        description: 'The centre this build belongs to, as its provider id. Required: a build without it is the multi-centre app, not the centre app.'
+        required: true
         type: string
 
 permissions:
@@ -49,6 +53,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check the centre is named
+        env:
+          CENTRE_PROVIDER_ID: ${{ inputs.centre_provider_id }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${CENTRE_PROVIDER_ID}" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::centre_provider_id is required and must be the centre's provider id (a UUID). Without it the build is the multi-centre app; with a stale one it is an APK that reaches no centre."
+            exit 1
+          fi
+          echo "centre: ${CENTRE_PROVIDER_ID}"
 
       - name: Set up Java
         uses: actions/setup-java@v4

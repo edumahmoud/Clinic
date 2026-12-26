@@ -16,6 +16,9 @@ import type { BranchRow } from "@/lib/centre";
  * the only place it can be copied from, and the screen says so plainly.
  *
  * Revoking is per device: the other branches' screens do not notice.
+ *
+ * The link itself is not a staff door: whoever holds it opens that one branch's screen
+ * without signing in, and it can be revoked here the moment the device stops being ours.
  */
 interface DisplayToken {
   id: string;
@@ -35,9 +38,21 @@ const stamp = (iso: string | null): string => {
   return new Intl.DateTimeFormat("ar-EG", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Cairo" }).format(when);
 };
 
-export function DisplayLinks({ providerId, branches }: { providerId: string; branches: BranchRow[] }) {
+export function DisplayLinks({
+  providerId,
+  branches,
+  only = null,
+  onClose,
+}: {
+  providerId: string;
+  branches: BranchRow[];
+  /** One branch, opened straight into its own screen: the branch page asks this way. */
+  only?: BranchRow | null;
+  /** The page that opened it, told when it closes, so the next press opens it again. */
+  onClose?: () => void;
+}) {
   const { toast } = useToast();
-  const [openFor, setOpenFor] = useState<BranchRow | null>(null);
+  const [openFor, setOpenFor] = useState<BranchRow | null>(only);
   const [tokens, setTokens] = useState<DisplayToken[]>([]);
   const [label, setLabel] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
@@ -63,6 +78,10 @@ export function DisplayLinks({ providerId, branches }: { providerId: string; bra
       setLoading(false);
     }
   }, [providerId, toast]);
+
+  useEffect(() => {
+    if (only !== null) setOpenFor(only);
+  }, [only]);
 
   useEffect(() => {
     if (branch === null) {
@@ -136,7 +155,106 @@ export function DisplayLinks({ providerId, branches }: { providerId: string; bra
     }
   };
 
-  return (
+  const modal = (
+  <Modal
+    open={branch !== null}
+    onClose={() => setOpenFor(null)}
+    title={branch === null ? "" : `شاشة ${branch.name}`}
+    subtitle="الرابط يفتح قائمة انتظار هذا الفرع فقط، بلا تسجيل دخول. ألغِه إن ضاع الجهاز."
+    width="max-w-[560px]"
+    footer={
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" onClick={() => setOpenFor(null)} className="btn btn-ghost btn-sm">
+          إغلاق
+        </button>
+        <button type="button" disabled={busy} onClick={() => void create()} className="btn btn-primary btn-sm">
+          <Plus size={14} />
+          {busy ? "جارٍ الإنشاء…" : "إنشاء رابط"}
+        </button>
+      </div>
+    }
+  >
+    {branch === null ? null : (
+      <div className="space-y-4">
+        {/* Shown once, and said so: this is the only moment the link exists in full. */}
+        {fresh === null ? null : (
+          <div className="border-s-2 border-[var(--ink)] ps-2">
+            <p className="text-[12px] font-semibold text-[var(--ink)]">
+              رابط {branch.name} — انسخه الآن، لن يظهر مرة أخرى
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <input readOnly dir="ltr" value={`${typeof window === "undefined" ? "" : window.location.origin}/wall/${fresh}`} className="input flex-1" onFocus={(event) => event.currentTarget.select()} />
+              <button type="button" onClick={() => void copy(fresh)} className="btn btn-ghost btn-sm shrink-0 border border-[var(--line)]">
+                <Copy size={14} />
+                نسخ
+              </button>
+              <a
+                href={`/wall/${fresh}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-ghost btn-sm shrink-0 border border-[var(--line)]"
+              >
+                <MonitorSmartphone size={14} />
+                افتح الشاشة
+              </a>
+            </div>
+          </div>
+        )}
+
+        <label className="block">
+          <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">اسم الشاشة</span>
+          <input
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            placeholder="استقبال الفرع الرئيسي"
+            maxLength={80}
+            className="input"
+          />
+        </label>
+
+        <div>
+          <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">الشاشات المسجّلة</span>
+          {loading ? (
+            <p className="py-2 text-[12px] text-[var(--muted)]">جارٍ التحميل…</p>
+          ) : tokens.length === 0 ? (
+            <p className="py-2 text-[12px] text-[var(--muted)]">لا شاشات لهذا الفرع بعد.</p>
+          ) : (
+            <div className="divide-y divide-[var(--line-soft)] border-y border-[var(--line-soft)]">
+              {tokens.map((one) => (
+                <div key={one.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] text-[var(--ink)]">{one.label}</span>
+                    <span className="block text-[12px] text-[var(--muted)]">
+                      {one.revoked_at === null
+                        ? one.last_seen_at === null
+                          ? "لم تُقرأ بعد"
+                          : `آخر قراءة ${stamp(one.last_seen_at)}`
+                        : `أُلغي ${stamp(one.revoked_at)}`}
+                    </span>
+                  </span>
+                  {one.revoked_at === null ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void revoke(one.id)}
+                      className="shrink-0 text-[12px] font-semibold text-[var(--alert)] hover:underline"
+                    >
+                      إلغاء الرابط
+                    </button>
+                  ) : (
+                    <span className="shrink-0 text-[12px] text-[var(--muted)]">ملغى</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+  </Modal>
+  );
+
+  const panel = (
     <section className="border-t border-[var(--line)] pt-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px] font-semibold text-[var(--ink)]">
@@ -170,93 +288,12 @@ export function DisplayLinks({ providerId, branches }: { providerId: string; bra
         </div>
       )}
 
-      <Modal
-        open={branch !== null}
-        onClose={() => setOpenFor(null)}
-        title={branch === null ? "" : `شاشة ${branch.name}`}
-        subtitle="الرابط يفتح قائمة انتظار هذا الفرع فقط، بلا تسجيل دخول. ألغِه إن ضاع الجهاز."
-        width="max-w-[560px]"
-        footer={
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={() => setOpenFor(null)} className="btn btn-ghost btn-sm">
-              إغلاق
-            </button>
-            <button type="button" disabled={busy} onClick={() => void create()} className="btn btn-primary btn-sm">
-              <Plus size={14} />
-              {busy ? "جارٍ الإنشاء…" : "إنشاء رابط"}
-            </button>
-          </div>
-        }
-      >
-        {branch === null ? null : (
-          <div className="space-y-4">
-            {/* Shown once, and said so: this is the only moment the link exists in full. */}
-            {fresh === null ? null : (
-              <div className="border-s-2 border-[var(--ink)] ps-2">
-                <p className="text-[12px] font-semibold text-[var(--ink)]">
-                  رابط {branch.name} — انسخه الآن، لن يظهر مرة أخرى
-                </p>
-                <div className="mt-1 flex items-center gap-2">
-                  <input readOnly dir="ltr" value={`${typeof window === "undefined" ? "" : window.location.origin}/wall/${fresh}`} className="input flex-1" onFocus={(event) => event.currentTarget.select()} />
-                  <button type="button" onClick={() => void copy(fresh)} className="btn btn-ghost btn-sm shrink-0 border border-[var(--line)]">
-                    <Copy size={14} />
-                    نسخ
-                  </button>
-                </div>
-              </div>
-            )}
+      {modal}
 
-            <label className="block">
-              <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">اسم الشاشة</span>
-              <input
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
-                placeholder="استقبال الفرع الرئيسي"
-                maxLength={80}
-                className="input"
-              />
-            </label>
-
-            <div>
-              <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">الشاشات المسجّلة</span>
-              {loading ? (
-                <p className="py-2 text-[12px] text-[var(--muted)]">جارٍ التحميل…</p>
-              ) : tokens.length === 0 ? (
-                <p className="py-2 text-[12px] text-[var(--muted)]">لا شاشات لهذا الفرع بعد.</p>
-              ) : (
-                <div className="divide-y divide-[var(--line-soft)] border-y border-[var(--line-soft)]">
-                  {tokens.map((one) => (
-                    <div key={one.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] text-[var(--ink)]">{one.label}</span>
-                        <span className="block text-[12px] text-[var(--muted)]">
-                          {one.revoked_at === null
-                            ? one.last_seen_at === null
-                              ? "لم تُقرأ بعد"
-                              : `آخر قراءة ${stamp(one.last_seen_at)}`
-                            : `أُلغي ${stamp(one.revoked_at)}`}
-                        </span>
-                      </span>
-                      {one.revoked_at === null ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void revoke(one.id)}
-                          className="shrink-0 text-[12px] font-semibold text-[var(--alert)] hover:underline"
-                        >
-                          إلغاء الرابط
-                        </button>
-                      ) : (
-                        <span className="shrink-0 text-[12px] text-[var(--muted)]">ملغى</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
     </section>
   );
+
+  // The branch page already lists its branches: repeating them here would be a second
+  // list of the same thing, so it gets the screen's dialog and nothing else.
+  return only === null ? panel : modal;
 }
