@@ -411,7 +411,7 @@ export function AppointmentDrawer({
     setSessionBusy(true);
     setSessionFailure(null);
     try {
-      await bookSlot(slotId, appointment.patientId, sessionItem.id);
+      await bookSlot(providerId, slotId, appointment.patientId, sessionItem.id);
       setSessionItem(null);
       // The counter is the API's, so the panel asks again: a session that was booked has
       // to read as one of the three without the operator reopening the visit.

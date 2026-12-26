@@ -365,7 +365,7 @@ export default function BookPage() {
 
     setBusy(true);
     try {
-      const answer = await bookSlot(slotId, patient.id);
+      const answer = await bookSlot(providerId, slotId, patient.id);
       // The person reading this is at the desk, not in the API: the reference is what
       // they can look up later, and a raw status token (`confirmed`) is not a sentence.
       // A booking that still wants money says so in Arabic instead of showing its state.
