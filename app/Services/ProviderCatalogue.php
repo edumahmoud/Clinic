@@ -462,25 +462,30 @@ final class ProviderCatalogue
         string $timezone,
         array $rules,
     ): array {
-        // A doctor profile names its person, not its centre: the membership is what says
-        // this doctor works here.
-        $doctorExists = $doctorProfileId !== '' && DB::table('doctor_profiles as profiles')
-            ->join('provider_memberships as memberships', 'memberships.user_id', '=', 'profiles.user_id')
-            ->where('profiles.id', $doctorProfileId)
-            ->where('memberships.provider_id', $providerId)
-            ->exists();
+        // Reached through an offering, the doctor and the branch are already the provider's:
+        // the offering was found by provider. Reached directly, nothing has vouched for
+        // either of them yet, so both are checked here.
+        if ($offeringId === null) {
+            // A doctor profile names its person, not its centre: the membership is what says
+            // this doctor works here.
+            $doctorExists = $doctorProfileId !== '' && DB::table('doctor_profiles as profiles')
+                ->join('provider_memberships as memberships', 'memberships.user_id', '=', 'profiles.user_id')
+                ->where('profiles.id', $doctorProfileId)
+                ->where('memberships.provider_id', $providerId)
+                ->exists();
 
-        if (! $doctorExists) {
-            throw new InvalidArgumentException('doctor_not_found');
-        }
+            if (! $doctorExists) {
+                throw new InvalidArgumentException('doctor_not_found');
+            }
 
-        $branchExists = DB::table('branches')
-            ->where('id', $branchId)
-            ->where('provider_id', $providerId)
-            ->exists();
+            $branchExists = DB::table('branches')
+                ->where('id', $branchId)
+                ->where('provider_id', $providerId)
+                ->exists();
 
-        if (! $branchExists) {
-            throw new InvalidArgumentException('branch_not_found');
+            if (! $branchExists) {
+                throw new InvalidArgumentException('branch_not_found');
+            }
         }
 
         if ($rules === []) {
