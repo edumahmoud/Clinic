@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Media\UploadedImage;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
@@ -42,6 +43,12 @@ final class ProviderSpecialtyPhotoController extends Controller
 
         $bytes = file_get_contents($file->getRealPath());
 
+        // One format on the way in: whatever the phone sent, the row keeps WebP, and the
+        // answer says image/webp so every reader decodes the same thing.
+        $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
+        $bytes = $image['bytes'];
+
+
         if (! is_string($bytes) || $bytes === '') {
             return response()->json(['reason' => 'photo_not_stored'], 500);
         }
@@ -53,7 +60,7 @@ final class ProviderSpecialtyPhotoController extends Controller
             'id' => (string) Str::uuid(),
             'provider_id' => $provider,
             'specialty_id' => $specialty,
-            'mime_type' => (string) ($file->getMimeType() ?: 'image/jpeg'),
+            'mime_type' => $image['mime_type'],
             'byte_size' => strlen($bytes),
             'bytes_base64' => base64_encode($bytes),
             'checksum' => $checksum,

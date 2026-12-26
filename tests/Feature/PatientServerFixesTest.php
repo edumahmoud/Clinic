@@ -220,7 +220,7 @@ final class PatientServerFixesTest extends TestCase
         $served = $this->get($url);
 
         $served->assertOk();
-        $served->assertHeader('Content-Type', 'image/png');
+        $served->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
         $this->assertGreaterThan(100, strlen((string) $served->getContent()));
 
         // A replaced picture answers at a new URL, so the app's cache cannot serve the
@@ -266,7 +266,7 @@ final class PatientServerFixesTest extends TestCase
         // No token from this client: this is the request an image widget makes.
         $this->app['auth']->forgetGuards();
 
-        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
     }
 
     public function test_the_app_photo_route_uploads_and_clears_the_picture(): void

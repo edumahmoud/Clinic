@@ -45,7 +45,7 @@ final class ProviderPhotoUploadTest extends TestCase
 
         // The address the marketplace publishes is the address that serves the bytes.
         $served = $this->get('/api/v1/doctors/'.$doctor.'/photo')->assertOk();
-        $this->assertSame('image/png', $served->headers->get('Content-Type'));
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $served->headers->get('Content-Type'));
 
         // A second picture is a second address, so no screen keeps the old face.
         $again = (string) $this->post("/api/v1/providers/{$provider}/doctors/{$doctor}/photo", [
@@ -73,7 +73,7 @@ final class ProviderPhotoUploadTest extends TestCase
         $this->assertNotSame('', (string) $answer->json('photo_url'));
         $this->assertSame(1, DB::table('service_photos')->where('provider_service_id', $service)->count());
 
-        $this->get('/api/v1/services/'.$service.'/photo')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get('/api/v1/services/'.$service.'/photo')->assertOk()->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
 
         $this->delete("/api/v1/providers/{$provider}/services/{$service}/photo")->assertOk();
         $this->assertSame(0, DB::table('service_photos')->where('provider_service_id', $service)->count());
@@ -104,7 +104,7 @@ final class ProviderPhotoUploadTest extends TestCase
 
         // The address serves the bytes, and both reads carry it: the console's list and the
         // one the app draws from.
-        $this->get('/api/v1/specialties/'.$specialty.'/photo')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get('/api/v1/specialties/'.$specialty.'/photo')->assertOk()->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
 
         $console = collect((array) $this->getJson("/api/v1/providers/{$provider}/specialties")->assertOk()->json('data'))
             ->firstWhere('id', $specialty);
