@@ -900,7 +900,7 @@ final class ProviderAppointmentController extends Controller
             ->when(
                 is_string($owner) && Str::isUuid($owner),
                 function (Builder $query) use ($owner, $isSupervisor): void {
-                    abort_unless($isSupervisor, 403, 'claim_filter_forbidden');
+                    abort_unless($isSupervisor, response()->json(['reason' => 'claim_filter_forbidden'], 403));
 
                     $query->where('a.confirmation_owner_user_id', $owner);
                 }
