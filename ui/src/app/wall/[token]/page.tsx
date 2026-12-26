@@ -10,8 +10,9 @@ import { WallScreen } from "./screen";
  */
 
 // Nothing here may be prerendered or cached: the address is a token, and a page built at
-// deploy time would be a page for a token nobody had yet.
-export const dynamic = "force-dynamic";
+// deploy time would be a page for a token nobody had yet. This is the project's own way
+// of saying so - the same flag the patient file uses for its own address.
+export const instant = false;
 
 // The token is in the URL, so the page must not let it travel: no referrer to anything it
 // ever links to, and no search engine that could put a centre's queue in an index.

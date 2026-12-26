@@ -58,6 +58,7 @@ final class DisplayLinkApiTest extends TestCase
     public function test_the_token_is_stored_hashed_and_shown_once(): void
     {
         [$provider, $main, $other, $manager] = $this->centre();
+        $this->authenticate($manager);
 
         $created = $this->postJson('/api/v1/providers/'.$provider.'/branches/'.$main.'/display-tokens', [
             'label' => 'استقبال الفرع الرئيسي',
@@ -163,6 +164,8 @@ final class DisplayLinkApiTest extends TestCase
     public function test_a_link_for_one_centres_branch_is_not_a_link_for_anothers(): void
     {
         [$provider, $main, $other, $manager] = $this->centre();
+        $this->authenticate($manager);
+
         $foreign = $this->makeProvider();
         $foreignBranch = $this->makeBranch($foreign, 'FAR');
 
