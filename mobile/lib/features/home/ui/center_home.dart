@@ -1090,7 +1090,10 @@ class _SpecialtyRow extends StatelessWidget {
                         child: SizedBox(
                           width: _size,
                           height: _size,
-                          child: _specialtyArt(specialties[i].name),
+                          child: _specialtyArt(
+                            specialties[i].name,
+                            specialties[i].photoUrl,
+                          ),
                         ),
                       ),
                     ),
@@ -1130,9 +1133,28 @@ class _SpecialtyRow extends StatelessWidget {
     );
   }
 
-  /// The client's own picture for the specialty, and its icon on the palette
-  /// when there is none.
-  Widget _specialtyArt(String name) {
+  /// The centre's own picture for the specialty when it set one, else the
+  /// client's, and its icon on the palette when there is neither.
+  ///
+  /// The centre's picture is what its manager chose on the console, so it comes
+  /// first: the bundled art is a default, not a decision.
+  Widget _specialtyArt(String name, String? photoUrl) {
+    // The API answers a path; the app draws an absolute address.
+    final String? remote = mediaUrl(photoUrl);
+    if (remote != null && remote.trim().isNotEmpty) {
+      return Image.network(
+        remote,
+        fit: BoxFit.cover,
+        errorBuilder:
+            (BuildContext context, Object error, StackTrace? stack) =>
+                _specialtyArtDefault(name),
+      );
+    }
+
+    return _specialtyArtDefault(name);
+  }
+
+  Widget _specialtyArtDefault(String name) {
     final String? image = categoryImage(matchCategoryName(name));
     if (image != null) {
       return Image.asset(
