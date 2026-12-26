@@ -169,6 +169,7 @@ final class PushChannelTest extends TestCase
     {
         config(['notifications.channels.push' => true]);
 
+        $this->fakeSender();
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
         $doctor = $this->makeDoctorProfile($this->makeUser());
