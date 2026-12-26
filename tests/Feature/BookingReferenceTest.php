@@ -8,6 +8,7 @@ use App\Booking\BookingReference;
 use App\Booking\BookingResult;
 use App\Booking\BookingService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
@@ -90,7 +91,7 @@ final class BookingReferenceTest extends TestCase
         $this->letter($first, 'K');
 
         // The rule is the database's, so no other door can mint a second K.
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         $this->letter($second, 'K');
     }
 
