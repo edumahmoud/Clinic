@@ -20,6 +20,7 @@ class OfferPrice extends StatelessWidget {
     this.freeLabel = 'مجانًا',
     this.laterLabel = 'يُحدد لاحقاً',
     this.fontSize = 14,
+    this.weight = FontWeight.w700,
     super.key,
   });
 
@@ -32,12 +33,20 @@ class OfferPrice extends StatelessWidget {
   final String laterLabel;
   final double fontSize;
 
+  /// The weight the screen used for this price before it could carry an offer, so a row
+  /// with no offer draws exactly as it did.
+  final FontWeight weight;
+
   @override
   Widget build(BuildContext context) {
     if (!priceKnown) {
       return Text(
         laterLabel,
-        style: TextStyle(fontSize: fontSize, color: AppColors.muted),
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: weight,
+          color: AppColors.primary,
+        ),
       );
     }
 
@@ -50,7 +59,7 @@ class OfferPrice extends StatelessWidget {
             : formatMoney(priceMinor, currency, locale),
         style: TextStyle(
           fontSize: fontSize,
-          fontWeight: FontWeight.w700,
+          fontWeight: weight,
           color: AppColors.primary,
         ),
       );
@@ -74,7 +83,7 @@ class OfferPrice extends StatelessWidget {
           formatMoney(live.finalMinor, currency, locale),
           style: TextStyle(
             fontSize: fontSize,
-            fontWeight: FontWeight.w700,
+            fontWeight: weight,
             color: AppColors.primary,
           ),
         ),

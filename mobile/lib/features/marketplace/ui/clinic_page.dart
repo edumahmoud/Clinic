@@ -152,6 +152,7 @@ class _ClinicPageState extends State<ClinicPage> {
                         offer: offering.offer,
                         freeLabel: l10n.t('booking.free'),
                         laterLabel: l10n.t('booking.priceLater'),
+                        weight: FontWeight.w600,
                       ),
                     ],
                   ),
