@@ -137,6 +137,9 @@ export default function DoctorsPage() {
   const [week, setWeek] = useState<DoctorWeek | null>(null);
   const [weekState, setWeekState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [weekBranch, setWeekBranch] = useState("");
+  // The branch an unlinked service is about to join: a centre with one branch has only
+  // one answer, so it is chosen rather than asked.
+  const [branchToLink, setBranchToLink] = useState("");
   const [duration, setDuration] = useState(30);
   const [days, setDays] = useState<Record<number, AvailabilityDay>>({});
 
@@ -590,6 +593,38 @@ export default function DoctorsPage() {
     }
   };
 
+  // A service a doctor carries in no branch is a service whose week cannot be kept: the
+  // week is per branch. The screen that says so gives the way out itself instead of
+  // sending the person to another screen to find it.
+  const linkOffering = async (offeringId: string, branchId: string): Promise<void> => {
+    if (providerId === null || weekFor === null) return;
+
+    setBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${offeringId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ branch_id: branchId }),
+      });
+
+      if (!answer.ok) throw new Error(String(answer.status));
+
+      const read = await readWeek(providerId, weekFor.id);
+
+      setWeek(read);
+      const first = read.branches[0];
+
+      setWeekBranch(first?.branchId ?? "");
+      setDays(daysOf(first?.days ?? []));
+      toast("رُبط بالفرع", "الخدمة صارت في فرع، وأسبوعه جاهز للحفظ.", "success");
+      reload();
+    } catch {
+      toast("لم يُربط", "تعذّر ربط الخدمة بالفرع. حاول مرة أخرى.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openWeek = async (doctor: { id: string; name: string }) => {
     if (providerId === null) return;
 
@@ -606,6 +641,7 @@ export default function DoctorsPage() {
       const first = read.branches[0];
 
       setWeekBranch(first?.branchId ?? "");
+      setBranchToLink(first?.branchId ?? data.branches[0]?.id ?? "");
       setDays(daysOf(first?.days ?? []));
       setWeekState("ready");
     } catch {
@@ -665,6 +701,19 @@ export default function DoctorsPage() {
       setBusy(false);
     }
   };
+
+  // The services this doctor carries in no branch: the reason a week cannot be kept, and
+  // the thing the week screen fixes in place.
+  const unlinked =
+    weekFor === null
+      ? []
+      : data.offerings
+          .filter((one) => one.doctorId === weekFor.id && one.branchId === null)
+          .map((one) => ({
+            offeringId: one.id,
+            serviceName: data.services.find((service) => service.id === one.serviceId)?.nameAr ?? "خدمة",
+          }));
+
 
   return (
     <div className="page-enter">
@@ -1371,16 +1420,47 @@ export default function DoctorsPage() {
         ) : weekState === "error" ? (
           <p className="py-8 text-center text-[14px] text-[var(--alert)]">تعذّر تحميل أسبوع هذا الطبيب.</p>
         ) : week !== null && week.branches.length === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-[14px] font-semibold text-[var(--ink)]">الطبيب غير مرتبط بخدمة في أي فرع بعد</p>
-            <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-5 text-[var(--muted)]">
-              الأسبوع يُحفظ لكل فرع على حدة، ولا فرع لهذا الطبيب حتى تُسند إليه خدمة في فرع. اربط خدمة به من شاشة
-              الخدمات والأسعار ثم عُد إلى هنا.
+          <div className="py-2">
+            <p className="text-[14px] font-semibold text-[var(--ink)]">لا فرع لخدمات هذا الطبيب بعد</p>
+            <p className="mt-1 max-w-[460px] text-[12px] leading-5 text-[var(--muted)]">
+              الأسبوع يُحفظ لكل فرع على حدة. اربط خدمة الطبيب بفرع من هنا مباشرة، أو أضف خدمة له أولًا.
             </p>
-            {/* The way out is a button, always: a sentence that names a screen the person
-                then has to find is not a step. */}
-            <Link href="/app/services" className="btn btn-primary btn-sm mt-3">
-              <Plus size={14} /> أضف خدمة لهذا الطبيب
+
+            {unlinked.length === 0 ? (
+              <p className="mt-3 text-[12px] text-[var(--muted)]">لا خدمات لهذا الطبيب بعد.</p>
+            ) : (
+              <div className="mt-3 divide-y divide-[var(--line-soft)] border-y border-[var(--line-soft)]">
+                {unlinked.map((one) => (
+                  <div key={one.offeringId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="text-[13px] text-[var(--ink)]">{one.serviceName}</span>
+                    <button
+                      type="button"
+                      disabled={busy || branchToLink === ""}
+                      onClick={() => void linkOffering(one.offeringId, branchToLink)}
+                      className="btn btn-primary btn-sm disabled:opacity-40"
+                    >
+                      اربطه بالفرع
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {data.branches.length > 1 ? (
+              <label className="mt-3 block max-w-[280px]">
+                <span className="label">الفرع</span>
+                <select className="input" value={branchToLink} onChange={(event) => setBranchToLink(event.target.value)}>
+                  {data.branches.map((one) => (
+                    <option key={one.id} value={one.id}>
+                      {one.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            <Link href="/app/services" className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--brand)] hover:underline">
+              <Plus size={12} /> أضف خدمة لهذا الطبيب
             </Link>
           </div>
         ) : week === null ? null : (
