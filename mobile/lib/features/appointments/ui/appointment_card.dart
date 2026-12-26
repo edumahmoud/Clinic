@@ -113,8 +113,10 @@ class AppointmentCard extends StatelessWidget {
                   locale: locale,
                   price: appointment.nothingDue
                       ? null
+                      : appointment.priceMinor == null
+                      ? l10n.t('booking.priceLater')
                       : formatMoney(
-                          appointment.priceMinor,
+                          appointment.priceMinor!,
                           appointment.currency,
                           locale,
                         ),
@@ -163,11 +165,13 @@ class AppointmentCard extends StatelessWidget {
                   // a price the patient does not owe is worse than no price.
                   if (!appointment.nothingDue)
                     Text(
-                      formatMoney(
-                        appointment.priceMinor,
-                        appointment.currency,
-                        locale,
-                      ),
+                      appointment.priceMinor == null
+                          ? l10n.t('booking.priceLater')
+                          : formatMoney(
+                              appointment.priceMinor!,
+                              appointment.currency,
+                              locale,
+                            ),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

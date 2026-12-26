@@ -67,6 +67,10 @@ final class PatientAppointmentController extends Controller
                 'c.name as category_name',
                 'po.payment_method as payment_method',
                 'po.state as payment_state',
+                // What the desk decided the visit costs, when the price was not set at
+                // booking: the card and the obligation must not tell a patient two
+                // different numbers, and a visit priced at the desk was reading as free.
+                'po.amount_minor as obligation_amount_minor',
             )
             ->whereIn('patient_id', $patientIds)
             // The history is everything the patient is not going to attend: visits
@@ -155,6 +159,7 @@ final class PatientAppointmentController extends Controller
                 'c.name as category_name',
                 'po.payment_method as payment_method',
                 'po.state as payment_state',
+                'po.amount_minor as obligation_amount_minor',
             ]);
 
         if ($record === null) {
@@ -390,7 +395,14 @@ final class PatientAppointmentController extends Controller
             // A price the centre has not set is null, and null is not zero: casting it
             // made an unpriced service look free, and an obligation of zero made it
             // look paid. The screen says "set later" and nothing is charged.
-            'price_minor' => $row['price_minor'] === null ? null : (int) $row['price_minor'],
+            //
+            // A visit priced at the desk carries the obligation's amount: the booking
+            // was made without a price, the centre wrote one when the patient arrived,
+            // and the card kept saying "set later" beside a real 500.00. The
+            // appointment's own price still wins when it has one.
+            'price_minor' => $row['price_minor'] !== null
+                ? (int) $row['price_minor']
+                : (($row['obligation_amount_minor'] ?? null) === null ? null : (int) $row['obligation_amount_minor']),
             'currency' => (string) $row['currency'],
             // What the visit was for, as it was called when it was booked: a rename in
             // the catalogue must not rewrite a card the patient already has.

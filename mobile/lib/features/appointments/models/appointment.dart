@@ -49,7 +49,10 @@ class Appointment {
   final DateTime startsAt;
   final DateTime endsAt;
   final int durationMinutes;
-  final int priceMinor;
+  /// What the visit costs, in minor units. Null when the centre has not priced it
+  /// yet - and null is not zero: a card that printed ٠ ج.م for an unpriced visit
+  /// told the patient a filling was free.
+  final int? priceMinor;
   final String currency;
   final String? bookingReference;
   final String? rescheduledFromId;
@@ -146,7 +149,7 @@ class Appointment {
     startsAt: parseApiInstant('${json['starts_at']}'),
     endsAt: parseApiInstant('${json['ends_at']}'),
     durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
-    priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
+    priceMinor: int.tryParse('${json['price_minor'] ?? ''}'),
     currency: (json['currency'] as String?) ?? '',
     bookingReference: json['booking_reference'] as String?,
     rescheduledFromId: json['rescheduled_from_id'] as String?,

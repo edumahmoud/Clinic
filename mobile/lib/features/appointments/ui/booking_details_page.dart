@@ -289,11 +289,13 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     PaymentTone.voided => l10n.t('payment.void'),
                     PaymentTone.paid => l10n.t('payment.paid'),
                     PaymentTone.refunded => l10n.t('payment.refunded'),
-                    PaymentTone.amount => formatMoney(
-                      appointment.priceMinor,
-                      appointment.currency,
-                      locale,
-                    ),
+                    PaymentTone.amount => appointment.priceMinor == null
+                        ? l10n.t('booking.priceLater')
+                        : formatMoney(
+                            appointment.priceMinor!,
+                            appointment.currency,
+                            locale,
+                          ),
                   },
                 ),
               if (appointment.bookingReference != null)
