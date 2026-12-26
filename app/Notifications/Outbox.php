@@ -283,6 +283,7 @@ final class Outbox
         ?string $fromStatus,
         string $toStatus,
         string $actorRole,
+        ?string $previousStartsAt = null,
     ): void {
         $eventType = self::eventForTransition($fromStatus, $toStatus);
 
@@ -325,6 +326,13 @@ final class Outbox
         }
 
         $payload = self::wordsFor($row, $toStatus, $fromStatus, $actorRole);
+
+        // The move names both times: the notice leads with the new one and then says
+        // which time it came from, so a patient reading a lock screen cannot think the
+        // visit is still where it was.
+        if ($previousStartsAt !== null) {
+            $payload['previous_starts_at'] = $previousStartsAt;
+        }
 
         // A session of a treatment plan says where the plan stands: which session this
         // was, how many there are, and when the next one is if it is already booked. An

@@ -34,6 +34,11 @@ class AppointmentCard extends StatelessWidget {
     final countdown = appointment.isLive
         ? countdownLabel(appointment.startsAt, appNow(), l10n)
         : null;
+    // A visit that was moved, whichever direction and whoever moved it: the card says so
+    // once, and shows the time it came from. «مؤجل» was wrong for a visit moved earlier,
+    // and two words for the two directions would make the patient read a distinction the
+    // centre does not make either.
+    final movedFrom = appointment.isLive ? appointment.previousStartsAt : null;
 
     return Material(
       color: Colors.transparent,
@@ -92,12 +97,31 @@ class AppointmentCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  trailing ?? StatusPill(status: visitStateCode(appointment)),
+                  trailing ??
+                      StatusPill(
+                        status: movedFrom == null
+                            ? visitStateCode(appointment)
+                            : 'moved',
+                      ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              Row(
-                children: <Widget>[
+              if (movedFrom != null)
+                _MovedTimes(
+                  startsAt: appointment.startsAt,
+                  previousStartsAt: movedFrom,
+                  locale: locale,
+                  price: appointment.nothingDue
+                      ? null
+                      : formatMoney(
+                          appointment.priceMinor,
+                          appointment.currency,
+                          locale,
+                        ),
+                )
+              else
+                Row(
+                  children: <Widget>[
                   const Icon(
                     Icons.schedule_rounded,
                     size: 16,
@@ -152,6 +176,16 @@ class AppointmentCard extends StatelessWidget {
                     ),
                 ],
               ),
+              // The reference on every card, not only a moved one: it is what the
+              // patient reads out on the phone, and the booking is the card they are
+              // looking at when they call.
+              if ((appointment.bookingReference ?? '').trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${l10n.t('booking.reference')}: ${appointment.bookingReference!.trim()}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ],
             ],
           ),
         ),
@@ -207,6 +241,19 @@ class StatusPill extends StatelessWidget {
     if (status.startsWith('cancelled') || status == 'no_show') {
       return (AppColors.dangerSoft, AppColors.danger);
     }
+    // The three live states read in order, so the best of them does not look like the
+    // worst: a booking nobody has called about is quiet, a confirmed one is the mint
+    // pair the theme uses for good news, and a visit that moved is a notice - it needs
+    // reading, it is not a problem.
+    if (status == 'booked') {
+      return (AppColors.surfaceAlt, AppColors.muted);
+    }
+    if (status == 'confirmed') {
+      return (AppColors.primarySoft, AppColors.tealDark);
+    }
+    if (status == 'moved') {
+      return (AppColors.cautionSoft, AppColors.caution);
+    }
     if (status == 'completed' ||
         status == 'checked_in' ||
         status == 'in_progress') {
@@ -220,5 +267,89 @@ class StatusPill extends StatelessWidget {
       return (const Color(0xFFFFF7E6), const Color(0xFF8A5A00));
     }
     return (AppColors.primarySoft, AppColors.primary);
+  }
+}
+
+/// The times on a card whose visit was moved.
+///
+/// The new day and time are the thing to read: they carry the weight of the card. The
+/// time the visit came from sits under them, struck through and quiet, because it is
+/// what the patient has to stop believing. The reference follows, since it is what the
+/// desk asks for at the door.
+class _MovedTimes extends StatelessWidget {
+  const _MovedTimes({
+    required this.startsAt,
+    required this.previousStartsAt,
+    required this.locale,
+    required this.price,
+  });
+
+  final DateTime startsAt;
+  final DateTime previousStartsAt;
+  final String locale;
+
+  /// What the visit costs, when anything is owed: a card that moved is still a booking
+  /// with a price on it, and losing the amount because the time changed would be a
+  /// worse card than the one it replaced.
+  final String? price;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Icon(
+              Icons.schedule_rounded,
+              size: 18,
+              color: AppColors.text,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                formatDayTime(startsAt, locale),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 26),
+          child: Text(
+            formatDayTime(previousStartsAt, locale),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.muted,
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+        ),
+        if (price != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: <Widget>[
+              // The reference is drawn once, by the card itself, under whatever the
+              // time block is: on a moved card it used to appear twice.
+              const Spacer(),
+              if (price != null)
+                Text(
+                  price!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
   }
 }

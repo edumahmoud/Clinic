@@ -43,7 +43,7 @@ void main() {
 
   test('the words the patient reads', () {
     expect(arabic.status('booked'), 'محجوز');
-    expect(arabic.status('confirmed'), 'مؤكد');
+    expect(arabic.status('confirmed'), 'تم التأكيد');
     expect(arabic.status('not_confirmed'), 'لم يرد');
     expect(arabic.status('cancelled'), 'ملغي');
   });

@@ -362,7 +362,7 @@ final class PatientAppointmentController extends Controller
     /**
      * @param  array<string, mixed>  $row
      * @param  array<string, true>  $withRecord
-     * @param  array<string, array{at: string, reason: string|null}>  $history
+     * @param  array<string, array{at: string, reason: string|null, previous_starts_at?: string}>  $history
      * @return array<string, mixed>
      */
     private function present(array $row, array $withRecord = [], array $history = []): array
@@ -413,6 +413,9 @@ final class PatientAppointmentController extends Controller
             // app shows it on the card instead of leaving an unexplained new time.
             'rescheduled_at' => $history[$id]['at'] ?? null,
             'reschedule_reason' => $history[$id]['reason'] ?? null,
+            // The time the visit came from, when it was moved: the card draws the new
+            // time as the thing to read and the old one struck through beneath it.
+            'previous_starts_at' => $history[$id]['previous_starts_at'] ?? null,
             // The last moment the patient can still arrive before the visit is a no-show:
             // the visit's own end plus the grace the deployment is configured with.
             'reschedule_deadline_at' => $this->deadline((string) $row['ends_at'], $grace),
@@ -526,6 +529,29 @@ final class PatientAppointmentController extends Controller
                 'at' => (string) $row->occurred_at,
                 'reason' => $this->humanReason($row->reason),
             ];
+        }
+
+        // The time the visit came from, in a field of its own: the card strikes it
+        // through under the new one, and the sentence above is not something a screen
+        // can read back. The move's audit row is where it is kept, because the
+        // appointment only remembers where it landed.
+        $moves = DB::table('provider_audit_log')
+            ->whereIn('entity_id', $appointmentIds)
+            ->where('entity_type', 'appointment')
+            ->where('action', 'appointment.rescheduled')
+            ->orderBy('occurred_at')
+            ->get(['entity_id', 'before_state']);
+
+        foreach ($moves as $move) {
+            $before = json_decode((string) $move->before_state, true);
+
+            if (! is_array($before) || ! isset($before['starts_at'])) {
+                continue;
+            }
+
+            $movedId = (string) $move->entity_id;
+            $map[$movedId] ??= ['at' => '', 'reason' => null];
+            $map[$movedId]['previous_starts_at'] = (string) $before['starts_at'];
         }
 
         return $map;
