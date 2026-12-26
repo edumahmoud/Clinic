@@ -115,13 +115,7 @@ export function QueueView({
       </div>
 
       <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4 text-[14px] text-[var(--muted)]">
-        <p>
-          {state === "ready"
-            ? `آخر تحديث ${clock(now)} — يتحدث تلقائيًا كل دقيقة`
-            : staleSince === null
-              ? "جارٍ التحديث…"
-              : `تعذر التحديث — آخر قراءة ${staleSince}`}
-        </p>
+        <p>{statusLine(state, staleSince, now)}</p>
         <p className="tabular-nums">
           {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${rows.length} — انتهى ${finished}`}
         </p>
@@ -143,6 +137,19 @@ function Panel({ quiet, children }: { quiet: boolean; children: React.ReactNode 
       {children}
     </div>
   );
+}
+
+/**
+ * What the screen says about itself, in one line.
+ *
+ * A screen left on a wall all day has to be honest about the last time it managed to read:
+ * "still loading" for an hour looks the same as "working" until somebody reads the line.
+ */
+function statusLine(state: LoadState, staleSince: string | null, now: Date): string {
+  if (state === "ready") return `آخر تحديث ${clock(now)} — يتحدث تلقائيًا كل دقيقة`;
+  if (state === "no-provider") return "لا يوجد مركز بعد — أنشئ المركز أولًا";
+
+  return staleSince === null ? "جارٍ التحديث…" : `تعذر التحديث — آخر قراءة ${staleSince}`;
 }
 
 /** The doctor, as every patient-facing sentence says it: «د. فلان». */
