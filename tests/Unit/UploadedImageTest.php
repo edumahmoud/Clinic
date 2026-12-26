@@ -30,11 +30,12 @@ final class UploadedImageTest extends TestCase
         $this->assertStringStartsWith('RIFF', $result['bytes']);
         $this->assertSame('WEBP', substr($result['bytes'], 8, 4));
 
-        // The alpha channel is still there: the converted picture is a true-colour image
-        // with alpha, not a PNG flattened onto white.
+        // The alpha channel is still there: the corner the source left fully transparent
+        // (127 in GD's seven-bit alpha) is still fully transparent, not flattened onto
+        // white - a logo stored on white is a broken logo.
         $decoded = imagecreatefromstring($result['bytes']);
         $this->assertNotFalse($decoded);
-        $this->assertSame(0, imagecolorat($decoded, 0, 0) >> 24);
+        $this->assertSame(127, imagecolorat($decoded, 0, 0) >> 24);
     }
 
     public function test_a_jpeg_becomes_webp(): void

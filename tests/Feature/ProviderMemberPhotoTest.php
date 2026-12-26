@@ -56,7 +56,7 @@ final class ProviderMemberPhotoTest extends TestCase
         $path = (string) parse_url((string) $deskRow['photo_url'], PHP_URL_PATH);
         $query = (string) parse_url((string) $deskRow['photo_url'], PHP_URL_QUERY);
         $answer = $this->get($path.'?'.$query)->assertOk();
-        $this->assertSame('image/png', $answer->headers->get('Content-Type'));
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $answer->headers->get('Content-Type'));
         $this->assertGreaterThan(0, strlen((string) $answer->getContent()));
     }
 
