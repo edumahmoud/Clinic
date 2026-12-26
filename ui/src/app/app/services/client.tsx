@@ -356,7 +356,6 @@ export default function ServicesPage() {
     const undetermined = serviceForm.undetermined;
     const price = undetermined || serviceForm.price.trim() === "" ? null : Number(serviceForm.price);
     if (price !== null && (!Number.isFinite(price) || price < 0)) errors.price = "اكتب سعرًا رقميًا.";
-    if (price !== null && serviceForm.doctor === "") errors.doctor = "اختر الطبيب الذي يُقدّم الخدمة، فالسعر سعره.";
 
     if (Object.keys(errors).length > 0) {
       setServiceErrors(errors);
@@ -825,6 +824,13 @@ export default function ServicesPage() {
                 <p className="mt-1 text-[12px] text-[var(--alert)]">{serviceErrors.default_duration_minutes}</p>
               )}
             </div>
+            {serviceForm.doctor === "" ? (
+              <div className="flex items-end">
+                <p className="text-[12px] leading-5 text-[var(--muted)]">
+                  السعر يُكتب على الطبيب. الخدمة تُحفظ الآن بلا سعر، وتُسعَّر من صفحة الطبيب.
+                </p>
+              </div>
+            ) : (
             <div>
               <label className="label" htmlFor="service-price">
                 السعر
@@ -850,6 +856,7 @@ export default function ServicesPage() {
               </label>
               {serviceErrors.price === undefined ? null : <p className="mt-1 text-[12px] text-[var(--alert)]">{serviceErrors.price}</p>}
             </div>
+            )}
             <div>
               <label className="label" htmlFor="service-status">
                 الحالة
@@ -876,7 +883,15 @@ export default function ServicesPage() {
                 className="input"
                 aria-invalid={serviceErrors.doctor !== undefined}
                 value={serviceForm.doctor}
-                onChange={(event) => setServiceForm({ ...serviceForm, doctor: event.target.value })}
+                onChange={(event) =>
+                  setServiceForm({
+                    ...serviceForm,
+                    doctor: event.target.value,
+                    // The price belongs to the doctor: with no doctor there is no price to keep.
+                    price: event.target.value === "" ? "" : serviceForm.price,
+                    undetermined: event.target.value === "" ? false : serviceForm.undetermined,
+                  })
+                }
               >
                 <option value="">اختر الطبيب</option>
                 {data.doctors.map((doctor) => (
