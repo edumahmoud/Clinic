@@ -159,6 +159,8 @@ export default function ServicesPage() {
   const [adding, setAdding] = useState(false);
   const [serviceForm, setServiceForm] = useState({
     code: "",
+    // The letter every reference of this service starts with, and the count it keeps.
+    letter: "",
     nameAr: "",
     nameEn: "",
     descriptionAr: "",
@@ -201,6 +203,7 @@ export default function ServicesPage() {
   const openAdd = (): void => {
     setServiceForm({
       code: "",
+      letter: "",
       nameAr: "",
       nameEn: "",
       descriptionAr: "",
@@ -226,6 +229,13 @@ export default function ServicesPage() {
 
     if (serviceForm.nameAr.trim() === "") errors.name_ar = "اسم الخدمة بالعربية مطلوب.";
     if (serviceForm.nameEn.trim() === "") errors.name_en = "اسم الخدمة بالإنجليزية مطلوب.";
+
+    // One Latin capital per service: it is what makes K-0001 mean a consultation and
+    // nothing else, and the reference is read aloud over the telephone.
+    const letter = serviceForm.letter.trim().toUpperCase();
+    if (letter === "") errors.booking_letter = "اختر حرفًا يبدأ به رقم الحجز.";
+    else if (!/^[A-Z]$/.test(letter)) errors.booking_letter = "حرف لاتيني واحد فقط.";
+    else if (takenLetters.has(letter)) errors.booking_letter = "هذا الحرف مستخدم لخدمة أخرى.";
 
     const minutes = Number(serviceForm.duration);
     if (!Number.isFinite(minutes) || minutes < 5 || minutes > 240) errors.default_duration_minutes = "المدة بين ٥ و٢٤٠ دقيقة.";
@@ -253,6 +263,7 @@ export default function ServicesPage() {
           serviceForm.code.trim() === ""
             ? `SVC-${Date.now().toString().slice(-6)}`
             : serviceForm.code.trim().toUpperCase(),
+        booking_letter: letter,
         name_ar: serviceForm.nameAr.trim(),
         name_en: serviceForm.nameEn.trim(),
         description_ar: serviceForm.descriptionAr.trim() === "" ? null : serviceForm.descriptionAr.trim(),
@@ -315,6 +326,24 @@ export default function ServicesPage() {
   const doctorName = (id: string) => data.doctors.find((doctor) => doctor.id === id)?.name ?? "طبيب";
   const branchName = (id: string | null) =>
     id === null ? "كل الفروع" : data.branches.find((branch) => branch.id === id)?.name ?? "فرع";
+
+  // The letters the centre has already given away: one per service, so no two services
+  // mint the same reference.
+  const takenLetters = new Set(
+    data.services
+      .map((service) => (service.letter ?? "").toUpperCase())
+      .filter((letter) => letter !== ""),
+  );
+
+  // The suggestion is the first letter of the English name that no other service holds.
+  // The manager may always type another: the name suggests, it does not decide.
+  const suggestLetter = (nameEn: string): string => {
+    for (const character of nameEn.toUpperCase()) {
+      if (character >= "A" && character <= "Z" && !takenLetters.has(character)) return character;
+    }
+
+    return "";
+  };
 
   const needle = query.trim();
   const services = data.services.filter(
@@ -436,6 +465,13 @@ export default function ServicesPage() {
                     <p className="text-[13.5px] font-bold text-[var(--ink)]">{service.nameAr}</p>
                     <span className="text-[12px] text-[var(--muted)]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
+                    {service.letter === null ? (
+                      <span className="text-[11px] font-semibold text-[var(--muted)]">بلا حرف مرجع</span>
+                    ) : (
+                      <span dir="ltr" className="text-[12px] font-bold tabular-nums text-[var(--ink-soft)]">
+                        {service.letter}-…
+                      </span>
+                    )}
                   </div>
 
                   {offerings.length === 0 ? (
@@ -592,12 +628,46 @@ export default function ServicesPage() {
                 className="input"
                 aria-invalid={serviceErrors.name_en !== undefined}
                 value={serviceForm.nameEn}
-                onChange={(event) => setServiceForm({ ...serviceForm, nameEn: event.target.value })}
+                onChange={(event) => {
+                  const nameEn = event.target.value;
+                  // Until the manager types a letter of their own, the name keeps the
+                  // suggestion current: an untouched field follows the name it came from.
+                  const suggested = suggestLetter(serviceForm.nameEn);
+                  const mine = serviceForm.letter !== "" && serviceForm.letter !== suggested;
+
+                  setServiceForm({
+                    ...serviceForm,
+                    nameEn,
+                    letter: mine ? serviceForm.letter : suggestLetter(nameEn),
+                  });
+                }}
               />
               {serviceErrors.name_en === undefined ? null : (
                 <p className="mt-1 text-[12px] text-[var(--alert)]">{serviceErrors.name_en}</p>
               )}
             </div>
+          </div>
+
+          <div>
+            <label className="label" htmlFor="service-letter">
+              حرف المرجع
+            </label>
+            <input
+              id="service-letter"
+              dir="ltr"
+              maxLength={1}
+              className="input w-16 text-center text-[15px] font-bold uppercase"
+              aria-invalid={serviceErrors.booking_letter !== undefined}
+              value={serviceForm.letter}
+              onChange={(event) => setServiceForm({ ...serviceForm, letter: event.target.value.toUpperCase() })}
+            />
+            {serviceErrors.booking_letter === undefined ? (
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                حرف واحد لاتيني يبدأ به رقم كل حجز لهذه الخدمة: K-0001، ثم K-0002. لا يتكرر داخل المركز.
+              </p>
+            ) : (
+              <p className="mt-1 text-[12px] text-[var(--alert)]">{serviceErrors.booking_letter}</p>
+            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
