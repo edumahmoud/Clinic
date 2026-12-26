@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use Carbon\CarbonImmutable;
+use App\Booking\AppointmentHistory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -289,6 +290,14 @@ final class Outbox
         $row = self::visitRow($providerId, $appointmentId);
 
         if ($row === null) {
+            return;
+        }
+
+        // A booking the patient made in the app tells nobody: they are looking at the
+        // «تم الحجز» screen, and they are the one who did it. A booking the centre made
+        // for them is the one they have to hear about, because nothing on their phone
+        // moved when the desk pressed the button.
+        if ($eventType === self::BOOKED && $actorRole === AppointmentHistory::PATIENT) {
             return;
         }
 
