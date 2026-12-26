@@ -73,6 +73,91 @@ export function clockWords(twelve) {
 }
 
 /** The first name, because the message greets a person and not a file. */
+/** «د. محمود شريف»: a doctor is a doctor wherever a patient reads the name. */
+export function doctorTitle(doctorName) {
+  const name = String(doctorName ?? "").trim();
+
+  if (name === "") return "";
+
+  return name.startsWith("د.") ? name : `د. ${name}`;
+}
+
+/**
+ * The message for a visit that moved.
+ *
+ * Same bones as the confirmation, different sentence: the patient has to read that the
+ * appointment moved and when it moved to, or the message reads as a new booking.
+ */
+export function rescheduleMessage({
+  patientName,
+  centreName,
+  day,
+  clock,
+  part,
+  doctorName,
+  serviceName,
+  branchName,
+  reference,
+  branchPhone,
+}) {
+  const phone = phoneToken(branchPhone);
+  const doctor = doctorTitle(doctorName);
+  const service = String(serviceName ?? "").trim();
+  const who = [doctor, service].filter((one) => one !== "").join(" · ");
+
+  const lines = [
+    `أهلاً ${firstName(patientName)}،`,
+    `تم تأجيل موعدك في ${centreName}.`,
+    "",
+    `${day} — الساعة ${clock}${part === "" ? "" : ` ${part}`}`,
+    who,
+    branchName === "" ? "" : /^فرع/.test(branchName) ? branchName : `فرع ${branchName}`,
+    "",
+    `رقم الحجز: ${reference}`,
+    phone === "" ? "" : `للاستفسار: ${phone}`,
+    "",
+    "وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.",
+  ];
+
+  return lines.filter((line, at) => !(line === "" && lines[at - 1] === "")).join("\n");
+}
+
+/**
+ * The message for a patient who did not come.
+ *
+ * It does not scold and it does not guess why: it says the visit was not attended, keeps
+ * the reference, and offers the number to call.
+ */
+export function noShowMessage({
+  patientName,
+  centreName,
+  day,
+  clock,
+  part,
+  doctorName,
+  serviceName,
+  reference,
+  branchPhone,
+}) {
+  const phone = phoneToken(branchPhone);
+  const doctor = doctorTitle(doctorName);
+  const service = String(serviceName ?? "").trim();
+  const who = [doctor, service].filter((one) => one !== "").join(" · ");
+
+  const lines = [
+    `أهلاً ${firstName(patientName)}،`,
+    `موعدك في ${centreName} فات من غير حضور.`,
+    "",
+    `${day} — الساعة ${clock}${part === "" ? "" : ` ${part}`}`,
+    who,
+    "",
+    `رقم الحجز: ${reference}`,
+    phone === "" ? "" : `لو تحب تحجز تاني، كلّمنا على ${phone}`,
+  ];
+
+  return lines.filter((line, at) => !(line === "" && lines[at - 1] === "")).join("\n");
+}
+
 export function firstName(fullName) {
   const name = String(fullName ?? "").trim();
 
@@ -112,7 +197,7 @@ export function confirmationMessage({
 }) {
   const phone = phoneToken(branchPhone);
   const price = priceMinor === null || priceMinor === undefined ? "" : arabicDigits(Math.round(priceMinor / 100));
-  const doctor = String(doctorName ?? "").trim();
+  const doctor = doctorTitle(doctorName);
   const service = String(serviceName ?? "").trim();
   const who = [doctor, service].filter((one) => one !== "").join(" · ");
 

@@ -12,7 +12,7 @@ import { transition, type Visit } from "@/lib/visits";
 import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
-import { clockWords, confirmationMessage } from "@/lib/whatsapp.js";
+import { clockWords, confirmationMessage, noShowMessage, rescheduleMessage } from "@/lib/whatsapp.js";
 import { refusalMessage } from "@/lib/validation";
 
 /** Why a session could not be booked, in the operator's words. */
@@ -159,7 +159,12 @@ const slotStamp = (startsAt: string): string => {
  * is the visit's own hour in the branch's timezone, because the sentence says the part of
  * the day rather than a clock face.
  */
-const whatsappMessage = (visit: Visit, centreName: string, branchPhone: string): string => {
+const whatsappMessage = (
+  visit: Visit,
+  centreName: string,
+  branchPhone: string,
+  movingHere = false,
+): string => {
   // The row carries the branch's own date and clock, not a timestamp: the instant is
   // built from them so the weekday and the hour are the branch's, not the browser's.
   const starts = new Date(`${visit.date}T${visit.time.length === 5 ? `${visit.time}:00` : visit.time}`);
@@ -170,7 +175,12 @@ const whatsappMessage = (visit: Visit, centreName: string, branchPhone: string):
     new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: visit.timezone }).format(starts),
   );
 
-  return confirmationMessage({
+  // Which sentence this is depends on why the sheet offers to write one: a visit that
+  // moved is told it moved, a patient who did not come is told that, and only a plain
+  // confirmation reads as a confirmation.
+  const write = visit.status === "no_show" ? noShowMessage : movingHere ? rescheduleMessage : confirmationMessage;
+
+  return write({
     patientName: visit.patientName,
     centreName,
     // His line reads «الخميس ٥ فبراير»: the weekday, then the date, with no comma between
@@ -650,7 +660,7 @@ export function AppointmentDrawer({
                   <button
                     type="button"
                     onClick={() => {
-                      setWaText(whatsappMessage(appointment, centre?.nameAr ?? centre?.displayName ?? "", branchPhone));
+                      setWaText(whatsappMessage(appointment, centre?.nameAr ?? centre?.displayName ?? "", branchPhone, moving));
                       setWaOpen(true);
                     }}
                     className="btn btn-ghost w-full gap-2"
