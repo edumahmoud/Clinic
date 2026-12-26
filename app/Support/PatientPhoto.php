@@ -96,9 +96,12 @@ final class PatientPhoto
     }
 
     /**
-     * The version of the picture in the row: the first twelve characters of the
-     * hash of its bytes. A replaced picture gets a new version, so the app's cache
-     * cannot serve the old face.
+     * The version of the picture in the row: the moment it was written, hashed short.
+     *
+     * A replaced picture is written again, so the row's `updated_at` moves and the
+     * version with it, and the app's cache cannot serve the old face. Reading the bytes
+     * to hash them would pull every patient's picture out of the database on a list of a
+     * hundred rows, to keep twelve characters of it.
      */
     public static function version(string $patientId): ?string
     {
@@ -119,7 +122,7 @@ final class PatientPhoto
 
         $rows = DB::table('patient_photos')
             ->whereIn('patient_id', $patientIds)
-            ->get(['patient_id', 'bytes_base64']);
+            ->get(['patient_id', 'updated_at']);
 
         $versions = [];
 
@@ -127,13 +130,15 @@ final class PatientPhoto
             /** @var array<string, mixed> $values */
             $values = (array) $row;
 
-            $bytes = base64_decode((string) ($values['bytes_base64'] ?? ''), true);
+            $written = (string) ($values['updated_at'] ?? '');
 
-            if (! is_string($bytes) || $bytes === '') {
+            if ($written === '') {
                 continue;
             }
 
-            $versions[(string) ($values['patient_id'] ?? '')] = substr(hash('sha256', $bytes), 0, 12);
+            // Twelve characters, the same shape the link always carried: the value is
+            // opaque to every reader, and only its change matters.
+            $versions[(string) ($values['patient_id'] ?? '')] = substr(hash('sha256', $written), 0, 12);
         }
 
         return $versions;
