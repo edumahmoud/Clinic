@@ -272,7 +272,7 @@ function NavRow({
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId, error: sessionError, pending, reloadAccount } = useSession();
+  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId, error: sessionError, pending, answered, reloadAccount } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -414,6 +414,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const gate = sessionGate({ mounted, signedIn, hasProfile: profile !== null });
 
+  // Signed in with no centre at all: the wizard's last step is where that account
+  // belongs, not a spinner. The platform grant has its own console instead.
+  useEffect(() => {
+    if (mounted && signedIn && answered && !pending && sessionError === null && memberships.length === 0) {
+      router.replace(account.platform ? "/platform" : "/start");
+    }
+  }, [mounted, signedIn, answered, pending, sessionError, memberships.length, account.platform, router]);
+
+  useEffect(() => {
+    if (gate !== "waiting") {
+      setWaited(false);
+
+      return;
+    }
+
+    const timer = setTimeout(() => setWaited(true), 12000);
+
+    return () => clearTimeout(timer);
+  }, [gate]);
+
   // On the staff list and not yet activated: the centre has not said yes yet, so there is
   // no screen to wait for. The words say what to do, and the way out is a button.
   if (mounted && pending) {
@@ -434,26 +454,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-
-  // Signed in with no centre at all: the wizard's last step is where that account
-  // belongs, not a spinner. The platform grant has its own console instead.
-  useEffect(() => {
-    if (mounted && signedIn && sessionError === null && memberships.length === 0) {
-      router.replace(account.platform ? "/platform" : "/start");
-    }
-  }, [mounted, signedIn, sessionError, memberships.length, account.platform, router]);
-
-  useEffect(() => {
-    if (gate !== "waiting") {
-      setWaited(false);
-
-      return;
-    }
-
-    const timer = setTimeout(() => setWaited(true), 12000);
-
-    return () => clearTimeout(timer);
-  }, [gate]);
 
   // A phone that lost its connection halfway must not be left on a spinner: the answer is
   // said out loud, with the retry next to it. A wait longer than a page load says the same

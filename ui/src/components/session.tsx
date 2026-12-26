@@ -50,6 +50,8 @@ interface SessionValue {
   error: string | null;
   /** Signed in, on the staff list, and not yet activated: the shell is not theirs to see. */
   pending: boolean;
+  /** The memberships request has come back (with an answer or a failure). */
+  answered: boolean;
   signIn: (email: string, password: string) => Promise<SignInAnswer>;
   switchRole: (role: RoleId) => void;
   setBranch: (id: string) => void;
@@ -91,6 +93,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // A member whose activation is still owed. The API answers with the row, so the account
   // is real; what it lacks is the centre's yes. That is a screen with words, not a wait.
   const [pending, setPending] = useState(false);
+  // Whether the memberships request has come back at all. The shell may not decide where a
+  // signed-in person belongs before this is true: a member still waiting for activation
+  // answers "no active membership" too, and that is not "no centre".
+  const [answered, setAnswered] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [role, setRoleState] = useState<RoleId | null>(null);
   const [account, setAccount] = useState<{ name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean; photoUrl: string | null }>({
@@ -216,6 +222,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
     if (answer === null || !answer.ok) {
       setError("memberships_unreachable");
+      setAnswered(true);
 
       return [];
     }
@@ -223,10 +230,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setError(null);
 
     const body = (await answer.json().catch(() => ({ data: [] }))) as { data?: Membership[] };
-    const answered = body.data ?? [];
-    const rows = answered.filter((row) => row.membership_status === "active");
+    const reported = body.data ?? [];
+    const rows = reported.filter((row) => row.membership_status === "active");
 
-    setPending(answered.length > 0 && rows.length === 0);
+    setPending(rows.length === 0 && reported.length > 0);
+    setAnswered(true);
 
     setMemberships(rows);
     setBranchNames(rows);
@@ -365,6 +373,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       account,
       error,
       pending,
+      answered,
       reloadAccount: async () => {
         setError(null);
         await load();
@@ -379,7 +388,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       logout,
       reload: load,
     }),
-    [mounted, signedIn, role, profile, branchId, branchChosen, membership, memberships, account, branding, error, pending, loadBranding, signIn, switchRole, setBranch, logout, load],
+    [mounted, signedIn, role, profile, branchId, branchChosen, membership, memberships, account, branding, error, pending, answered, loadBranding, signIn, switchRole, setBranch, logout, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
