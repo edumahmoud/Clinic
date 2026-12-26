@@ -453,7 +453,7 @@ final class BookingApiTest extends TestCase
         $this->assertSame(1, DB::table('appointments')->count());
     }
 
-    public function test_the_supervisor_does_not_book_by_role(): void
+    public function test_the_supervisor_books_by_role_and_the_desk_still_needs_the_grant(): void
     {
         $context = $this->context();
 
@@ -471,10 +471,30 @@ final class BookingApiTest extends TestCase
         ]);
         $this->authenticate($supervisor);
 
-        $this->postJson('/api/v1/appointments', [
+        // The owner's rule: the centre's manager books by role, the way they already
+        // cancel and reschedule by role. Their own authority over their diary is the
+        // role, not a capability somebody handed them.
+        $booked = $this->postJson('/api/v1/appointments', [
             'slot_id' => $context['slot'],
             'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'supervisor-without-booking'])->assertForbidden();
+        ], ['Idempotency-Key' => 'supervisor-books-by-role']);
+
+        $this->assertSame(201, $booked->status(), (string) json_encode($booked->json()));
+
+        // Everyone else is still held to the grant: the desk's operations is not booking.
+        $desk = $this->makeUser();
+        $deskMembership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $deskMembership, 'operations');
+        $this->authenticate($desk);
+
+        // A slot of its own, so the refusal cannot be the earlier booking's slot being
+        // taken: the answer asked for here is the authorisation's.
+        $deskSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-02 09:00:00');
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $deskSlot,
+            'patient_id' => $this->makePatient(),
+        ], ['Idempotency-Key' => 'desk-without-booking'])->assertForbidden();
     }
 
     /**
@@ -491,6 +511,11 @@ final class BookingApiTest extends TestCase
      */
     private function authenticate(string $userId): void
     {
+        // Two identities in one test: the resolved guard is cached on the application, so
+        // it has to be forgotten before the next request or the second person would be
+        // answered as the first one.
+        $this->app['auth']->forgetGuards();
+
         $user = User::query()->findOrFail($userId);
 
         $this->withToken((string) $user->createToken('booking-api-test')->plainTextToken);

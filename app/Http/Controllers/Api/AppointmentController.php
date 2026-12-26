@@ -55,11 +55,16 @@ final class AppointmentController extends Controller
 
         /** @var array<string, mixed> $patientRow */
         $patientRow = (array) $patient;
+        // Booking for a patient, by the same rule the cancel above already uses: the
+        // centre's manager books by role, and everyone else needs the `booking` grant for
+        // the branch. The role is the centre's own authority over its diary; a capability
+        // is a post somebody was given, and the manager is not one post among them.
         $actorRole = $this->actorRole(
             $user,
             $providerId,
             $patientRow['user_id'] === null ? null : (string) $patientRow['user_id'],
             (string) $slotRow['branch_id'],
+            true,
         );
 
         $result = $this->bookings->book(
