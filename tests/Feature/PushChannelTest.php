@@ -86,6 +86,35 @@ final class PushChannelTest extends TestCase
         $this->assertSame('sent', (string) $delivery->status);
     }
 
+    public function test_a_booking_the_call_centre_took_leaves_as_the_confirmation_it_is(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-1');
+        $this->recordEvent($user, [
+            'appointment_id' => 'appt-1',
+            'doctor_name' => 'هالة منصور',
+            'starts_at' => '2027-03-10T10:30:00+02:00',
+            'booking_reference' => 'T-0005',
+            'booking_channel' => 'call_center',
+        ]);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertCount(1, $sender->sent);
+        $sent = $sender->sent[0];
+
+        // The operator had the patient on the line, so the call has already happened:
+        // the booking leaves as the confirmation it is, with the doctor, the day, the
+        // time and the reference, and no promise of a call still to come.
+        $this->assertSame('تم تأكيد حجزك', $sent['title']);
+        $this->assertStringNotContainsString('سيتم تأكيد الحجز', $sent['body']);
+        $this->assertStringContainsString('د. هالة منصور', $sent['body']);
+        $this->assertStringContainsString('T-0005', $sent['body']);
+    }
+
     public function test_a_booking_the_patient_made_themselves_tells_nobody(): void
     {
         $provider = $this->makeProvider();

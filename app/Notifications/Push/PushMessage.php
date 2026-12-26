@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Push;
 
+use App\Booking\BookingChannels;
 use App\Notifications\Types\NotificationType;
 use App\Notifications\Types\Registry;
 use Carbon\CarbonImmutable;
@@ -30,14 +31,21 @@ final class PushMessage
         $data = self::data($eventType, $payload);
 
         return match ($eventType) {
-            // A booking is a request, not a confirmation: the call centre has not rung
-            // yet. «تم تأكيد حجزك» at the moment of booking told patients a call had
-            // already happened, which is the one thing the centre's own rule forbids.
-            'appointment.booked' => [
-                'title' => 'تم استلام حجزك',
-                'body' => self::when($payload, 'موعدك مع ').' · سيتم تأكيد الحجز بعد مكالمة الكول سنتر'.self::reference($payload),
-                'data' => $data,
-            ],
+            // A booking is a request until a person has rung about it. The centre's own
+            // booking is that call - the operator has the patient on the line - so it
+            // leaves as the confirmation it already is. One the desk took in person, or
+            // the patient made alone, has had no call and says so rather than claiming one.
+            'appointment.booked' => self::takenOnThePhone($payload)
+                ? [
+                    'title' => 'تم تأكيد حجزك',
+                    'body' => self::when($payload, 'موعدك مع ').self::reference($payload),
+                    'data' => $data,
+                ]
+                : [
+                    'title' => 'تم استلام حجزك',
+                    'body' => self::when($payload, 'موعدك مع ').' · سيتم تأكيد الحجز بعد مكالمة الكول سنتر'.self::reference($payload),
+                    'data' => $data,
+                ],
             // The call centre rang and the patient said yes: the same title the booking
             // carries, with the reference on its own line because that is what the patient
             // is asked for at the door.
@@ -158,6 +166,21 @@ final class PushMessage
      *
      * @param  array<string, mixed>  $payload
      */
+    /**
+     * Whether the booking was taken on the phone.
+     *
+     * The desk and the phone line book from the same console, so the channel the visit
+     * records is the one fact that separates them. A call-centre booking already had its
+     * call; telling that patient a call is still coming promises something that has
+     * already happened.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function takenOnThePhone(array $payload): bool
+    {
+        return ($payload['booking_channel'] ?? null) === BookingChannels::CALL_CENTER;
+    }
+
     /**
      * The booking's own reference, on its own line, when the event carries one.
      *
