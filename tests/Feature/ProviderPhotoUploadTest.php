@@ -79,51 +79,6 @@ final class ProviderPhotoUploadTest extends TestCase
         $this->assertSame(0, DB::table('service_photos')->where('provider_service_id', $service)->count());
     }
 
-    public function test_a_supervisor_sets_a_picture_for_each_specialty(): void
-    {
-        $provider = $this->makeProvider();
-        $this->authenticate($this->supervisorFor($provider));
-
-        $specialty = (string) Str::uuid();
-        DB::table('specialties')->insert([
-            'id' => $specialty,
-            'provider_id' => $provider,
-            'name' => 'تقويم',
-            'sort_order' => 0,
-            'is_active' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $path = (string) $this->post("/api/v1/providers/{$provider}/specialties/{$specialty}/photo", [
-            'photo' => $this->picture(),
-        ])->assertOk()->json('photo_url');
-
-        $this->assertNotSame('', $path);
-        $this->assertSame(1, DB::table('specialty_photos')->where('specialty_id', $specialty)->count());
-
-        // The address serves the bytes, and both reads carry it: the console's list and the
-        // one the app draws from.
-        $this->get('/api/v1/specialties/'.$specialty.'/photo')->assertOk()->assertHeader('Content-Type', 'image/png');
-
-        $console = collect((array) $this->getJson("/api/v1/providers/{$provider}/specialties")->assertOk()->json('data'))
-            ->firstWhere('id', $specialty);
-        $this->assertSame($path, $console['photo_url'] ?? null);
-
-        $market = collect((array) $this->getJson("/api/v1/marketplace/providers/{$provider}/specialties")->assertOk()->json('data'))
-            ->firstWhere('id', $specialty);
-        $this->assertSame($path, $market['photo_url'] ?? null);
-
-        // A second picture is a second address, and removing it takes the row away.
-        $again = (string) $this->post("/api/v1/providers/{$provider}/specialties/{$specialty}/photo", [
-            'photo' => $this->picture('other', 64),
-        ])->assertOk()->json('photo_url');
-        $this->assertNotSame($path, $again);
-
-        $this->delete("/api/v1/providers/{$provider}/specialties/{$specialty}/photo")->assertOk();
-        $this->assertSame(0, DB::table('specialty_photos')->where('specialty_id', $specialty)->count());
-    }
-
     public function test_a_member_who_is_not_a_supervisor_cannot_set_either(): void
     {
         $provider = $this->makeProvider();

@@ -11,7 +11,6 @@ use App\Scheduling\Availability;
 use App\Support\BranchProfile;
 use App\Support\Branding;
 use App\Support\ServicePhoto;
-use App\Support\SpecialtyPhoto;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -378,19 +377,12 @@ final class MarketplaceController extends Controller
                 DB::raw('COUNT(DISTINCT a.doctor_profile_id) as doctors_count'),
             ]);
 
-        // The pictures, in one query for the list: the app draws one on each specialty.
-        $photos = SpecialtyPhoto::urlsFor(array_map(
-            static fn (object $row): string => (string) ((array) $row)['id'],
-            $rows->all(),
-        ));
-
         return response()->json([
             'data' => $rows->map(static fn (object $row): array => [
                 'id' => (string) ((array) $row)['id'],
                 'name' => (string) ((array) $row)['name'],
                 'sort_order' => (int) ((array) $row)['sort_order'],
                 'doctors_count' => (int) ((array) $row)['doctors_count'],
-                'photo_url' => $photos[(string) ((array) $row)['id']] ?? null,
             ])->all(),
         ]);
     }
