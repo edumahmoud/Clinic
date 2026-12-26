@@ -457,6 +457,25 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
     }
 
+    public function test_a_move_reaches_the_desk_even_when_the_patient_has_no_account(): void
+    {
+        $context = $this->context();
+        // The patient the desk typed in has no login at all, so the only way to tell them
+        // the visit moved is a person from the centre picking up the telephone.
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => null]);
+
+        $this->actingAsCallCenter($context);
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 12:00:00');
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target])
+            ->assertCreated();
+
+        $event = DB::table('outbox_events')->where('event_type', 'appointment.rescheduled')->latest('occurred_at')->first();
+
+        $this->assertNotNull($event, 'a move must write an event');
+        $this->assertNotSame([], (array) json_decode((string) $event->recipients, true), 'the desk has to be told');
+    }
+
     public function test_the_desk_moving_the_operators_own_visit_is_still_the_desk(): void
     {
         $context = $this->context();
