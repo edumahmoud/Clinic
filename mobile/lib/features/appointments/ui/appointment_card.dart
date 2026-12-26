@@ -111,8 +111,6 @@ class AppointmentCard extends StatelessWidget {
                   startsAt: appointment.startsAt,
                   previousStartsAt: movedFrom,
                   locale: locale,
-                  reference: appointment.bookingReference,
-                  referenceLabel: l10n.t('booking.reference'),
                   price: appointment.nothingDue
                       ? null
                       : formatMoney(
@@ -283,16 +281,12 @@ class _MovedTimes extends StatelessWidget {
     required this.startsAt,
     required this.previousStartsAt,
     required this.locale,
-    required this.reference,
-    required this.referenceLabel,
     required this.price,
   });
 
   final DateTime startsAt;
   final DateTime previousStartsAt;
   final String locale;
-  final String? reference;
-  final String referenceLabel;
 
   /// What the visit costs, when anything is owed: a card that moved is still a booking
   /// with a price on it, and losing the amount because the time changed would be a
@@ -301,10 +295,6 @@ class _MovedTimes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? bookingReference = (reference ?? '').trim().isEmpty
-        ? null
-        : reference!.trim();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -340,21 +330,13 @@ class _MovedTimes extends StatelessWidget {
             ),
           ),
         ),
-        if (bookingReference != null || price != null) ...<Widget>[
+        if (price != null) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  bookingReference == null
-                      ? ''
-                      : '$referenceLabel: $bookingReference',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ),
+              // The reference is drawn once, by the card itself, under whatever the
+              // time block is: on a moved card it used to appear twice.
+              const Spacer(),
               if (price != null)
                 Text(
                   price!,
