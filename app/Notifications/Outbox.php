@@ -270,7 +270,7 @@ final class Outbox
             return '';
         }
 
-        return $start->translatedFormat('l j F').' · '.$start->format('H:i');
+        return $start->translatedFormat('l j F').' · '.$start->translatedFormat('g:i a');
     }
 
     public static function recordTransition(

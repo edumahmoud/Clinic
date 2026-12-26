@@ -193,7 +193,9 @@ final class PushMessage
             return $line;
         }
 
-        return $line.' · '.$start->translatedFormat('l j F').' · '.$start->format('H:i');
+        // The clock the app reads everywhere: twelve hours with ص/م. A notification is
+        // the worst place to switch to a 24-hour clock.
+        return $line.' · '.$start->translatedFormat('l j F').' · '.$start->translatedFormat('g:i a');
     }
 
     /**
