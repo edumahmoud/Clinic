@@ -533,18 +533,20 @@ final class ProviderCatalogue
                 ]);
             }
 
-            // Republishing replaces the week, and the week is the doctor's: every other
-            // published week he has - whichever service it was published through - stops
-            // being the current one. That is what keeps one grid over his hours instead
-            // of one per service.
+            // Republishing replaces the week in this branch: every other published week he
+            // has here - whichever service it was published through - stops being the
+            // current one. His week in another branch is that branch's, and it stays.
             $retired = DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where(function ($doctor) use ($offering, $offeringId): void {
+                ->where(function ($doctor) use ($offeringId): void {
                     // A week written before the doctor column existed names its doctor
                     // only through the offering, and it is still his week.
                     $doctor->where('doctor_profile_id', $doctorProfileId)
                         ->orWhere(function ($legacy) use ($offeringId): void {
-                            $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
+                            $legacy->whereNull('doctor_profile_id')->when(
+                                $offeringId !== null,
+                                static fn ($only) => $only->where('offering_id', $offeringId),
+                            );
                         });
                 })
                 ->where('id', '<>', $scheduleId)
