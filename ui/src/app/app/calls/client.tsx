@@ -12,7 +12,7 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
 import { dayLabel, money, time12 } from "@/lib/format";
-import { worksCalls } from "@/lib/permissions";
+import { isManager, worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
 import { useCallWorklist, type Visit } from "@/lib/visits";
@@ -102,9 +102,19 @@ export default function CallsPage() {
   const queue = visible.filter((visit) => !visit.hasOwner);
   const mine = visible.filter((visit) => visit.claimedByMe);
 
+  // Whose calls the filters may name. A per-employee filter is the manager's: on the
+  // phone line the three that matter are the pool, everything this employee may see, and
+  // their own, and a chip carrying a colleague's name would offer a load they cannot read
+  // - the API refuses that question outright. The manager reads every load, so the names
+  // are his to sort by. The holder's name stays on every row either way: that is what
+  // stops two people calling the same patient.
+  const manager = profile !== null && isManager(profile);
+
   // The employees who actually hold a call in this list, by name, with their count: the
   // filters are made from the list rather than from the team, so no chip can be empty.
   const holders = useMemo(() => {
+    if (!manager) return [];
+
     const byHolder = new Map<string, { id: string; name: string; count: number }>();
 
     for (const visit of visible) {
@@ -118,11 +128,20 @@ export default function CallsPage() {
       });
     }
 
-    return [...byHolder.values()].sort((left, right) => right.count - left.count);
-  }, [visible]);
+    // The manager's own calls are «قائمتي», not a second chip with his name on it.
+    return [...byHolder.values()]
+      .filter((entry) => entry.name !== (profile?.name ?? ""))
+      .sort((left, right) => right.count - left.count);
+  }, [visible, manager, profile]);
 
   const rows =
-    holder === "all" ? visible : holder === "free" ? queue : visible.filter((visit) => visit.ownerName === holder);
+    holder === "all"
+      ? visible
+      : holder === "free"
+        ? queue
+        : holder === "mine"
+          ? mine
+          : visible.filter((visit) => visit.ownerName === holder);
 
   const take = async (visit: Visit) => {
     if (providerId === null) return;
@@ -187,7 +206,8 @@ export default function CallsPage() {
         {[
           { key: "all", label: "الكل", count: visible.length },
           { key: "free", label: "بلا مستلم", count: queue.length },
-          ...holders.map((holder) => ({ key: holder.id, label: holder.name, count: holder.count })),
+          { key: "mine", label: "قائمتي", count: mine.length },
+          ...holders.map((entry) => ({ key: entry.id, label: entry.name, count: entry.count })),
         ].map((entry) => (
           <button
             key={entry.key}

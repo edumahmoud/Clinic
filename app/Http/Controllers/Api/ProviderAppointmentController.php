@@ -892,6 +892,19 @@ final class ProviderAppointmentController extends Controller
                 is_string($owner) && $owner === 'none',
                 static fn (Builder $query): Builder => $query->whereNull('a.confirmation_owner_user_id')
             )
+            // One named employee's calls are the manager's filter. A member of the phone
+            // line who names a colleague is refused rather than answered with a list that
+            // quietly means something else: the three filters they are given are the
+            // pool, everything they may see, and their own, and a fourth one invented in
+            // the query string must not become a way to read a colleague's load.
+            ->when(
+                is_string($owner) && Str::isUuid($owner),
+                function (Builder $query) use ($owner, $isSupervisor): void {
+                    abort_unless($isSupervisor, 403, 'claim_filter_forbidden');
+
+                    $query->where('a.confirmation_owner_user_id', $owner);
+                }
+            )
             // The pool plus my own calls. Not a filter the client may drop: a colleague's
             // call is not in this employee's answer, whatever the query string says.
             ->when(
