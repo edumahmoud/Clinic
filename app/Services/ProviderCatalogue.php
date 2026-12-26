@@ -462,14 +462,14 @@ final class ProviderCatalogue
         string $timezone,
         array $rules,
     ): array {
-        if ($doctorProfileId === '' || ! DB::table('doctor_profiles')
+        if ($doctorProfileId === '' || !DB::table('doctor_profiles')
             ->where('id', $doctorProfileId)
             ->where('provider_id', $providerId)
             ->exists()) {
             throw new InvalidArgumentException('doctor_not_found');
         }
 
-        if (! DB::table('branches')
+        if (!DB::table('branches')
             ->where('id', $branchId)
             ->where('provider_id', $providerId)
             ->exists()) {
@@ -614,7 +614,6 @@ final class ProviderCatalogue
                         });
                 })
                 ->update(['status' => 'cancelled', 'updated_at' => $now]);
-
 
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });
