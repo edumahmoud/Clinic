@@ -624,6 +624,8 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.offerings.store');
                 Route::patch('providers/{provider}/offerings/{offering}', [ProviderCatalogueController::class, 'updateOffering'])
                     ->name('providers.offerings.update');
+                Route::post('providers/{provider}/doctors/{doctor}/branches/{branch}/schedule', [ProviderCatalogueController::class, 'publishDoctorWeek'])
+                    ->name('providers.doctors.schedule.publish');
                 Route::post('providers/{provider}/offerings/{offering}/schedule', [ProviderCatalogueController::class, 'publishSchedule'])
                     ->name('providers.offerings.schedule');
                 Route::post('providers/{provider}/offerings/{offering}/slots', [ProviderCatalogueController::class, 'generateSlots'])

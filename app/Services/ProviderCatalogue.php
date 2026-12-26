@@ -431,21 +431,61 @@ final class ProviderCatalogue
         $offering = $this->requireOffering($providerId, $offeringId);
 
         // The week is kept for a doctor in a branch. The offering is how the screen reached
-        // it, and it names the branch when the caller does not; a week with neither is a
-        // week nobody could work.
-        $branchId = $branchId ?? (string) ($offering['branch_id'] ?? '');
+        // it, and it names the branch when the caller does not.
+        return $this->publishWeek(
+            $providerId,
+            (string) ($offering['doctor_profile_id'] ?? ''),
+            $offeringId,
+            $branchId ?? (string) ($offering['branch_id'] ?? ''),
+            $actorId,
+            $timezone,
+            $rules,
+        );
+    }
+
+    /**
+     * A doctor's week in one branch.
+     *
+     * The offering is optional: opening hours are the doctor's in that branch, and the
+     * services he takes on there are a separate question. `null` says this week was
+     * published for the doctor himself, so it generates no slots of its own.
+     *
+     * @param  array<int, array<string, mixed>>  $rules
+     * @return array{schedule_id: string, version: int}
+     */
+    public function publishWeek(
+        string $providerId,
+        string $doctorProfileId,
+        ?string $offeringId,
+        string $branchId,
+        string $actorId,
+        string $timezone,
+        array $rules,
+    ): array {
+        if ($doctorProfileId === '' || ! DB::table('doctor_profiles')
+            ->where('id', $doctorProfileId)
+            ->where('provider_id', $providerId)
+            ->exists()) {
+            throw new InvalidArgumentException('doctor_not_found');
+        }
+
+        if (! DB::table('branches')
+            ->where('id', $branchId)
+            ->where('provider_id', $providerId)
+            ->exists()) {
+            throw new InvalidArgumentException('branch_not_found');
+        }
 
         if ($rules === []) {
             throw new InvalidArgumentException('schedule_needs_rules');
         }
 
-        return DB::transaction(function () use ($providerId, $offeringId, $actorId, $timezone, $rules, $offering): array {
-            // The version counts the offering's weeks, because that is the key the table
-            // still holds; what makes it the doctor's week is the retire and withdraw
-            // below, which reach across every offering he publishes.
+        return DB::transaction(function () use ($providerId, $doctorProfileId, $offeringId, $branchId, $actorId, $timezone, $rules): array {
+            // The version counts the weeks this doctor already has in this branch: the
+            // week is his in a branch, and the offering is only how the screen got here.
             $version = (int) DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                ->where('doctor_profile_id', $doctorProfileId)
                 ->when(
                     $branchId === '',
                     static fn ($week) => $week->whereNull('branch_id'),
@@ -464,7 +504,7 @@ final class ProviderCatalogue
                 // The week is the doctor's: the offering is how the screen reached it,
                 // not who owns it. Publishing for any one of his services publishes his
                 // week, and the patient sees every service against that one week.
-                'doctor_profile_id' => (string) ($offering['doctor_profile_id'] ?? ''),
+                'doctor_profile_id' => $doctorProfileId,
                 'schedule_version' => $version,
                 'timezone' => $timezone,
                 'status' => 'published',
@@ -502,7 +542,7 @@ final class ProviderCatalogue
                 ->where(function ($doctor) use ($offering, $offeringId): void {
                     // A week written before the doctor column existed names its doctor
                     // only through the offering, and it is still his week.
-                    $doctor->where('doctor_profile_id', (string) ($offering['doctor_profile_id'] ?? ''))
+                    $doctor->where('doctor_profile_id', $doctorProfileId)
                         ->orWhere(function ($legacy) use ($offeringId): void {
                             $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
                         });
@@ -537,6 +577,10 @@ final class ProviderCatalogue
                     // by the offering it was published through and its own version, so a
                     // second service's week is not withdrawn by publishing the first.
                     foreach ($retired as $week) {
+                        if ($week->offering_id === null) {
+                            continue;
+                        }
+
                         $retiring->orWhere(function ($weekSlots) use ($week): void {
                             $weekSlots->where('offering_id', (string) $week->offering_id)
                                 ->where('schedule_version', (int) $week->schedule_version);
@@ -569,7 +613,6 @@ final class ProviderCatalogue
                 })
                 ->update(['status' => 'cancelled', 'updated_at' => $now]);
 
-            unset($offering);
 
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });

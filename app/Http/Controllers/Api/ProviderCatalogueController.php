@@ -290,6 +290,59 @@ final class ProviderCatalogueController extends Controller
         });
     }
 
+    /**
+     * A doctor's week in a branch, with no service behind it.
+     *
+     * Opening hours belong to the doctor in a branch; the services he takes on there are a
+     * separate question, and a new doctor has none yet. Refusing the week until a service
+     * exists is what kept a clinic from ever reaching the screen that needs it.
+     */
+    public function publishDoctorWeek(Request $request, string $provider, string $doctor, string $branch): JsonResponse
+    {
+        $data = $request->validate([
+            'timezone' => ['nullable', 'string', 'max:64'],
+            'rules' => ['required', 'array', 'min:1'],
+            'rules.*.weekday' => ['required', 'integer', 'between:0,6'],
+            'rules.*.local_start' => ['required', 'date_format:H:i'],
+            'rules.*.local_end' => ['required', 'date_format:H:i'],
+            'rules.*.break_start' => ['nullable', 'date_format:H:i'],
+            'rules.*.break_end' => ['nullable', 'date_format:H:i'],
+            'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
+        ]);
+
+        /** @var array<int, array<string, mixed>> $rules */
+        $rules = $data['rules'];
+
+        foreach ($rules as $rule) {
+            if ((string) $rule['local_end'] <= (string) $rule['local_start']) {
+                return response()->json(['reason' => 'rule_window_invalid'], 422);
+            }
+        }
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return $this->attempt(function () use ($request, $provider, $doctor, $branch, $user, $data, $rules): JsonResponse {
+            $result = $this->catalogue->publishWeek(
+                $provider,
+                $doctor,
+                null,
+                $branch,
+                $user->id,
+                (string) ($data['timezone'] ?? 'Africa/Cairo'),
+                $rules,
+            );
+
+            $this->audit($request, $provider, 'schedule.published', 'doctor', $doctor, [], [
+                'branch_id' => $branch,
+                'timezone' => (string) ($data['timezone'] ?? 'Africa/Cairo'),
+                'rules' => $rules,
+            ]);
+
+            return response()->json($result, 201);
+        });
+    }
+
     public function generateSlots(Request $request, string $provider, string $offering): JsonResponse
     {
         $data = $request->validate([
