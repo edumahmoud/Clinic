@@ -388,5 +388,4 @@ final class ClinicSeeder extends Seeder
 
         return $doctorId;
     }
-
 }
