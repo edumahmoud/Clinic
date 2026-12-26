@@ -585,9 +585,12 @@ void main() {
   // draw, so the circle is part-way round. Frame 3 is near the end of the draw. Frame 4
   // is after the words arrive. A screen that drew the mark instantly would show the same
   // finished circle in all four, which is the bug this test exists to catch.
-  testWidgets('golden: the result mark draws itself, then the words arrive', (
-    tester,
-  ) async {
+  // The screen arrives as a sequence, so it is photographed as one: five frames at known
+  // moments. 100ms: nothing drawn yet. 250ms: the circle part-way round. 520ms: the tick
+  // part-way along its path. 800ms: the heading has arrived and the line is following.
+  // 1400ms: the card is in place and the screen is finished. A screen that drew
+  // everything at once would show the same finished picture in all five.
+  testWidgets('golden: the result screen draws itself in sequence', (tester) async {
     final harness = await harnessFor(tester, locale: 'ar');
     final slot = Slot(
       id: 'slot-0',
@@ -613,25 +616,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/90_result_mark_t0100_ar.png'),
+      matchesGoldenFile('goldens/90_result_sequence_0100_ar.png'),
     );
 
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 150));
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/91_result_mark_t0350_ar.png'),
+      matchesGoldenFile('goldens/91_result_sequence_0250_ar.png'),
     );
 
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 270));
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/92_result_mark_t0750_ar.png'),
+      matchesGoldenFile('goldens/92_result_sequence_0520_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 280));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/93_result_sequence_0800_ar.png'),
     );
 
     await tester.pump(const Duration(milliseconds: 600));
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/93_result_mark_t1350_ar.png'),
+      matchesGoldenFile('goldens/94_result_sequence_1400_ar.png'),
     );
   });
 
