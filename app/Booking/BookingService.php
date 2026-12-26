@@ -958,52 +958,60 @@ final class BookingService
 
                 $now = now();
                 // The actor is what tells a move the centre made from one the patient
-                // made: the centre moves a visit on the patient's word, so the new time
-                // is confirmed as it is booked; a move the patient makes alone has had
-                // no call, and the visit that lands there is محجوز again.
+                // made: the centre moves a visit on the patient's word, so the time it
+                // lands on is confirmed as it is booked; a move the patient makes alone
+                // has had no call, and the visit that lands there is محجوز again.
                 $movedByStaff = $actorRole === AppointmentHistory::PROVIDER;
-                $newAppointmentId = (string) Str::uuid();
-                $newReference = BookingReference::generate();
 
-                // Reserve the new capacity first; release the old one after it.
-                DB::table('appointments')->insert([
-                    'id' => $newAppointmentId,
-                    'booking_reference' => $newReference,
-                    'provider_id' => $providerId,
-                    'branch_id' => $destinationBranch,
-                    'patient_id' => (string) $current['patient_id'],
-                    'doctor_profile_id' => $doctorId,
-                    'offering_id' => (string) $offeringRow['id'],
-                    'slot_id' => $newSlotId,
-                    'booking_mode' => (string) $offeringRow['booking_mode'],
-                    'booking_channel' => (string) $current['booking_channel'],
-                    'starts_at' => $newStartsAt->toDateTimeString(),
-                    'ends_at' => $newEndsAt->toDateTimeString(),
-                    'duration_minutes' => (int) $newStartsAt->diffInMinutes($newEndsAt),
-                    // Same offering: the price the patient agreed to travels with the
-                    // move. Different offering: the new service's price applies.
-                    'price_minor' => $offeringChanged
-                        ? (int) $offeringRow['price_minor']
-                        : (int) $current['price_minor'],
-                    'currency' => $offeringChanged
-                        ? (string) $offeringRow['currency']
-                        : (string) $current['currency'],
-                    'status' => $status,
-                    'confirmation_state' => $movedByStaff ? 'confirmed' : 'booked',
-                    'confirmation_owner_user_id' => $movedByStaff ? $actorUserId : null,
-                    'confirmation_updated_at' => $movedByStaff ? $now : null,
-                    'confirmation_updated_by_user_id' => $movedByStaff ? $actorUserId : null,
-                    'cancellation_policy' => $current['cancellation_policy'],
-                    'actor_user_id' => $actorUserId,
-                    'rescheduled_from_id' => $appointmentId,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
+                // The visit is the same visit. It keeps its id, its reference and the money
+                // hanging on it, and only its time changes: a new row would be a cancel and
+                // a rebook wearing the word «تأجيل», and the patient's own code would change
+                // under him while he was reading it.
+                $oldStartsAt = CarbonImmutable::parse((string) $current['starts_at'], 'UTC');
+                $oldSlotId = $current['slot_id'] === null ? null : (string) $current['slot_id'];
+
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->update([
+                        'branch_id' => $destinationBranch,
+                        'offering_id' => (string) $offeringRow['id'],
+                        'slot_id' => $newSlotId,
+                        'starts_at' => $newStartsAt->toDateTimeString(),
+                        'ends_at' => $newEndsAt->toDateTimeString(),
+                        'duration_minutes' => (int) $newStartsAt->diffInMinutes($newEndsAt),
+                        // Same offering: the price the patient agreed to stays. A different
+                        // one: the new service's price applies.
+                        'price_minor' => $offeringChanged
+                            ? (int) $offeringRow['price_minor']
+                            : (int) $current['price_minor'],
+                        'currency' => $offeringChanged
+                            ? (string) $offeringRow['currency']
+                            : (string) $current['currency'],
+                        'confirmation_state' => $movedByStaff ? 'confirmed' : 'booked',
+                        'confirmation_owner_user_id' => $movedByStaff ? $actorUserId : null,
+                        'confirmation_updated_at' => $movedByStaff ? $now : null,
+                        'confirmation_updated_by_user_id' => $movedByStaff ? $actorUserId : null,
+                        'updated_at' => $now,
+                    ]);
+
+                // The old slot goes back to the day before the new one is taken: the
+                // release is keyed to the reservation that still points at it.
+                if ($oldSlotId !== null && $oldSlotId !== $newSlotId) {
+                    CapacityRelease::forAppointment(
+                        $providerId,
+                        $appointmentId,
+                        $oldSlotId,
+                        'released',
+                        'released',
+                        $now,
+                    );
+                }
 
                 DB::table('appointment_reservations')->insert([
                     'id' => (string) Str::uuid(),
                     'provider_id' => $providerId,
-                    'appointment_id' => $newAppointmentId,
+                    'appointment_id' => $appointmentId,
                     'slot_id' => $newSlotId,
                     'patient_id' => (string) $current['patient_id'],
                     'requester_user_id' => $actorUserId,
@@ -1013,35 +1021,47 @@ final class BookingService
                     'updated_at' => $now,
                 ]);
 
-                DB::table('doctor_occupancy_blocks')->insert([
-                    'id' => (string) Str::uuid(),
-                    'doctor_profile_id' => $doctorId,
-                    'provider_id' => $providerId,
-                    'appointment_id' => $newAppointmentId,
-                    'occupied_start' => $newStartsAt->toDateTimeString(),
-                    'occupied_end' => $newEndsAt->toDateTimeString(),
-                    'status' => 'active',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
+                $occupancy = DB::table('doctor_occupancy_blocks')
+                    ->where('provider_id', $providerId)
+                    ->where('appointment_id', $appointmentId)
+                    ->where('status', 'active')
+                    ->orderByDesc('created_at')
+                    ->first(['id']);
+
+                if ($occupancy !== null) {
+                    // The doctor's day moves with the visit rather than gaining a second
+                    // block: one visit, one occupancy.
+                    DB::table('doctor_occupancy_blocks')
+                        ->where('provider_id', $providerId)
+                        ->where('id', (string) $occupancy->id)
+                        ->update([
+                            'doctor_profile_id' => $doctorId,
+                            'occupied_start' => $newStartsAt->toDateTimeString(),
+                            'occupied_end' => $newEndsAt->toDateTimeString(),
+                            'updated_at' => $now,
+                        ]);
+                } else {
+                    DB::table('doctor_occupancy_blocks')->insert([
+                        'id' => (string) Str::uuid(),
+                        'doctor_profile_id' => $doctorId,
+                        'provider_id' => $providerId,
+                        'appointment_id' => $appointmentId,
+                        'occupied_start' => $newStartsAt->toDateTimeString(),
+                        'occupied_end' => $newEndsAt->toDateTimeString(),
+                        'status' => 'active',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
 
                 DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
                     ->where('id', $newSlotId)
                     ->update(['status' => 'held', 'updated_at' => $now]);
 
-                CapacityRelease::forAppointment(
-                    $providerId,
-                    $appointmentId,
-                    $current['slot_id'] === null ? null : (string) $current['slot_id'],
-                    'released',
-                    'released',
-                    $now,
-                );
-
                 if ($offeringChanged) {
-                    // A different service is a different amount: close the old
-                    // obligation and open a new one at the new price.
+                    // A different service is a different amount: close the old obligation
+                    // and open a new one at the new price, on this same visit.
                     if ($obligationRow !== null) {
                         DB::table('payment_obligations')
                             ->where('provider_id', $providerId)
@@ -1065,7 +1085,7 @@ final class BookingService
 
                     ObligationService::createForAppointment(
                         $providerId,
-                        $newAppointmentId,
+                        $appointmentId,
                         (int) $offeringRow['price_minor'],
                         (string) $offeringRow['currency'],
                         (string) $offeringRow['collection_policy'],
@@ -1073,25 +1093,15 @@ final class BookingService
                         $actorUserId,
                         $correlationId,
                     );
-                } else {
-                    // Same service: the money follows the appointment, so the
-                    // obligation must not keep pointing at the one it replaced.
-                    DB::table('payment_obligations')
-                        ->where('provider_id', $providerId)
-                        ->where('appointment_id', $appointmentId)
-                        ->update(['appointment_id' => $newAppointmentId, 'updated_at' => $now]);
                 }
+                // Same service: the obligation already hangs on this visit and follows it.
 
-                $moved = ['status' => 'rescheduled', 'updated_at' => $now];
-
-                if ($late) {
-                    $moved['late_rescheduled_at'] = $now;
-                }
-
-                DB::table('appointments')
-                    ->where('provider_id', $providerId)
-                    ->where('id', $appointmentId)
-                    ->update($moved);
+                // One row for the move, and it names both times: this is the row the
+                // patient is read back, and the row the desk sees between two patients.
+                $zone = (string) (DB::table('branches')->where('id', $destinationBranch)->value('timezone') ?: 'Africa/Cairo');
+                $spoken = 'نُقل الموعد من '
+                    .$oldStartsAt->setTimezone($zone)->format('Y-m-d H:i')
+                    .' إلى '.$newStartsAt->setTimezone($zone)->format('Y-m-d H:i');
 
                 AppointmentHistory::record(
                     $providerId,
@@ -1100,22 +1110,7 @@ final class BookingService
                     'rescheduled',
                     $actorUserId,
                     $actorRole,
-                    // No machine text here: this row is read back to the patient as the
-                    // reason for the move. Which visit took this one's place is a fact
-                    // the row already carries - `appointments.rescheduled_from_id` on the
-                    // new visit - so the sentence stays empty unless a person writes one.
-                    null,
-                    $correlationId,
-                );
-
-                AppointmentHistory::record(
-                    $providerId,
-                    $newAppointmentId,
-                    null,
-                    $status,
-                    $actorUserId,
-                    $actorRole,
-                    null,
+                    $spoken,
                     $correlationId,
                 );
 
@@ -1126,14 +1121,14 @@ final class BookingService
                         null,
                         'appointment.confirmation.confirmed',
                         'appointment',
-                        $newAppointmentId,
+                        $appointmentId,
                         ['confirmation_state' => 'booked'],
                         ['confirmation_state' => 'confirmed'],
                         $destinationBranch,
                     );
                 }
 
-                return new BookingResult('rescheduled', $newAppointmentId, null, false, true, $newReference);
+                return new BookingResult('rescheduled', $appointmentId, null, false, true, (string) $current['booking_reference']);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, '', '');
