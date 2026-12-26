@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Booking\BranchTime;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MarketplaceAvailabilityRequest;
+use App\Pricing\Offers;
 use App\Scheduling\Availability;
 use App\Support\BranchProfile;
 use App\Support\Branding;
@@ -238,13 +239,23 @@ final class MarketplaceController extends Controller
             ];
         }
 
+        // One question for the whole page: is any offer live here at all? The common
+        // answer is no, and then no row costs a query. When one is live, the rule stays
+        // where it already lives - Offers::best - instead of being copied into a read.
+        $hasLiveOffer = DB::table('price_offers')
+            ->where('provider_id', $provider)
+            ->where('status', 'active')
+            ->where('starts_at', '<=', now()->utc()->toDateTimeString())
+            ->where('ends_at', '>', now()->utc()->toDateTimeString())
+            ->exists();
+
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
             ->whereIn('provider_service_id', $directServices)
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor, $serviceNames): array {
+            ->map(function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor, $serviceNames, $hasLiveOffer, $provider): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -277,6 +288,17 @@ final class MarketplaceController extends Controller
                     'duration_minutes' => (int) $offering['duration_minutes'],
                     // Undetermined is null, not zero: the app draws «يُحدد لاحقاً».
                     'price_minor' => $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
+                    // An offer is shown as an offer: the price the centre published
+                    // stays the price, and what the patient pays is the offer's number.
+                    'offer' => $hasLiveOffer
+                        ? app(Offers::class)->shape(
+                            $provider,
+                            $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
+                            (string) $offering['provider_service_id'],
+                            (string) $offering['doctor_profile_id'],
+                            $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
+                        )
+                        : null,
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
                     'doctor_name' => $doctor['name'] ?? null,

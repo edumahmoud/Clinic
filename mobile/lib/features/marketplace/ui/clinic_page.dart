@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
-import '../../../core/format.dart';
+import '../../../core/widgets/offer_price.dart';
 import '../../../core/widgets/service_thumb.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
@@ -144,21 +144,15 @@ class _ClinicPageState extends State<ClinicPage> {
                           ),
                         ),
                       ),
-                      Text(
-                        !offering.priceKnown
-                            ? l10n.t('booking.priceLater')
-                            : offering.priceMinor == 0
-                            ? l10n.t('booking.free')
-                            : formatMoney(
-                                offering.priceMinor,
-                                offering.currency,
-                                locale,
-                              ),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
-                        ),
+                      OfferPrice(
+                        priceMinor: offering.priceMinor,
+                        currency: offering.currency,
+                        priceKnown: offering.priceKnown,
+                        locale: locale,
+                        offer: offering.offer,
+                        freeLabel: l10n.t('booking.free'),
+                        laterLabel: l10n.t('booking.priceLater'),
+                        weight: FontWeight.w600,
                       ),
                     ],
                   ),
