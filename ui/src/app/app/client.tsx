@@ -97,6 +97,58 @@ export default function DashboardPage() {
   const supervisor = profile?.roles.includes("provider_supervisor") ?? false;
 
   const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+/**
+ * The clock a moment happened at, in the clinic's own time.
+ *
+ * The API sends the arrival and the start as timestamps; the row says them the way the
+ * rest of the screen says a time.
+ */
+const momentClock = (iso: string): string => {
+  const at = new Date(iso.includes("T") ? iso : `${iso.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(at.getTime())) return "";
+
+  return time12(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(at),
+  );
+};
+
+/** A visit whose hour has gone with nobody arrived, and nobody has recorded anything. */
+const late = (item: Visit): boolean => {
+  if (!["confirmed", "booked", "not_confirmed"].includes(item.status)) return false;
+
+  const hour = `${item.date} ${item.time}`;
+
+  return hour < clinicNow();
+};
+
+/** What the row adds under its state: when they arrived, or when the doctor began. */
+const presenceNote = (item: Visit): string | null => {
+  if (item.status === "in_progress" && item.startedAt !== null) return `بدأ ${momentClock(item.startedAt)}`;
+  if (item.checkedInAt !== null) return `وصل ${momentClock(item.checkedInAt)}`;
+
+  return null;
+};
+
+/** The clinic's own clock, to the minute: a visit whose hour has gone is late. */
+const clinicNow = (): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .format(new Date())
+    .replace(",", "");
+
   const todayMoney = useTodayRevenue(providerId);
   const weekCounts = useWeekCounts(providerId);
   const weekRevenue = useWeekRevenue(providerId);
@@ -389,13 +441,26 @@ export default function DashboardPage() {
                       {visitState(item.status, item.confirmation).label}
                     </span>
                   </div>
-                  {/* The word is the state; only the visit happening now takes the colour. */}
+                  {/* The word is the state, and under it the clock that proves it: when the
+                      patient arrived, when the doctor took them, or that the hour went by
+                      with nobody there. Only the visit happening now takes the colour. */}
                   <span
                     className={`hidden w-[88px] shrink-0 text-[12px] sm:block ${
-                      item.status === "in_progress" ? "font-semibold text-[var(--brand)]" : "text-[var(--muted)]"
+                      item.status === "in_progress"
+                        ? "font-semibold text-[var(--brand)]"
+                        : late(item)
+                          ? "font-semibold text-[var(--alert)]"
+                          : "text-[var(--muted)]"
                     }`}
                   >
-                    {item.status === "in_progress" ? "عند الدكتور" : visitState(item.status, item.confirmation).label}
+                    {item.status === "in_progress"
+                      ? "عند الدكتور"
+                      : late(item)
+                        ? "تأخّر"
+                        : visitState(item.status, item.confirmation).label}
+                    {presenceNote(item) === null ? null : (
+                      <span className="mt-0.5 block text-[11px] font-normal text-[var(--muted)]">{presenceNote(item)}</span>
+                    )}
                   </span>
                   {/* Money only where there is money: an empty cell says nothing owed. */}
                   {isDoctor ? null : (
