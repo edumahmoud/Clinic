@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { centreMark } from "@/lib/format";
+import { brandVariables } from "@/lib/palette";
 import type { Visit } from "@/lib/visits";
 import type { LoadState } from "@/lib/visits";
 
@@ -21,15 +23,22 @@ export function QueueView({
   rows,
   state,
   staleSince,
-  centre,
+  branding,
   now,
 }: {
   rows: Visit[];
   state: LoadState;
   staleSince: string | null;
-  centre: string;
+  /** The centre's own face: the same branding every other screen draws, not a copy. */
+  branding: { name: string | null; colour: string | null; logoUrl: string | null };
   now: Date | null;
 }) {
+  // One colour in, the ramp out - the same function the console's shell uses, so the
+  // wall shows the centre's colour rather than the deployment's.
+  const palette = brandVariables(branding.colour, null);
+  const brand = palette["--brand"];
+  const onBrand = palette["--brand-on"];
+  const mark = centreMark(branding.name);
   const serving = pickServing(rows);
   const waiting = pickWaiting(rows);
   const next = pickNext(rows);
@@ -41,10 +50,43 @@ export function QueueView({
     // is exactly the viewport, the type scales with its height, and the only thing that
     // ever scrolls is the waiting list itself.
     <main className="flex min-h-0 flex-1 flex-col gap-[clamp(10px,2.2vh,32px)] overflow-hidden p-[clamp(14px,3vh,48px)]">
-      <header className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--line)] pb-[clamp(8px,1.6vh,24px)]">
-        <div>
-          <p className="text-[clamp(12px,1.6vh,15px)] font-semibold text-[var(--muted)]">{centre}</p>
-          <h1 className="mt-1 text-[clamp(22px,4.4vh,42px)] font-bold leading-tight text-[var(--ink)]">قائمة الانتظار</h1>
+      <header
+        className="flex flex-wrap items-center justify-between gap-4 border-b-[3px] pb-[clamp(8px,1.6vh,24px)]"
+        style={{ borderColor: brand }}
+      >
+        <div className="flex min-w-0 items-center gap-[clamp(10px,1.8vh,22px)]">
+          {/* The centre's own mark, or the two letters it wears until it has one: a centre
+              that has not uploaded a logo still has a face on this screen. */}
+          {branding.logoUrl === null ? (
+            <span
+              aria-hidden="true"
+              className="grid shrink-0 place-items-center rounded-[4px] font-bold"
+              style={{
+                background: brand,
+                color: onBrand,
+                width: "clamp(44px, 9vh, 92px)",
+                height: "clamp(44px, 9vh, 92px)",
+                fontSize: "clamp(16px, 3.4vh, 34px)",
+              }}
+            >
+              {mark === "" ? "م" : mark}
+            </span>
+          ) : (
+            <img
+              src={branding.logoUrl}
+              alt={branding.name ?? ""}
+              className="shrink-0 object-contain"
+              style={{ height: "clamp(44px, 9vh, 92px)", width: "auto", maxWidth: "clamp(120px, 22vh, 260px)" }}
+            />
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-[clamp(17px,3vh,32px)] font-bold leading-tight text-[var(--ink)]">
+              {branding.name ?? "المركز"}
+            </p>
+            <h1 className="mt-[2px] text-[clamp(12px,1.7vh,16px)] font-semibold tracking-wide text-[var(--muted)]">
+              قائمة الانتظار
+            </h1>
+          </div>
         </div>
         <p className="text-[clamp(20px,4vh,38px)] font-bold tabular-nums text-[var(--ink-soft)]" dir="ltr">
           {clock(now)}
@@ -54,13 +96,20 @@ export function QueueView({
       <div className="grid min-h-0 flex-1 items-stretch gap-[clamp(12px,2.4vh,32px)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-[clamp(10px,2vh,32px)]">
           <section aria-labelledby="serving" className="flex min-h-0 flex-1 flex-col">
-            <h2 id="serving" className="text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide text-[var(--muted)]">الآن في العيادة</h2>
+            <h2 id="serving">
+              <span
+                className="inline-block rounded-[4px] px-2 py-[3px] text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide"
+                style={{ background: brand, color: onBrand }}
+              >
+                الآن في العيادة
+              </span>
+            </h2>
             <Panel quiet={serving === null}>
               {serving === null ? (
                 <p className="text-[clamp(17px,3vh,26px)] font-semibold text-[var(--muted)]">لا أحد داخل العيادة الآن</p>
               ) : (
                 <>
-                  <p className="text-[clamp(30px,7vh,64px)] font-bold leading-none tabular-nums text-[var(--ink)]" dir="ltr">
+                  <p className="text-[clamp(30px,7vh,64px)] font-bold leading-none tabular-nums" style={{ color: brand }} dir="ltr">
                     {serving.ref}
                   </p>
                   <p className="mt-2 text-[clamp(16px,2.6vh,24px)] font-semibold text-[var(--ink-soft)]">{doctor(serving)}</p>
@@ -84,7 +133,7 @@ export function QueueView({
                   </p>
                   <p className="mt-2 text-[clamp(14px,2.2vh,20px)] font-semibold text-[var(--ink-soft)]">{doctor(next)}</p>
                   <p className="mt-1 text-[clamp(12px,1.6vh,15px)] text-[var(--muted)]">
-                    {next.serviceName} — {next.time}
+                    {next.serviceName} — {roomDigits(next.time)}
                   </p>
                 </>
               )}
@@ -95,7 +144,7 @@ export function QueueView({
         <section aria-labelledby="waiting" className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-baseline justify-between">
             <h2 id="waiting" className="text-[clamp(12px,1.6vh,15px)] font-semibold tracking-wide text-[var(--muted)]">في الانتظار</h2>
-            <span className="text-[clamp(12px,1.6vh,15px)] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : `${waiting.length}`}</span>
+            <span className="text-[clamp(12px,1.6vh,15px)] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : roomDigits(`${waiting.length}`)}</span>
           </div>
 
           {waiting.length === 0 ? (
@@ -110,7 +159,7 @@ export function QueueView({
                     {row.ref}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[clamp(13px,2vh,19px)] font-semibold text-[var(--ink-soft)]">{doctor(row)}</span>
-                  <span className="text-[clamp(12px,1.7vh,16px)] tabular-nums text-[var(--muted)]">{row.time}</span>
+                  <span className="text-[clamp(12px,1.7vh,16px)] tabular-nums text-[var(--muted)]">{roomDigits(row.time)}</span>
                 </li>
               ))}
             </ol>
@@ -121,7 +170,7 @@ export function QueueView({
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-[clamp(6px,1.2vh,16px)] text-[clamp(11px,1.5vh,14px)] text-[var(--muted)]">
         <p>{statusLine(state, staleSince, now)}</p>
         <p className="tabular-nums">
-          {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${rows.length} — انتهى ${finished}`}
+          {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${roomDigits(`${rows.length}`)} — انتهى ${roomDigits(`${finished}`)}`}
         </p>
       </footer>
     </main>
@@ -153,7 +202,12 @@ function statusLine(state: LoadState, staleSince: string | null, now: Date | nul
   if (state === "ready") return `آخر تحديث ${clock(now)} — يتحدث تلقائيًا كل دقيقة`;
   if (state === "no-provider") return "لا يوجد مركز بعد — أنشئ المركز أولًا";
 
-  return staleSince === null ? "جارٍ التحديث…" : `تعذر التحديث — آخر قراءة ${staleSince}`;
+  // A failed first read is not "still loading": a screen that says it is updating when it
+  // has nothing and cannot reach the server is the one lie a wall can tell for hours.
+  if (state === "error" && staleSince === null) return "تعذر الوصول إلى الخادم — لا بيانات بعد";
+  if (state === "stale" && staleSince !== null) return `تعذر التحديث — آخر قراءة ${staleSince}`;
+
+  return "جارٍ التحديث…";
 }
 
 /** The doctor, as every patient-facing sentence says it: «د. فلان». */
@@ -181,6 +235,17 @@ function pickNext(rows: Visit[]): Visit | null {
   const ahead = rows.filter((row) => row.status === "confirmed" || row.status === "pending_approval");
   if (ahead.length === 0) return null;
   return [...ahead].sort((a, b) => a.time.localeCompare(b.time))[0];
+}
+
+/**
+ * Digits the room reads: Arabic-Indic, on this screen only.
+ *
+ * The console's lists keep the Latin digits its staff read all day; this screen is read
+ * from across a waiting room by a patient, so a time here is «١٢:٣٠ م». The booking
+ * reference stays as it is printed on the card the patient is holding.
+ */
+function roomDigits(value: string): string {
+  return value.replace(/[0-9]/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
 }
 
 function clock(now: Date | null): string {
