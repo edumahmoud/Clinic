@@ -1,43 +1,17 @@
-"use client";
-
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { useSession } from "@/components/session";
-import { useDayVisits } from "@/lib/visits";
-import { todayInBranch } from "@/lib/days";
-import { QueueView, useClock } from "./view";
+import { Suspense } from "react";
+import { QueueLive } from "./client";
 
 /**
  * The waiting room's screen, on the wall.
  *
- * It lives outside `/app` on purpose: that layout draws the console's shell, and this
- * screen is not a page inside the console - it is a monitor by the door. It carries no
- * navigation, no buttons and no patient names, only the references, the doctor and where
- * each visit stands.
+ * The screen is about the clinic's own now - today's date in the branch's timezone, and
+ * the visits in it - so the parts that read the clock stream in rather than being frozen
+ * into the build: the shell of the page renders, and the live queue follows it.
  */
 export default function QueuePage() {
-  const { mounted, signedIn, providerId, branding, branchId } = useSession();
-  const router = useRouter();
-  const now = useClock();
-  const day = todayInBranch(branchId);
-  const { visits, state, staleSince } = useDayVisits(providerId, day, branchId, true);
-
-  // A screen with no session can only draw refusals: send it to the door to be signed in.
-  useEffect(() => {
-    if (mounted && !signedIn) router.replace("/");
-  }, [mounted, signedIn, router]);
-
-  const centre = branding.name ?? "المركز";
-
   return (
-    <div className="min-h-screen bg-[var(--surface)]">
-      <QueueView rows={visits} state={state} staleSince={staleSince} centre={centre} now={now} />
-      <div className="px-8 pb-6 lg:px-12">
-        <Link href="/app/desk" className="text-[13px] text-[var(--muted)] underline-offset-4 hover:underline">
-          الخروج من شاشة الانتظار
-        </Link>
-      </div>
-    </div>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--surface)]" />}>
+      <QueueLive />
+    </Suspense>
   );
 }

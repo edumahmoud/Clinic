@@ -28,7 +28,7 @@ export function QueueView({
   state: LoadState;
   staleSince: string | null;
   centre: string;
-  now: Date;
+  now: Date | null;
 }) {
   const serving = pickServing(rows);
   const waiting = pickWaiting(rows);
@@ -145,7 +145,7 @@ function Panel({ quiet, children }: { quiet: boolean; children: React.ReactNode 
  * A screen left on a wall all day has to be honest about the last time it managed to read:
  * "still loading" for an hour looks the same as "working" until somebody reads the line.
  */
-function statusLine(state: LoadState, staleSince: string | null, now: Date): string {
+function statusLine(state: LoadState, staleSince: string | null, now: Date | null): string {
   if (state === "ready") return `آخر تحديث ${clock(now)} — يتحدث تلقائيًا كل دقيقة`;
   if (state === "no-provider") return "لا يوجد مركز بعد — أنشئ المركز أولًا";
 
@@ -179,7 +179,9 @@ function pickNext(rows: Visit[]): Visit | null {
   return [...ahead].sort((a, b) => a.time.localeCompare(b.time))[0];
 }
 
-function clock(now: Date): string {
+function clock(now: Date | null): string {
+  if (now === null) return "";
+
   return now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
@@ -191,10 +193,14 @@ function time(value: string | null): string {
 }
 
 /** The clock in the header ticks on its own, so a screen left open all day is never showing yesterday. */
-export function useClock(): Date {
-  const [now, setNow] = useState(() => new Date());
+export function useClock(): Date | null {
+  // Null until the screen is in the browser: a clock read while the page is being built
+  // is the build's own time, and a server-rendered time that disagrees with the browser's
+  // is a hydration error rather than a clock.
+  const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
+    setNow(new Date());
     const timer = window.setInterval(() => setNow(new Date()), 15_000);
 
     return () => window.clearInterval(timer);
