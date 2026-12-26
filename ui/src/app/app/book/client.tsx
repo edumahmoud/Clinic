@@ -2,6 +2,7 @@
 
 import { CalendarPlus, ChevronLeft, UserRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Empty, PageHeader, SearchInput } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
@@ -10,7 +11,7 @@ import { bookingRefusal } from "@/lib/booking-refusal";
 import { price, time12 } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
 import { refusalMessage } from "@/lib/validation";
-import { useProviderPatients, type PatientRow } from "@/lib/visits";
+import { useProviderPatient, useProviderPatients, type PatientRow } from "@/lib/visits";
 import { patientSearchQuery } from "@/lib/phone";
 
 const dayOffset = (days: number): string =>
@@ -140,6 +141,25 @@ export default function BookPage() {
   const asked = patientQuery.trim() !== "";
   const { patients, state: patientsState } = useProviderPatients(providerId, patientSearchQuery(patientQuery), true);
   const [patient, setPatient] = useState<{ id: string; name: string; phone: string | null } | null>(null);
+
+  // A booking that starts from a patient file arrives with the patient in the address, so
+  // the desk does not search for the person it was already looking at. The name stays on
+  // screen while the booking is made: a carried patient nobody can see is how the wrong
+  // person gets booked.
+  const router = useRouter();
+  const carriedId = useSearchParams().get("patient") ?? "";
+  const { patient: carried } = useProviderPatient(providerId, carriedId);
+
+  useEffect(() => {
+    if (carried === null || carriedId === "") return;
+
+    setPatient((current) => current ?? { id: carried.id, name: carried.name, phone: carried.phone === "" ? null : carried.phone });
+  }, [carried, carriedId]);
+
+  const clearCarried = (): void => {
+    setPatient(null);
+    router.replace("/app/book");
+  };
 
   const [branchId, setBranchId] = useState<string | null>(null);
   const [specialtyName, setSpecialtyName] = useState<string | null>(null);
@@ -402,7 +422,7 @@ export default function BookPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPatient(null);
+                      clearCarried();
                       setPatientQuery("");
                     }}
                     className="ms-auto text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--brand)]"

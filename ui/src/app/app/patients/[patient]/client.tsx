@@ -280,7 +280,7 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
               </div>
             )}
             <Link
-              href="/app/book"
+              href={`/app/book?patient=${patient.id}`}
               className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)] transition hover:text-[var(--brand)]"
             >
               <CalendarClock size={14} /> حجز موعد جديد
