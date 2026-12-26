@@ -5,6 +5,7 @@ import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/appointments/data/appointment_view.dart';
 import 'package:clinicflow/features/appointments/models/appointment.dart';
 import 'package:clinicflow/features/appointments/ui/appointment_card.dart';
+import 'package:clinicflow/features/home/ui/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,6 +147,50 @@ void main() {
       tester,
       'goldens/97_card_confirmed_ar.png',
       confirmationState: 'confirmed',
+    );
+  });
+
+  // The narrowest phone the app is asked to hold: the reference has to sit in the
+  // card's own flow there, beside the countdown and the button, without clipping.
+  testWidgets('golden: the home card at the narrowest width', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+
+    final Map<String, dynamic> json = FakeBackend().appointment();
+    json['booking_reference'] = 'K-10000';
+    json['starts_at'] = DateTime.utc(2027, 3, 4, 15, 30).toIso8601String();
+    json['ends_at'] = DateTime.utc(2027, 3, 4, 16).toIso8601String();
+
+    await tester.pumpWidget(
+      harness.screen(
+        Scaffold(
+          backgroundColor: const Color(0xFFF4F5F7),
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: NextAppointmentCard(
+              view: AppointmentView(
+                appointment: Appointment.fromJson(json),
+                providerName: 'مركز إتقان لطب الأسنان',
+                doctorName: 'د. رانيا محمود عبد الرحمن',
+                doctorId: 'doc-rania',
+                serviceName: 'متابعة',
+                doctorSpecialty: 'تقويم أسنان',
+              ),
+              onOpen: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/99_home_card_narrow_ar.png'),
     );
   });
 
