@@ -32,9 +32,13 @@ import type { AppointmentStatus } from "@/lib/types";
 import { transition, useDayVisits, type Visit } from "@/lib/visits";
 import { todayInBranch } from "@/lib/days";
 
-const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
+// «مؤكد» is the one chip that speaks about the call, not about the day: it asks whether
+// a person rang the patient, which is the confirmation state. The rest ask where the
+// visit stands, which is the status. Reading «مؤكد» off the status is how a desk ends up
+// telling a patient their visit was confirmed when nobody has picked up the phone.
+const FILTERS: { id: "all" | AppointmentStatus; label: string; confirmation?: "confirmed" }[] = [
   { id: "all", label: "الكل" },
-  { id: "confirmed", label: "مؤكد" },
+  { id: "confirmed", label: "مؤكد", confirmation: "confirmed" },
   { id: "checked_in", label: "في الانتظار" },
   { id: "in_progress", label: "في العيادة" },
   { id: "completed", label: "زيارة مكتملة" },
@@ -110,8 +114,12 @@ export default function DeskPage() {
   // and one the doctor has started has left the queue for the room. The API's status is
   // the only thing consulted - nothing here infers a state from a clock.
   const ACTIVE: AppointmentStatus[] = ["confirmed", "checked_in"];
+  const asked = FILTERS.find((entry) => entry.id === filter);
+
   const filtered = scoped.filter((item) => {
-    if (filter === "all") {
+    if (asked?.confirmation !== undefined) {
+      if (item.confirmation !== asked.confirmation) return false;
+    } else if (filter === "all") {
       if (!ACTIVE.includes(item.status)) return false;
     } else if (item.status !== filter) return false;
     const haystack = `${item.patientName} ${item.ref} ${item.patientPhone}`;

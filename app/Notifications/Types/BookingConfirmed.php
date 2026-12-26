@@ -43,17 +43,22 @@ final class BookingConfirmed implements NotificationType, TriggeredByEvent
         $when = (string) ($payload['when'] ?? '');
         $doctor = (string) ($payload['doctor_name'] ?? '');
         $centre = (string) ($payload['centre_name'] ?? '');
+        $reference = (string) ($payload['booking_reference'] ?? '');
+
+        // The reference sits on its own line: it is the thing a person reads out on the
+        // phone, and one trailing it after the time is a string nobody can find again.
+        $line = trim(sprintf('%s%s%s', $doctor, $when === '' ? '' : ' · '.$when, $centre === '' ? '' : ' · '.$centre));
 
         if ($locale === 'en') {
             return [
                 'title' => 'Your visit is confirmed',
-                'body' => trim(sprintf('%s%s%s', $doctor, $when === '' ? '' : ' · '.$when, $centre === '' ? '' : ' · '.$centre)),
+                'body' => $line.($reference === '' ? '' : "\nRef: ".$reference),
             ];
         }
 
         return [
-            'title' => 'تم تأكيد موعدك',
-            'body' => trim(sprintf('%s%s%s', $doctor, $when === '' ? '' : ' · '.$when, $centre === '' ? '' : ' · '.$centre)),
+            'title' => 'تم تأكيد حجزك',
+            'body' => $line.($reference === '' ? '' : "\nرقم الحجز: ".$reference),
         ];
     }
 }

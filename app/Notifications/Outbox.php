@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -147,22 +148,51 @@ final class Outbox
         );
     }
 
-    public static function recordTransition(
-        string $providerId,
-        string $appointmentId,
-        ?string $fromStatus,
-        string $toStatus,
-        string $actorRole,
-    ): void {
-        $eventType = self::eventForTransition($fromStatus, $toStatus);
+    /**
+     * The call centre made the call and the patient said yes.
+     *
+     * A booking is a request until a person rings; this is the record of that call, and
+     * the message the patient is sent for it. It is `appointment.approved` - the same
+     * event a pending booking is approved with - because both mean one thing: a person at
+     * the centre decided the booking stands.
+     *
+     * The patient hears it when they have an account. When they do not, the desk does:
+     * the person who took the booking has to be able to tell them, and an event with no
+     * recipient is an event the outbox drops.
+     */
+    public static function recordConfirmation(string $providerId, string $appointmentId, string $actorRole = 'staff'): void
+    {
+        $row = self::visitRow($providerId, $appointmentId);
 
-        if ($eventType === null) {
+        if ($row === null) {
             return;
         }
 
-        // The names come with the row: a notification that carries only ids forces every
-        // screen to either invent a sentence out of them or print the key, and the desk
-        // reads this list at a glance between two patients.
+        $patient = Recipients::patientUser((string) $row['patient_id']);
+
+        $recipients = $patient === null ? Recipients::desk($providerId) : [$patient];
+
+        self::record(
+            self::APPROVED,
+            'appointment',
+            $appointmentId,
+            self::wordsFor($row, 'confirmed', null, $actorRole),
+            $recipients,
+            $providerId,
+        );
+    }
+
+    /**
+     * The names a sentence needs, read with the visit they describe.
+     *
+     * A notification that carries only ids forces every screen to either invent a
+     * sentence out of them or print the key, and the desk reads this list at a glance
+     * between two patients.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function visitRow(string $providerId, string $appointmentId): ?array
+    {
         $appointment = DB::table('appointments as a')
             ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
@@ -182,32 +212,19 @@ final class Outbox
                 's.name_en as service_name_en',
             ]);
 
-        if ($appointment === null) {
-            return;
-        }
+        return $appointment === null ? null : (array) $appointment;
+    }
 
-        /** @var array<string, mixed> $row */
-        $row = (array) $appointment;
-
-        $recipients = [Recipients::patientUser((string) $row['patient_id'])];
-
-        // The desk hears about what the patient did, and about a no-show it has to act
-        // on. Its own actions are already in front of it, and a booking it just watched
-        // being made is not news either: the confirmation is the patient's.
-        // A move reaches the desk too, whoever made it. When the patient has no app
-        // account the patient's own entry is absent, and the desk is the only channel that
-        // can tell them at all: an empty list there would be a lost message rather than a
-        // quiet one.
-        if ($eventType !== self::BOOKED && (
-            $actorRole === 'patient'
-            || $eventType === self::NO_SHOW
-            || $eventType === self::RESCHEDULED
-        )) {
-            $recipients = array_merge($recipients, Recipients::desk($providerId));
-        }
-
-        $payload = [
-            'appointment_id' => $appointmentId,
+    /**
+     * The payload every event about a visit carries.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private static function wordsFor(array $row, string $toStatus, ?string $fromStatus, string $actorRole): array
+    {
+        return [
+            'appointment_id' => (string) $row['id'],
             'booking_reference' => $row['booking_reference'] ?? null,
             'status' => $toStatus,
             'previous_status' => $fromStatus,
@@ -222,7 +239,80 @@ final class Outbox
             'service_name' => $row['service_name_ar'] ?? $row['service_name_en'] ?? null,
             'branch_name' => $row['branch_name'] ?? null,
             'branch_timezone' => $row['branch_timezone'] ?? null,
+            // The sentence, not the raw column: the day and the clock in the branch's own
+            // timezone, so a patient in another country reads the time they are expected.
+            'when' => self::whenWords($row),
+            'centre_name' => $row['branch_name'] ?? null,
         ];
+    }
+
+    /**
+     * The visit's day and time as a person says them.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private static function whenWords(array $row): string
+    {
+        $startsAt = (string) ($row['starts_at'] ?? '');
+
+        if ($startsAt === '') {
+            return '';
+        }
+
+        try {
+            $zone = $row['branch_timezone'] ?? null;
+            $start = CarbonImmutable::parse($startsAt)->locale('ar');
+
+            if (is_string($zone) && $zone !== '') {
+                $start = $start->setTimezone($zone);
+            }
+        } catch (Throwable) {
+            return '';
+        }
+
+        return $start->translatedFormat('l j F').' · '.$start->format('H:i');
+    }
+
+    public static function recordTransition(
+        string $providerId,
+        string $appointmentId,
+        ?string $fromStatus,
+        string $toStatus,
+        string $actorRole,
+    ): void {
+        $eventType = self::eventForTransition($fromStatus, $toStatus);
+
+        if ($eventType === null) {
+            return;
+        }
+
+        $row = self::visitRow($providerId, $appointmentId);
+
+        if ($row === null) {
+            return;
+        }
+
+        $recipients = [Recipients::patientUser((string) $row['patient_id'])];
+
+        // The desk hears about what the patient did, and about a no-show it has to act
+        // on. Its own actions are already in front of it, and a booking it just watched
+        // being made is not news either: the confirmation is the patient's.
+        // A move reaches the desk too, whoever made it. When the patient has no app
+        // account the patient's own entry is absent, and the desk is the only channel that
+        // can tell them at all: an empty list there would be a lost message rather than a
+        // quiet one.
+        // A no-show is not one of these: the patient is told when they have an account,
+        // and when they do not there is nobody to tell - the centre's own record is not
+        // news to the centre, and a notice to the desk in the patient's place would be
+        // exactly that.
+        if ($eventType !== self::BOOKED && $eventType !== self::NO_SHOW && (
+            $actorRole === 'patient'
+            || $eventType === self::RESCHEDULED
+        )) {
+            $recipients = array_merge($recipients, Recipients::desk($providerId));
+        }
+
+        $payload = self::wordsFor($row, $toStatus, $fromStatus, $actorRole);
 
         // A session of a treatment plan says where the plan stands: which session this
         // was, how many there are, and when the next one is if it is already booked. An

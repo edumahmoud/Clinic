@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
+import { PhotoView } from "@/components/photo-view";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { send, useAccount } from "@/lib/centre";
 import { CAPABILITY_COUNT, counted } from "@/lib/count";
@@ -152,13 +153,25 @@ export default function AccountPage() {
               someone uploads one, and the letters sit in a neutral tint: coral is for
               the screen's state or its one action, and a placeholder is neither. */}
           <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[var(--line)] bg-[var(--wash)] text-[12px] font-semibold text-[var(--ink)]">
-              {photoPreview !== null || account?.photoUrl ? (
-                <img src={photoPreview ?? (account?.photoUrl ?? "")} alt="" className="size-full object-cover" />
-              ) : (
-                initialsOf(account?.name ?? "")
-              )}
-            </span>
+            {account?.photoUrl === undefined || account.photoUrl === null ? (
+              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden border border-[var(--line)] bg-[var(--wash)] text-[12px] font-semibold text-[var(--ink)]">
+                {photoPreview !== null ? (
+                  <img src={photoPreview} alt="" className="size-full object-cover" />
+                ) : (
+                  initialsOf(account?.name ?? "")
+                )}
+              </span>
+            ) : (
+              // The picture opens at size with the file itself to take away: the console
+              // draws it at 40 pixels, which is enough to recognise and not enough to use.
+              <PhotoView name={account.name} photoUrl={photoPreview ?? account.photoUrl} size={40}>
+                <img
+                  src={photoPreview ?? account.photoUrl}
+                  alt=""
+                  className="size-full border border-[var(--line)] object-cover"
+                />
+              </PhotoView>
+            )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold text-[var(--ink)]">{account?.name ?? "…"}</p>
               <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--muted)]">

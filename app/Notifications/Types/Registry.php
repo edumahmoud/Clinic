@@ -21,6 +21,7 @@ final class Registry
             new VisitCheckedIn,
             new VisitOnItsDay,
             new VisitRemindedByDesk,
+            new VisitMissed,
             new PlanSessionCompleted,
             new Offer,
         ];

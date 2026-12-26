@@ -430,6 +430,11 @@ export function useTodayVisits(providerId: string | null, branchId = ""): {
  * question is asked of the API by state rather than by date, oldest first, which is the
  * order the list answers them in. It empties as the calls are made, and a booking leaves
  * the moment it is confirmed or cancelled.
+ *
+ * One bound, and it is not a date filter: a visit whose day has ended cannot be called
+ * any more. The sweep has already recorded it as a no-show, and leaving it here would put
+ * a visit nobody can ring at the top of a list of calls to make, forever. Today's visits
+ * stay until the day is over, which is the whole of the time they can be called.
  */
 export function useCallWorklist(
   providerId: string | null,
@@ -459,7 +464,7 @@ export function useCallWorklist(
 
         for (let page = 1; page <= 10; page += 1) {
           const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
-            `providers/${providerId}/appointments?confirmation_state=booked&per_page=100&page=${page}${scope}`,
+            `providers/${providerId}/appointments?confirmation_state=booked&to=${todayInBranch()}&per_page=100&page=${page}${scope}`,
           );
           collected.push(...(body.data ?? []));
 
@@ -472,7 +477,10 @@ export function useCallWorklist(
         setVisits(
           collected
             .map(mapVisit)
-            .filter((visit) => visit.confirmation === "booked")
+            // A visit the sweep has already closed is a record, not a call: its
+            // confirmation still says `booked` because nobody rang, and that is exactly
+            // why it must not sit in the list of people to ring.
+            .filter((visit) => visit.confirmation === "booked" && visit.status !== "no_show")
             .sort((left, right) => `${left.date} ${left.time}`.localeCompare(`${right.date} ${right.time}`)),
         );
         setState("ready");

@@ -269,6 +269,12 @@ export default function CallsPage() {
               <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
                 <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
                   {time12(visit.time)}
+                  {/* A call owed for another day says which day: the worklist is not a
+                      day, and two rows reading «٠٩:٠٠» for today and tomorrow are the
+                      same row to a person reading quickly. */}
+                  {visit.date === today ? null : (
+                    <span className="block text-[11px] font-normal text-[var(--muted)]">{dayLabel(visit.date)}</span>
+                  )}
                 </span>
                 <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
                   <span className="block truncate text-[14px] text-[var(--ink)]">{visit.patientName}</span>

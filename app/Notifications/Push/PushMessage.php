@@ -30,9 +30,17 @@ final class PushMessage
         $data = self::data($eventType, $payload);
 
         return match ($eventType) {
-            'appointment.booked', 'appointment.approved' => [
+            'appointment.booked' => [
                 'title' => 'تم تأكيد حجزك',
                 'body' => self::when($payload, 'موعدك مع '),
+                'data' => $data,
+            ],
+            // The call centre rang and the patient said yes: the same title the booking
+            // carries, with the reference on its own line because that is what the patient
+            // is asked for at the door.
+            'appointment.approved' => [
+                'title' => 'تم تأكيد حجزك',
+                'body' => self::when($payload, 'موعدك مع ').self::reference($payload),
                 'data' => $data,
             ],
             'appointment.reminder' => [
@@ -56,6 +64,11 @@ final class PushMessage
             'appointment.needs_reschedule' => [
                 'title' => 'الطبيب مش متاح',
                 'body' => self::when($payload, 'موعدك مع ').' محتاج وقت تاني. اختار موعد جديد من التطبيق.',
+                'data' => $data,
+            ],
+            'appointment.no_show' => [
+                'title' => 'فات موعدك',
+                'body' => self::when($payload, 'الزيارة مع ').' اتسجلت غياب. تقدر تحجز موعد جديد من التطبيق.',
                 'data' => $data,
             ],
             'appointment.checked_in' => [
@@ -140,6 +153,21 @@ final class PushMessage
     /**
      * "د. هالة منصور · الأربعاء ١٠ مارس · ١٠:٣٠ ص", from what the event carries.
      *
+     * @param  array<string, mixed>  $payload
+     */
+    /**
+     * The booking's own reference, on its own line, when the event carries one.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function reference(array $payload): string
+    {
+        $reference = trim((string) ($payload['booking_reference'] ?? ''));
+
+        return $reference === '' ? '' : "\nرقم الحجز: ".$reference;
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     private static function when(array $payload, string $lead): string

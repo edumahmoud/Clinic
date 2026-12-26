@@ -16,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
 use App\Notifications\DeskReminder;
+use App\Notifications\Outbox;
 use App\Payments\ObligationService;
 use App\Scheduling\OpeningHours;
 use App\Support\PatientPhoto;
@@ -690,30 +691,42 @@ final class ProviderAppointmentController extends Controller
         // still be the state in the row when we write, so two employees who press a
         // button on the same visit at the same moment cannot both win. The one that
         // loses writes nothing and is told the call is already recorded.
-        $decided = DB::table('appointments')
-            ->where('provider_id', $provider)
-            ->where('id', $appointment)
-            ->where('confirmation_state', $from)
-            ->update([
-                'confirmation_state' => $to,
-                'confirmation_updated_at' => $now,
-                'confirmation_updated_by_user_id' => (string) $user->id,
-                'updated_at' => $now,
-            ]);
+        // The write, its audit row and the patient's message are one act: a message about
+        // a decision that rolled back would tell a patient their visit is confirmed when
+        // the row still says nobody called, and a decision nobody hears about leaves the
+        // patient waiting for a call that already happened.
+        DB::transaction(function () use ($provider, $appointment, $from, $to, $now, $user, $branchId): void {
+            $decided = DB::table('appointments')
+                ->where('provider_id', $provider)
+                ->where('id', $appointment)
+                ->where('confirmation_state', $from)
+                ->update([
+                    'confirmation_state' => $to,
+                    'confirmation_updated_at' => $now,
+                    'confirmation_updated_by_user_id' => (string) $user->id,
+                    'updated_at' => $now,
+                ]);
 
-        abort_if($decided === 0, 409, 'confirmation_already_decided');
+            abort_if($decided === 0, 409, 'confirmation_already_decided');
 
-        app(AuditLog::class)->record(
-            $provider,
-            (string) $user->id,
-            null,
-            'appointment.confirmation.'.$to,
-            'appointment',
-            $appointment,
-            ['confirmation_state' => $from],
-            ['confirmation_state' => $to],
-            $branchId,
-        );
+            app(AuditLog::class)->record(
+                $provider,
+                (string) $user->id,
+                null,
+                'appointment.confirmation.'.$to,
+                'appointment',
+                $appointment,
+                ['confirmation_state' => $from],
+                ['confirmation_state' => $to],
+                $branchId,
+            );
+
+            // Only the yes is a message. «لم يرد» is a note for the desk, not something to
+            // push at somebody who did not answer the phone.
+            if ($to === 'confirmed') {
+                Outbox::recordConfirmation($provider, $appointment);
+            }
+        });
 
         return response()->json([
             'appointment_id' => $appointment,
@@ -762,7 +775,15 @@ final class ProviderAppointmentController extends Controller
      * these states by name still returns it, because the screens that read history do
      * exactly that.
      */
-    private const HISTORY_ONLY = ['rescheduled', 'expired', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform'];
+    /**
+     * What the appointment views leave out unless the request names it.
+     *
+     * A no-show is here for the reason a cancellation is: the visit did not happen, so it
+     * is not part of the day, the board or the calendar. It stays readable when a request
+     * asks for it by name (`status=no_show`), which is how the archive will read it - a
+     * record to settle a dispute, not a row to work from.
+     */
+    private const HISTORY_ONLY = ['rescheduled', 'expired', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform', 'no_show'];
 
     /**
      * The rows this member may read, with the filters the request asked for.
