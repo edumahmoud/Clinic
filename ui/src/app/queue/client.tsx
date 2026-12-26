@@ -31,9 +31,9 @@ export function QueueLive() {
   const centre = branding.name ?? "المركز";
 
   return (
-    <div className="min-h-screen bg-[var(--surface)]">
+    <div className="flex h-[100svh] flex-col overflow-hidden bg-[var(--surface)]">
       <QueueView rows={visits} state={state} staleSince={staleSince} centre={centre} now={now} />
-      <div className="px-8 pb-6 lg:px-12">
+      <div className="shrink-0 px-8 pb-6 lg:px-12">
         <Link href="/app/desk" className="text-[13px] text-[var(--muted)] underline-offset-4 hover:underline">
           الخروج من شاشة الانتظار
         </Link>
