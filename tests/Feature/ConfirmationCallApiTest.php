@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
+use App\Notifications\OutboxDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,6 +50,78 @@ final class ConfirmationCallApiTest extends TestCase
             1,
             DB::table('provider_audit_log')->where('action', 'appointment.confirmation.confirmed')->count(),
         );
+    }
+
+    public function test_the_patient_is_told_the_visit_is_confirmed(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        // The patient has an app account, so the message is theirs.
+        $patientUser = (string) DB::table('patients')->where('id', $context['patient'])->value('user_id');
+        $this->assertNotSame('', $patientUser);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertOk();
+
+        $event = DB::table('outbox_events')->where('aggregate_id', $context['appointment'])->where('event_type', 'appointment.approved')->first();
+        $this->assertNotNull($event, 'the call is recorded as the event a patient is told about');
+
+        // The dispatcher runs after the commit; a test that wraps everything in one
+        // transaction has to drain the event itself.
+        app(OutboxDispatcher::class)->dispatchOne((string) $event->id);
+
+        $notification = DB::table('notifications')->where('outbox_event_id', (string) $event->id)->first();
+        $this->assertNotNull($notification);
+        $this->assertSame($patientUser, (string) $notification->user_id);
+
+        // The words name the visit and carry the reference a patient reads out at the door.
+        $payload = json_decode((string) $event->payload, true);
+        $this->assertSame('confirmed', $payload['status'] ?? null);
+        $this->assertNotSame('', (string) ($payload['when'] ?? ''));
+    }
+
+    public function test_a_confirmation_for_a_patient_with_no_account_lands_on_the_desk(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-12-07 09:00:00');
+
+        // No account: the number was taken over the phone and nobody ever signed up.
+        $patient = $this->makePatient();
+        DB::table('patients')->where('id', $patient)->update(['user_id' => null]);
+
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, $slot, '2027-12-07 09:00:00');
+        $this->makeReservation($provider, $appointment, $slot, $patient, 'confirmed');
+        DB::table('appointment_slots')->where('id', $slot)->update(['status' => 'held']);
+
+        $supervisor = $this->makeUser();
+        $membership = $this->makeMembership($provider, $supervisor);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $context = ['provider' => $provider, 'appointment' => $appointment];
+        $this->actingAsCallCenter($context);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/appointments/'.$appointment.'/confirm-booking')->assertOk();
+
+        $event = DB::table('outbox_events')->where('aggregate_id', $appointment)->where('event_type', 'appointment.approved')->first();
+        $this->assertNotNull($event, 'a confirmation with nobody to tell is not dropped');
+
+        $recipients = json_decode((string) $event->recipients, true);
+        $this->assertContains($supervisor, $recipients, 'the desk is told, so it can ring the patient back');
     }
 
     public function test_not_confirmed_keeps_the_slot_closed_too(): void
