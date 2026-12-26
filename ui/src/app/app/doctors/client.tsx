@@ -2,7 +2,7 @@
 
 import { Pencil, CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { PhotoView } from "@/components/photo-view";
 import { useSession } from "@/components/session";
@@ -172,11 +172,24 @@ export default function DoctorsPage() {
     setAdding(true);
   };
 
+  // The service is offered in a branch, always: an offering with no branch is a row the
+  // week screen cannot open and the patient app cannot book. A centre with one branch is
+  // not asked a question with one answer - the branch is chosen for it.
+  useEffect(() => {
+    if (branches.length === 1 && branch === "") setBranch(branches[0].id);
+  }, [branches, branch]);
+
   const saveDoctor = async () => {
     if (providerId === null) return;
 
     if (name.trim() === "" || email.trim() === "") {
       toast("ناقص", "اسم الطبيب وبريده مطلوبان.", "warning");
+
+      return;
+    }
+
+    if (branches.length > 1 && branch === "") {
+      toast("اختر الفرع", "خدمات الطبيب تُسعَّر في فرع، والأسبوع يُحفظ لكل فرع على حدة.", "warning");
 
       return;
     }
@@ -1162,7 +1175,7 @@ export default function DoctorsPage() {
 
           <div>
             <label className="label" htmlFor="doctor-branch">
-              الفرع (اختياري)
+              الفرع
             </label>
             <select id="doctor-branch" className="input" value={branch} onChange={(event) => setBranch(event.target.value)}>
               <option value="">كل الفروع</option>
