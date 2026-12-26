@@ -31,6 +31,9 @@ final class CatalogueController extends Controller
             ->get([
                 's.id',
                 's.service_code',
+                // The letter this service's references start with, so the screen can say
+                // what a booking of it will look like - and which letter is already taken.
+                's.booking_letter',
                 's.name_ar',
                 's.name_en',
                 's.default_duration_minutes',
@@ -40,6 +43,7 @@ final class CatalogueController extends Controller
             ->map(static fn (object $row): array => [
                 'id' => (string) ((array) $row)['id'],
                 'service_code' => (string) ((array) $row)['service_code'],
+                'booking_letter' => ((array) $row)['booking_letter'] === null ? null : (string) ((array) $row)['booking_letter'],
                 'name_ar' => (string) ((array) $row)['name_ar'],
                 'name_en' => (string) ((array) $row)['name_en'],
                 'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],

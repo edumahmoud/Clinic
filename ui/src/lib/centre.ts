@@ -112,6 +112,8 @@ export const updateOffering = async (
 export interface CatalogueService {
   id: string;
   code: string;
+  /** The letter every booking reference of this service starts with; null when none yet. */
+  letter: string | null;
   nameAr: string;
   nameEn: string;
   durationMinutes: number;
@@ -177,6 +179,8 @@ interface ApiCatalogue {
   services?: {
     id: string;
     service_code: string;
+    /** The letter this service's booking references start with; null when it has none. */
+    booking_letter?: string | null;
     name_ar: string;
     name_en: string;
     default_duration_minutes: number;
@@ -236,6 +240,7 @@ export function useCatalogue(providerId: string | null): {
       services: (data?.services ?? []).map((row) => ({
         id: row.id,
         code: row.service_code,
+        letter: row.booking_letter ?? null,
         nameAr: row.name_ar,
         nameEn: row.name_en,
         durationMinutes: row.default_duration_minutes,

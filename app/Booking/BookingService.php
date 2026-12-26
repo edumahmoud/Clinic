@@ -345,7 +345,11 @@ final class BookingService
                 $takenByStaff = $channel === BookingChannels::CALL_CENTER;
 
                 $appointmentId = (string) Str::uuid();
-                $reference = BookingReference::generate();
+                // The reference is the service's: its letter, then its own next number.
+                $reference = BookingReference::mint(
+                    $providerId,
+                    isset($offeringRow['provider_service_id']) ? (string) $offeringRow['provider_service_id'] : null,
+                );
                 $now = now();
 
                 // What this visit costs, decided here and never again: the catalogue

@@ -207,6 +207,9 @@ final class ProviderCatalogue
             'id' => $id,
             'provider_id' => $providerId,
             'service_code' => strtoupper((string) $attributes['service_code']),
+            // The letter a booking of this service starts with: the centre's own choice,
+            // unique per centre in the database.
+            'booking_letter' => self::letter($attributes['booking_letter'] ?? null),
             'category_id' => $attributes['category_id'] ?? null,
             // What the service is: asked for directly, opened by a doctor on a plan,
             // or the optional follow-up charge.
@@ -231,6 +234,18 @@ final class ProviderCatalogue
         return $id;
     }
 
+    /** One Latin capital, upper case, or nothing: the reference is read aloud. */
+    private static function letter(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $letter = strtoupper(trim((string) $value));
+
+        return $letter === '' ? null : $letter;
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -246,6 +261,10 @@ final class ProviderCatalogue
             'name_ar', 'name_en', 'description_ar', 'description_en', 'default_duration_minutes', 'status',
             'kind', 'default_sessions', 'list_price_minor', 'currency',
         ]));
+
+        if (array_key_exists('booking_letter', $attributes)) {
+            $update['booking_letter'] = self::letter($attributes['booking_letter']);
+        }
 
         if (isset($update['currency'])) {
             $update['currency'] = strtoupper((string) $update['currency']);

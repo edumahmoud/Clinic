@@ -118,6 +118,9 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['required', 'string', 'max:40'],
+            // The letter every reference of this service starts with. One Latin capital;
+            // the console asks for it, and a service that has none mints the old shape.
+            'booking_letter' => ['nullable', 'string', 'size:1', 'regex:/^[A-Za-z]$/'],
             'category_id' => ['nullable', 'uuid'],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['required', 'string', 'max:255'],
@@ -128,6 +131,10 @@ final class ProviderCatalogueController extends Controller
         ]);
 
         return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
+            if ($this->letterIsTaken($provider, $data['booking_letter'] ?? null, null)) {
+                return $this->letterTaken();
+            }
+
             $serviceId = $this->catalogue->createService($provider, $data);
 
             $this->audit($request, $provider, 'service.created', 'provider_service', $serviceId, [], $data);
@@ -140,6 +147,7 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['sometimes', 'string', 'max:40'],
+            'booking_letter' => ['sometimes', 'nullable', 'string', 'size:1', 'regex:/^[A-Za-z]$/'],
             'category_id' => ['sometimes', 'nullable', 'uuid'],
             'name_ar' => ['sometimes', 'string', 'max:255'],
             'name_en' => ['sometimes', 'string', 'max:255'],
@@ -150,6 +158,10 @@ final class ProviderCatalogueController extends Controller
         ]);
 
         return $this->attempt(function () use ($request, $provider, $service, $data): JsonResponse {
+            if ($this->letterIsTaken($provider, $data['booking_letter'] ?? null, $service)) {
+                return $this->letterTaken();
+            }
+
             $before = $this->snapshot('provider_services', $provider, $service, self::SERVICE_COLUMNS);
 
             $this->catalogue->updateService($provider, $service, $data);
@@ -295,7 +307,7 @@ final class ProviderCatalogueController extends Controller
     private const BRANCH_COLUMNS = ['code', 'name', 'address_line', 'city', 'country_code', 'timezone', 'status', 'latitude', 'longitude'];
 
     /** The service fields an audit entry keeps. */
-    private const SERVICE_COLUMNS = ['service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status'];
+    private const SERVICE_COLUMNS = ['service_code', 'booking_letter', 'name_ar', 'name_en', 'default_duration_minutes', 'status'];
 
     /** The offering fields an audit entry keeps. */
     private const OFFERING_COLUMNS = [
@@ -647,6 +659,33 @@ final class ProviderCatalogueController extends Controller
 
             return response()->json(['category_id' => $category, 'updated' => true]);
         });
+    }
+
+    /**
+     * Whether another service of this centre already mints references with this letter.
+     *
+     * The database refuses it too - the unique index is the rule, not this check - but a
+     * sentence the manager can act on beats a constraint violation.
+     */
+    private function letterIsTaken(string $providerId, mixed $letter, ?string $exceptServiceId): bool
+    {
+        if ($letter === null || trim((string) $letter) === '') {
+            return false;
+        }
+
+        return DB::table('provider_services')
+            ->where('provider_id', $providerId)
+            ->where('booking_letter', strtoupper(trim((string) $letter)))
+            ->when($exceptServiceId !== null, static fn ($query) => $query->where('id', '!=', $exceptServiceId))
+            ->exists();
+    }
+
+    private function letterTaken(): JsonResponse
+    {
+        return response()->json([
+            'reason' => 'letter_taken',
+            'message' => 'هذا الحرف مستخدم لخدمة أخرى. اختر حرفًا غيره.',
+        ], 422);
     }
 
     private function attempt(callable $work): JsonResponse
