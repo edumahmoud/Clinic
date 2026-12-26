@@ -28,9 +28,16 @@ const initial = (name: string): string => {
   return first.slice(0, 1) || "م";
 };
 
-const mark = (letter: string, colour: string): string =>
+/**
+ * The tab's mark: a letter on a colour.
+ *
+ * A centre that has not chosen a colour yet is drawn in ink on a neutral tile, not on a
+ * brand colour the deployment invented: the console's own default is the fallback for a
+ * centre that exists, and a deployment with no centre at all gets no identity at all.
+ */
+const mark = (letter: string, colour: string, ink: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${colour}"/>` +
-  `<text x="32" y="45" font-family="system-ui, sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="#ffffff">${letter}</text></svg>`;
+  `<text x="32" y="45" font-family="system-ui, sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="${ink}">${letter}</text></svg>`;
 
 export async function GET(request: Request): Promise<Response> {
   const size = Math.min(Math.max(Number(new URL(request.url).searchParams.get("size") ?? "32") || 32, 16), 512);
@@ -59,9 +66,25 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  const colour = branding?.color ?? "#0e5e57";
-  const name = branding?.name_ar ?? branding?.display_name ?? "المركز";
-  const svg = mark(initial(name), colour);
+  // A deployment with no centre has no identity to wear: a neutral tile, not a brand.
+  const hasCentre = typeof branding?.provider_id === "string" && branding.provider_id !== "";
+
+  if (!hasCentre) {
+    const neutral = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#eef1ef"/><rect x="20" y="20" width="24" height="24" rx="6" fill="#9aa7a0"/></svg>`;
+
+    return new Response(neutral, {
+      status: 200,
+      headers: {
+        "Content-Type": "image/svg+xml",
+        "Cache-Control": "public, max-age=300, s-maxage=300",
+        "X-Icon-Size": String(size),
+      },
+    });
+  }
+
+  const colour = branding?.color ?? "#2f6455";
+  const name = branding?.name_ar ?? branding?.display_name ?? "";
+  const svg = mark(initial(name), colour, "#ffffff");
 
   return new Response(svg, {
     status: 200,
