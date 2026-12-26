@@ -9,11 +9,20 @@ import { InitialsAvatar } from "@/components/initials-avatar";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
-import { bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
 import { clockWords, confirmationMessage } from "@/lib/whatsapp.js";
 import { refusalMessage } from "@/lib/validation";
+
+/** Why a session could not be booked, in the operator's words. */
+const SESSION_REFUSAL: Record<string, string> = {
+  already_booked_that_day: "للمريض زيارة في اليوم ده بالفعل. اختر يومًا آخر.",
+  plan_item_full: "هذا البند استوفى عدد جلساته.",
+  plan_item_not_for_this_patient: "هذا البند ليس من خطة هذا المريض.",
+  service_needs_a_plan: "هذه الخدمة تُحجز كجلسة من خطة فقط.",
+  slot_taken: "الوقت ده اتحجز. اختر وقتًا آخر.",
+};
 
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
   booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#8a6524" },
@@ -349,9 +358,16 @@ export function AppointmentDrawer({
     try {
       await bookSlot(slotId, appointment.patientId, sessionItem.id);
       setSessionItem(null);
+      // The counter is the API's, so the panel asks again: a session that was booked has
+      // to read as one of the three without the operator reopening the visit.
+      reloadPlans();
       onMove();
     } catch (error) {
-      setSessionFailure(error instanceof Error ? error.message : "تعذّر حجز الجلسة.");
+      // The server writes a sentence for a person when it has one; when it sends only the
+      // reason, the screen says it in its own words rather than printing the code.
+      const spoken = error instanceof BookingRefused ? error.spoken : null;
+      const reason = error instanceof BookingRefused ? error.reason : null;
+      setSessionFailure(spoken ?? (reason === null ? null : SESSION_REFUSAL[reason] ?? null) ?? "تعذّر حجز الجلسة.");
     } finally {
       setSessionBusy(false);
     }
