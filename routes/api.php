@@ -366,6 +366,10 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.services.index');
             Route::get('providers/{provider}/doctors/{doctor}/schedule', [ScheduleController::class, 'show'])
                 ->name('providers.doctors.schedule');
+            // The same week, read as the editor writes it: one branch at a time, with the
+            // other branches the doctor works in alongside.
+            Route::get('providers/{provider}/doctors/{doctor}/branches/{branch}/schedule', [ScheduleController::class, 'showForBranch'])
+                ->name('providers.doctors.branch.schedule');
 
             // The doctor's week as the clinic reads it: which days, which window on each,
             // and how long a visit is. The same rules the slots are generated from.
@@ -624,6 +628,8 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.offerings.store');
                 Route::patch('providers/{provider}/offerings/{offering}', [ProviderCatalogueController::class, 'updateOffering'])
                     ->name('providers.offerings.update');
+                Route::post('providers/{provider}/doctors/{doctor}/branches/{branch}/schedule', [ProviderCatalogueController::class, 'publishDoctorWeek'])
+                    ->name('providers.doctors.schedule.publish');
                 Route::post('providers/{provider}/offerings/{offering}/schedule', [ProviderCatalogueController::class, 'publishSchedule'])
                     ->name('providers.offerings.schedule');
                 Route::post('providers/{provider}/offerings/{offering}/slots', [ProviderCatalogueController::class, 'generateSlots'])

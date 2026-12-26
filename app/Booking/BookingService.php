@@ -7,6 +7,8 @@ namespace App\Booking;
 use App\Audit\AuditLog;
 use App\Payments\ObligationService;
 use App\Pricing\Offers;
+use App\Scheduling\DayLimit;
+use App\Scheduling\DoctorWeekScope;
 use App\Scheduling\VisitDuration;
 use App\Services\TreatmentPlans;
 use Carbon\Carbon;
@@ -244,13 +246,18 @@ final class BookingService
                 // The slot's own schedule version has to be the published one: republishing
                 // a doctor's week retires the old slots, and a stale id must not book a time
                 // the clinic no longer works.
-                $currentVersion = DB::table('doctor_schedules')
-                    ->where('provider_id', $providerId)
-                    ->where('offering_id', (string) $lockedRow['offering_id'])
-                    ->where('status', 'published')
-                    ->max('schedule_version');
+                // The week it must belong to is the doctor's in the slot's branch: a week
+                // published for him here, whichever service the slot is sold as.
+                // The doctor is the offering's: a slot cut before the doctor column
+                // existed names him through the service it is sold as.
+                $currentWeek = DoctorWeekScope::published(
+                    $providerId,
+                    $doctorId,
+                    (string) ($lockedRow['offering_id'] ?? ''),
+                    (string) ($lockedRow['branch_id'] ?? ''),
+                );
 
-                if ($currentVersion !== null && (int) $lockedRow['schedule_version'] !== (int) $currentVersion) {
+                if ($currentWeek !== null && (int) $lockedRow['schedule_version'] !== (int) $currentWeek['schedule_version']) {
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
@@ -1210,16 +1217,17 @@ final class BookingService
         CarbonImmutable $startsAt,
         ?string $exceptAppointmentId = null,
     ): bool {
-        $limit = DB::table('doctor_profiles')
-            ->where('id', $doctorProfileId)
-            ->value('daily_appointment_limit');
+        // The number belongs to the day: the day of his week in this branch names its own,
+        // and a day that names none falls back to the doctor's own cap. With neither, the
+        // day takes whatever its hours hold.
+        $timezone = BranchTime::timezone($providerId, $branchId);
+        $dayStart = $startsAt->setTimezone($timezone)->startOfDay();
+
+        $limit = app(DayLimit::class)->for($providerId, $doctorProfileId, null, $branchId, (int) $dayStart->dayOfWeek);
 
         if ($limit === null) {
             return false;
         }
-
-        $timezone = BranchTime::timezone($providerId, $branchId);
-        $dayStart = $startsAt->setTimezone($timezone)->startOfDay();
 
         $counted = DB::table('appointments')
             ->where('provider_id', $providerId)
@@ -1231,11 +1239,17 @@ final class BookingService
                 $exceptAppointmentId !== null,
                 fn ($query) => $query->where('id', '!=', $exceptAppointmentId)
             )
+            // A day's own number counts this branch's visits: a doctor working in two
+            // places has a separate day in each. The doctor's own cap is his everywhere.
+            ->when(
+                $limit['per_branch'],
+                fn ($query) => $query->where('branch_id', $branchId),
+            )
             ->where('starts_at', '>=', $dayStart->utc()->toDateTimeString())
             ->where('starts_at', '<', $dayStart->addDay()->utc()->toDateTimeString())
             ->count();
 
-        return $counted >= (int) $limit;
+        return $counted >= $limit['limit'];
     }
 
     /**
@@ -1433,19 +1447,28 @@ final class BookingService
      */
     private function ruleDurationFor(string $providerId, string $offeringId, CarbonImmutable $startsAt): ?int
     {
-        $schedule = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('status', 'published')
-            ->orderByDesc('schedule_version')
-            ->first(['id', 'timezone']);
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
 
-        if ($schedule === null) {
+        if ($offering === null) {
             return null;
         }
 
-        /** @var array<string, mixed> $row */
-        $row = (array) $schedule;
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        $row = DoctorWeekScope::published(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        );
+
+        if ($row === null) {
+            return null;
+        }
 
         $weekday = $startsAt->setTimezone((string) ($row['timezone'] ?? 'Africa/Cairo'))->dayOfWeek;
 

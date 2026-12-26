@@ -14,6 +14,8 @@ export interface AvailabilityDay {
   to: string;
   breakFrom: string | null;
   breakTo: string | null;
+  /** How many visits this day takes. Empty means the doctor's own cap, or no cap. */
+  maxAppointments: number | null;
 }
 
 export interface AvailabilityBranch {
@@ -37,6 +39,7 @@ interface ApiDay {
   to: string;
   break_from?: string | null;
   break_to?: string | null;
+  max_appointments?: number | null;
 }
 
 interface ApiWeek {
@@ -59,6 +62,7 @@ const toWeek = (body: ApiWeek): DoctorWeek => ({
       to: day.to.slice(0, 5),
       breakFrom: day.break_from === null || day.break_from === undefined ? null : day.break_from.slice(0, 5),
       breakTo: day.break_to === null || day.break_to === undefined ? null : day.break_to.slice(0, 5),
+      maxAppointments: typeof day.max_appointments === "number" ? day.max_appointments : null,
     })),
   })),
 });
@@ -82,7 +86,47 @@ const REFUSALS: Record<string, string> = {
   break_must_sit_inside_the_window: "الاستراحة يجب أن تقع داخل ساعات اليوم.",
 };
 
+interface Refusal {
+  reason?: string;
+  branch_name?: string;
+  weekday?: number;
+  starts_at?: string;
+  ends_at?: string;
+  other_starts_at?: string;
+  other_ends_at?: string;
+}
+
+/** The refusal body the API sends, when the answer is one. */
+function asRefusal(raw: string): Refusal | null {
+  const start = raw.indexOf("{");
+
+  if (start < 0) return null;
+
+  try {
+    const parsed = JSON.parse(raw.slice(start)) as Refusal;
+
+    return typeof parsed.reason === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function refusalText(raw: string): string {
+  const refusal = asRefusal(raw);
+  const day = refusal !== null && typeof refusal.weekday === "number" ? WEEKDAYS[refusal.weekday] : "";
+
+  // A doctor works in one place at a time: the refusal names the branch and the hour it
+  // already holds, so the person can change the week instead of guessing what clashed.
+  if (refusal?.reason === "week_overlaps_branch") {
+    const where = refusal.branch_name === "" || refusal.branch_name === undefined ? "فرع آخر" : refusal.branch_name;
+
+    return `${day} ${refusal.starts_at}–${refusal.ends_at} يتقاطع مع ${where}: عنده ${refusal.other_starts_at}–${refusal.other_ends_at}.`;
+  }
+
+  if (refusal?.reason === "week_overlaps_itself") {
+    return `${day} مكتوب مرتين: ${refusal.starts_at}–${refusal.ends_at} و${refusal.other_starts_at}–${refusal.other_ends_at}.`;
+  }
+
   for (const [code, text] of Object.entries(REFUSALS)) {
     if (raw.includes(code)) return text;
   }
@@ -110,6 +154,10 @@ export async function saveWeek(
         to: day.to,
         break_from: day.breakFrom,
         break_to: day.breakTo,
+        // A day with no number of its own keeps the doctor's cap, so the field is sent
+        // empty rather than left out: the week is written whole, and a missing number
+        // would clear one the clinic had set.
+        max_appointments: day.maxAppointments,
       })),
     }),
   });

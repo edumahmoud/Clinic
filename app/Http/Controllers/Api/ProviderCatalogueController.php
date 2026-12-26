@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Scheduling\WeekOverlapException;
 use App\Services\ProviderCatalogue;
 use App\Support\BranchProfile;
 use App\Support\DoctorPhoto;
@@ -254,6 +255,8 @@ final class ProviderCatalogueController extends Controller
             'rules.*.break_end' => ['nullable', 'date_format:H:i'],
             // A day may name its own visit length. Empty means it inherits the doctor's.
             'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
+            // A day may name how many visits it takes. Empty means the doctor's own cap.
+            'rules.*.max_appointments' => ['nullable', 'integer', 'between:1,200'],
         ]);
 
         /** @var array<int, array<string, mixed>> $rules */
@@ -282,6 +285,61 @@ final class ProviderCatalogueController extends Controller
             // The rules themselves are the change, so they go in the entry: a schedule
             // that was republished is only explicable with what it was republished to.
             $this->audit($request, $provider, 'schedule.published', 'offering', $offering, [], [
+                'timezone' => (string) ($data['timezone'] ?? 'Africa/Cairo'),
+                'rules' => $rules,
+            ]);
+
+            return response()->json($result, 201);
+        });
+    }
+
+    /**
+     * A doctor's week in a branch, with no service behind it.
+     *
+     * Opening hours belong to the doctor in a branch; the services he takes on there are a
+     * separate question, and a new doctor has none yet. Refusing the week until a service
+     * exists is what kept a clinic from ever reaching the screen that needs it.
+     */
+    public function publishDoctorWeek(Request $request, string $provider, string $doctor, string $branch): JsonResponse
+    {
+        $data = $request->validate([
+            'timezone' => ['nullable', 'string', 'max:64'],
+            'rules' => ['required', 'array', 'min:1'],
+            'rules.*.weekday' => ['required', 'integer', 'between:0,6'],
+            'rules.*.local_start' => ['required', 'date_format:H:i'],
+            'rules.*.local_end' => ['required', 'date_format:H:i'],
+            'rules.*.break_start' => ['nullable', 'date_format:H:i'],
+            'rules.*.break_end' => ['nullable', 'date_format:H:i'],
+            'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
+            // A day may name how many visits it takes. Empty means the doctor's own cap.
+            'rules.*.max_appointments' => ['nullable', 'integer', 'between:1,200'],
+        ]);
+
+        /** @var array<int, array<string, mixed>> $rules */
+        $rules = $data['rules'];
+
+        foreach ($rules as $rule) {
+            if ((string) $rule['local_end'] <= (string) $rule['local_start']) {
+                return response()->json(['reason' => 'rule_window_invalid'], 422);
+            }
+        }
+
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return $this->attempt(function () use ($request, $provider, $doctor, $branch, $user, $data, $rules): JsonResponse {
+            $result = $this->catalogue->publishWeek(
+                $provider,
+                $doctor,
+                null,
+                $branch,
+                $user->id,
+                (string) ($data['timezone'] ?? 'Africa/Cairo'),
+                $rules,
+            );
+
+            $this->audit($request, $provider, 'schedule.published', 'doctor', $doctor, [], [
+                'branch_id' => $branch,
                 'timezone' => (string) ($data['timezone'] ?? 'Africa/Cairo'),
                 'rules' => $rules,
             ]);
@@ -699,6 +757,10 @@ final class ProviderCatalogueController extends Controller
     {
         try {
             return $work();
+        } catch (WeekOverlapException $exception) {
+            // The week is refused with the branch and the hour it clashes with, so the
+            // person who wrote it can see what to change without reading the whole week.
+            return response()->json($exception->context(), 422);
         } catch (InvalidArgumentException $exception) {
             $reason = $exception->getMessage();
             $status = str_ends_with($reason, '_not_found') ? 404 : 422;

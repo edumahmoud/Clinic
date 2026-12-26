@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\MarketplaceAvailabilityRequest;
 use App\Pricing\Offers;
 use App\Scheduling\Availability;
+use App\Scheduling\DoctorWeekScope;
 use App\Support\BranchProfile;
 use App\Support\Branding;
 use App\Support\ServicePhoto;
@@ -513,22 +514,26 @@ final class MarketplaceController extends Controller
     /** Whether this offering has a published week at all, whatever it holds. */
     private function hasSchedule(string $providerId, string $offeringId): bool
     {
-        $doctorId = (string) DB::table('doctor_service_branches')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('id', $offeringId)
-            ->value('doctor_profile_id');
+            ->first(['doctor_profile_id', 'branch_id']);
 
-        // The week is the doctor's: a doctor who published one has it for every service he
-        // offers, and a doctor who published nothing has none for any of them.
-        return DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where(function ($doctor) use ($doctorId, $offeringId): void {
-                $doctor->where('doctor_profile_id', $doctorId)
-                    ->orWhere(function ($legacy) use ($offeringId): void {
-                        $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
-                    });
-            })
-            ->exists();
+        if ($offering === null) {
+            return false;
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        // The week is the doctor's in the branch: a doctor who published one has it for
+        // every service he offers there, and his week in another branch is not this one.
+        return DoctorWeekScope::published(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        ) !== null;
     }
 
     private function assertActiveProvider(string $providerId): void
@@ -543,12 +548,27 @@ final class MarketplaceController extends Controller
 
     private function scheduleTimezone(string $providerId, string $offeringId): string
     {
-        $timezone = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->orderByDesc('schedule_version')
-            ->value('timezone');
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
 
-        return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
+        if ($offering === null) {
+            return 'Africa/Cairo';
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        $week = DoctorWeekScope::published(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        );
+
+        $timezone = $week === null ? '' : (string) $week['timezone'];
+
+        return $timezone !== '' ? $timezone : 'Africa/Cairo';
     }
 }

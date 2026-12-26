@@ -8,6 +8,7 @@ use App\Booking\BranchTime;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AvailabilityRequest;
 use App\Scheduling\Availability;
+use App\Scheduling\DoctorWeekScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -65,12 +66,15 @@ final class AvailabilityController extends Controller
             return BranchTime::timezone($provider, (string) $offering['branch_id']);
         }
 
-        $scheduleTimezone = DB::table('doctor_schedules')
-            ->where('provider_id', $provider)
-            ->where('offering_id', (string) $offering['id'])
-            ->orderByDesc('schedule_version')
-            ->value('timezone');
+        $week = DoctorWeekScope::published(
+            $provider,
+            (string) ($offering['doctor_profile_id'] ?? ''),
+            (string) $offering['id'],
+            '',
+        );
 
-        return is_string($scheduleTimezone) && $scheduleTimezone !== '' ? $scheduleTimezone : 'Africa/Cairo';
+        $scheduleTimezone = $week === null ? null : (string) $week['timezone'];
+
+        return $scheduleTimezone !== null && $scheduleTimezone !== '' ? $scheduleTimezone : 'Africa/Cairo';
     }
 }

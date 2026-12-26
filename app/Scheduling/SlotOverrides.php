@@ -138,7 +138,15 @@ final class SlotOverrides
                     ->on('sch.provider_id', '=', 'ex.provider_id');
             })
             ->where('ex.provider_id', $providerId)
-            ->where('sch.offering_id', (string) $slot['offering_id'])
+            // The week the slot came from is the doctor's in this branch, whichever service
+            // the slot is sold as: matching on the offering alone would miss a week he
+            // published before he had a service here.
+            ->whereIn('sch.id', DoctorWeekScope::inBranch(
+                $providerId,
+                (string) $slot['doctor_profile_id'],
+                (string) $slot['offering_id'],
+                (string) $slot['branch_id'],
+            )->select('id'))
             ->where('sch.schedule_version', (int) $slot['schedule_version'])
             ->where('ex.approval_state', 'approved')
             ->whereIn('ex.exception_type', ['leave', 'closure', 'holiday'])

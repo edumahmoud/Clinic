@@ -37,19 +37,31 @@ final class ScheduleLeaves
             throw new ScheduleRefused('leave_window_invalid', 422);
         }
 
-        $schedule = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('status', 'published')
-            ->orderByDesc('schedule_version')
-            ->first();
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
 
-        if ($schedule === null) {
+        if ($offering === null) {
             throw new ScheduleRefused('published_schedule_not_found', 404);
         }
 
-        /** @var array<string, mixed> $row */
-        $row = (array) $schedule;
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        // A leave is time off the doctor's week in this branch: the week is his there, not
+        // the service's, so the leave reaches every service he takes on in the same hours.
+        $row = DoctorWeekScope::published(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        );
+
+        if ($row === null) {
+            throw new ScheduleRefused('published_schedule_not_found', 404);
+        }
+
         $scheduleId = (string) $row['id'];
 
         return DB::transaction(function () use ($providerId, $scheduleId, $actorId, $startsAt, $endsAt, $reason): array {
@@ -127,10 +139,28 @@ final class ScheduleLeaves
      */
     public function list(string $providerId, string $offeringId): array
     {
-        $scheduleIds = DB::table('doctor_schedules')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
+
+        if ($offering === null) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+
+        // Every week the doctor has had in this branch: a leave written against an older
+        // version is still time he is away, and it still reads here.
+        $scheduleIds = DoctorWeekScope::inBranch(
+            $providerId,
+            (string) ($offeringRow['doctor_profile_id'] ?? ''),
+            $offeringId,
+            (string) ($offeringRow['branch_id'] ?? ''),
+        )
             ->pluck('id')
+            ->map(static fn (mixed $id): string => (string) $id)
             ->all();
 
         if ($scheduleIds === []) {

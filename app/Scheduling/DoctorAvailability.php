@@ -48,29 +48,26 @@ final class DoctorAvailability
         /** @var array<string, mixed> $doctorRow */
         $doctorRow = (array) $doctor;
 
+        // Every branch of the centre, not only the ones he already has a service in: the
+        // week is his in a branch, and the services he takes on there are a separate
+        // question, so a doctor can be given his hours before anyone decides what he sells.
         $branches = [];
 
-        $offerings = DB::table('doctor_service_branches')
+        $rows = DB::table('branches')
             ->where('provider_id', $providerId)
-            ->where('doctor_profile_id', $doctorId)
             ->where('status', 'active')
-            ->whereNotNull('branch_id')
-            ->orderBy('created_at')
-            ->get(['id', 'branch_id']);
+            ->orderBy('code')
+            ->get(['id', 'name']);
 
-        foreach ($offerings as $offering) {
-            /** @var array<string, mixed> $offeringRow */
-            $offeringRow = (array) $offering;
-            $branchId = (string) $offeringRow['branch_id'];
-
-            if (isset($branches[$branchId])) {
-                continue;
-            }
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $branchRow */
+            $branchRow = (array) $row;
+            $branchId = (string) $branchRow['id'];
 
             $branches[$branchId] = [
                 'branch_id' => $branchId,
-                'branch_name' => (string) (DB::table('branches')->where('id', $branchId)->value('name') ?? ''),
-                'days' => $this->daysOf($providerId, (string) $offeringRow['id']),
+                'branch_name' => (string) $branchRow['name'],
+                'days' => $this->daysOf($providerId, $doctorId, $branchId),
             ];
         }
 
@@ -104,16 +101,15 @@ final class DoctorAvailability
             throw new InvalidArgumentException('availability_needs_days');
         }
 
+        // A service is what the slots are sold as, not what the hours belong to: the week
+        // is published whether or not he has been given one here yet, and the services he
+        // has are filled from it. With none, nothing is generated and nothing breaks.
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('doctor_profile_id', $doctorId)
             ->where('branch_id', $branchId)
             ->where('status', 'active')
             ->pluck('id');
-
-        if ($offerings->isEmpty()) {
-            throw new InvalidArgumentException('doctor_has_no_offering_in_that_branch');
-        }
 
         $doctorChanges = [];
 
@@ -142,10 +138,13 @@ final class DoctorAvailability
         $from = CarbonImmutable::now($timezone)->startOfDay()->utc();
         $to = CarbonImmutable::now($timezone)->addDays(self::GENERATE_DAYS)->endOfDay()->utc();
 
-        foreach ($offerings as $offeringId) {
-            $published = $this->catalogue->publishSchedule($providerId, (string) $offeringId, $actorId, $timezone, $rules);
-            $firstVersion ??= $published['version'];
+        // One week for the doctor in this branch, not one per service: the services he takes
+        // on here are what the slots are sold as, and they all fill the same week. Publishing
+        // per offering would retire the week the previous offering just published.
+        $published = $this->catalogue->publishWeek($providerId, $doctorId, null, $branchId, $actorId, $timezone, $rules);
+        $firstVersion = $published['version'];
 
+        foreach ($offerings as $offeringId) {
             $generated = $this->catalogue->generateSlots(
                 $providerId,
                 (string) $offeringId,
@@ -166,25 +165,17 @@ final class DoctorAvailability
     /**
      * @return list<array<string, mixed>>
      */
-    private function daysOf(string $providerId, string $offeringId): array
+    private function daysOf(string $providerId, string $doctorId, string $branchId): array
     {
-        $schedule = DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('status', 'published')
-            ->orderByDesc('schedule_version')
-            ->first();
+        $schedule = DoctorWeekScope::published($providerId, $doctorId, null, $branchId);
 
         if ($schedule === null) {
             return [];
         }
 
-        /** @var array<string, mixed> $scheduleRow */
-        $scheduleRow = (array) $schedule;
-
         return DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
-            ->where('schedule_id', (string) $scheduleRow['id'])
+            ->where('schedule_id', (string) $schedule['id'])
             ->orderBy('weekday')
             ->orderBy('local_start')
             ->get()
@@ -198,6 +189,8 @@ final class DoctorAvailability
                     'to' => substr((string) $row['local_end'], 0, 5),
                     'break_from' => $row['break_start'] === null ? null : substr((string) $row['break_start'], 0, 5),
                     'break_to' => $row['break_end'] === null ? null : substr((string) $row['break_end'], 0, 5),
+                    // The day's own number of visits, when the clinic set one.
+                    'max_appointments' => $row['max_appointments'] === null ? null : (int) $row['max_appointments'],
                 ];
             })
             ->values()
@@ -219,6 +212,10 @@ final class DoctorAvailability
                 'local_end' => $this->time((string) $day['to']),
                 'break_start' => isset($day['break_from']) && $day['break_from'] !== '' ? $this->time((string) $day['break_from']) : null,
                 'break_end' => isset($day['break_to']) && $day['break_to'] !== '' ? $this->time((string) $day['break_to']) : null,
+                // A day the client left alone keeps no number of its own.
+                'max_appointments' => isset($day['max_appointments']) && $day['max_appointments'] !== ''
+                    ? (int) $day['max_appointments']
+                    : null,
             ];
         }
 

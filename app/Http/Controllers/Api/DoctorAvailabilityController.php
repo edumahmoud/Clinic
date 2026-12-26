@@ -59,6 +59,8 @@ final class DoctorAvailabilityController extends Controller
             'days.*.to' => ['required', 'date_format:H:i'],
             'days.*.break_from' => ['sometimes', 'nullable', 'date_format:H:i'],
             'days.*.break_to' => ['sometimes', 'nullable', 'date_format:H:i'],
+            // How many visits that day takes. Empty means the doctor's own cap decides.
+            'days.*.max_appointments' => ['sometimes', 'nullable', 'integer', 'between:1,200'],
         ]);
 
         /** @var list<array<string, mixed>> $days */

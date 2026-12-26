@@ -8,6 +8,8 @@ use App\Booking\AppointmentHistory;
 use App\Booking\BookingResult;
 use App\Booking\BookingService;
 use App\Models\User;
+use App\Scheduling\DoctorAvailability;
+use App\Services\ProviderCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -30,8 +32,11 @@ final class DailyAppointmentLimitTest extends TestCase
     {
         $context = $this->context(limit: 2);
 
-        $this->assertTrue($this->book($context, $context['slots'][0])->isSuccess());
-        $this->assertTrue($this->book($context, $context['slots'][1])->isSuccess());
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
+
+        $second = $this->book($context, $context['slots'][1]);
+        $this->assertTrue($second->isSuccess(), 'second refused: '.$second->reason);
 
         $third = $this->book($context, $context['slots'][2]);
 
@@ -97,6 +102,79 @@ final class DailyAppointmentLimitTest extends TestCase
         $this->assertTrue($this->book($context, $context['slots'][2])->isSuccess());
     }
 
+    public function test_a_day_of_the_week_names_its_own_number(): void
+    {
+        // The doctor's own cap is wide open; it is the Wednesday that is short.
+        $context = $this->context(limit: null);
+        $this->publishWeek($context, [3 => 2]);
+
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
+
+        $second = $this->book($context, $context['slots'][1]);
+        $this->assertTrue($second->isSuccess(), 'second refused: '.$second->reason);
+
+        $third = $this->book($context, $context['slots'][2]);
+
+        $this->assertSame('daily_limit_reached', $third->reason);
+        $this->assertSame(2, DB::table('appointments')->count());
+    }
+
+    public function test_a_day_without_a_number_falls_back_to_the_doctors_cap(): void
+    {
+        $context = $this->context(limit: 1);
+        $this->publishWeek($context, [3 => null]);
+
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
+        $this->assertSame('daily_limit_reached', $this->book($context, $context['slots'][1])->reason);
+    }
+
+    public function test_a_days_own_number_counts_only_its_own_branch(): void
+    {
+        $context = $this->context(limit: null);
+
+        // The same Wednesday in two branches: one visit in each, and the evening is the
+        // second branch's so the two weeks do not claim the same hours.
+        $this->publishWeek($context, [3 => 1]);
+
+        $second = $this->makeBranch($context['provider'], 'SECOND');
+        $secondOffering = $this->makeOffering($context['provider'], $second, $context['doctor'], $context['service']);
+        $this->publishWeek($context, [3 => 1], $second, '18:00', '22:00');
+
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
+
+        // The other branch has taken nobody yet, so its own one place is still free.
+        $evening = $this->makeSlot($context['provider'], $second, $secondOffering, 1, '2027-09-01 18:00:00');
+        $this->assertTrue($this->book($context, $evening)->isSuccess());
+
+        // The first branch has taken its one visit, and the evening does not count there.
+        $this->assertSame('daily_limit_reached', $this->book($context, $context['slots'][1])->reason);
+    }
+
+    public function test_the_week_read_carries_each_days_number(): void
+    {
+        $context = $this->context(limit: null);
+        $this->publishWeek($context, [3 => 15]);
+
+        $read = app(DoctorAvailability::class)->read($context['provider'], $context['doctor']);
+
+        $numbers = [];
+
+        foreach ($read['branches'] as $branch) {
+            if ($branch['branch_id'] !== $context['branch']) {
+                continue;
+            }
+
+            foreach ($branch['days'] as $day) {
+                $numbers[(int) $day['weekday']] = $day['max_appointments'];
+            }
+        }
+
+        $this->assertSame(15, $numbers[3]);
+    }
+
     public function test_the_doctor_sets_the_limit_through_their_own_route(): void
     {
         $doctorUser = $this->makeUser();
@@ -131,6 +209,11 @@ final class DailyAppointmentLimitTest extends TestCase
         DB::table('doctor_profiles')->where('id', $doctor)->update(['daily_appointment_limit' => $limit]);
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
 
+        // Publishing a week for the doctor himself is a staff write, and the doctor is on
+        // the centre's staff through the membership the affiliation flow records.
+        $doctorUser = DB::table('doctor_profiles')->where('id', $doctor)->value('user_id');
+        $this->makeMembership($provider, (string) $doctorUser);
+
         $slots = [
             $this->makeSlot($provider, $branch, $offering, 1, '2027-09-01 09:00:00'),
             $this->makeSlot($provider, $branch, $offering, 1, '2027-09-01 10:00:00'),
@@ -140,12 +223,48 @@ final class DailyAppointmentLimitTest extends TestCase
         return [
             'provider' => $provider,
             'branch' => $branch,
+            'service' => $service,
             'offering' => $offering,
             'doctor' => $doctor,
             'slots' => $slots,
             'patient' => $this->makePatient(),
             'member' => $this->makeUser(),
         ];
+    }
+
+    /**
+     * A week with the hours every day, and a number on the days that name one.
+     *
+     * @param  array{provider: string, doctor: string, branch: string, member: string}  $context
+     * @param  array<int, int|null>  $perDay  weekday => how many visits that day takes
+     */
+    private function publishWeek(
+        array $context,
+        array $perDay,
+        ?string $branch = null,
+        string $start = '09:00',
+        string $end = '17:00',
+    ): void {
+        $rules = [];
+
+        for ($weekday = 0; $weekday <= 6; $weekday++) {
+            $rules[] = [
+                'weekday' => $weekday,
+                'local_start' => $start,
+                'local_end' => $end,
+                'max_appointments' => $perDay[$weekday] ?? null,
+            ];
+        }
+
+        app(ProviderCatalogue::class)->publishWeek(
+            $context['provider'],
+            $context['doctor'],
+            null,
+            $branch ?? $context['branch'],
+            $context['member'],
+            'Africa/Cairo',
+            $rules,
+        );
     }
 
     /**

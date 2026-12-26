@@ -116,39 +116,37 @@ final class Availability
         CarbonImmutable $fromUtc,
         CarbonImmutable $toUtc
     ): Collection {
-        // The week is the doctor's, so it is found through the doctor, not through the
-        // service the patient happened to open. A week written before the doctor column
-        // existed is still his, and is reached through the offering.
-        $doctorId = (string) DB::table('doctor_service_branches')
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('id', $offeringId)
-            ->value('doctor_profile_id');
+            ->first(['doctor_profile_id', 'branch_id', 'duration_minutes']);
 
-        $schedule = DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where(function ($doctor) use ($doctorId, $offeringId): void {
-                $doctor->where('doctor_profile_id', $doctorId)
-                    ->orWhere(function ($legacy) use ($offeringId): void {
-                        $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
-                    });
-            })
-            ->where('status', 'published')
-            ->orderByDesc('schedule_version')
-            ->first();
-
-        // No published week means the clinic has not said when this doctor works, so
-        // there is nothing to offer - and nothing to explain either.
-        if ($schedule === null) {
+        if ($offering === null) {
             return collect();
         }
 
-        /** @var array<string, mixed> $scheduleRow */
-        $scheduleRow = (array) $schedule;
-        $scheduleId = (string) $scheduleRow['id'];
-        $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
+        $branchId = (string) ($offeringRow['branch_id'] ?? '');
+
+        // The week is the doctor's in this branch. His week in another branch is that
+        // branch's and says nothing about when he works here, and a week written before
+        // the doctor and branch columns existed is still his, reached through its offering.
+        $week = DoctorWeekScope::published($providerId, $doctorId, $offeringId, $branchId);
+
+        // No published week means the clinic has not said when this doctor works, so
+        // there is nothing to offer - and nothing to explain either.
+        if ($week === null) {
+            return collect();
+        }
+
+        $scheduleId = (string) $week['id'];
+        $timezone = (string) ($week['timezone'] ?? 'Africa/Cairo');
 
         // The doctor's cells, whichever service they were generated from: one grid covers
         // every service, and the service in hand decides how much of it a visit takes.
+        // Only this branch's cells: the same doctor's week in another branch is not here.
         $rows = DB::table('appointment_slots')
             ->where('provider_id', $providerId)
             ->where(function ($doctor) use ($doctorId, $offeringId): void {
@@ -157,6 +155,10 @@ final class Availability
                         $legacy->whereNull('doctor_profile_id')->where('offering_id', $offeringId);
                     });
             })
+            ->when(
+                $branchId !== '',
+                static fn ($slots) => $slots->where('branch_id', $branchId),
+            )
             ->where('status', '<>', 'cancelled')
             ->whereBetween('starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
             ->orderBy('starts_at')
@@ -169,14 +171,9 @@ final class Availability
         // The clinic's hours are read here as well as at generation: a branch that shut
         // a day, or closed for a midday break, stops offering those times the moment the
         // hours are saved, without waiting for the week to be regenerated.
-        $branchId = DB::table('doctor_service_branches')
-            ->where('provider_id', $providerId)
-            ->where('id', $offeringId)
-            ->value('branch_id');
-
         $openingWeek = OpeningHours::forBranch(
             $providerId,
-            is_string($branchId) ? $branchId : null,
+            $branchId === '' ? null : $branchId,
         );
 
         if ($openingWeek !== []) {
@@ -217,7 +214,7 @@ final class Availability
         $rules = $this->rules($scheduleId);
         $exceptions = $this->exceptions($providerId, $scheduleId);
         $occupancy = $this->occupancy($providerId, $offeringId, $fromUtc, $toUtc);
-        $fullDays = $this->daysAtCap($providerId, $offeringId, $timezone, $fromUtc, $toUtc);
+        $fullDays = $this->daysAtCap($providerId, $doctorId, $offeringId, $branchId, $timezone, $fromUtc, $toUtc);
 
         $now = CarbonImmutable::now('UTC');
 
@@ -516,61 +513,70 @@ final class Availability
     }
 
     /**
-     * The local days that have already taken as many visits as the doctor allows.
+     * The local days that have already taken as many visits as the day allows.
+     *
+     * The number is the day's own, written on the rule that says when that day is worked,
+     * and a day that names none falls back to the doctor's cap. A day's own number counts
+     * the visits in this branch, because a doctor working in two places has a separate day
+     * in each; the doctor's cap is his wherever he is.
      *
      * @return array<string, true>
      */
     private function daysAtCap(
         string $providerId,
+        string $doctorId,
         string $offeringId,
+        string $branchId,
         string $timezone,
         CarbonImmutable $fromUtc,
         CarbonImmutable $toUtc
     ): array {
-        $offering = DB::table('doctor_service_branches')
-            ->where('id', $offeringId)
-            ->first(['doctor_profile_id', 'branch_id']);
-
-        if ($offering === null) {
-            return [];
-        }
-
-        /** @var array<string, mixed> $offeringRow */
-        $offeringRow = (array) $offering;
-        $doctorId = (string) $offeringRow['doctor_profile_id'];
-
-        $limit = DB::table('doctor_profiles')
-            ->where('id', $doctorId)
-            ->value('daily_appointment_limit');
-
-        if ($limit === null || (int) $limit <= 0) {
-            return [];
-        }
-
-        // The day the cap is measured in is the branch's day, the same one the booking
-        // path uses when it refuses the visit.
-        $branchTimezone = BranchTime::timezone($providerId, (string) ($offeringRow['branch_id'] ?? ''));
-        $zone = $branchTimezone !== '' ? $branchTimezone : $timezone;
-
-        $counted = [];
-
-        $bookedStarts = DB::table('appointments')
+        $booked = DB::table('appointments')
             ->where('provider_id', $providerId)
             ->where('doctor_profile_id', $doctorId)
             ->whereIn('status', self::LIVE_APPOINTMENT_STATUSES)
             ->where('starts_at', '>=', $fromUtc->utc()->toDateTimeString())
             ->where('starts_at', '<=', $toUtc->utc()->toDateTimeString())
-            ->pluck('starts_at');
+            ->get(['starts_at', 'branch_id']);
 
-        foreach ($bookedStarts as $startsAt) {
-            $day = CarbonImmutable::parse((string) $startsAt, 'UTC')->setTimezone($zone)->format('Y-m-d');
-            $counted[$day] = ($counted[$day] ?? 0) + 1;
+        if ($booked->isEmpty()) {
+            return [];
         }
 
+        // The day the cap is measured in is the branch's day, the same one the booking
+        // path uses when it refuses the visit.
+        $branchTimezone = BranchTime::timezone($providerId, $branchId);
+        $zone = $branchTimezone !== '' ? $branchTimezone : $timezone;
+
+        $everywhere = [];
+        $here = [];
+
+        foreach ($booked as $row) {
+            /** @var array<string, mixed> $appointment */
+            $appointment = (array) $row;
+            $day = CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->setTimezone($zone)->format('Y-m-d');
+
+            $everywhere[$day] = ($everywhere[$day] ?? 0) + 1;
+
+            if ((string) ($appointment['branch_id'] ?? '') === $branchId) {
+                $here[$day] = ($here[$day] ?? 0) + 1;
+            }
+        }
+
+        $limits = app(DayLimit::class);
         $full = [];
 
-        foreach ($counted as $day => $count) {
-            if ($count >= (int) $limit) {
+        foreach ($everywhere as $day => $count) {
+            $weekday = CarbonImmutable::parse((string) $day, $zone)->dayOfWeek;
+            $limit = $limits->for($providerId, $doctorId, $offeringId, $branchId, $weekday);
+
+            if ($limit === null) {
+                continue;
+            }
+
+            $taken = $limit['per_branch'] ? ($here[$day] ?? 0) : $count;
+
+            if ($taken >= $limit['limit']) {
                 $full[$day] = true;
             }
         }
