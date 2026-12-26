@@ -234,6 +234,9 @@ final class Outbox
             'branch_id' => $row['branch_id'] ?? null,
             'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
             'actor_role' => $actorRole,
+            // Who took the booking is what tells a call from a counter: the desk and the
+            // phone line share the console, and the message a patient gets differs.
+            'booking_channel' => $row['booking_channel'] ?? null,
             // What the sentence needs to name the visit instead of the id.
             'patient_name' => $row['patient_name'] ?? null,
             'doctor_name' => $row['doctor_name'] ?? null,
