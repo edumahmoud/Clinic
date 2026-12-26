@@ -28,11 +28,15 @@ export function QueueLive() {
     if (mounted && !signedIn) router.replace("/");
   }, [mounted, signedIn, router]);
 
-  const centre = branding.name ?? "المركز";
-
   return (
     <div className="flex h-[100svh] flex-col overflow-hidden bg-[var(--surface)]">
-      <QueueView rows={visits} state={state} staleSince={staleSince} centre={centre} now={now} />
+      <QueueView
+        rows={visits}
+        state={state}
+        staleSince={staleSince}
+        branding={{ name: branding.name, colour: branding.colour, logoUrl: branding.logoUrl }}
+        now={now}
+      />
       <div className="shrink-0 px-8 pb-6 lg:px-12">
         <Link href="/app/desk" className="text-[13px] text-[var(--muted)] underline-offset-4 hover:underline">
           الخروج من شاشة الانتظار

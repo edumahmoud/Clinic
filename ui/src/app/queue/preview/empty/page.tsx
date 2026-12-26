@@ -14,7 +14,13 @@ export default function QueueEmptyPreviewPage() {
 
   return (
     <div className="flex h-[100svh] flex-col overflow-hidden bg-[var(--surface)]">
-      <QueueView rows={[]} state="ready" staleSince={null} centre="عيادة إتقان" now={now} />
+      <QueueView
+        rows={[]}
+        state="ready"
+        staleSince={null}
+        branding={{ name: "عيادة إتقان", colour: null, logoUrl: null }}
+        now={now}
+      />
     </div>
   );
 }
