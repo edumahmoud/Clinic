@@ -464,6 +464,8 @@ final class ConfirmationCallApiTest extends TestCase
         // the visit moved is a person from the centre picking up the telephone.
         DB::table('patients')->where('id', $context['patient'])->update(['user_id' => null]);
 
+        // The centre's manager is the desk here: the recipient the event is meant to reach.
+        $this->makeSupervisor($context);
         $this->actingAsCallCenter($context);
         $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 12:00:00');
 
