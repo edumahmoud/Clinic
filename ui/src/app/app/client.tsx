@@ -9,10 +9,11 @@ import { Empty } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
+import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
-import { canCapability, canManageStaff, canRecordMoney, ROLE_LABEL } from "@/lib/permissions";
+import { canCapability, canManageStaff, canRecordMoney, canTransition, ROLE_LABEL } from "@/lib/permissions";
 import { actionLabel, notificationText } from "@/lib/labels";
-import { currencyLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
+import { currencyLabel, dayLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
   lastSevenDays,
@@ -97,11 +98,91 @@ export default function DashboardPage() {
   const supervisor = profile?.roles.includes("provider_supervisor") ?? false;
 
   const { visits, state: visitsState, staleSince, reload: reloadVisits } = useTodayVisits(providerId, branchId);
+/**
+ * The clock a moment happened at, in the clinic's own time.
+ *
+ * The API sends the arrival and the start as timestamps; the row says them the way the
+ * rest of the screen says a time.
+ */
+const momentClock = (iso: string): string => {
+  const at = new Date(iso.includes("T") ? iso : `${iso.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(at.getTime())) return "";
+
+  return time12(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(at),
+  );
+};
+
+/** A visit whose hour has gone with nobody arrived, and nobody has recorded anything. */
+const late = (item: Visit): boolean => {
+  if (!["confirmed", "booked", "not_confirmed"].includes(item.status)) return false;
+
+  const hour = `${item.date} ${item.time}`;
+
+  return hour < clinicNow();
+};
+
+/** What the row adds under its state: when they arrived, or when the doctor began. */
+const presenceNote = (item: Visit): string | null => {
+  if (item.status === "in_progress" && item.startedAt !== null) return `بدأ ${momentClock(item.startedAt)}`;
+  if (item.checkedInAt !== null) return `وصل ${momentClock(item.checkedInAt)}`;
+
+  return null;
+};
+
+/** The clinic's own clock, to the minute: a visit whose hour has gone is late. */
+const clinicNow = (): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .format(new Date())
+    .replace(",", "");
+
   const todayMoney = useTodayRevenue(providerId);
   const weekCounts = useWeekCounts(providerId);
   const weekRevenue = useWeekRevenue(providerId);
   const auditLog = useAuditLog(providerId);
   const inbox = useInbox();
+
+  // The visits the day ended without a word about: they are not upcoming any more and
+  // they are not history either, so they get their own strip and their own door back
+  // into the visit.
+  const [openVisit, setOpenVisit] = useState<Visit | null>(null);
+  const [reminding, setReminding] = useState<string | null>(null);
+  const [reminded, setReminded] = useState<Record<string, string>>({});
+  const unrecorded = visits.filter((item) => item.needsOutcome);
+
+  const remind = async (visit: Visit): Promise<void> => {
+    if (providerId === null) return;
+    setReminding(visit.id);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/appointments/${visit.id}/remind`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const body = (await answer.json().catch(() => null)) as { sent?: boolean; reason?: string } | null;
+      setReminded((one) => ({
+        ...one,
+        [visit.id]: body?.sent === true ? "أُرسل التذكير" : body?.reason === "reminder_recent" ? "أُرسل قبل قليل" : "لم يُرسل",
+      }));
+    } catch {
+      setReminded((one) => ({ ...one, [visit.id]: "تعذّر الإرسال" }));
+    } finally {
+      setReminding(null);
+    }
+  };
 
   // The API already narrows a doctor to their own visits; the desk's branch is the one
   // filter this screen applies itself.
@@ -338,6 +419,48 @@ export default function DashboardPage() {
             the narrow one. Nothing may flow under the queue: with one appointment the
             queue is one row, and a panel beneath it reads as a second queue. */}
         <div className="min-w-0 xl:col-span-8">
+        {unrecorded.length === 0 ? null : (
+          <section className="mb-4 border-t border-[var(--line)] pt-4">
+            <div className="mb-1 flex min-w-0 items-baseline gap-3">
+              <h2 className="shrink-0 text-[15px] font-semibold text-[var(--ink)]">محتاج تسجيل</h2>
+              <span className="min-w-0 truncate text-[12px] text-[var(--muted)]">
+                {unrecorded.length} زيارة مرّ وقتها ولم تُسجَّل نتيجتها
+              </span>
+            </div>
+            {unrecorded.map((item) => (
+              <div
+                key={item.id}
+                className="flex min-h-11 flex-wrap items-center gap-3 border-b border-[var(--line-soft)] py-1.5"
+              >
+                <span className="w-[86px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[var(--muted)]">
+                  {dayLabel(item.date, item.timezone)} · {time12(item.time)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] text-[var(--ink)]">{item.patientName}</p>
+                  <p className="mt-0.5 truncate text-[12px] text-[var(--muted)]">
+                    {item.serviceName} · {item.doctorName}
+                  </p>
+                </div>
+                {reminded[item.id] === undefined ? (
+                  <button
+                    type="button"
+                    onClick={() => void remind(item)}
+                    disabled={reminding === item.id}
+                    className="btn btn-ghost btn-sm shrink-0"
+                  >
+                    {reminding === item.id ? "…" : "تذكير"}
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-[12px] text-[var(--muted)]">{reminded[item.id]}</span>
+                )}
+                <button type="button" onClick={() => setOpenVisit(item)} className="btn btn-soft btn-sm shrink-0">
+                  سجّل النتيجة
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
+
         <section className="border-t border-[var(--line)] pt-4">
           <div className="mb-1 flex min-w-0 items-baseline gap-3">
             <h2 className="shrink-0 text-[15px] font-semibold text-[var(--ink)]">
@@ -389,13 +512,26 @@ export default function DashboardPage() {
                       {visitState(item.status, item.confirmation).label}
                     </span>
                   </div>
-                  {/* The word is the state; only the visit happening now takes the colour. */}
+                  {/* The word is the state, and under it the clock that proves it: when the
+                      patient arrived, when the doctor took them, or that the hour went by
+                      with nobody there. Only the visit happening now takes the colour. */}
                   <span
                     className={`hidden w-[88px] shrink-0 text-[12px] sm:block ${
-                      item.status === "in_progress" ? "font-semibold text-[var(--brand)]" : "text-[var(--muted)]"
+                      item.status === "in_progress"
+                        ? "font-semibold text-[var(--brand)]"
+                        : late(item)
+                          ? "font-semibold text-[var(--alert)]"
+                          : "text-[var(--muted)]"
                     }`}
                   >
-                    {item.status === "in_progress" ? "عند الدكتور" : visitState(item.status, item.confirmation).label}
+                    {item.status === "in_progress"
+                      ? "عند الدكتور"
+                      : late(item)
+                        ? "تأخّر"
+                        : visitState(item.status, item.confirmation).label}
+                    {presenceNote(item) === null ? null : (
+                      <span className="mt-0.5 block text-[11px] font-normal text-[var(--muted)]">{presenceNote(item)}</span>
+                    )}
                   </span>
                   {/* Money only where there is money: an empty cell says nothing owed. */}
                   {isDoctor ? null : (
@@ -676,6 +812,18 @@ export default function DashboardPage() {
 
       {/* collect modal */}
       {collecting ? <CollectModal appointment={collecting} onClose={() => setCollecting(null)} /> : null}
+
+      {/* The visit behind «محتاج تسجيل», opened where the strip is: recording the
+          outcome should not cost a trip to another screen. */}
+      {openVisit === null ? null : (
+        <AppointmentDrawer
+          appointment={openVisit}
+          onClose={() => setOpenVisit(null)}
+          onMove={reloadVisits}
+          providerId={providerId}
+          readOnly={!canTransition(profile)}
+        />
+      )}
     </div>
   );
 }

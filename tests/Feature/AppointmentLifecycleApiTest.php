@@ -149,6 +149,47 @@ final class AppointmentLifecycleApiTest extends TestCase
         );
     }
 
+    public function test_the_day_list_says_when_the_patient_arrived_and_when_the_doctor_began(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot'], $context['patient']);
+        $this->actingAsMember($context);
+
+        // Before anyone arrives the row says nothing about arrival.
+        $row = collect((array) $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-07-01&to=2027-07-01')->assertOk()->json('data'))
+            ->firstWhere('id', $appointmentId);
+
+        $this->assertNotNull($row);
+        $this->assertNull($row['checked_in_at']);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/check-in')->assertOk();
+
+        $row = collect((array) $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-07-01&to=2027-07-01')->assertOk()->json('data'))
+            ->firstWhere('id', $appointmentId);
+
+        // The arrival is on the row itself: the day list does not have to ask again.
+        $this->assertNotNull($row['checked_in_at']);
+
+        // The money comes first (G-06): the desk collects, then the doctor may start.
+        (new ObligationService)->record(
+            $context['provider'],
+            $this->obligationFor($appointmentId),
+            ObligationService::PAYMENT,
+            25000,
+            'cash',
+            $context['member'],
+            'cash-'.$appointmentId,
+        );
+
+        $this->actingAsDoctor($context);
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/start')->assertOk();
+
+        $row = collect((array) $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-07-01&to=2027-07-01')->assertOk()->json('data'))
+            ->firstWhere('id', $appointmentId);
+
+        $this->assertNotNull($row['started_at']);
+    }
+
     public function test_a_patient_cannot_check_in_their_own_appointment(): void
     {
         $context = $this->context();

@@ -97,6 +97,13 @@ final class ProviderAppointmentController extends Controller
             $page->items(),
         ));
 
+        // When each patient arrived, and when the doctor began: two queries for the page,
+        // because the day list says both on the row and a lookup per row would be a
+        // statement per patient on the busiest screen in the console.
+        $visitIds = array_map(static fn (object $row): string => (string) $row->id, $page->items());
+        $arrived = $this->momentsOf($provider, $visitIds, 'checked_in');
+        $began = $this->momentsOf($provider, $visitIds, 'in_progress');
+
         // One capability lookup per branch on this page, not one per row.
         $confirmByBranch = [];
 
@@ -115,11 +122,22 @@ final class ProviderAppointmentController extends Controller
 
         return response()->json([
             'data' => array_map(
-                function (object $row) use ($access, $provider, $money, $photoUrls, $actor, $confirmByBranch, $user): array {
+                function (object $row) use ($access, $provider, $money, $photoUrls, $actor, $confirmByBranch, $user, $arrived, $began): array {
                     $visit = (array) $row;
                     $key = ($visit['branch_id'] ?? null) === null ? '' : (string) $visit['branch_id'];
 
-                    return $this->present($visit, $access, $provider, $money, $photoUrls, $actor, $confirmByBranch[$key] ?? false, (string) $user->id);
+                    return $this->present(
+                        $visit,
+                        $access,
+                        $provider,
+                        $money,
+                        $photoUrls,
+                        $actor,
+                        $confirmByBranch[$key] ?? false,
+                        (string) $user->id,
+                        $arrived[(string) $visit['id']] ?? null,
+                        $began[(string) $visit['id']] ?? null,
+                    );
                 },
                 $page->items(),
             ),
@@ -1228,6 +1246,36 @@ final class ProviderAppointmentController extends Controller
     }
 
     /**
+     * When each of these visits reached a status, in one query.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, string>
+     */
+    private function momentsOf(string $providerId, array $appointmentIds, string $status): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('appointment_status_history')
+            ->where('provider_id', $providerId)
+            ->whereIn('appointment_id', $appointmentIds)
+            ->where('to_status', $status)
+            ->selectRaw('appointment_id, max(occurred_at) as moment')
+            ->groupBy('appointment_id')
+            ->pluck('moment', 'appointment_id')
+            ->all();
+
+        $moments = [];
+
+        foreach ($rows as $id => $moment) {
+            $moments[(string) $id] = (string) $moment;
+        }
+
+        return $moments;
+    }
+
+    /**
      * One visit, as a screen reads it.
      *
      * @param  array<string, mixed>  $row
@@ -1245,6 +1293,8 @@ final class ProviderAppointmentController extends Controller
         array $actor,
         ?bool $canConfirm = null,
         ?string $viewerId = null,
+        ?string $arrivedAt = null,
+        ?string $beganAt = null,
     ): array {
         $visitMoney = $money[(string) $row['id']] ?? [
             'obligation_id' => null,
@@ -1299,6 +1349,10 @@ final class ProviderAppointmentController extends Controller
                 : (($row['confirmation_updated_at'] ?? null) === null ? null : (string) $row['confirmation_updated_at']),
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
+            // When the patient arrived, and when the doctor took them: the day list says
+            // both on the row, and a visit whose hour has gone with neither is late.
+            'checked_in_at' => $arrivedAt,
+            'started_at' => $beganAt,
             'booking_mode' => (string) $row['booking_mode'],
             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
             // Display fields: Arabic-first, the same rule the catalogue follows.
