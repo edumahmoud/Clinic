@@ -69,3 +69,18 @@ test("a visit with no readable time belongs to no day", () => {
   assert.equal(visitDay("", "Africa/Cairo"), "");
   assert.equal(visitDay("not-a-time", "Africa/Cairo"), "");
 });
+
+test("a zone the browser cannot read is the clinic's own, not a thrown render", () => {
+  // The waiting room asked a branch id for its timezone and got "": `Intl` throws a
+  // RangeError on that, inside a render, and the screen died to "This page couldn't
+  // load". A missing zone now reads as the centre's own day instead of taking the
+  // page down with it.
+  const at = new Date("2026-12-26T21:30:00Z");
+
+  assert.equal(dayIn(at, ""), dayIn(at, "Africa/Cairo"));
+  assert.equal(dayIn(at, "  "), dayIn(at, "Africa/Cairo"));
+  assert.equal(dayIn(at, "not a zone"), dayIn(at, "Africa/Cairo"));
+  assert.equal(dayIn(at, undefined), dayIn(at, "Africa/Cairo"));
+  assert.equal(todayInBranch(""), todayInBranch("Africa/Cairo"));
+  assert.equal(visitDay("2026-12-26 22:30:00", ""), "2026-12-27");
+});

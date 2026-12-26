@@ -20,9 +20,40 @@ export const shiftDay = (day, days) => {
   return at.toISOString().slice(0, 10);
 };
 
+/**
+ * A timezone the browser will accept, or the clinic's own when it is given none.
+ *
+ * `Intl.DateTimeFormat` throws a `RangeError` on a zone it does not know - and an empty
+ * string is one of those. That throw happened inside a render, so a screen with a branch
+ * that had not loaded yet died to a blank "This page couldn't load" instead of drawing
+ * the day it could not name. A missing zone is not a reason to lose the screen: the
+ * centre's own day is the fallback, and it is what the console has always assumed.
+ */
+const known = new Map();
+
+const zoneOr = (timezone) => {
+  const wanted = typeof timezone === "string" ? timezone.trim() : "";
+
+  if (wanted === "") return "Africa/Cairo";
+  if (known.has(wanted)) return known.get(wanted);
+
+  let usable = "Africa/Cairo";
+
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: wanted });
+    usable = wanted;
+  } catch {
+    usable = "Africa/Cairo";
+  }
+
+  known.set(wanted, usable);
+
+  return usable;
+};
+
 /** The calendar day a moment falls on, in a named timezone. */
 export const dayIn = (at, timezone) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  new Intl.DateTimeFormat("en-CA", { timeZone: zoneOr(timezone), year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 
 /** The day the clinic is living in right now, as `YYYY-MM-DD`. */
 export const todayInBranch = (timezone = "Africa/Cairo") => dayIn(new Date(), timezone);
