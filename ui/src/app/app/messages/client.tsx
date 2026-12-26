@@ -35,6 +35,9 @@ type Campaign = {
 };
 
 const FILTERS: { value: string; label: string }[] = [
+  // Everyone who has the app for this centre, beside the narrower windows: the same
+  // resolve answers it, so the count and the send cannot disagree.
+  { value: "all_patients", label: "كل المستخدمين" },
   { value: "attended_12m", label: "زاروا خلال سنة" },
   { value: "attended_6m", label: "زاروا خلال ستة أشهر" },
   { value: "upcoming_visit", label: "لديهم زيارة قادمة" },
@@ -141,7 +144,6 @@ export default function Composer() {
       <PageHeader
         eyebrow="المركز"
         title="رسالة يكتبها إنسان"
-        subtitle="عرض أو رسالة إلى مرضى المركز: تُحسب القائمة قبل الإرسال، ثم تُرسل مرة واحدة."
       />
 
       {state === "error" ? (

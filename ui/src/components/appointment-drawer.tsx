@@ -9,7 +9,8 @@ import { InitialsAvatar } from "@/components/initials-avatar";
 import { useSession } from "@/components/session";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
-import { cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
 import { clockWords, confirmationMessage } from "@/lib/whatsapp.js";
 import { refusalMessage } from "@/lib/validation";
@@ -180,6 +181,20 @@ export function AppointmentDrawer({
   const [newSlotId, setNewSlotId] = useState<string | null>(null);
   const [moveBusy, setMoveBusy] = useState(false);
   const [moveFailure, setMoveFailure] = useState<string | null>(null);
+  // The plan this patient is on, and the item whose next session is being booked: the
+  // doctor chooses a time and the visit is created as a session of that item.
+  const [sessionItem, setSessionItem] = useState<PlanItem | null>(null);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionFailure, setSessionFailure] = useState<string | null>(null);
+  // Starting the plan, and adding what it will take: the drawer is the only place a plan
+  // begins, because it is the only place the doctor is looking at the patient he treated.
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planFailure, setPlanFailure] = useState<string | null>(null);
+  const [addingItem, setAddingItem] = useState(false);
+  const [itemServiceId, setItemServiceId] = useState<string | null>(null);
+  const [itemSessions, setItemSessions] = useState(1);
+  const [itemBusy, setItemBusy] = useState(false);
+  const [itemFailure, setItemFailure] = useState<string | null>(null);
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
@@ -214,6 +229,105 @@ export function AppointmentDrawer({
     return start.toISOString().slice(0, 10);
   }, [appointment.date]);
   const { slots: moveSlots, state: moveSlotsState } = useOfferingSlots(moving ? offeringId : null, from, to);
+
+  const { plans, reload: reloadPlans } = usePatientPlans(providerId, appointment.patientId ?? null);
+  const plan = plans.find((one) => one.status === "active") ?? plans[0] ?? null;
+  // The item's own service with this visit's doctor and branch: the offering whose grid
+  // the picker reads, so a session cannot be booked on another doctor's day.
+  // What an item of the plan can be: the services this visit's doctor sells at this
+  // branch. One row per service, so a service priced twice does not appear twice.
+  const planServices = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: { serviceId: string; name: string; priceMinor: number | null }[] = [];
+
+    for (const one of offerings) {
+      if (one.doctorId !== appointment.doctorId) continue;
+      if (appointment.branchId !== "" && one.branchId !== null && one.branchId !== appointment.branchId) continue;
+      if (seen.has(one.serviceId)) continue;
+      seen.add(one.serviceId);
+      rows.push({ serviceId: one.serviceId, name: one.serviceName, priceMinor: one.priceMinor });
+    }
+
+    return rows;
+  }, [offerings, appointment.doctorId, appointment.branchId]);
+
+  const chosenService = planServices.find((one) => one.serviceId === itemServiceId) ?? null;
+
+  const refusal = (error: unknown, fallback: string): string => {
+    if (!(error instanceof PlanRefused)) return fallback;
+    if (error.reason === "plan_not_found") return "الخطة غير موجودة.";
+    if (error.reason === "plan_closed") return "الخطة مغلقة.";
+    if (error.reason === "service_not_known") return "هذه الخدمة ليست من خدمات المركز.";
+
+    return fallback;
+  };
+
+  const startThePlan = async (): Promise<void> => {
+    if (providerId === null) return;
+    setPlanBusy(true);
+    setPlanFailure(null);
+    try {
+      await openPlan(providerId, appointment.patientId, appointment.doctorId, appointment.branchId);
+      reloadPlans();
+    } catch (error) {
+      setPlanFailure(refusal(error, "تعذّر فتح الخطة."));
+    } finally {
+      setPlanBusy(false);
+    }
+  };
+
+  const addTheItem = async (): Promise<void> => {
+    if (providerId === null || plan === null || chosenService === null) return;
+    setItemBusy(true);
+    setItemFailure(null);
+    try {
+      await addPlanItem(providerId, plan.id, {
+        providerServiceId: chosenService.serviceId,
+        sessions: itemSessions,
+        priceMinor: chosenService.priceMinor,
+      });
+      setAddingItem(false);
+      setItemServiceId(null);
+      setItemSessions(1);
+      reloadPlans();
+    } catch (error) {
+      setItemFailure(refusal(error, "تعذّر إضافة البند."));
+    } finally {
+      setItemBusy(false);
+    }
+  };
+
+  const sessionOfferingId = useMemo(() => {
+    if (sessionItem === null) return null;
+    const row = offerings.find(
+      (one) =>
+        one.serviceId === sessionItem.provider_service_id &&
+        one.doctorId === appointment.doctorId &&
+        one.branchId === appointment.branchId,
+    );
+
+    return row?.id ?? null;
+  }, [offerings, sessionItem, appointment.doctorId, appointment.branchId]);
+  const { slots: sessionSlots, state: sessionSlotsState } = useOfferingSlots(
+    sessionItem === null ? null : sessionOfferingId,
+    from,
+    to,
+  );
+
+  const bookSession = async (slotId: string): Promise<void> => {
+    if (providerId === null || sessionItem === null) return;
+    setSessionBusy(true);
+    setSessionFailure(null);
+    try {
+      await bookSlot(slotId, appointment.patientId, sessionItem.id);
+      setSessionItem(null);
+      onMove();
+    } catch (error) {
+      setSessionFailure(error instanceof Error ? error.message : "تعذّر حجز الجلسة.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
 
   // The visit's own time is drawn so the operator can see what they are moving away
   // from, and it is never pressable: moving a visit to the time it already has is not a
@@ -709,6 +823,165 @@ export function AppointmentDrawer({
             <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">سجل الحالة</p>
             <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
           </div>
+
+          {plan === null ? (
+            <div>
+              <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">خطة العلاج</p>
+              <p className="text-[12px] leading-5 text-[var(--muted)]">
+                لا خطة على هذا المريض بعد. تُفتح على طبيب هذه الزيارة وفرعها.
+              </p>
+              {readOnly ? null : (
+                <button
+                  type="button"
+                  onClick={() => void startThePlan()}
+                  disabled={planBusy}
+                  className="btn btn-ghost mt-2 w-full text-[12px]"
+                >
+                  {planBusy ? "جارٍ الفتح…" : "افتح خطة علاج"}
+                </button>
+              )}
+              {planFailure !== null ? (
+                <p className="mt-1 text-[11px] text-[var(--alert)]" role="alert">
+                  {planFailure}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-[14px] font-semibold text-[var(--ink)]">خطة العلاج</p>
+                <span className="text-[11px] text-[var(--muted)]">
+                  د. {plan.doctor_name === "" ? "بلا اسم" : plan.doctor_name}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {plan.items.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-[var(--line)] px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-semibold text-[var(--ink)]">
+                        {item.name_ar ?? item.name_en ?? "خدمة"}
+                      </p>
+                      <span className="text-[11px] text-[var(--muted)]">
+                        {item.completed} من {item.sessions} جلسة
+                        {item.booked > item.completed ? ` · ${item.booked - item.completed} محجوزة` : ""}
+                      </span>
+                    </div>
+                    {item.sessions > 1 && item.completed < item.sessions ? (
+                      <button
+                        type="button"
+                        onClick={() => setSessionItem(sessionItem?.id === item.id ? null : item)}
+                        className="btn btn-ghost mt-2 w-full text-[12px]"
+                        disabled={sessionBusy}
+                      >
+                        {sessionItem?.id === item.id ? "إغلاق الأوقات" : "حدد الجلسة الجاية"}
+                      </button>
+                    ) : null}
+                    {sessionItem?.id === item.id ? (
+                      <div className="mt-2 space-y-1">
+                        {sessionSlotsState === "loading" ? (
+                          <p className="text-[12px] text-[var(--muted)]">جارٍ تحميل الأوقات…</p>
+                        ) : sessionSlots.length === 0 ? (
+                          <p className="text-[12px] text-[var(--muted)]">لا أوقات متاحة في الأسبوعين القادمين.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {sessionSlots.slice(0, 24).map((slot) => (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                disabled={sessionBusy}
+                                onClick={() => void bookSession(slot.id)}
+                                className="rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--ink)] transition hover:bg-[var(--wash)]"
+                              >
+                                {dayLabel(slot.startsAt.slice(0, 10), appointment.timezone)} · {time12(slot.startsAt)}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {sessionFailure !== null ? (
+                          <p className="text-[11px] text-[var(--alert)]" role="alert">
+                            {sessionFailure}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+
+              {readOnly ? null : addingItem ? (
+                <div className="mt-2 space-y-2 border-t border-[var(--line-soft)] pt-2">
+                  <p className="text-[12px] font-semibold text-[var(--ink)]">بند جديد</p>
+                  {planServices.length === 0 ? (
+                    <p className="text-[12px] text-[var(--muted)]">لا خدمات منشورة لهذا الطبيب في هذا الفرع.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {planServices.map((one) => (
+                        <button
+                          key={one.serviceId}
+                          type="button"
+                          onClick={() => setItemServiceId(one.serviceId)}
+                          className={`rounded-[6px] border px-2 py-1 text-[11px] transition-colors ${
+                            itemServiceId === one.serviceId
+                              ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                              : "border-[var(--line-strong)] text-[var(--ink)] hover:border-[var(--ink)]"
+                          }`}
+                        >
+                          {one.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[12px] text-[var(--muted)]" htmlFor="plan-item-sessions">
+                      عدد الجلسات
+                    </label>
+                    <input
+                      id="plan-item-sessions"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={itemSessions}
+                      onChange={(event) => setItemSessions(Math.max(1, Math.min(60, Number(event.target.value) || 1)))}
+                      className="w-16 rounded-[6px] border border-[var(--line-strong)] px-2 py-1 text-[12px] text-[var(--ink)]"
+                    />
+                  </div>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void addTheItem()}
+                      disabled={itemBusy || chosenService === null}
+                      className="btn btn-ghost flex-1 text-[12px]"
+                    >
+                      {itemBusy ? "جارٍ الإضافة…" : "أضف"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingItem(false);
+                        setItemFailure(null);
+                      }}
+                      className="btn btn-ghost flex-1 text-[12px]"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                  {itemFailure !== null ? (
+                    <p className="text-[11px] text-[var(--alert)]" role="alert">
+                      {itemFailure}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingItem(true)}
+                  className="btn btn-ghost mt-2 w-full text-[12px]"
+                >
+                  أضف بندًا
+                </button>
+              )}
+            </div>
+          )}
 
           {/* The patient's operational page is open to whoever works visits; the
               clinical file is its own door, and only the doctor's role is offered it. */}

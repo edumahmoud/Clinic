@@ -12,6 +12,113 @@ import { money, price as priceText } from "@/lib/format";
 import { canCapability } from "@/lib/permissions";
 
 /** The two ways a service is booked, as the API names them. */
+/**
+ * The service's picture: what the app draws on its disc, and the one thing about a
+ * service that could only be set while it was being created.
+ *
+ * The bytes live in the API's own `service_photos` row, so this only sends a file and
+ * asks the page to read the catalogue again: the URL carries the checksum, which is what
+ * makes a replaced picture appear instead of a cached one.
+ */
+function ServicePhoto({
+  providerId,
+  serviceId,
+  name,
+  photoUrl,
+  canEdit,
+  onDone,
+}: {
+  providerId: string;
+  serviceId: string;
+  name: string;
+  photoUrl: string | null;
+  canEdit: boolean;
+  onDone: () => void;
+}) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const inputId = `service-photo-${serviceId}`;
+
+  const upload = async (file: File): Promise<void> => {
+    const form = new FormData();
+    form.append("photo", file);
+    setBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/services/${serviceId}/photo`, {
+        method: "POST",
+        body: form,
+      });
+      if (!answer.ok) throw new Error(String(answer.status));
+      onDone();
+      toast("حُفظت الصورة", `صورة ${name} صارت ما يراه المريض.`, "success");
+    } catch {
+      toast("لم تُحفظ", "تعذّر رفع صورة الخدمة. PNG أو JPG أو WebP، حتى ٢ ميجابايت.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/services/${serviceId}/photo`, {
+        method: "DELETE",
+      });
+      if (!answer.ok) throw new Error(String(answer.status));
+      onDone();
+    } catch {
+      toast("لم تُحذف", "تعذّر حذف صورة الخدمة.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const src = proxied(photoUrl);
+
+  return (
+    <span className="flex items-center gap-1.5">
+      {src === null ? (
+        <span className="grid size-9 place-items-center rounded-[4px] border border-[var(--line-soft)] text-[var(--muted-light)]">
+          <ImagePlus size={14} />
+        </span>
+      ) : (
+        <img src={src} alt={`صورة ${name}`} className="size-9 rounded-[4px] border border-[var(--line-soft)] object-cover" />
+      )}
+      {canEdit ? (
+        <>
+          <label
+            htmlFor={inputId}
+            className="cursor-pointer text-[11px] font-semibold text-[var(--brand)] hover:underline"
+          >
+            {busy ? "…" : src === null ? "صورة" : "تغيير"}
+          </label>
+          <input
+            id={inputId}
+            type="file"
+            className="hidden"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file !== undefined) void upload(file);
+            }}
+          />
+          {src === null ? null : (
+            <button
+              type="button"
+              onClick={() => void remove()}
+              disabled={busy}
+              className="text-[11px] text-[var(--muted)] hover:text-[var(--alert)]"
+            >
+              حذف
+            </button>
+          )}
+        </>
+      ) : null}
+    </span>
+  );
+}
+
 const MODE_LABEL: Record<string, string> = {
   instant: "موعد مؤكد فورًا",
   approval: "طلب يُراجع",
@@ -318,6 +425,14 @@ export default function ServicesPage() {
               return (
                 <div key={service.id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    <ServicePhoto
+                      providerId={providerId ?? ""}
+                      serviceId={service.id}
+                      name={service.nameAr}
+                      photoUrl={service.photoUrl}
+                      canEdit={canPrice}
+                      onDone={reload}
+                    />
                     <p className="text-[13.5px] font-bold text-[var(--ink)]">{service.nameAr}</p>
                     <span className="text-[12px] text-[var(--muted)]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
