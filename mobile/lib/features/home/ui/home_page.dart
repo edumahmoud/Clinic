@@ -676,7 +676,10 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text(actionLabel ?? l10n.t('home.reschedule')),
+                // The button opens the visit: that is what the caller wires it to on
+                // every screen that draws this card. Its word has to be the action, so
+                // the fallback is the visit, not the change that lives inside it.
+                child: Text(actionLabel ?? l10n.t('home.details')),
               ),
             ],
           ),
