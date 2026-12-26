@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\User;
+use App\Support\CurrentClinic;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -274,13 +275,12 @@ final class PatientRegistration
             return $providerId;
         }
 
-        // The centre this deployment serves, the same identifier the console and the
+        // The centre this deployment serves, the same authority the console and the
         // booking route open on. One centre per deployment is the product's shape, so
         // this is not a guess between centres: it is the only one there is.
-        $configured = config('clinic.provider_id');
+        $configured = CurrentClinic::providerId();
 
-        if (is_string($configured) && Str::isUuid($configured)
-            && DB::table('providers')->where('id', $configured)->exists()) {
+        if ($configured !== null) {
             return $configured;
         }
 
