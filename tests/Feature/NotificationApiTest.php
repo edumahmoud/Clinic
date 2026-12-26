@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
+use App\Booking\BookingChannels;
 use App\Booking\BookingService;
 use App\Models\User;
 use App\Notifications\Outbox;
@@ -26,7 +28,7 @@ final class NotificationApiTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_new_booking_tells_the_patient_and_not_the_desk(): void
+    public function test_a_booking_the_patient_made_themselves_tells_nobody(): void
     {
         $context = $this->context();
         $this->authenticate($context['patient_user']);
@@ -38,15 +40,14 @@ final class NotificationApiTest extends TestCase
 
         $booking->assertCreated();
 
-        // The booking raises the event its confirmation hangs off, and that event is the
-        // patient's: the desk made no change and hears nothing about a visit it just
-        // watched being made.
-        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
-        $this->assertSame(0, DB::table('outbox_events')->where('event_type', '!=', 'appointment.booked')->count());
+        // The patient booked from the app: they are looking at the «تم الحجز» screen, and
+        // the person who did it does not need telling. No event is raised, so there is
+        // nothing for the dispatcher to deliver to them or to the desk.
+        $this->assertSame(0, DB::table('outbox_events')->count());
 
         $this->artisan('outbox:dispatch')->assertSuccessful();
 
-        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_a_rolled_back_booking_leaves_no_event(): void
@@ -55,7 +56,17 @@ final class NotificationApiTest extends TestCase
 
         try {
             DB::transaction(function () use ($context): void {
-                (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['patient_user'], 'notify-rollback');
+                // Taken on the phone line, which is the booking that does raise an event:
+                // with no event to write the rollback would prove nothing.
+                (app(BookingService::class))->book(
+                    $context['provider'],
+                    $context['slot'],
+                    $context['patient'],
+                    $context['patient_user'],
+                    'notify-rollback',
+                    BookingChannels::CALL_CENTER,
+                    AppointmentHistory::PROVIDER,
+                );
                 throw new \RuntimeException('the request failed after the booking');
             });
         } catch (\RuntimeException) {
