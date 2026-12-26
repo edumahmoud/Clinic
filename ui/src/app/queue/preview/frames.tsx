@@ -54,8 +54,46 @@ export function useFrameClock(): string {
   return now;
 }
 
-export function palette(colour: string | null = BRAND): Record<string, string> {
-  return brandVariables(colour, null);
+export function palette(colour: string | null = BRAND, secondary: string | null = null): Record<string, string> {
+  return brandVariables(colour, secondary);
+}
+
+/**
+ * The accent the reference is drawn in, chosen so it can be read.
+ *
+ * A centre may pick a pale colour - sand, mint, a light gold - and white type on it, or a
+ * pale number on white, disappears at ten paces. So the accent is the centre's second
+ * colour when it has one, otherwise its brand colour, and a brand colour too light to read
+ * falls back to its own deep shade. Nothing here is invented: every value is the centre's.
+ */
+export function accentOf(vars: Record<string, string>): string {
+  const hex = (value: string): [number, number, number] | null => {
+    const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
+
+    if (match === null) return null;
+
+    return [0, 2, 4].map((at) => parseInt(match[1].slice(at, at + 2), 16)) as [number, number, number];
+  };
+
+  const luminance = (value: string): number => {
+    const rgb = hex(value);
+
+    if (rgb === null) return 0;
+
+    const [r, g, b] = rgb.map((one) => {
+      const scaled = one / 255;
+
+      return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+    });
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  const secondary = vars["--secondary"];
+
+  if (typeof secondary === "string" && /^#/.test(secondary) && luminance(secondary) < 0.55) return secondary;
+
+  return luminance(vars["--brand"]) > 0.55 ? vars["--brand-deep"] : vars["--brand"];
 }
 
 /* ── 1. the brand band ─────────────────────────────────────────────────────── */
@@ -295,18 +333,26 @@ export function PhotoFrame({
   patientName = "",
   tagline = "عيادة أسنان متخصصة — رعاية تليق بك",
   latinName = "Etqan Clinic",
+  colour = BRAND,
+  secondary = null,
 }: {
   showPatientName?: boolean;
   roomLabel?: string;
   patientName?: string;
   tagline?: string;
   latinName?: string;
+  colour?: string | null;
+  secondary?: string | null;
 }) {
   const clock = useFrameClock();
-  const vars = palette();
+  const vars = palette(colour, secondary);
   const brand = vars["--brand"];
   const mint = vars["--brand-soft"];
   const on = vars["--brand-on"];
+  // The card's header bar and the room pill read as the same family as the band, one step
+  // deeper and one step softer, both taken from the centre's own ramp.
+  const deep = vars["--brand-deep"];
+  const accent = accentOf(vars);
 
   const serving = ROWS.find((row) => row.state === "serving");
   const waiting = ROWS.filter((row) => row.state === "waiting");
@@ -317,7 +363,7 @@ export function PhotoFrame({
 
   return (
     <div className="relative flex h-[100svh] flex-col overflow-hidden">
-      <RoomBackdrop />
+      <RoomBackdrop tint={vars["--brand-tint"]} soft={vars["--brand-soft"]} light={vars["--brand-light"]} />
 
       {/* The scrim: the picture stays a picture, the words stay words. */}
       <div className="absolute inset-0 bg-white/72" />
@@ -382,12 +428,12 @@ export function PhotoFrame({
 
           <div className="flex min-h-0 flex-col gap-6">
             <section className="overflow-hidden rounded-[10px] border border-[#dbe3df] bg-white">
-              <div className="flex items-center gap-3 px-8 py-4" style={{ background: brand, color: on }}>
+              <div className="flex items-center gap-3 px-8 py-4" style={{ background: deep, color: on }}>
                 <PersonIcon />
                 <p className="text-[22px] font-bold">العميل الحالي</p>
               </div>
               <div className="px-8 py-6">
-                <p className="text-[150px] font-bold leading-[0.9] tabular-nums" style={{ color: brand }} dir="ltr">
+                <p className="text-[150px] font-bold leading-[0.9] tabular-nums" style={{ color: accent }} dir="ltr">
                   {serving?.ref}
                 </p>
                 {/* Present and empty until the owner says a room may read a name. */}
@@ -396,7 +442,7 @@ export function PhotoFrame({
                 </p>
                 <hr className="my-4 border-[#e6ebe9]" />
                 <p className="text-[18px] font-semibold text-[#6a7b74]">يرجى التوجه إلى</p>
-                <p className="mt-2 inline-block rounded-full px-6 py-2 text-[24px] font-bold" style={{ background: mint, color: brand }}>
+                <p className="mt-2 inline-block rounded-full px-6 py-2 text-[24px] font-bold" style={{ background: mint, color: deep }}>
                   {roomLabel}
                 </p>
                 <p className="mt-4 text-[22px] font-semibold text-[#3f5148]">{serving?.doctor}</p>
@@ -408,18 +454,18 @@ export function PhotoFrame({
               <p className="mt-2 text-[21px] font-semibold text-[#3f5148]">
                 تابعوا رقمكم على الشاشة، وسيناديكم الفريق عند دوركم.
               </p>
-              <RoomIllustration />
+              <RoomIllustration accent={accent} />
             </section>
           </div>
         </div>
 
         <footer className="relative mt-6">
           <div className="flex items-center justify-around gap-6 pb-14">
-            <FooterItem icon={<ClockIcon />} text="نحترم وقتكم: المواعيد تبدأ في موعدها" />
-            <FooterItem icon={<PeopleIcon />} text="اجلسوا مرتاحين، الدور يظهر على الشاشة" />
-            <FooterItem icon={<PhoneIcon />} text="للاستفسار، تواصلوا مع الاستقبال" />
+            <FooterItem icon={<ClockIcon />} text="نحترم وقتكم: المواعيد تبدأ في موعدها" accent={accent} />
+            <FooterItem icon={<PeopleIcon />} text="اجلسوا مرتاحين، الدور يظهر على الشاشة" accent={accent} />
+            <FooterItem icon={<PhoneIcon />} text="للاستفسار، تواصلوا مع الاستقبال" accent={accent} />
           </div>
-          <Wave fill={brand} />
+          <Wave fill={accent} />
         </footer>
       </div>
     </div>
@@ -427,31 +473,34 @@ export function PhotoFrame({
 }
 
 /** The room behind everything. One slot: a photograph replaces this function's return. */
-function RoomBackdrop() {
+function RoomBackdrop({ tint, soft, light }: { tint: string; soft: string; light: string }) {
   return (
     <div aria-hidden="true" className="absolute inset-0">
-      <div className="absolute inset-0" style={{ background: "linear-gradient(160deg,#eaf4fb 0%,#dfeef9 45%,#f3f8fb 100%)" }} />
-      {/* what an out-of-focus room looks like: light, glass, a wall of windows */}
-      <div className="absolute -left-24 top-10 h-[520px] w-[620px] rounded-[48px] bg-[#bfe0f5] opacity-70 blur-[60px]" />
-      <div className="absolute right-[-60px] top-[-40px] h-[420px] w-[560px] rounded-[40px] bg-[#cfe9f7] opacity-80 blur-[70px]" />
-      <div className="absolute bottom-[-80px] left-1/3 h-[380px] w-[720px] rounded-[60px] bg-[#d8ecf4] opacity-70 blur-[70px]" />
+      {/* The room is the centre's colour, very light: the whole screen moves when the
+          manager changes it, and there is no borrowed blue anywhere. */}
+      <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${light} 0%, ${tint} 45%, #ffffff 100%)` }} />
+      <div className="absolute -left-24 top-10 h-[520px] w-[620px] rounded-[48px] opacity-70 blur-[60px]" style={{ background: soft }} />
+      <div className="absolute right-[-60px] top-[-40px] h-[420px] w-[560px] rounded-[40px] opacity-80 blur-[70px]" style={{ background: light }} />
+      <div className="absolute bottom-[-80px] left-1/3 h-[380px] w-[720px] rounded-[60px] opacity-70 blur-[70px]" style={{ background: soft }} />
       <div className="absolute left-[38%] top-[18%] h-[300px] w-[220px] rounded-[28px] bg-white opacity-60 blur-[50px]" />
     </div>
   );
 }
 
 /** People waiting, and a clock: drawn, because an emoji is not a graphic. */
-function RoomIllustration() {
+function RoomIllustration({ accent }: { accent: string }) {
   return (
     <svg viewBox="0 0 320 120" className="mt-4 h-[110px] w-auto" aria-hidden="true">
-      <circle cx="42" cy="34" r="14" fill="#2f6455" opacity="0.25" />
-      <rect x="26" y="52" width="32" height="46" rx="14" fill="#2f6455" opacity="0.25" />
-      <circle cx="86" cy="40" r="12" fill="#2f6455" opacity="0.35" />
-      <rect x="72" y="56" width="28" height="42" rx="12" fill="#2f6455" opacity="0.35" />
-      <circle cx="126" cy="30" r="15" fill="#2f6455" opacity="0.5" />
-      <rect x="110" y="48" width="32" height="50" rx="14" fill="#2f6455" opacity="0.5" />
-      <circle cx="232" cy="58" r="40" fill="none" stroke="#2f6455" strokeWidth="4" opacity="0.6" />
-      <path d="M232 34v26l18 12" stroke="#2f6455" strokeWidth="4" strokeLinecap="round" fill="none" opacity="0.6" />
+      <g fill={accent}>
+        <circle cx="42" cy="34" r="14" opacity="0.25" />
+        <rect x="26" y="52" width="32" height="46" rx="14" opacity="0.25" />
+        <circle cx="86" cy="40" r="12" opacity="0.35" />
+        <rect x="72" y="56" width="28" height="42" rx="12" opacity="0.35" />
+        <circle cx="126" cy="30" r="15" opacity="0.5" />
+        <rect x="110" y="48" width="32" height="50" rx="14" opacity="0.5" />
+      </g>
+      <circle cx="232" cy="58" r="40" fill="none" stroke={accent} strokeWidth="4" opacity="0.6" />
+      <path d="M232 34v26l18 12" stroke={accent} strokeWidth="4" strokeLinecap="round" fill="none" opacity="0.6" />
     </svg>
   );
 }
@@ -465,10 +514,10 @@ function Wave({ fill }: { fill: string }) {
   );
 }
 
-function FooterItem({ icon, text }: { icon: React.ReactNode; text: string }) {
+function FooterItem({ icon, text, accent }: { icon: React.ReactNode; text: string; accent: string }) {
   return (
     <p className="flex items-center gap-3 text-[18px] font-semibold text-[#3f5148]">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#2f6455]">{icon}</span>
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white" style={{ color: accent }}>{icon}</span>
       {text}
     </p>
   );
