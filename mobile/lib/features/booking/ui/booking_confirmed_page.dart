@@ -229,12 +229,24 @@ class _DrawnTickState extends State<_DrawnTick> {
   Widget build(BuildContext context) {
     final bool still = MediaQuery.of(context).disableAnimations;
 
+    // Before the beat, the mark is not drawn at all. It used to be drawn with a
+    // one-millisecond animation that finished instantly, and the real draw then had
+    // nothing left to animate - which is why the screen looked static while the words
+    // still waited a second for a tick that had already appeared.
+    if (!_started) {
+      return SizedBox(
+        width: 72,
+        height: 72,
+        child: CustomPaint(painter: _TickPainter(progress: still ? 1 : 0)),
+      );
+    }
+
     return SizedBox(
       width: 72,
       height: 72,
       child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: still ? 1 : 0, end: 1),
-        duration: still ? Duration.zero : (_started ? _draw : const Duration(milliseconds: 1)),
+        tween: Tween<double>(begin: 0, end: 1),
+        duration: still ? Duration.zero : _draw,
         curve: Curves.easeOutCubic,
         builder: (BuildContext context, double progress, Widget? child) {
           return CustomPaint(

@@ -580,6 +580,61 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
   });
 
+  // The mark is an animation, so it is photographed as one: four frames taken at known
+  // moments. Frame 1 is before the beat - the mark is not drawn. Frame 2 is inside the
+  // draw, so the circle is part-way round. Frame 3 is near the end of the draw. Frame 4
+  // is after the words arrive. A screen that drew the mark instantly would show the same
+  // finished circle in all four, which is the bug this test exists to catch.
+  testWidgets('golden: the result mark draws itself, then the words arrive', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    final slot = Slot(
+      id: 'slot-0',
+      startsAt: DateTime(2027, 3, 10, 10),
+      endsAt: DateTime(2027, 3, 10, 10, 30),
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        BookingConfirmedPage(
+          outcome: const BookingOutcome(
+            status: 'confirmed',
+            appointmentId: 'appt1',
+            reference: 'BK-1001',
+          ),
+          offering: _offering(),
+          slot: slot,
+          providerName: 'عيادة سمايل',
+          serviceName: 'كشف أسنان',
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 100));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/90_result_mark_t0100_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 250));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/91_result_mark_t0350_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/92_result_mark_t0750_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/93_result_mark_t1350_ar.png'),
+    );
+  });
+
   testWidgets('golden: my bookings, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(harness.screen(const MyBookingsPage()));
