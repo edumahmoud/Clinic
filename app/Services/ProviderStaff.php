@@ -928,6 +928,38 @@ final class ProviderStaff
                     ->where('status', 'active')
                     ->update(['status' => 'paused', 'updated_at' => now()]);
             }
+
+            // A suspended member's claims are patients nobody calls. The calls go back to
+            // the queue - unclaimed, still محجوز - and the release is written down with
+            // the person who was holding them, so the desk can see where they went.
+            $held = DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('confirmation_owner_user_id', (string) $membership['user_id'])
+                ->where('confirmation_state', 'booked')
+                ->get(['id', 'branch_id'])
+                ->all();
+
+            foreach ($held as $visit) {
+                /** @var array<string, mixed> $row */
+                $row = (array) $visit;
+
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $row['id'])
+                    ->update(['confirmation_owner_user_id' => null, 'updated_at' => now()]);
+
+                (new AuditLog)->record(
+                    $providerId,
+                    $actorId,
+                    null,
+                    'appointment.claim.released_on_suspend',
+                    'appointment',
+                    (string) $row['id'],
+                    ['confirmation_owner_user_id' => (string) $membership['user_id']],
+                    ['confirmation_owner_user_id' => null],
+                    $row['branch_id'] === null ? null : (string) $row['branch_id'],
+                );
+            }
         });
 
         return $this->member($providerId, $membershipId);
