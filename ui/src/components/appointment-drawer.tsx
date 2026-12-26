@@ -831,15 +831,84 @@ export function AppointmentDrawer({
               <StatusBadge status={appointment.status} confirmation={appointment.confirmation} />
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق النافذة"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:bg-[var(--wash)]"
-          >
-            <X size={17} />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {/* The manager's cancel lives with the visit's identity, not at the bottom of a
+                column: it is the one destructive action on the sheet, and a control that
+                has to be scrolled to is a control that is not found. */}
+            {canManagerCancel && !cancelOpen ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setCancelOpen(true)}
+                className="rounded-[4px] px-2 py-1 text-[12px] font-semibold text-[var(--alert)] hover:bg-[var(--wash)]"
+              >
+                إلغاء الحجز
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق النافذة"
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:bg-[var(--wash)]"
+            >
+              <X size={17} />
+            </button>
+          </div>
         </div>
+
+        {canManagerCancel && cancelOpen ? (
+          <div className="shrink-0 border-b border-[var(--line-soft)] px-5 py-3">
+            <p className="label">سبب الإلغاء</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {CANCEL_CHOICES.map((choice) => (
+                <button
+                  key={choice.key}
+                  type="button"
+                  onClick={() => setCancelChoice(choice.key)}
+                  className={
+                    cancelChoice === choice.key
+                      ? "rounded-[4px] bg-[var(--brand)] px-2.5 py-1 text-[12px] font-semibold text-white"
+                      : "rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
+                  }
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+            {cancelChoice === "other" ? (
+              <input
+                className="input mt-2"
+                aria-label="سبب الإلغاء"
+                value={cancelNote}
+                onChange={(event) => setCancelNote(event.target.value)}
+                placeholder="ثلاثة أحرف على الأقل"
+              />
+            ) : null}
+            <p className="mt-2 text-[11px] leading-5 text-[var(--muted)]">
+              يرجع الوقت إلى جدول الطبيب، ويُبلَّغ المريض، ويبقى رقم الحجز على الزيارة.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={cancelling || (cancelChoice === "other" && cancelNote.trim().length < 3)}
+                onClick={() => void cancelVisit()}
+                className="btn btn-danger flex-1"
+              >
+                {cancelling ? "جارٍ الإلغاء…" : "تأكيد إلغاء الحجز"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCancelOpen(false);
+                  setCancelNote("");
+                }}
+                className="btn btn-ghost"
+              >
+                رجوع
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="hide-scrollbar min-h-0 flex-1 divide-y divide-[var(--line-soft)] overflow-y-auto px-5">
           <div className="py-4">
@@ -1135,9 +1204,8 @@ export function AppointmentDrawer({
               فتح الملف الطبي الممتد للمريض
             </Link>
           ) : null}
-        </div>
 
-        <div className="shrink-0 space-y-2 border-t border-[var(--line-soft)] px-4 py-4">
+        <div className="space-y-2 border-t border-[var(--line-soft)] px-4 py-4">
           {failure !== null ? (
             <p className="rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] text-[var(--alert)]" role="alert">
               {failure}
@@ -1374,6 +1442,7 @@ export function AppointmentDrawer({
               ) : null}
             </>
           )}
+        </div>
         </div>
       </aside>
     </div>,
