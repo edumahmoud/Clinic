@@ -273,3 +273,240 @@ export function CalmFrame() {
     </div>
   );
 }
+
+/* ── 4. the picture he sent: a room, a scrim, and one customer ─────────────── */
+
+/**
+ * The layout from his reference: a bright interior behind, a light scrim over it, the
+ * centre's face at the top, a welcome, and the person being seen now in a card of their
+ * own, with the next reference and the queue in the space beside it.
+ *
+ * The background is one slot: today a drawn interior - a light-blue gradient with blurred
+ * shapes, which reads as an out-of-focus room from across a waiting room and carries no
+ * licence - and tomorrow a photograph, by replacing what `RoomBackdrop` returns.
+ *
+ * The patient's name is a slot that is present and empty: whether a room may read a name
+ * on a screen is the owner's decision, and this frame is built so turning it on is a
+ * setting rather than a rebuild.
+ */
+export function PhotoFrame({
+  showPatientName = false,
+  roomLabel = "العيادة رقم (١)",
+  patientName = "",
+  tagline = "عيادة أسنان متخصصة — رعاية تليق بك",
+  latinName = "Etqan Clinic",
+}: {
+  showPatientName?: boolean;
+  roomLabel?: string;
+  patientName?: string;
+  tagline?: string;
+  latinName?: string;
+}) {
+  const clock = useFrameClock();
+  const vars = palette();
+  const brand = vars["--brand"];
+  const mint = vars["--brand-soft"];
+  const on = vars["--brand-on"];
+
+  const serving = ROWS.find((row) => row.state === "serving");
+  const waiting = ROWS.filter((row) => row.state === "waiting");
+  const next = ROWS.find((row) => row.state === "next");
+
+  const day = new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "Africa/Cairo" }).format(new Date());
+  const date = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", timeZone: "Africa/Cairo" }).format(new Date());
+
+  return (
+    <div className="relative flex h-[100svh] flex-col overflow-hidden">
+      <RoomBackdrop />
+
+      {/* The scrim: the picture stays a picture, the words stay words. */}
+      <div className="absolute inset-0 bg-white/72" />
+
+      <div className="relative flex h-full min-h-0 flex-col px-12 pb-0 pt-8">
+        <header className="flex items-start justify-between gap-8">
+          <div className="flex items-center gap-5">
+            <img src={LOGO} alt="" className="h-[96px] w-auto rounded-[8px] object-contain" />
+            <div className="border-e border-[#cfd9d4] pe-5">
+              <p className="text-[38px] font-bold leading-none text-[#12211b]">{CENTRE}</p>
+              <p className="mt-1 text-[17px] font-semibold tracking-[0.08em] text-[#6a7b74]" dir="ltr">
+                {latinName}
+              </p>
+            </div>
+            <p className="max-w-[420px] text-[19px] font-semibold leading-snug text-[#3f5148]">{tagline}</p>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-full bg-white px-8 py-4 shadow-[0_1px_0_rgba(18,33,27,0.06)]">
+            <p className="text-[19px] font-semibold text-[#6a7b74]">
+              {day}، {date}
+            </p>
+            <span className="h-6 w-px bg-[#dbe3df]" />
+            <p className="text-[30px] font-bold leading-none tabular-nums text-[#12211b]" dir="ltr">
+              {clock}
+            </p>
+          </div>
+        </header>
+
+        <div className="mt-8 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] gap-8">
+          {/* what the hero leaves: the next reference, and the room's queue */}
+          <div className="flex min-h-0 flex-col gap-6">
+            <section className="rounded-[10px] border border-[#dbe3df] bg-white px-8 py-6">
+              <p className="text-[18px] font-bold text-[#6a7b74]">التالي</p>
+              <div className="mt-2 flex items-baseline justify-between gap-4">
+                <p className="text-[64px] font-bold leading-none tabular-nums text-[#12211b]" dir="ltr">
+                  {next?.ref}
+                </p>
+                <p className="text-[22px] font-semibold text-[#3f5148]">
+                  {next?.doctor} — {next?.time}
+                </p>
+              </div>
+            </section>
+
+            <section className="flex min-h-0 flex-1 flex-col rounded-[10px] border border-[#dbe3df] bg-white px-8 py-6">
+              <div className="flex items-baseline justify-between">
+                <p className="text-[20px] font-bold text-[#12211b]">في الانتظار</p>
+                <p className="text-[20px] font-bold tabular-nums text-[#6a7b74]">{waiting.length}</p>
+              </div>
+              <ol className="mt-4 flex min-h-0 flex-1 flex-col divide-y divide-[#eef2f0] overflow-y-auto">
+                {waiting.map((row) => (
+                  <li key={row.ref} className="flex shrink-0 items-center justify-between gap-4 py-5">
+                    <span className="text-[46px] font-bold leading-none tabular-nums text-[#12211b]" dir="ltr">
+                      {row.ref}
+                    </span>
+                    <span className="text-[21px] font-semibold text-[#3f5148]">{row.doctor}</span>
+                    <span className="text-[19px] tabular-nums text-[#6a7b74]">{row.time}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+
+          <div className="flex min-h-0 flex-col gap-6">
+            <section className="overflow-hidden rounded-[10px] border border-[#dbe3df] bg-white">
+              <div className="flex items-center gap-3 px-8 py-4" style={{ background: brand, color: on }}>
+                <PersonIcon />
+                <p className="text-[22px] font-bold">العميل الحالي</p>
+              </div>
+              <div className="px-8 py-6">
+                <p className="text-[150px] font-bold leading-[0.9] tabular-nums" style={{ color: brand }} dir="ltr">
+                  {serving?.ref}
+                </p>
+                {/* Present and empty until the owner says a room may read a name. */}
+                <p className="mt-3 h-[30px] text-[26px] font-semibold text-[#12211b]">
+                  {showPatientName ? patientName : ""}
+                </p>
+                <hr className="my-4 border-[#e6ebe9]" />
+                <p className="text-[18px] font-semibold text-[#6a7b74]">يرجى التوجه إلى</p>
+                <p className="mt-2 inline-block rounded-full px-6 py-2 text-[24px] font-bold" style={{ background: mint, color: brand }}>
+                  {roomLabel}
+                </p>
+                <p className="mt-4 text-[22px] font-semibold text-[#3f5148]">{serving?.doctor}</p>
+              </div>
+            </section>
+
+            <section className="flex min-h-0 flex-1 flex-col justify-center rounded-[10px] border border-[#dbe3df] bg-white/90 px-8 py-6">
+              <p className="text-[44px] font-bold leading-tight text-[#12211b]">مرحبًا بكم في عيادتنا</p>
+              <p className="mt-2 text-[21px] font-semibold text-[#3f5148]">
+                تابعوا رقمكم على الشاشة، وسيناديكم الفريق عند دوركم.
+              </p>
+              <RoomIllustration />
+            </section>
+          </div>
+        </div>
+
+        <footer className="relative mt-6">
+          <div className="flex items-center justify-around gap-6 pb-14">
+            <FooterItem icon={<ClockIcon />} text="نحترم وقتكم: المواعيد تبدأ في موعدها" />
+            <FooterItem icon={<PeopleIcon />} text="اجلسوا مرتاحين، الدور يظهر على الشاشة" />
+            <FooterItem icon={<PhoneIcon />} text="للاستفسار، تواصلوا مع الاستقبال" />
+          </div>
+          <Wave fill={brand} />
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+/** The room behind everything. One slot: a photograph replaces this function's return. */
+function RoomBackdrop() {
+  return (
+    <div aria-hidden="true" className="absolute inset-0">
+      <div className="absolute inset-0" style={{ background: "linear-gradient(160deg,#eaf4fb 0%,#dfeef9 45%,#f3f8fb 100%)" }} />
+      {/* what an out-of-focus room looks like: light, glass, a wall of windows */}
+      <div className="absolute -left-24 top-10 h-[520px] w-[620px] rounded-[48px] bg-[#bfe0f5] opacity-70 blur-[60px]" />
+      <div className="absolute right-[-60px] top-[-40px] h-[420px] w-[560px] rounded-[40px] bg-[#cfe9f7] opacity-80 blur-[70px]" />
+      <div className="absolute bottom-[-80px] left-1/3 h-[380px] w-[720px] rounded-[60px] bg-[#d8ecf4] opacity-70 blur-[70px]" />
+      <div className="absolute left-[38%] top-[18%] h-[300px] w-[220px] rounded-[28px] bg-white opacity-60 blur-[50px]" />
+    </div>
+  );
+}
+
+/** People waiting, and a clock: drawn, because an emoji is not a graphic. */
+function RoomIllustration() {
+  return (
+    <svg viewBox="0 0 320 120" className="mt-4 h-[110px] w-auto" aria-hidden="true">
+      <circle cx="42" cy="34" r="14" fill="#2f6455" opacity="0.25" />
+      <rect x="26" y="52" width="32" height="46" rx="14" fill="#2f6455" opacity="0.25" />
+      <circle cx="86" cy="40" r="12" fill="#2f6455" opacity="0.35" />
+      <rect x="72" y="56" width="28" height="42" rx="12" fill="#2f6455" opacity="0.35" />
+      <circle cx="126" cy="30" r="15" fill="#2f6455" opacity="0.5" />
+      <rect x="110" y="48" width="32" height="50" rx="14" fill="#2f6455" opacity="0.5" />
+      <circle cx="232" cy="58" r="40" fill="none" stroke="#2f6455" strokeWidth="4" opacity="0.6" />
+      <path d="M232 34v26l18 12" stroke="#2f6455" strokeWidth="4" strokeLinecap="round" fill="none" opacity="0.6" />
+    </svg>
+  );
+}
+
+function Wave({ fill }: { fill: string }) {
+  return (
+    <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="absolute inset-x-[-48px] bottom-0 h-[110px] w-[calc(100%+96px)]" aria-hidden="true">
+      <path d="M0 64c180-40 360-40 540 0s360 40 540 0 300-24 360-8v64H0z" fill={fill} opacity="0.14" />
+      <path d="M0 88c200-32 380-32 560 0s380 32 560 0 240-16 320-6v38H0z" fill={fill} opacity="0.22" />
+    </svg>
+  );
+}
+
+function FooterItem({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <p className="flex items-center gap-3 text-[18px] font-semibold text-[#3f5148]">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#2f6455]">{icon}</span>
+      {text}
+    </p>
+  );
+}
+
+function PersonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 4-6 8-6s8 2 8 6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PeopleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5" strokeLinecap="round" />
+      <circle cx="17.5" cy="9.5" r="2.5" />
+      <path d="M16 14.5c3 .3 6 2 6 5.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M4 5c0-1 1-2 2-2h2l2 5-2 1a12 12 0 006 6l1-2 5 2v2c0 1-1 2-2 2A16 16 0 014 5z" strokeLinejoin="round" />
+    </svg>
+  );
+}
