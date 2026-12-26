@@ -683,6 +683,21 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               ),
             ],
           ),
+          // The reference, on the card the patient opens the app to: it is what the
+          // desk asks for at the door and what the call centre reads back, and a card
+          // without it sends them to another screen to find it.
+          if ((appointment.bookingReference ?? '').trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              '${l10n.t('booking.reference')}: '
+              '${appointment.bookingReference!.trim()}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xEBFFFFFF),
+              ),
+            ),
+          ],
         ],
       ),
     );
