@@ -639,7 +639,6 @@ export default function DoctorsPage() {
       const first = read.branches[0];
 
       setWeekBranch(first?.branchId ?? "");
-      setBranchToLink(first?.branchId ?? data.branches[0]?.id ?? "");
       setDays(daysOf(first?.days ?? []));
       setWeekState("ready");
     } catch {

@@ -642,7 +642,6 @@ final class ProviderCatalogue
                     ->update(['status' => 'cancelled', 'updated_at' => $now]);
             }
 
-
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });
     }
