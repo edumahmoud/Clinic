@@ -487,9 +487,12 @@ final class BookingApiTest extends TestCase
         $this->makeCapabilityGrant($context['provider'], $deskMembership, 'operations');
         $this->authenticate($desk);
 
-        // The refusal is the authorisation's, before any question about the slot.
+        // A slot of its own, so the refusal cannot be the earlier booking's slot being
+        // taken: the answer asked for here is the authorisation's.
+        $deskSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-02 09:00:00');
+
         $this->postJson('/api/v1/appointments', [
-            'slot_id' => $context['slot'],
+            'slot_id' => $deskSlot,
             'patient_id' => $this->makePatient(),
         ], ['Idempotency-Key' => 'desk-without-booking'])->assertForbidden();
     }
