@@ -142,6 +142,11 @@ export function homeFor(profile) {
   // so they land there and the desk is one press away.
   if (canScreen(profile, "calls")) return "/app/calls";
   if (canScreen(profile, "desk")) return "/app/desk";
+  // A member hired for the phones alone still has a front door. Without one they were
+  // sent to the dashboard and refused there, which reads as "you may open nothing" to
+  // someone whose sidebar is full of the screens they may open.
+  if (canScreen(profile, "book")) return "/app/book";
+  if (canScreen(profile, "appointments")) return "/app/appointments";
 
   // No front door: the grants open no screen this member could call their own. That is a
   // broken grant set, and saying so is better than sending them somewhere they cannot go.

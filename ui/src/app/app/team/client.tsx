@@ -59,7 +59,9 @@ const POSTS: { key: string; label: string; role: string; preset: string; grants:
   // The chips mirror the API's own post defaults, so the screen and the seed cannot
   // disagree: the door books, arrives and takes money; the phone line only books.
   { key: "reception", label: "استقبال", role: "booking_employee", preset: "reception", grants: ["booking", "operations", "collection"] },
-  { key: "call_center", label: "كول سنتر", role: "booking_employee", preset: "call_center", grants: ["booking"] },
+  // The phones take the calls: the queue itself is the `calls` grant, and it is the
+  // screen this post works from. Booking alone leaves them with no front door at all.
+  { key: "call_center", label: "كول سنتر", role: "booking_employee", preset: "call_center", grants: ["booking", "calls"] },
   { key: "doctor", label: "طبيب", role: "doctor", preset: "doctor", grants: ["clinical"] },
   { key: "accountant", label: "محاسب", role: "accountant", preset: "accountant", grants: ["finance", "collection", "reports"] },
 ];

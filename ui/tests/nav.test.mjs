@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { NAV_ITEMS, canScreen, visibleNav } from "../src/lib/nav.js";
+import { NAV_ITEMS, canScreen, homeFor, landingFor, visibleNav } from "../src/lib/nav.js";
 
 /**
  * The sidebar offers the team section to whoever may manage the team.
@@ -54,4 +54,28 @@ test("the calls queue is the grant and nothing else", () => {
   // Booking without the grant is not the phone line any more, and the door never is.
   assert.equal(canScreen(profile(["booking_employee"], ["booking"]), "calls"), false);
   assert.equal(canScreen(profile(["booking_employee"], ["booking", "operations", "collection"]), "calls"), false);
+});
+
+/**
+ * Where a member lands, and the post the console hires them into.
+ *
+ * A call-centre account made from the team screen was given `booking` alone, so it had
+ * no front door: the root sent it to the dashboard and the dashboard refused it with
+ * "your permissions open no screen" while its sidebar listed two. The queue is the
+ * screen the phones work from, and it is theirs by post.
+ */
+
+test("the call centre lands on the calls queue it is hired to work", () => {
+  const phoneLine = profile(["booking_employee"], ["booking", "calls"]);
+
+  assert.equal(canScreen(phoneLine, "dashboard"), false);
+  assert.equal(canScreen(phoneLine, "calls"), true);
+  assert.equal(homeFor(phoneLine), "/app/calls");
+});
+
+test("a member whose grants stop at booking still has a front door", () => {
+  const bookingOnly = profile(["booking_employee"], ["booking"]);
+
+  assert.equal(homeFor(bookingOnly), "/app/book");
+  assert.notEqual(landingFor(bookingOnly), "/app");
 });
