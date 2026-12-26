@@ -97,7 +97,7 @@ final class AuditLogApiTest extends TestCase
 
         $this->postJson("/api/v1/providers/{$provider}/services", [
             'service_code' => 'consult', 'name_ar' => 'استشارة', 'name_en' => 'Consultation',
-            'default_duration_minutes' => 30,
+            'booking_letter' => 'C', 'default_duration_minutes' => 30,
         ])->assertCreated();
 
         $all = $this->getJson("/api/v1/providers/{$provider}/audit-log")->assertOk();

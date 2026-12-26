@@ -104,8 +104,10 @@ trait ConcurrencyFixtures
             $pdo->quote((string) random_int(1000000, 9999999))
         ));
         $pdo->exec(sprintf(
-            "insert into provider_services (id, provider_id, service_code, name_ar, name_en, default_duration_minutes, status)
-             values (%s, %s, 'C1', 'استشارة', 'Consultation', 30, 'active')",
+            // The letter is part of the service: without one it mints no reference and the
+            // booking is refused, which is not what these tests are about.
+            "insert into provider_services (id, provider_id, service_code, booking_letter, name_ar, name_en, default_duration_minutes, status)
+             values (%s, %s, 'C1', 'C', 'استشارة', 'Consultation', 30, 'active')",
             $pdo->quote($service),
             $pdo->quote($provider)
         ));

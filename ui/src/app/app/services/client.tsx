@@ -11,6 +11,118 @@ import { proxied } from "@/lib/url";
 import { money, price as priceText } from "@/lib/format";
 import { canCapability } from "@/lib/permissions";
 
+/**
+ * The letter every reference of this service starts with.
+ *
+ * The reference is read down a telephone line, so the letter is the service's identity:
+ * K-0001 has to keep meaning a consultation. It is asked for when the service is created
+ * and it is the one thing about a service the manager can change afterwards - here, on the
+ * service itself, because a letter he cannot see is a letter he cannot correct. A letter
+ * another service already holds is refused by name and the row keeps the one it had.
+ */
+function ServiceLetter({
+  providerId,
+  serviceId,
+  letter,
+  canEdit,
+  onDone,
+}: {
+  providerId: string;
+  serviceId: string;
+  letter: string | null;
+  canEdit: boolean;
+  onDone: () => void;
+}) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(letter ?? "");
+  // A service with no letter is the one state that has to be fixed rather than shown:
+  // until it has one, the desk cannot book it.
+  const [editing, setEditing] = useState(letter === null);
+
+  useEffect(() => {
+    setDraft(letter ?? "");
+  }, [letter]);
+
+  const save = async (): Promise<void> => {
+    const next = draft.trim().toUpperCase();
+
+    if (next === (letter ?? "")) {
+      setEditing(false);
+
+      return;
+    }
+
+    if (!/^[A-Z]$/.test(next)) {
+      toast("لم يُحفظ", "حرف لاتيني واحد فقط.", "warning");
+      setDraft(letter ?? "");
+
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await send(`providers/${providerId}/services/${serviceId}`, "PATCH", { booking_letter: next });
+      toast("تم", `كل حجز جديد على هذه الخدمة يبدأ بـ ${next}-.`, "success");
+      setEditing(false);
+      onDone();
+    } catch (error) {
+      const fields = fieldErrorsFrom(error);
+      toast("لم يُحفظ", fields.booking_letter ?? refusalMessage(error) ?? "هذا الحرف مستخدم لخدمة أخرى.", "warning");
+      setDraft(letter ?? "");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!canEdit) {
+    return (
+      <span dir="ltr" className="text-[12px] font-bold tabular-nums text-[var(--ink-soft)]">
+        {letter === null ? "—" : `${letter}-…`}
+      </span>
+    );
+  }
+
+  if (editing) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <input
+          aria-label="حرف رقم الحجز"
+          value={draft}
+          maxLength={1}
+          dir="ltr"
+          disabled={busy}
+          onChange={(event) => setDraft(event.target.value.toUpperCase())}
+          onBlur={() => void save()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void save();
+            if (event.key === "Escape") {
+              setDraft(letter ?? "");
+              setEditing(letter !== null);
+            }
+          }}
+          className="h-6 w-7 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] text-center text-[12px] font-bold tabular-nums text-[var(--ink)] outline-none focus:border-[var(--ink)]"
+          autoFocus
+        />
+        <span className="text-[11px] text-[var(--muted)]">-…</span>
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      title="تغيير الحرف الذي يبدأ به رقم الحجز"
+      className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--line)] px-1.5 py-0.5 text-[12px] font-bold tabular-nums text-[var(--ink-soft)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+    >
+      <span dir="ltr">{letter}-…</span>
+      <Pencil size={10} strokeWidth={2} aria-hidden />
+    </button>
+  );
+}
+
 /** The two ways a service is booked, as the API names them. */
 /**
  * The service's picture: what the app draws on its disc, and the one thing about a
@@ -465,13 +577,13 @@ export default function ServicesPage() {
                     <p className="text-[13.5px] font-bold text-[var(--ink)]">{service.nameAr}</p>
                     <span className="text-[12px] text-[var(--muted)]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
-                    {service.letter === null ? (
-                      <span className="text-[11px] font-semibold text-[var(--muted)]">بلا حرف مرجع</span>
-                    ) : (
-                      <span dir="ltr" className="text-[12px] font-bold tabular-nums text-[var(--ink-soft)]">
-                        {service.letter}-…
-                      </span>
-                    )}
+                    <ServiceLetter
+                      providerId={providerId ?? ""}
+                      serviceId={service.id}
+                      letter={service.letter}
+                      canEdit={canPrice}
+                      onDone={reload}
+                    />
                   </div>
 
                   {offerings.length === 0 ? (

@@ -89,42 +89,10 @@ final class DemoSeed extends Command
             ]);
         }
 
-        $serviceId = (string) (DB::table('provider_services')->where('provider_id', $providerId)->value('id') ?? '');
-        if ($serviceId === '') {
-            $serviceId = (string) Str::uuid();
-            DB::table('provider_services')->insert([
-                'id' => $serviceId,
-                'provider_id' => $providerId,
-                'service_code' => 'CONSULT',
-                'name_ar' => 'استشارة باطنة',
-                'name_en' => 'Internal medicine consultation',
-                'default_duration_minutes' => 30,
-                'status' => 'active',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        }
-
-        $offeringId = (string) (DB::table('doctor_service_branches')->where('provider_id', $providerId)->value('id') ?? '');
-        if ($offeringId === '') {
-            $offeringId = (string) Str::uuid();
-            DB::table('doctor_service_branches')->insert([
-                'id' => $offeringId,
-                'provider_id' => $providerId,
-                'branch_id' => $branchId,
-                'doctor_profile_id' => $doctorProfile,
-                'provider_service_id' => $serviceId,
-                'booking_mode' => 'instant',
-                'duration_minutes' => 30,
-                'price_minor' => 25000,
-                'currency' => 'EGP',
-                'collection_policy' => 'pay_at_clinic',
-                'status' => 'active',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        }
-
+        // No service, no offering and no slots: the catalogue is the centre's, and a demo
+        // command that invented one would put back exactly what the seed stopped doing.
+        // What this command still makes is a centre, a branch, a doctor and a patient to
+        // sign in as; the first service is the manager's to add.
         $patientUser = $this->user('patient@demo.clinicflow.test', 'محمود رمضان', $password, $now);
         $patientId = (string) (DB::table('patients')->where('user_id', $patientUser)->value('id') ?? '');
         if ($patientId === '') {
@@ -140,44 +108,10 @@ final class DemoSeed extends Command
             ]);
         }
 
-        $slots = 0;
-
-        for ($day = 1; $day <= 7; $day++) {
-            for ($hour = 9; $hour <= 15; $hour += 2) {
-                $start = $now->copy()->addDays($day)->setTime($hour, 0);
-                $slotId = (string) DB::table('appointment_slots')
-                    ->where('offering_id', $offeringId)
-                    ->where('starts_at', $start->toDateTimeString())
-                    ->value('id');
-
-                if ($slotId !== '') {
-                    continue;
-                }
-
-                DB::table('appointment_slots')->insert([
-                    'id' => (string) Str::uuid(),
-                    'provider_id' => $providerId,
-                    'branch_id' => $branchId,
-                    'offering_id' => $offeringId,
-                    'schedule_version' => 1,
-                    'starts_at' => $start->toDateTimeString(),
-                    'ends_at' => $start->copy()->addMinutes(30)->toDateTimeString(),
-                    'capacity' => 1,
-                    'status' => 'open',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                $slots++;
-            }
-        }
-
         $this->info(sprintf(
-            'Demo data ready: provider %s, offering %s, patient %s, %d new slots.',
+            'Demo data ready: provider %s, patient %s, no catalogue - add the first service in the console.',
             $providerId,
-            $offeringId,
             $patientUser,
-            $slots,
         ));
         $this->line('Sign in as patient@demo.clinicflow.test / Demo!Passw0rd2026');
 

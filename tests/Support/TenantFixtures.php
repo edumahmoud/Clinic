@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Booking\BookingReference;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -145,6 +144,10 @@ trait TenantFixtures
             'id' => $id,
             'provider_id' => $providerId,
             'service_code' => $code,
+            // Every service carries the letter its references start with, because the
+            // schema refuses a second one and a test that made two services needs two
+            // letters. The first free capital is what the console would have offered.
+            'booking_letter' => $this->freeLetter($providerId, $code),
             'name_ar' => 'استشارة',
             'name_en' => 'Consultation',
             'default_duration_minutes' => 30,
@@ -152,6 +155,39 @@ trait TenantFixtures
         ]);
 
         return $id;
+    }
+
+    /** The letter the centre has not given away yet: the code's first, then A-Z. */
+    private function freeLetter(string $providerId, string $code): string
+    {
+        $taken = DB::table('provider_services')
+            ->where('provider_id', $providerId)
+            ->whereNotNull('booking_letter')
+            ->pluck('booking_letter')
+            ->map(static fn ($letter): string => strtoupper((string) $letter))
+            ->all();
+
+        $preferred = strtoupper(substr($code, 0, 1));
+
+        foreach (array_merge([$preferred], str_split('ABCDEFGHIJKLMNOPQRSTUVWXYZ')) as $letter) {
+            if ($letter !== '' && ! in_array($letter, $taken, true)) {
+                return $letter;
+            }
+        }
+
+        throw new \RuntimeException('no letter left for this centre');
+    }
+
+    /**
+     * A reference for a row written straight into the table.
+     *
+     * Minting needs the service's row and its transaction, and these fixtures write
+     * appointments that were never booked: the reference is a label here, not a number
+     * the service issued.
+     */
+    protected function aReference(): string
+    {
+        return 'T-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT);
     }
 
     protected function makeOffering(string $providerId, string $branchId, string $doctorId, string $serviceId): string
@@ -288,7 +324,7 @@ trait TenantFixtures
 
         DB::table('appointments')->insert([
             'id' => $id,
-            'booking_reference' => BookingReference::generate(),
+            'booking_reference' => $this->aReference(),
             'provider_id' => $providerId,
             'branch_id' => $branchId,
             'patient_id' => $patientId,

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Booking\BookingReference;
 use App\Reports\DoctorStats;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,7 +44,7 @@ final class DoctorStatsTest extends TestCase
 
         DB::table('appointments')->insert([
             'id' => $id,
-            'booking_reference' => BookingReference::generate(),
+            'booking_reference' => 'T-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
             'booking_mode' => 'instant',
             'booking_channel' => 'web',
             'provider_id' => $context['provider'],

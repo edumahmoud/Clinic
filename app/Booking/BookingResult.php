@@ -46,6 +46,8 @@ final readonly class BookingResult
         'offering_not_found',
         'offering_not_bookable',
         'service_requires_doctor',
+        // The service the desk is booking has no reference letter in the catalogue.
+        'service_has_no_letter',
         // A second visit on the same clinic day, which is refused by name and time.
         'already_booked_that_day',
         // A registered patient is bookable by a centre that already holds a visit for them,
