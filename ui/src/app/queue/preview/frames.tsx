@@ -54,6 +54,27 @@ export function useFrameClock(): string {
   return now;
 }
 
+/**
+ * The day and the date, read in the browser and never while the page is being built.
+ *
+ * A date computed during the build is the build's date, frozen into a screen that is meant
+ * to be right every morning - the same reason the clock starts empty.
+ */
+export function useFrameDay(): { day: string; date: string } {
+  const [value, setValue] = useState<{ day: string; date: string }>({ day: "", date: "" });
+
+  useEffect(() => {
+    const now = new Date();
+
+    setValue({
+      day: new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "Africa/Cairo" }).format(now),
+      date: new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", timeZone: "Africa/Cairo" }).format(now),
+    });
+  }, []);
+
+  return value;
+}
+
 export function palette(colour: string | null = BRAND, secondary: string | null = null): Record<string, string> {
   return brandVariables(colour, secondary);
 }
@@ -358,8 +379,7 @@ export function PhotoFrame({
   const waiting = ROWS.filter((row) => row.state === "waiting");
   const next = ROWS.find((row) => row.state === "next");
 
-  const day = new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "Africa/Cairo" }).format(new Date());
-  const date = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", timeZone: "Africa/Cairo" }).format(new Date());
+  const { day, date } = useFrameDay();
 
   return (
     <div className="relative flex h-[100svh] flex-col overflow-hidden">
