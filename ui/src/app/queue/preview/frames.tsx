@@ -114,9 +114,9 @@ export function BandFrame() {
               {waiting.length}
             </p>
           </div>
-          <ol className="mt-6 flex min-h-0 flex-1 flex-col divide-y" style={{ borderColor: vars["--brand-tint"] }}>
+          <ol className="mt-6 flex min-h-0 flex-1 flex-col overflow-y-auto divide-y" style={{ borderColor: vars["--brand-tint"] }}>
             {waiting.map((row) => (
-              <li key={row.ref} className="flex flex-1 items-center justify-between gap-4 py-4">
+              <li key={row.ref} className="flex shrink-0 items-center justify-between gap-4 py-6">
                 <span className="text-[64px] font-bold leading-none tabular-nums text-[#1b1b1b]" dir="ltr">
                   {row.ref}
                 </span>
@@ -171,13 +171,11 @@ export function DarkFrame() {
         <div className="flex min-h-0 flex-col">
           <div className="flex items-baseline justify-between border-b border-white/15 pb-4">
             <p className="text-[22px] font-bold">في الانتظار</p>
-            <p className="text-[22px] font-bold tabular-nums" style={{ color: brand }}>
-              {waiting.length}
-            </p>
+            <p className="text-[22px] font-bold tabular-nums text-white/60">{waiting.length}</p>
           </div>
-          <ol className="flex min-h-0 flex-1 flex-col divide-y divide-white/15">
+          <ol className="flex min-h-0 flex-1 flex-col divide-y divide-white/15 overflow-y-auto">
             {waiting.map((row) => (
-              <li key={row.ref} className="flex flex-1 items-center justify-between gap-4">
+              <li key={row.ref} className="flex shrink-0 items-center justify-between gap-4 py-7">
                 <span className="text-[70px] font-bold leading-none tabular-nums" dir="ltr">
                   {row.ref}
                 </span>
@@ -259,9 +257,9 @@ export function CalmFrame() {
             <p className="text-[24px] font-bold text-[#16201b]">في الانتظار</p>
             <p className="text-[22px] font-bold tabular-nums text-[#5b6b64]">{waiting.length}</p>
           </div>
-          <ol className="mt-5 flex min-h-0 flex-1 flex-col divide-y divide-[#e6eae7]">
+          <ol className="mt-5 flex min-h-0 flex-1 flex-col divide-y divide-[#e6eae7] overflow-y-auto">
             {waiting.map((row) => (
-              <li key={row.ref} className="flex flex-1 items-center justify-between gap-4 py-3">
+              <li key={row.ref} className="flex shrink-0 items-center justify-between gap-4 py-5">
                 <span className="text-[56px] font-bold leading-none tabular-nums text-[#16201b]" dir="ltr">
                   {row.ref}
                 </span>
