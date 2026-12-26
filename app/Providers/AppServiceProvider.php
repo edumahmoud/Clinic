@@ -145,6 +145,15 @@ class AppServiceProvider extends ServiceProvider
                 ->by((string) $request->ip());
         });
 
+        // The wall screen's link: bounded per token and per address, so a token cannot be
+        // used to pull a day thousands of times a minute, and one busy address cannot
+        // spend another screen's budget. A wall polls a couple of times a minute.
+        RateLimiter::for('display', function (Request $request): Limit {
+            $token = (string) $request->route('token');
+
+            return Limit::perMinute(30)->by(hash('sha256', $token).'|'.(string) $request->ip());
+        });
+
         // Booking writes are per-user, not per-address: a whole clinic shares one
         // address, and one patient retrying should not throttle the front desk.
         RateLimiter::for('bookings', function (Request $request): Limit {
