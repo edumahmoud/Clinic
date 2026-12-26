@@ -327,6 +327,18 @@ final class Outbox
 
         $payload = self::wordsFor($row, $toStatus, $fromStatus, $actorRole);
 
+        // The actor decides whether the patient hears about it on their phone. What a
+        // patient does themselves is already on their screen - the time they just moved,
+        // the visit they just cancelled - and a push about your own tap is noise. What
+        // the centre does is the opposite: nothing on their phone moves, so the push is
+        // the only way they learn it. The in-app row is written either way: the record of
+        // what happened belongs in their list.
+        $patientUserId = Recipients::patientUser((string) $row['patient_id']);
+
+        if ($patientUserId !== null && $actorRole === AppointmentHistory::PATIENT) {
+            $payload['push_excluded'] = [$patientUserId];
+        }
+
         // The move names both times: the notice leads with the new one and then says
         // which time it came from, so a patient reading a lock screen cannot think the
         // visit is still where it was.

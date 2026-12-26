@@ -118,10 +118,20 @@ final class OutboxDispatcher
                 ]);
             }
 
+            // The event can name a recipient a channel must not reach: a patient who did
+            // the thing himself gets the in-app row and no push. The row is still
+            // written, so the record and the bell stay whole.
+            /** @var array<int, string> $pushExcluded */
+            $pushExcluded = json_decode((string) $row['payload'], true)['push_excluded'] ?? [];
+
             // Email and SMS are queued here and sent after the commit: a channel that
             // fails must not roll back the in-app notification the clinic already sees.
             foreach ($recipients as $userId) {
                 foreach ($this->enabledChannels() as $channel) {
+                    if ($channel === 'push' && in_array($userId, $pushExcluded, true)) {
+                        continue;
+                    }
+
                     DB::table('notification_deliveries')->insertOrIgnore([
                         'id' => (string) Str::uuid(),
                         'provider_id' => $row['provider_id'],

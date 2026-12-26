@@ -135,6 +135,92 @@ final class PushChannelTest extends TestCase
         $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
     }
 
+    public function test_a_move_the_centre_made_reaches_the_desk_too(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+        $staff = $this->makeUser();
+        $membership = $this->makeMembership($provider, $staff);
+        $this->makeCapabilityGrant($provider, $membership, 'staff');
+        $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-04-01 09:00:00');
+
+        Outbox::recordTransition($provider, $visit, 'confirmed', 'rescheduled', AppointmentHistory::PROVIDER);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        // The patient is told the visit moved, and so is the desk: a visit that moves
+        // without the patient on the phone is a change the centre has to see in its own
+        // list, not only in the patient's.
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $patientUser)->count());
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $staff)->count());
+        $this->assertSame(
+            'appointment.rescheduled',
+            (string) DB::table('notifications')->where('user_id', $staff)->value('event_type'),
+        );
+    }
+
+    public function test_what_the_patient_does_himself_is_in_his_list_and_not_on_his_phone(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $this->fakeSender();
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $patientUser = $this->makeUser();
+        $this->registerToken($patientUser, 'token-1');
+        $patient = $this->makePatient($patientUser);
+        $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-04-01 09:00:00');
+
+        // The two things a patient does himself: moves the visit, and calls it off.
+        foreach (['rescheduled', 'cancelled_by_patient'] as $to) {
+            DB::table('notification_deliveries')->delete();
+            DB::table('notifications')->delete();
+            DB::table('outbox_events')->delete();
+
+            Outbox::recordTransition($provider, $visit, 'confirmed', $to, AppointmentHistory::PATIENT);
+
+            app(OutboxDispatcher::class)->dispatch();
+
+            $this->assertSame(1, DB::table('notifications')->where('user_id', $patientUser)->count(), $to);
+            $this->assertSame(
+                0,
+                DB::table('notification_deliveries')
+                    ->where('user_id', $patientUser)
+                    ->where('channel', 'push')
+                    ->count(),
+                $to.' must not push the patient who did it',
+            );
+        }
+
+        // The same two done by the centre are news: they reach the phone.
+        foreach (['rescheduled', 'cancelled_by_provider'] as $to) {
+            DB::table('notification_deliveries')->delete();
+            DB::table('notifications')->delete();
+            DB::table('outbox_events')->delete();
+
+            Outbox::recordTransition($provider, $visit, 'confirmed', $to, AppointmentHistory::PROVIDER);
+
+            app(OutboxDispatcher::class)->dispatch();
+
+            $this->assertSame(
+                'sent',
+                (string) DB::table('notification_deliveries')
+                    ->where('user_id', $patientUser)
+                    ->where('channel', 'push')
+                    ->value('status'),
+                $to.' must reach the patient',
+            );
+        }
+    }
+
     public function test_a_kind_of_event_the_patient_turned_off_is_not_pushed(): void
     {
         config(['notifications.channels.push' => true]);
