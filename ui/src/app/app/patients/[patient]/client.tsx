@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarDays,
   CheckCircle2,
+  ClipboardList,
   FileHeart,
   Phone,
   RefreshCw,
@@ -162,6 +163,11 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
         actions={
           <>
             {backLink}
+            {/* The plan has a page of its own: the question is asked between visits, and
+                the desk should not have to open one to answer it. */}
+            <Link href={`/app/patients/${patientId}/plan`} className="btn btn-ghost">
+              <ClipboardList size={15} /> خطة العلاج
+            </Link>
             <button type="button" onClick={reload} className="btn btn-ghost" aria-label="تحديث">
               <RefreshCw size={15} /> تحديث
             </button>
