@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Pricing\Offers;
 use App\Support\ServicePhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +50,17 @@ final class CatalogueController extends Controller
                 'photo_url' => ServicePhoto::urlFor((string) ((array) $row)['id']),
             ]);
 
+        // One question for the whole page: is any offer live here at all? Usually not,
+        // and then no row costs a query. The rule stays where it lives, in Offers::best.
+        $hasLiveOffer = DB::table('price_offers')
+            ->where('provider_id', $provider)
+            ->where('status', 'active')
+            ->where('starts_at', '<=', now()->utc()->toDateTimeString())
+            ->where('ends_at', '>', now()->utc()->toDateTimeString())
+            ->exists();
+
+        $offers = app(Offers::class);
+
         // An offering is a service sold for a doctor at a branch, and the screen reads it
         // as one row: without the service's own names it had nothing to print but the word
         // «خدمة». The names travel with the row, in both languages, so a screen never has
@@ -77,7 +89,7 @@ final class CatalogueController extends Controller
                 's.category_id',
                 'c.name as category_name',
             ])
-            ->map(static function (object $row): array {
+            ->map(static function (object $row) use ($provider, $hasLiveOffer, $offers): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -94,6 +106,23 @@ final class CatalogueController extends Controller
                     'booking_mode' => (string) $offering['booking_mode'],
                     'duration_minutes' => (int) $offering['duration_minutes'],
                     'price_minor' => $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
+                    // The desk quotes the price the patient pays: an offer here is the
+                    // same one the patient sees, so both sides say the same number.
+                    'offer' => ($hasLiveOffer && $offering['price_minor'] !== null)
+                        ? (static function (?array $best): ?array {
+                            return $best === null ? null : [
+                                'label' => (string) $best['label'],
+                                'discount_minor' => (int) $best['discount_minor'],
+                                'final_minor' => (int) $best['final_minor'],
+                            ];
+                        })($offers->best(
+                            $provider,
+                            (int) $offering['price_minor'],
+                            (string) $offering['provider_service_id'],
+                            (string) $offering['doctor_profile_id'],
+                            $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
+                        ))
+                        : null,
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
                 ];
