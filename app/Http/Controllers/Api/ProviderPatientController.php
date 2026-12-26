@@ -86,11 +86,57 @@ final class ProviderPatientController extends Controller
             }
         }
 
-        $page = DB::table('appointments as a')
-            ->join('patients as pt', 'pt.id', '=', 'a.patient_id')
+        // Who is this centre's patient. A visit is one way in and a link is the other: a
+        // person who registered here, or whom the desk entered, is this centre's from the
+        // link alone, and a directory built only from visits could not see them at all.
+        //
+        // A link is not a visit, so it is not everybody's row. A registered account with
+        // no visit belongs to the people who work the customers list - the manager and the
+        // call centre - and not to the desk, whose reach is one number at a time.
+        $manager = $post === 'supervisor'
+            || $post === 'call_center'
+            || $access->hasRole($provider, 'provider_supervisor');
+
+        $related = $manager
+            ? DB::table('appointments')
+                ->where('provider_id', $provider)
+                ->select('patient_id')
+                ->distinct()
+                ->union(DB::table('provider_patient_links')
+                    ->where('provider_id', $provider)
+                    ->select('patient_id')
+                    ->distinct())
+            : DB::table('appointments')
+                ->where('provider_id', $provider)
+                ->when($branchId !== null, static fn (Builder $query): Builder => $query->where('branch_id', $branchId))
+                ->select('patient_id')
+                ->distinct();
+
+        $onlyNoVisits = $request->query('visits') === 'none';
+        $recentFirst = $request->query('sort') === 'recent';
+
+        $page = DB::query()
+            ->fromSub($related, 'rel')
+            ->join('patients as pt', 'pt.id', '=', 'rel.patient_id')
             ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
-            ->where('a.provider_id', $provider)
-            ->when($branchId !== null, static fn (Builder $query): Builder => $query->where('a.branch_id', $branchId))
+            // The visits inside the branch being asked about, which is the count the
+            // screen has always shown.
+            ->leftJoin('appointments as a', function ($join) use ($provider, $branchId): void {
+                $join->on('a.patient_id', '=', 'pt.id')->where('a.provider_id', '=', $provider);
+
+                if ($branchId !== null) {
+                    $join->where('a.branch_id', '=', $branchId);
+                }
+            })
+            // Every visit this centre holds, whatever the branch: a patient seen at
+            // another branch has been seen, and the mark that says otherwise would be a
+            // false statement about a person on a screen the desk reads out loud. With no
+            // branch named the two sets are the same rows, and the join is not made twice.
+            ->when($branchId !== null, function (Builder $query) use ($provider): void {
+                $query->leftJoin('appointments as all_a', function ($join) use ($provider): void {
+                    $join->on('all_a.patient_id', '=', 'pt.id')->where('all_a.provider_id', '=', $provider);
+                });
+            })
             ->when($phoneOnly !== null, function (Builder $query) use ($phoneOnly): void {
                 $query->where(function (Builder $inner) use ($phoneOnly): void {
                     $inner->where('pt.phone', 'like', '%'.$phoneOnly.'%')
@@ -106,12 +152,16 @@ final class ProviderPatientController extends Controller
                 });
             })
             ->groupBy('pt.id', 'pt.display_name', 'pt.phone', 'pu.phone')
-            ->orderBy('pt.display_name')
+            ->when($onlyNoVisits, static fn (Builder $query): Builder => $query->havingRaw($branchId === null ? 'COUNT(a.id) = 0' : 'COUNT(all_a.id) = 0'))
+            ->when($recentFirst, static fn (Builder $query): Builder => $query->orderByDesc('last_visit_at'))
+            ->when(! $recentFirst, static fn (Builder $query): Builder => $query->orderBy('pt.display_name'))
             ->select([
                 'pt.id',
                 'pt.display_name',
                 DB::raw('COALESCE(pt.phone, pu.phone) as phone'),
-                DB::raw('COUNT(a.id) as appointment_count'),
+                DB::raw('COUNT(DISTINCT a.id) as appointment_count'),
+                DB::raw(($branchId === null ? 'COUNT(DISTINCT a.id)' : 'COUNT(DISTINCT all_a.id)').' as visit_total'),
+                DB::raw(($branchId === null ? 'MAX(a.starts_at)' : 'MAX(all_a.starts_at)').' as last_visit_at'),
             ])
             ->paginate($perPage);
 
@@ -124,17 +174,59 @@ final class ProviderPatientController extends Controller
             $patients,
         ));
 
+        $data = array_map(static fn (object $row): array => [
+            'patient_id' => (string) $row->id,
+            'display_name' => (string) $row->display_name,
+            'phone' => $row->phone === null ? null : (string) $row->phone,
+            'appointment_count' => (int) $row->appointment_count,
+            // Registered here and never seen: the mark the manager's list draws, and the
+            // reason this row is on the list at all.
+            'registered_no_visit' => (int) $row->visit_total === 0,
+            'last_visit_at' => $row->last_visit_at === null ? null : (string) $row->last_visit_at,
+            // Drawn now, from the row that holds the bytes: the console puts it
+            // straight into an image, and a link minted at upload time died
+            // minutes later. The links were read for the page in one query.
+            'photo_url' => $photoUrls[(string) $row->id] ?? null,
+        ], $patients);
+
+        // The desk's reach is one number. When the number belongs to somebody who
+        // registered here and has not been seen, "no such patient" would be a lie the
+        // person on the line has to argue with: the row is answered as a name with the
+        // mark on it and no id, so it says the account exists and nothing more. The list
+        // itself never carries these rows for a member who is not the manager.
+        if ($phoneOnly !== null && ! $manager) {
+            $stubs = DB::table('provider_patient_links as l')
+                ->join('patients as pt', 'pt.id', '=', 'l.patient_id')
+                ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
+                ->where('l.provider_id', $provider)
+                ->where(function (Builder $inner) use ($phoneOnly): void {
+                    $inner->where('pt.phone', 'like', '%'.$phoneOnly.'%')
+                        ->orWhere('pu.phone', 'like', '%'.$phoneOnly.'%');
+                })
+                ->whereNotExists(static function (Builder $inner) use ($provider): void {
+                    $inner->select(DB::raw('1'))
+                        ->from('appointments as seen')
+                        ->whereColumn('seen.patient_id', 'pt.id')
+                        ->where('seen.provider_id', $provider);
+                })
+                ->limit(20)
+                ->get(['pt.display_name', DB::raw('COALESCE(pt.phone, pu.phone) as phone')]);
+
+            foreach ($stubs as $stub) {
+                $data[] = [
+                    'patient_id' => null,
+                    'display_name' => (string) $stub->display_name,
+                    'phone' => $stub->phone === null ? null : (string) $stub->phone,
+                    'appointment_count' => 0,
+                    'registered_no_visit' => true,
+                    'last_visit_at' => null,
+                    'photo_url' => null,
+                ];
+            }
+        }
+
         return response()->json([
-            'data' => array_map(static fn (object $row): array => [
-                'patient_id' => (string) $row->id,
-                'display_name' => (string) $row->display_name,
-                'phone' => $row->phone === null ? null : (string) $row->phone,
-                'appointment_count' => (int) $row->appointment_count,
-                // Drawn now, from the row that holds the bytes: the console puts it
-                // straight into an image, and a link minted at upload time died
-                // minutes later. The links were read for the page in one query.
-                'photo_url' => $photoUrls[(string) $row->id] ?? null,
-            ], $patients),
+            'data' => $data,
             'meta' => [
                 'total' => $page->total(),
                 'per_page' => $page->perPage(),
@@ -184,15 +276,23 @@ final class ProviderPatientController extends Controller
             );
         }
 
-        // The patient belongs to this centre only through a visit or an explicit link.
-        $related = DB::table('appointments')
+        // The patient belongs to this centre through a visit or an explicit link. A visit
+        // is everybody's who may read the file; a link alone belongs to the manager and the
+        // call centre, who work the customers list, and not to the desk.
+        $seenHere = DB::table('appointments')
             ->where('provider_id', $provider)
             ->where('patient_id', $patient)
-            ->exists()
-            || DB::table('provider_patient_links')
-                ->where('provider_id', $provider)
-                ->where('patient_id', $patient)
-                ->exists();
+            ->exists();
+
+        $linkedHere = DB::table('provider_patient_links')
+            ->where('provider_id', $provider)
+            ->where('patient_id', $patient)
+            ->exists();
+
+        $post = $this->post($provider, (string) $user->id);
+        $manager = $supervisor || $post === 'supervisor' || $post === 'call_center';
+
+        $related = $seenHere || ($manager && $linkedHere);
 
         if (! $related) {
             // A patient of another centre is not found, not forbidden: this answer must

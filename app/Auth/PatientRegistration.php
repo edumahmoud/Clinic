@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\User;
+use App\Support\CurrentClinic;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -42,7 +43,7 @@ final class PatientRegistration
      *
      * @throws PatientLoginRefused
      */
-    public function start(string $name, string $phone, string $password, ?string $ip = null, ?string $birthdate = null): array
+    public function start(string $name, string $phone, string $password, ?string $ip = null, ?string $birthdate = null, ?string $providerId = null): array
     {
         $normalized = $this->codes->normalize($phone);
 
@@ -83,6 +84,13 @@ final class PatientRegistration
             'phone' => $normalized,
             'name' => $name,
             'birthdate' => $birthdate,
+            // The centre this account belongs to. The product is one centre per
+            // deployment, so a sign-up is that centre's whether or not the client named
+            // it: the id the client sent is honoured when it is a real centre, and the
+            // deployment's own centre is the answer when none was sent. It is held here
+            // for the few minutes the code lives and written as a link only when the code
+            // creates the account - a sign-up that is never confirmed links nothing.
+            'provider_id' => $this->centreFor($providerId),
             'password_hash' => bcrypt($password),
             'code_hash' => $this->codes->hash($code),
             'attempts' => 0,
@@ -186,8 +194,10 @@ final class PatientRegistration
                     'phone_verified_at' => $now,
                 ]);
 
+                $patientId = (string) Str::uuid();
+
                 DB::table('patients')->insert([
-                    'id' => (string) Str::uuid(),
+                    'id' => $patientId,
                     'user_id' => (string) $user->id,
                     'display_name' => (string) $row['name'],
                     'birthdate' => $row['birthdate'] === null ? null : (string) $row['birthdate'],
@@ -197,6 +207,31 @@ final class PatientRegistration
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
+
+                // The account is this centre's patient from the moment it exists. The
+                // link is the relationship the directory reads, and writing it here -
+                // rather than waiting for a booking to imply it - is what lets a manager
+                // see somebody who has registered and not yet been seen.
+                $provider = $row['provider_id'] ?? null;
+
+                if (is_string($provider) && $provider !== '') {
+                    $exists = DB::table('provider_patient_links')
+                        ->where('provider_id', $provider)
+                        ->where('patient_id', $patientId)
+                        ->exists();
+
+                    if (! $exists) {
+                        DB::table('provider_patient_links')->insert([
+                            'id' => (string) Str::uuid(),
+                            'provider_id' => $provider,
+                            'patient_id' => $patientId,
+                            'linked_by' => null,
+                            'reason' => 'registered',
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                    }
+                }
 
                 DB::table('patient_registration_intents')
                     ->where('id', (string) $row['id'])
@@ -224,6 +259,37 @@ final class PatientRegistration
         }
 
         return ['user' => $user, 'patient' => $patient];
+    }
+
+    /**
+     * The centre the client named, or none.
+     *
+     * A client cannot make its sign-up belong to a centre that does not exist, and a
+     * malformed id is not a refusal of the registration: the account is still the
+     * person's, it simply starts with no centre attached.
+     */
+    private function centreFor(?string $providerId): ?string
+    {
+        if (is_string($providerId) && Str::isUuid($providerId)
+            && DB::table('providers')->where('id', $providerId)->exists()) {
+            return $providerId;
+        }
+
+        // The centre this deployment serves, the same authority the console and the
+        // booking route open on. One centre per deployment is the product's shape, so
+        // this is not a guess between centres: it is the only one there is.
+        $configured = CurrentClinic::providerId();
+
+        if ($configured !== null) {
+            return $configured;
+        }
+
+        // A deployment with no centre named and more than one in the table cannot say
+        // which one this person signed up at, and inventing an answer would file a
+        // patient under a clinic they have never spoken to. No link is the honest answer.
+        $all = DB::table('providers')->pluck('id');
+
+        return $all->count() === 1 ? (string) $all->first() : null;
     }
 
     private function guardRate(string $key, int $maxAttempts, int $decaySeconds): void
