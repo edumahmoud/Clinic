@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
+use App\Notifications\Outbox;
 use App\Notifications\OutboxDispatcher;
 use App\Notifications\Push\PushSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,13 +76,34 @@ final class PushChannelTest extends TestCase
         $sent = $sender->sent[0];
 
         $this->assertSame('token-1', $sent['token']);
-        $this->assertSame('تم تأكيد حجزك', $sent['title']);
+        $this->assertSame('تم استلام حجزك', $sent['title']);
+        $this->assertStringContainsString('سيتم تأكيد الحجز بعد مكالمة الكول سنتر', $sent['body']);
         $this->assertStringContainsString('د. هالة منصور', $sent['body']);
         $this->assertSame('appt-1', $sent['data']['appointment_id']);
         $this->assertSame('appointment.booked', $sent['data']['event_type']);
 
         $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
         $this->assertSame('sent', (string) $delivery->status);
+    }
+
+    public function test_a_booking_the_patient_made_themselves_tells_nobody(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $patient = $this->makePatient($this->makeUser());
+        $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-04-01 09:00:00');
+
+        // The patient books from the app: they are looking at the «تم الحجز» screen, and
+        // the desk's worklist already holds the call it owes. Nobody is told.
+        Outbox::recordTransition($provider, $visit, null, 'confirmed', AppointmentHistory::PATIENT);
+        $this->assertSame(0, DB::table('outbox_events')->count());
+
+        // The same booking made by the centre is the one the patient has to hear about:
+        // nothing on their phone moved when the desk pressed the button.
+        Outbox::recordTransition($provider, $visit, null, 'confirmed', AppointmentHistory::PROVIDER);
+        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
     }
 
     public function test_a_kind_of_event_the_patient_turned_off_is_not_pushed(): void

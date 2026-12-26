@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
+use App\Booking\BookingChannels;
 use App\Booking\BookingService;
 use App\Notifications\BookingConfirmation;
 use Carbon\CarbonImmutable;
@@ -203,6 +205,11 @@ final class BookingConfirmationTest extends TestCase
             $context['patient'],
             $context['patient_user'],
             'confirmation-key',
+            // The phone line takes the booking with the patient on the call: that is the
+            // booking a confirmation is written for. One the patient makes alone in the
+            // app raises no event at all, so there would be nothing here to read.
+            BookingChannels::CALL_CENTER,
+            AppointmentHistory::PROVIDER,
         );
 
         $this->assertTrue($result->isSuccess());

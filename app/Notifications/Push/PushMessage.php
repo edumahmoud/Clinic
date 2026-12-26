@@ -30,9 +30,12 @@ final class PushMessage
         $data = self::data($eventType, $payload);
 
         return match ($eventType) {
+            // A booking is a request, not a confirmation: the call centre has not rung
+            // yet. «تم تأكيد حجزك» at the moment of booking told patients a call had
+            // already happened, which is the one thing the centre's own rule forbids.
             'appointment.booked' => [
-                'title' => 'تم تأكيد حجزك',
-                'body' => self::when($payload, 'موعدك مع '),
+                'title' => 'تم استلام حجزك',
+                'body' => self::when($payload, 'موعدك مع ').' · سيتم تأكيد الحجز بعد مكالمة الكول سنتر'.self::reference($payload),
                 'data' => $data,
             ],
             // The call centre rang and the patient said yes: the same title the booking
@@ -190,7 +193,9 @@ final class PushMessage
             return $line;
         }
 
-        return $line.' · '.$start->translatedFormat('l j F').' · '.$start->format('H:i');
+        // The clock the app reads everywhere: twelve hours with ص/م. A notification is
+        // the worst place to switch to a 24-hour clock.
+        return $line.' · '.$start->translatedFormat('l j F').' · '.$start->translatedFormat('g:i a');
     }
 
     /**
