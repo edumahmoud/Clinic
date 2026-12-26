@@ -248,9 +248,11 @@ final class BookingService
                 // the clinic no longer works.
                 // The week it must belong to is the doctor's in the slot's branch: a week
                 // published for him here, whichever service the slot is sold as.
+                // The doctor is the offering's: a slot cut before the doctor column
+                // existed names him through the service it is sold as.
                 $currentWeek = DoctorWeekScope::published(
                     $providerId,
-                    (string) ($lockedRow['doctor_profile_id'] ?? ''),
+                    $doctorId,
                     (string) ($lockedRow['offering_id'] ?? ''),
                     (string) ($lockedRow['branch_id'] ?? ''),
                 );

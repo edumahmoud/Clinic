@@ -39,8 +39,9 @@ final class ScheduleOverlapTest extends TestCase
 
         $refused->assertStatus(422);
         $refused->assertJsonPath('reason', 'week_overlaps_branch');
-        $refused->assertJsonPath('branch_id', $context['second']);
-        $refused->assertJsonPath('branch_name', 'Second Branch');
+        // The refusal names the branch the week clashes with, not the one being saved.
+        $refused->assertJsonPath('branch_id', $context['first']);
+        $refused->assertJsonPath('branch_name', 'Fixture Branch');
         $refused->assertJsonPath('starts_at', '09:00');
         $refused->assertJsonPath('other_starts_at', '09:00');
 

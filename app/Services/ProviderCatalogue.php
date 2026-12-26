@@ -581,61 +581,65 @@ final class ProviderCatalogue
             // works; the times changed, so those promises are withdrawn rather than left
             // bookable in a schedule nobody works any more. Slots that already have a
             // patient are untouched: cancelling a visit is a decision, not a side effect.
-            DB::table('appointment_slots')
-                ->where('provider_id', $providerId)
-                ->when(
-                    $branchId === '',
-                    static fn ($slots) => $slots->whereNull('branch_id'),
-                    static fn ($slots) => $slots->where('branch_id', $branchId),
-                )
-                ->where(function ($retiring) use ($retired, $doctorProfileId): void {
-                    // Exactly the slots the retired weeks generated. A version is the week,
-                    // and it is his in this branch: the slots cut from it are his too,
-                    // whichever service they were generated for - a week published without
-                    // a service still holds the hours those services are sold in.
-                    foreach ($retired as $week) {
-                        $retiring->orWhere(function ($weekSlots) use ($week, $doctorProfileId): void {
-                            $weekSlots->where('schedule_version', (int) $week->schedule_version)
-                                ->where(function ($doctor) use ($doctorProfileId, $week): void {
-                                    $doctor->where('doctor_profile_id', $doctorProfileId);
+            // Nothing retired is nothing to withdraw: an empty list of weeks would leave
+            // the filter below with no condition, which cancels the whole branch's day.
+            if ($retired->isNotEmpty()) {
+                DB::table('appointment_slots')
+                    ->where('provider_id', $providerId)
+                    ->when(
+                        $branchId === '',
+                        static fn ($slots) => $slots->whereNull('branch_id'),
+                        static fn ($slots) => $slots->where('branch_id', $branchId),
+                    )
+                    ->where(function ($retiring) use ($retired, $doctorProfileId): void {
+                        // Exactly the slots the retired weeks generated. A version is the week,
+                        // and it is his in this branch: the slots cut from it are his too,
+                        // whichever service they were generated for - a week published without
+                        // a service still holds the hours those services are sold in.
+                        foreach ($retired as $week) {
+                            $retiring->orWhere(function ($weekSlots) use ($week, $doctorProfileId): void {
+                                $weekSlots->where('schedule_version', (int) $week->schedule_version)
+                                    ->where(function ($doctor) use ($doctorProfileId, $week): void {
+                                        $doctor->where('doctor_profile_id', $doctorProfileId);
 
-                                    // A slot written before the doctor column existed is
-                                    // reached through the offering the week came through.
-                                    if ($week->offering_id !== null) {
-                                        $doctor->orWhere(function ($legacy) use ($week): void {
-                                            $legacy->whereNull('doctor_profile_id')
-                                                ->where('offering_id', (string) $week->offering_id);
-                                        });
-                                    }
-                                });
-                        });
-                    }
-                })
-                ->where('status', 'open')
-                ->where('starts_at', '>', $now)
-                ->whereNotExists(function ($query) use ($now): void {
-                    $query->select(DB::raw('1'))
-                        ->from('appointment_reservations as reservations')
-                        ->whereColumn('reservations.slot_id', 'appointment_slots.id')
-                        ->whereIn('reservations.state', CapacityRelease::BLOCKING_STATES)
-                        // A hold whose deadline has passed is not a reservation any
-                        // more; only the sweep has yet to say so. Every level of this
-                        // nesting carries the same clock down, because a closure does
-                        // not see its parent's variables unless it asks for them: the
-                        // innermost comparison was being made against nothing, which
-                        // is how a live hold could lose the slot it was standing on.
-                        ->where(function ($deadline) use ($now): void {
-                            $deadline->where('reservations.state', 'confirmed')
-                                ->orWhere(function ($waiting) use ($now): void {
-                                    $waiting->whereIn('reservations.state', CapacityRelease::HOLDING_STATES)
-                                        ->where(function ($expiry) use ($now): void {
-                                            $expiry->whereNull('reservations.expires_at')
-                                                ->orWhere('reservations.expires_at', '>', $now);
-                                        });
-                                });
-                        });
-                })
-                ->update(['status' => 'cancelled', 'updated_at' => $now]);
+                                        // A slot written before the doctor column existed is
+                                        // reached through the offering the week came through.
+                                        if ($week->offering_id !== null) {
+                                            $doctor->orWhere(function ($legacy) use ($week): void {
+                                                $legacy->whereNull('doctor_profile_id')
+                                                    ->where('offering_id', (string) $week->offering_id);
+                                            });
+                                        }
+                                    });
+                            });
+                        }
+                    })
+                    ->where('status', 'open')
+                    ->where('starts_at', '>', $now)
+                    ->whereNotExists(function ($query) use ($now): void {
+                        $query->select(DB::raw('1'))
+                            ->from('appointment_reservations as reservations')
+                            ->whereColumn('reservations.slot_id', 'appointment_slots.id')
+                            ->whereIn('reservations.state', CapacityRelease::BLOCKING_STATES)
+                            // A hold whose deadline has passed is not a reservation any
+                            // more; only the sweep has yet to say so. Every level of this
+                            // nesting carries the same clock down, because a closure does
+                            // not see its parent's variables unless it asks for them: the
+                            // innermost comparison was being made against nothing, which
+                            // is how a live hold could lose the slot it was standing on.
+                            ->where(function ($deadline) use ($now): void {
+                                $deadline->where('reservations.state', 'confirmed')
+                                    ->orWhere(function ($waiting) use ($now): void {
+                                        $waiting->whereIn('reservations.state', CapacityRelease::HOLDING_STATES)
+                                            ->where(function ($expiry) use ($now): void {
+                                                $expiry->whereNull('reservations.expires_at')
+                                                    ->orWhere('reservations.expires_at', '>', $now);
+                                            });
+                                    });
+                            });
+                    })
+                    ->update(['status' => 'cancelled', 'updated_at' => $now]);
+            }
 
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });
