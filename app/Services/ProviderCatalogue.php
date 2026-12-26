@@ -542,7 +542,7 @@ final class ProviderCatalogue
             // current one. His week in another branch is that branch's, and it stays.
             $retired = DB::table('doctor_schedules')
                 ->where('provider_id', $providerId)
-                ->where(function ($doctor) use ($offeringId): void {
+                ->where(function ($doctor) use ($doctorProfileId, $offeringId): void {
                     // A week written before the doctor column existed names its doctor
                     // only through the offering, and it is still his week.
                     $doctor->where('doctor_profile_id', $doctorProfileId)
