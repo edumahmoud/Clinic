@@ -158,7 +158,7 @@ final class ProviderPatientController extends Controller
                 'pt.display_name',
                 DB::raw('COALESCE(pt.phone, pu.phone) as phone'),
                 DB::raw('COUNT(DISTINCT a.id) as appointment_count'),
-                DB::raw($branchId === null ? 'COUNT(DISTINCT a.id)' : 'COUNT(DISTINCT all_a.id)').' as visit_total',
+                DB::raw(($branchId === null ? 'COUNT(DISTINCT a.id)' : 'COUNT(DISTINCT all_a.id)').' as visit_total'),
                 DB::raw(($branchId === null ? 'MAX(a.starts_at)' : 'MAX(all_a.starts_at)').' as last_visit_at'),
             ])
             ->paginate($perPage);
