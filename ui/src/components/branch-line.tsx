@@ -22,6 +22,7 @@ export function BranchLine({
   onEdit,
   onMakePrimary,
   onToggle,
+  onDisplayLink,
 }: {
   branch: {
     id: string;
@@ -44,6 +45,8 @@ export function BranchLine({
   onEdit: () => void;
   onMakePrimary?: () => void;
   onToggle?: () => void;
+  /** Opens the branch's screen link: the monitor by the door. */
+  onDisplayLink?: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const active = branch.status === "active";
@@ -101,6 +104,11 @@ export function BranchLine({
         // On a phone the actions are their own band under a rule, never a word sharing a
         // baseline with the day's hours.
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-[var(--line-soft)] pt-2 text-[12px] sm:border-0 sm:pt-0">
+          {onDisplayLink === undefined ? null : (
+            <button type="button" onClick={onDisplayLink} className="font-semibold text-[var(--brand)] hover:underline">
+              شاشة العرض
+            </button>
+          )}
           <button type="button" onClick={onEdit} className="font-semibold text-[var(--ink)] hover:underline">
             تعديل
           </button>
