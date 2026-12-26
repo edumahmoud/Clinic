@@ -167,6 +167,23 @@ export function isDoctor(profile: RoleProfile): boolean {
  */
 export { hasPatientDirectory, patientLookupIsPhoneOnly } from "./patient-directory.js";
 
+/**
+ * Whether this member may open a patient file for someone new.
+ *
+ * The API's own rule for POST providers/{provider}/patients: the supervisor, or the
+ * `operations` and `booking` grants - the desk registers the walk-in and the phone line
+ * registers the person it is booking. A doctor's `clinical` grant does not create people.
+ */
+export function canAddPatient(profile: RoleProfile): boolean {
+  if (profile.readOnly) return false;
+
+  return (
+    profile.roles.includes("provider_supervisor") ||
+    canCapability(profile, "operations") ||
+    canCapability(profile, "booking")
+  );
+}
+
 export function canManageStaff(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "staff");
 }

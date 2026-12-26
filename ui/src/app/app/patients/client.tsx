@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { InitialsAvatar } from "@/components/initials-avatar";
 import { useState } from "react";
+import { Modal } from "@/components/ui";
 import { useSession } from "@/components/session";
+import { useToast } from "@/components/toast";
+import { createPatient } from "@/lib/centre";
+import { normalisePhone } from "@/lib/phone";
 import { useProviderPatients } from "@/lib/visits";
-import { hasPatientDirectory } from "@/lib/permissions";
+import { canAddPatient, hasPatientDirectory } from "@/lib/permissions";
 
 /**
  * The centre's patients.
@@ -23,7 +27,15 @@ export default function PatientsPage() {
   // to nobody else. Reception's reach is one phone number, so the screen stops offering a
   // name search it cannot serve and does not ask for the list until a number is typed.
   const directory = profile !== null && hasPatientDirectory(profile);
-  const { patients, total, state, refusal } = useProviderPatients(providerId, query, !directory);
+  const { patients, total, state, refusal, reload } = useProviderPatients(providerId, query, !directory);
+  const { toast } = useToast();
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [addFailure, setAddFailure] = useState<string | null>(null);
+  const [addNotice, setAddNotice] = useState<string | null>(null);
+  const mayAdd = profile !== null && canAddPatient(profile);
 
   const visits = patients.reduce((sum, row) => sum + row.visits, 0);
 
@@ -54,6 +66,19 @@ export default function PatientsPage() {
                 ? "جارٍ التحميل"
                 : `${total} مريض · ${visits} زيارة`}
           </p>
+          {mayAdd ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAddFailure(null);
+                setAddNotice(null);
+                setAdding(true);
+              }}
+              className="btn btn-primary btn-sm"
+            >
+              مريض جديد
+            </button>
+          ) : null}
           {directory ? (
             /* Export belongs to the directory. The desk never holds a list - its reach is
                one number, and a sheet of the whole centre is the list it was not given -
@@ -97,6 +122,111 @@ export default function PatientsPage() {
           </p>
         ) : null}
       </div>
+
+
+      {adding ? (
+        <Modal
+          open
+          onClose={() => setAdding(false)}
+          title="مريض جديد"
+          subtitle="ملف باسم ورقم. لا يظهر في القائمة إلا بعد أن تُحجز له أول زيارة."
+        >
+          <div className="space-y-3">
+            <label className="block">
+              <span className="text-[12px] text-[var(--muted)]">اسم المريض</span>
+              <input
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                className="input mt-1 w-full"
+                autoFocus
+              />
+            </label>
+            <label className="block">
+              <span className="text-[12px] text-[var(--muted)]">رقم الموبايل</span>
+              <input
+                value={newPhone}
+                onChange={(event) => setNewPhone(event.target.value)}
+                className="input mt-1 w-full"
+                inputMode="tel"
+                placeholder="01xxxxxxxxx"
+              />
+            </label>
+            {addNotice === null ? null : (
+              <p className="text-[12px] font-semibold text-[var(--alert)]">{addNotice}</p>
+            )}
+            {addFailure === null ? null : (
+              <p className="text-[12px] font-semibold text-[var(--alert)]">{addFailure}</p>
+            )}
+            <p className="text-[12px] text-[var(--muted)]">
+              الرقم هو ما يربط الملف بحسابه في التطبيق لاحقاً: لو سجّل بنفس الرقم، يفتح ملفه هذا
+              بزياراته، لا ملف ثانٍ.
+            </p>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => setAdding(false)} className="btn btn-ghost btn-sm">
+              إلغاء
+            </button>
+            <button
+              type="button"
+              disabled={addBusy}
+              onClick={async () => {
+                if (providerId === null) return;
+
+                if (newName.trim().length < 2) {
+                  setAddFailure("اكتب اسم المريض.");
+
+                  return;
+                }
+
+                const number = newPhone.trim() === "" ? { value: "" } : normalisePhone(newPhone);
+
+                if ("error" in number) {
+                  setAddFailure(number.error);
+
+                  return;
+                }
+
+                setAddBusy(true);
+                setAddFailure(null);
+                setAddNotice(null);
+                try {
+                  const answer = await createPatient(providerId, {
+                    display_name: newName.trim(),
+                    phone: number.value === "" ? null : number.value,
+                  });
+
+                  if (answer.requires_link === true) {
+                    setAddNotice(
+                      "هذا الرقم مسجّل لشخص معروف على المنصة، لكنه ليس من مرضى هذا المركز. تأكيد هويته وربطه خطوة منفصلة من ملف المريض.",
+                    );
+
+                    return;
+                  }
+
+                  const known = answer.existing === true;
+                  const shown = answer.patient?.display_name ?? newName.trim();
+                  toast(
+                    known ? "الملف موجود بالفعل" : "أُنشئ ملف المريض",
+                    known ? `${shown} · نفس الرقم يعطي نفس الملف` : `${shown} · يظهر في القائمة بأول زيارة`,
+                    "success",
+                  );
+                  setAdding(false);
+                  setNewName("");
+                  setNewPhone("");
+                  reload();
+                } catch {
+                  setAddFailure("تعذّر إنشاء الملف. تأكد أن لك صلاحية الحجز في هذا المركز.");
+                } finally {
+                  setAddBusy(false);
+                }
+              }}
+              className="btn btn-primary btn-sm"
+            >
+              أنشئ الملف
+            </button>
+          </div>
+        </Modal>
+      ) : null}
 
       {state === "ready" && patients.length === 0 ? (
         <p className="mt-3 border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">
