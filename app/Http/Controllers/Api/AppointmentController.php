@@ -70,6 +70,10 @@ final class AppointmentController extends Controller
             $request->idempotencyKey(),
             'api',
             $actorRole,
+            // The plan item, when the console is booking the next session of a plan: the
+            // service refuses a visit that already carries one, and attaches this visit in
+            // the same transaction that creates it.
+            ($request->input('plan_item_id') === null ? null : (string) $request->input('plan_item_id')),
         );
 
         return $this->respond($result);

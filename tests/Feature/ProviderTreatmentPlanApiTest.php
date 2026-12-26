@@ -127,6 +127,39 @@ final class ProviderTreatmentPlanApiTest extends TestCase
             ->assertJsonPath('items.0.booked', 1);
     }
 
+    public function test_the_console_books_the_next_session_through_the_appointments_route(): void
+    {
+        $context = $this->context();
+
+        DB::table('provider_services')
+            ->where('id', $context['service'])
+            ->update(['kind' => 'followup']);
+
+        $this->authenticate($context['doctor_user']);
+
+        $plan = $this->postJson('/api/v1/providers/'.$context['provider'].'/treatment-plans', [
+            'patient_id' => $context['patient'],
+            'doctor_profile_id' => $context['doctor'],
+        ])->assertStatus(201)->json('id');
+
+        $item = $this->postJson('/api/v1/providers/'.$context['provider'].'/treatment-plans/'.$plan.'/items', [
+            'provider_service_id' => $context['service'],
+            'sessions' => 3,
+        ])->assertStatus(201)->json('id');
+
+        // The route the console actually calls, with the item in the body: before this was
+        // wired the visit was created without it and the counter never moved.
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+            'plan_item_id' => $item,
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertSuccessful();
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/treatment-plans/'.$plan)
+            ->assertOk()
+            ->assertJsonPath('items.0.booked', 1);
+    }
+
     /**
      * @return array<string, string>
      */
