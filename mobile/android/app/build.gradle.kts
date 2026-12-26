@@ -12,6 +12,10 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications draws the notification Android will not draw
+        // itself while the app is in front, and it needs the newer java.time on the
+        // Android versions this app still supports.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -100,4 +104,10 @@ android {
     defaultConfig {
         minSdk = flutter.minSdkVersion
     }
+}
+
+dependencies {
+    // flutter_local_notifications draws on the phone itself; the desugared library is
+    // what lets it use java.time on the Android versions this app still runs on.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

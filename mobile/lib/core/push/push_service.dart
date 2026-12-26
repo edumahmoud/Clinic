@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../features/appointments/data/notifications_repository.dart';
 import '../../features/auth/data/session_controller.dart';
@@ -45,6 +48,15 @@ class PushService {
   FirebaseMessaging? _messaging;
   bool _started = false;
 
+  /// The channel Android draws our own notifications on. Its id and importance are
+  /// fixed for the life of the install: a channel that already exists on the phone
+  /// cannot change its importance, so this is chosen once, here.
+  static const String _channelId = 'clinic_updates';
+  static const String _channelName = 'تحديثات الموعد';
+
+  final FlutterLocalNotificationsPlugin _local =
+      FlutterLocalNotificationsPlugin();
+
   /// The token this phone is registered with, so leaving the account can take
   /// it back off the API.
   String? _token;
@@ -81,6 +93,12 @@ class PushService {
       }
       FirebaseMessaging.onMessageOpenedApp.listen(_openFrom);
       messaging.onTokenRefresh.listen(_registerToken);
+
+      // A message that arrives while the app is open is not drawn by Android: the
+      // system hands it to the app and stops. So the app draws it, with the same
+      // title and body the server sent, on one channel of its own.
+      await _prepareLocalNotifications();
+      FirebaseMessaging.onMessage.listen(_draw);
 
       session.addListener(_onSessionChanged);
       await _onSessionChanged();
@@ -139,6 +157,82 @@ class PushService {
     } catch (error) {
       debugPrint('push unregistration failed: $error');
     }
+  }
+
+  /// Prepares the channel once, and asks for the permission the system wants on
+  /// the versions that ask.
+  Future<void> _prepareLocalNotifications() async {
+    const AndroidInitializationSettings android =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    await _local.initialize(
+      const InitializationSettings(android: android),
+      onDidReceiveNotificationResponse: (NotificationResponse response) {
+        final String? payload = response.payload;
+
+        if (payload == null || payload.isEmpty) {
+          return;
+        }
+
+        try {
+          final Map<String, dynamic> data =
+              jsonDecode(payload) as Map<String, dynamic>;
+          final Object? raw = data['appointment_id'];
+          final String id = raw is String ? raw.trim() : '';
+
+          if (id.isNotEmpty) {
+            onOpen?.call(id);
+          }
+        } catch (_) {
+          // A payload we cannot read opens nothing; the inbox is still there.
+        }
+      },
+    );
+
+    final AndroidFlutterLocalNotificationsPlugin? androidPlugin =
+        _local.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _channelId,
+        _channelName,
+        description: 'تأكيد الموعد وتذكيره وإلغاؤه',
+        importance: Importance.high,
+      ),
+    );
+    await androidPlugin?.requestNotificationsPermission();
+  }
+
+  /// The same message the server sent, drawn by us because the app was in front.
+  void _draw(RemoteMessage message) {
+    final RemoteNotification? note = message.notification;
+
+    if (note == null) {
+      return;
+    }
+
+    const AndroidNotificationDetails details = AndroidNotificationDetails(
+      _channelId,
+      _channelName,
+      channelDescription: 'تأكيد الموعد وتذكيره وإلغاؤه',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+
+    void show() {
+      _local.show(
+        note.hashCode,
+        note.title,
+        note.body,
+        const NotificationDetails(android: details),
+        payload: jsonEncode(message.data),
+      );
+    }
+
+    // The plugin's calls are asynchronous and a listener cannot await; a failure
+    // here loses one drawing, never the message, which is already in the inbox.
+    show();
   }
 
   void _openFrom(RemoteMessage message) {

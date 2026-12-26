@@ -23,6 +23,9 @@ dependencies:
   latlong2: ^0.9.1
   firebase_core: ^5.3.0
   firebase_messaging: ^17.2.0
+  # A push that arrives while the app is open is handed to the app, not drawn by
+  # Android: without this the notification exists and the phone shows nothing.
+  flutter_local_notifications: ^19.4.2
 
 dev_dependencies:
   flutter_test:

@@ -202,4 +202,8 @@ jobs:
           name: clinicflow-android-release-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          # Three days, not fourteen: a 37 MB APK per build on an account with an
+          # included-storage quota filled it in a week, and a full quota fails the upload
+          # step - which turns every job red for a reason that has nothing to do with the
+          # code. The APK that matters is the release asset, not this artifact.
+          retention-days: 3
