@@ -613,10 +613,18 @@ void main() {
       ),
     );
 
-    await tester.pump(const Duration(milliseconds: 100));
+    // The first painted frame: the screen is on the glass and nothing is drawn yet.
+    await tester.pump();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/90_result_sequence_0100_ar.png'),
+    );
+
+    // The beat after the first frame, then the circle starts.
+    await tester.pump(const Duration(milliseconds: 420));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/90b_result_sequence_0420_ar.png'),
     );
 
     await tester.pump(const Duration(milliseconds: 150));
@@ -641,6 +649,13 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/94_result_sequence_1400_ar.png'),
+    );
+
+    // The screen at rest: the sequence is over and nothing is still moving.
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/95_result_at_rest_ar.png'),
     );
   });
 
