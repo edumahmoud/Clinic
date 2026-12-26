@@ -66,6 +66,11 @@ final class PushMessage
                 'body' => self::when($payload, 'موعدك مع ').' محتاج وقت تاني. اختار موعد جديد من التطبيق.',
                 'data' => $data,
             ],
+            'appointment.no_show' => [
+                'title' => 'فات موعدك',
+                'body' => self::when($payload, 'الزيارة مع ').' اتسجلت غياب. تقدر تحجز موعد جديد من التطبيق.',
+                'data' => $data,
+            ],
             'appointment.checked_in' => [
                 'title' => 'تم تسجيل وصولك',
                 'body' => 'الاستقبال سجّل وصولك. اقعد مستريح، هيتم النداء عليك.',

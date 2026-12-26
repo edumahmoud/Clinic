@@ -775,7 +775,15 @@ final class ProviderAppointmentController extends Controller
      * these states by name still returns it, because the screens that read history do
      * exactly that.
      */
-    private const HISTORY_ONLY = ['rescheduled', 'expired', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform'];
+    /**
+     * What the appointment views leave out unless the request names it.
+     *
+     * A no-show is here for the reason a cancellation is: the visit did not happen, so it
+     * is not part of the day, the board or the calendar. It stays readable when a request
+     * asks for it by name (`status=no_show`), which is how the archive will read it - a
+     * record to settle a dispute, not a row to work from.
+     */
+    private const HISTORY_ONLY = ['rescheduled', 'expired', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform', 'no_show'];
 
     /**
      * The rows this member may read, with the filters the request asked for.

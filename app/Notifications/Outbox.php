@@ -301,9 +301,12 @@ final class Outbox
         // account the patient's own entry is absent, and the desk is the only channel that
         // can tell them at all: an empty list there would be a lost message rather than a
         // quiet one.
-        if ($eventType !== self::BOOKED && (
+        // A no-show is not one of these: the patient is told when they have an account,
+        // and when they do not there is nobody to tell - the centre's own record is not
+        // news to the centre, and a notice to the desk in the patient's place would be
+        // exactly that.
+        if ($eventType !== self::BOOKED && $eventType !== self::NO_SHOW && (
             $actorRole === 'patient'
-            || $eventType === self::NO_SHOW
             || $eventType === self::RESCHEDULED
         )) {
             $recipients = array_merge($recipients, Recipients::desk($providerId));
