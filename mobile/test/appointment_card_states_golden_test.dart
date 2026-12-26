@@ -170,7 +170,7 @@ void main() {
       harness.screen(
         Scaffold(
           backgroundColor: const Color(0xFFF4F5F7),
-          body: Padding(
+          body: SingleChildScrollView(
             padding: const EdgeInsets.all(12),
             child: NextAppointmentCard(
               view: AppointmentView(
