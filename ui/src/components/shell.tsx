@@ -272,12 +272,13 @@ function NavRow({
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId } = useSession();
+  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId, error: sessionError, reloadAccount } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [waited, setWaited] = useState(false);
   // B is the shipped face of the rail: the shell and the content are one surface. A, the
   // dark rail, is still reachable at ?nav=rail so the two can be held side by side.
   const [railTone, setRailTone] = useState<"rail" | "paper">("paper");
@@ -412,6 +413,43 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [accountOpen, notifOpen]);
 
   const gate = sessionGate({ mounted, signedIn, hasProfile: profile !== null });
+
+  // Signed in with no centre at all: the wizard's last step is where that account
+  // belongs, not a spinner. The platform grant has its own console instead.
+  useEffect(() => {
+    if (mounted && signedIn && sessionError === null && memberships.length === 0) {
+      router.replace(account.platform ? "/platform" : "/start");
+    }
+  }, [mounted, signedIn, sessionError, memberships.length, account.platform, router]);
+
+  useEffect(() => {
+    if (gate !== "waiting") {
+      setWaited(false);
+
+      return;
+    }
+
+    const timer = setTimeout(() => setWaited(true), 12000);
+
+    return () => clearTimeout(timer);
+  }, [gate]);
+
+  // A phone that lost its connection halfway must not be left on a spinner: the answer is
+  // said out loud, with the retry next to it. A wait longer than a page load says the same
+  // thing, because no answer is also an answer.
+  if (sessionError !== null || (gate === "waiting" && waited)) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[var(--bg)]">
+        <div className="max-w-[320px] px-4 text-center">
+          <p className="text-[14px] font-bold text-[var(--ink)]">تعذّر تحميل حسابك</p>
+          <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">الاتصال انقطع في النص. بياناتك زي ما هي — جرّب تاني.</p>
+          <button type="button" className="btn btn-primary mt-3" onClick={() => void reloadAccount()}>
+            حاول تاني
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (gate === "waiting") {
     return (
