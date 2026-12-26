@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ProviderCatalogue;
 use App\Support\BranchProfile;
 use App\Support\DoctorPhoto;
+use App\Support\SpecialtyPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -476,6 +477,12 @@ final class ProviderCatalogueController extends Controller
                 DB::raw('COUNT(a.id) as doctors_count'),
             ]);
 
+        // The pictures, in one query for the list: the screen shows what the app draws.
+        $photos = SpecialtyPhoto::urlsFor(array_map(
+            static fn (object $row): string => (string) ((array) $row)['id'],
+            $rows->all(),
+        ));
+
         return response()->json([
             'data' => $rows->map(static fn (object $row): array => [
                 'id' => (string) ((array) $row)['id'],
@@ -483,6 +490,7 @@ final class ProviderCatalogueController extends Controller
                 'sort_order' => (int) ((array) $row)['sort_order'],
                 'is_active' => (bool) ((array) $row)['is_active'],
                 'doctors_count' => (int) ((array) $row)['doctors_count'],
+                'photo_url' => $photos[(string) ((array) $row)['id']] ?? null,
             ])->all(),
         ]);
     }

@@ -8,6 +8,111 @@ import { useToast } from "@/components/toast";
 import { send } from "@/lib/centre";
 import { canManageServices } from "@/lib/permissions";
 import { refusalMessage } from "@/lib/validation";
+import { proxied } from "@/lib/url";
+
+/**
+ * The specialty's picture: what the app draws on its disc, and the thing the centre could
+ * not set at all until now.
+ *
+ * The bytes live in the API's own `specialty_photos` row, so this only sends a file and
+ * asks the page to read the list again: the URL carries the checksum, which is what makes
+ * a replaced picture appear instead of a cached one.
+ */
+function SpecialtyPhoto({
+  providerId,
+  specialtyId,
+  name,
+  photoUrl,
+  canEdit,
+  onDone,
+}: {
+  providerId: string;
+  specialtyId: string;
+  name: string;
+  photoUrl: string | null;
+  canEdit: boolean;
+  onDone: () => void;
+}) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const inputId = `specialty-photo-${specialtyId}`;
+
+  const upload = async (file: File): Promise<void> => {
+    const form = new FormData();
+    form.append("photo", file);
+    setBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/specialties/${specialtyId}/photo`, {
+        method: "POST",
+        body: form,
+      });
+      if (!answer.ok) throw new Error(String(answer.status));
+      onDone();
+      toast("حُفظت الصورة", `صورة ${name} صارت ما يراه المريض.`, "success");
+    } catch {
+      toast("لم تُحفظ", "تعذّر رفع صورة التخصص. PNG أو JPG أو WebP، حتى ٢ ميجابايت.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/specialties/${specialtyId}/photo`, {
+        method: "DELETE",
+      });
+      if (!answer.ok) throw new Error(String(answer.status));
+      onDone();
+    } catch {
+      toast("لم تُحذف", "تعذّر حذف صورة التخصص.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const src = proxied(photoUrl);
+
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {src === null ? (
+        <span className="grid size-9 place-items-center rounded-[4px] bg-[var(--brand-soft)] text-[var(--brand)]">
+          <Stethoscope size={16} />
+        </span>
+      ) : (
+        <img src={src} alt={`صورة ${name}`} className="size-9 rounded-[4px] border border-[var(--line-soft)] object-cover" />
+      )}
+      {canEdit ? (
+        <>
+          <label htmlFor={inputId} className="cursor-pointer text-[11px] font-semibold text-[var(--brand)] hover:underline">
+            {busy ? "…" : src === null ? "صورة" : "تغيير"}
+          </label>
+          <input
+            id={inputId}
+            type="file"
+            className="hidden"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file !== undefined) void upload(file);
+            }}
+          />
+          {src === null ? null : (
+            <button
+              type="button"
+              onClick={() => void remove()}
+              disabled={busy}
+              className="text-[11px] text-[var(--muted)] hover:text-[var(--alert)]"
+            >
+              حذف
+            </button>
+          )}
+        </>
+      ) : null}
+    </span>
+  );
+}
 
 interface Specialty {
   id: string;
@@ -15,6 +120,8 @@ interface Specialty {
   sortOrder: number;
   isActive: boolean;
   doctorsCount: number;
+  /** What the app draws on the specialty's disc; null until the centre sets one. */
+  photoUrl: string | null;
 }
 
 /**
@@ -66,7 +173,14 @@ export default function SpecialtiesPage() {
       }
 
       const payload = (await body.json()) as {
-        data?: { id: string; name: string; sort_order: number; is_active: boolean; doctors_count: number }[];
+        data?: {
+          id: string;
+          name: string;
+          sort_order: number;
+          is_active: boolean;
+          doctors_count: number;
+          photo_url?: string | null;
+        }[];
       };
 
       setRows(
@@ -76,6 +190,7 @@ export default function SpecialtiesPage() {
           sortOrder: row.sort_order,
           isActive: row.is_active,
           doctorsCount: row.doctors_count,
+          photoUrl: row.photo_url ?? null,
         })),
       );
       setForbidden(false);
@@ -262,9 +377,14 @@ export default function SpecialtiesPage() {
         <div className="panel divide-y divide-[var(--line-soft)] p-1.5">
           {shown.map((row) => (
             <div key={row.id} className="flex flex-wrap items-center gap-3 p-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
-                <Stethoscope size={16} />
-              </span>
+              <SpecialtyPhoto
+                providerId={providerId ?? ""}
+                specialtyId={row.id}
+                name={row.name}
+                photoUrl={row.photoUrl}
+                canEdit={canWrite}
+                onDone={load}
+              />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[14px] font-bold text-[var(--ink)]">
                   {row.name}

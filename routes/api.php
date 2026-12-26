@@ -52,6 +52,8 @@ use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderServicePhotoController;
+use App\Http\Controllers\Api\ProviderSpecialtyPhotoController;
+use App\Http\Controllers\Api\SpecialtyPhotoController;
 use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ProviderTreatmentPlanController;
 use App\Http\Controllers\Api\ReceiptController;
@@ -196,6 +198,10 @@ Route::prefix('v1')->group(function (): void {
     // A service's picture, for the same reason and in the same shape: public, because an
     // image loads before anyone signs in, and versioned by the bytes so a changed picture
     // is a changed address.
+    Route::get('specialties/{specialty}/photo', [SpecialtyPhotoController::class, 'show'])
+        ->whereUuid('specialty')
+        ->name('specialties.photo.show');
+
     Route::get('services/{service}/photo', [ServicePhotoController::class, 'show'])
         ->middleware('throttle:120,1')
         ->name('services.photo.show');
@@ -294,6 +300,14 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('providers/{provider}/doctors/{doctor}/photo', [ProviderDoctorPhotoController::class, 'destroy'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.doctors.photo.destroy');
+            Route::post('providers/{provider}/specialties/{specialty}/photo', [ProviderSpecialtyPhotoController::class, 'store'])
+                ->whereUuid('specialty')
+                ->name('providers.specialties.photo.store');
+
+            Route::delete('providers/{provider}/specialties/{specialty}/photo', [ProviderSpecialtyPhotoController::class, 'destroy'])
+                ->whereUuid('specialty')
+                ->name('providers.specialties.photo.destroy');
+
             Route::post('providers/{provider}/services/{service}/photo', [ProviderServicePhotoController::class, 'store'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.services.photo.store');
