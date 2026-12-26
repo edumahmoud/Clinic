@@ -93,10 +93,7 @@ final class ScheduleOverlapTest extends TestCase
         $this->assertSame(0, DB::table('doctor_schedules')->count());
     }
 
-    /**
-     * @param  array{first: string, second: string}  $context
-     */
-    private function publish(array $context, string $start, string $end): TestResponse
+    private function publish(string $branch, string $start, string $end): TestResponse
     {
         $rules = [];
 
@@ -104,7 +101,7 @@ final class ScheduleOverlapTest extends TestCase
             $rules[] = ['weekday' => $weekday, 'local_start' => $start, 'local_end' => $end];
         }
 
-        return $this->postJson($this->path($context['branch']), ['rules' => $rules]);
+        return $this->postJson($this->path($branch), ['rules' => $rules]);
     }
 
     private function path(string $branch): string

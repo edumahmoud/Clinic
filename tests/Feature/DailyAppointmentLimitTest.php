@@ -32,8 +32,11 @@ final class DailyAppointmentLimitTest extends TestCase
     {
         $context = $this->context(limit: 2);
 
-        $this->assertTrue($this->book($context, $context['slots'][0])->isSuccess());
-        $this->assertTrue($this->book($context, $context['slots'][1])->isSuccess());
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
+
+        $second = $this->book($context, $context['slots'][1]);
+        $this->assertTrue($second->isSuccess(), 'second refused: '.$second->reason);
 
         $third = $this->book($context, $context['slots'][2]);
 
@@ -105,8 +108,11 @@ final class DailyAppointmentLimitTest extends TestCase
         $context = $this->context(limit: null);
         $this->publishWeek($context, [3 => 2]);
 
-        $this->assertTrue($this->book($context, $context['slots'][0])->isSuccess());
-        $this->assertTrue($this->book($context, $context['slots'][1])->isSuccess());
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
+
+        $second = $this->book($context, $context['slots'][1]);
+        $this->assertTrue($second->isSuccess(), 'second refused: '.$second->reason);
 
         $third = $this->book($context, $context['slots'][2]);
 
@@ -119,7 +125,8 @@ final class DailyAppointmentLimitTest extends TestCase
         $context = $this->context(limit: 1);
         $this->publishWeek($context, [3 => null]);
 
-        $this->assertTrue($this->book($context, $context['slots'][0])->isSuccess());
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
         $this->assertSame('daily_limit_reached', $this->book($context, $context['slots'][1])->reason);
     }
 
@@ -135,7 +142,8 @@ final class DailyAppointmentLimitTest extends TestCase
         $secondOffering = $this->makeOffering($context['provider'], $second, $context['doctor'], $context['service']);
         $this->publishWeek($context, [3 => 1], $second, '18:00', '22:00');
 
-        $this->assertTrue($this->book($context, $context['slots'][0])->isSuccess());
+        $first = $this->book($context, $context['slots'][0]);
+        $this->assertTrue($first->isSuccess(), 'first refused: '.$first->reason);
 
         // The other branch has taken nobody yet, so its own one place is still free.
         $evening = $this->makeSlot($context['provider'], $second, $secondOffering, 1, '2027-09-01 18:00:00');

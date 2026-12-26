@@ -141,15 +141,13 @@ final class SlotOverrides
             // The week the slot came from is the doctor's in this branch, whichever service
             // the slot is sold as: matching on the offering alone would miss a week he
             // published before he had a service here.
-            ->where('sch.branch_id', (string) $slot['branch_id'])
+            ->whereIn('sch.id', DoctorWeekScope::inBranch(
+                $providerId,
+                (string) $slot['doctor_profile_id'],
+                (string) $slot['offering_id'],
+                (string) $slot['branch_id'],
+            )->select('id'))
             ->where('sch.schedule_version', (int) $slot['schedule_version'])
-            ->where(function ($doctor) use ($slot): void {
-                $doctor->where('sch.doctor_profile_id', (string) $slot['doctor_profile_id'])
-                    ->orWhere(function ($legacy) use ($slot): void {
-                        $legacy->whereNull('sch.doctor_profile_id')
-                            ->where('sch.offering_id', (string) $slot['offering_id']);
-                    });
-            })
             ->where('ex.approval_state', 'approved')
             ->whereIn('ex.exception_type', ['leave', 'closure', 'holiday'])
             ->where('ex.starts_at', '<', $end)

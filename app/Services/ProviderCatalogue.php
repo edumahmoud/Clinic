@@ -471,11 +471,20 @@ final class ProviderCatalogue
         if ($offeringId === null) {
             // A doctor profile names its person, not its centre: the membership is what says
             // this doctor works here.
-            $doctorExists = $doctorProfileId !== '' && DB::table('doctor_profiles as profiles')
-                ->join('provider_memberships as memberships', 'memberships.user_id', '=', 'profiles.user_id')
-                ->where('profiles.id', $doctorProfileId)
-                ->where('memberships.provider_id', $providerId)
-                ->exists();
+            // A doctor profile names its person, not its centre: the membership says this
+            // doctor works here, and the affiliation the doctor form records says the same
+            // thing from the other side. Either one vouches for him.
+            $doctorExists = $doctorProfileId !== '' && (
+                DB::table('doctor_profiles as profiles')
+                    ->join('provider_memberships as memberships', 'memberships.user_id', '=', 'profiles.user_id')
+                    ->where('profiles.id', $doctorProfileId)
+                    ->where('memberships.provider_id', $providerId)
+                    ->exists()
+                || DB::table('doctor_affiliations')
+                    ->where('provider_id', $providerId)
+                    ->where('doctor_profile_id', $doctorProfileId)
+                    ->exists()
+            );
 
             if (! $doctorExists) {
                 throw new InvalidArgumentException('doctor_not_found');
