@@ -75,6 +75,10 @@ export default function DoctorsPage() {
   const [editServices, setEditServices] = useState<
     Record<string, { offeringId: string | null; checked: boolean; price: string; later: boolean; branchId: string | null }>
   >({});
+  // What the services looked like when the dialog opened: a row nobody touched is a row
+  // nobody meant to write, and writing it is how a save turned into "some services were
+  // not saved" for a doctor whose services were never the subject.
+  const [editBaseline, setEditBaseline] = useState<Record<string, { checked: boolean; price: string; later: boolean; branchId: string | null }>>({});
   const [editPhoto, setEditPhoto] = useState<File | null>(null);
   const [editRemovePhoto, setEditRemovePhoto] = useState(false);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
@@ -374,6 +378,11 @@ export default function DoctorsPage() {
     }
 
     setEditServices(services);
+    setEditBaseline(
+      Object.fromEntries(
+        Object.entries(services).map(([id, row]) => [id, { checked: row.checked, price: row.price, later: row.later, branchId: row.branchId }]),
+      ),
+    );
     setEditing({
       membershipId: member.membership_id,
       doctorId: doctor.id,
@@ -383,6 +392,28 @@ export default function DoctorsPage() {
       specialty: specialties.find((one) => one.name === doctor.specialty)?.id ?? "",
       photoUrl: doctor.photoUrl,
     });
+  };
+
+  /**
+   * Why a service was not saved, in the words a manager can act on.
+   *
+   * The API answers a refusal with a `reason` and an unexpected failure with Laravel's
+   * own "Server Error", which is a sentence about the server and nothing about the
+   * service. Neither belongs on a screen next to a doctor's name.
+   */
+  const whyNotSaved = (body: { reason?: string; message?: string } | null): string => {
+    switch (body?.reason) {
+      case "offering_not_found":
+        return "الخدمة لم تعد موجودة على هذا الطبيب، حدّث الصفحة";
+      case "branch_not_found":
+        return "الفرع غير موجود، اختر فرعًا آخر";
+      case "approval_mode_retired":
+        return "الحجز بموافقة لم يعد متاحًا";
+      case "online_collection_not_available":
+        return "الدفع أونلاين غير متاح بعد";
+      default:
+        return "تعذّر حفظ هذه الخدمة، حاول مرة أخرى";
+    }
   };
 
   const saveEdit = async (): Promise<void> => {
@@ -441,6 +472,19 @@ export default function DoctorsPage() {
 
         if (service === undefined) continue;
 
+        // Nothing typed, nothing ticked, nothing changed: there is no request to send.
+        const before = editBaseline[serviceId];
+
+        if (
+          before !== undefined &&
+          before.checked === row.checked &&
+          before.price === row.price &&
+          before.later === row.later &&
+          before.branchId === row.branchId
+        ) {
+          continue;
+        }
+
         const amount = row.later ? null : row.price.trim() === "" ? null : Number(row.price);
         const ready = row.later || (amount !== null && Number.isFinite(amount) && amount >= 0);
 
@@ -465,7 +509,11 @@ export default function DoctorsPage() {
             }),
           }).catch(() => null);
 
-          if (answer === null || !answer.ok) notes.push(`${service.nameAr}: لم تُربط`);
+          if (answer === null || !answer.ok) {
+            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { reason?: string; message?: string } | null);
+
+            notes.push(`${service.nameAr}: ${whyNotSaved(body)}`);
+          }
 
           continue;
         }
@@ -495,15 +543,15 @@ export default function DoctorsPage() {
           const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${row.offeringId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "inactive" }),
+            body: JSON.stringify({ status: "retired" }),
           }).catch(() => null);
 
           if (answer === null || !answer.ok) {
             // The API's own sentence: a bare "did not remove" leaves the manager with no
             // idea whether it was a permission, a price, or the network.
-            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { message?: string } | null);
+            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { reason?: string; message?: string } | null);
 
-            notes.push(`${service.nameAr}: ${body?.message ?? "لم يُزل، ولم يقل الخادم السبب."}`);
+            notes.push(`${service.nameAr}: ${whyNotSaved(body)}`);
           }
         }
       }
