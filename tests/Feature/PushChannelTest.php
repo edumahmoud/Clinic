@@ -179,7 +179,7 @@ final class PushChannelTest extends TestCase
         $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-04-01 09:00:00');
 
         // The two things a patient does himself: moves the visit, and calls it off.
-        foreach (<String>['rescheduled', 'cancelled_by_patient'] as $to) {
+        foreach (['rescheduled', 'cancelled_by_patient'] as $to) {
             DB::table('notification_deliveries')->delete();
             DB::table('notifications')->delete();
             DB::table('outbox_events')->delete();
@@ -200,7 +200,7 @@ final class PushChannelTest extends TestCase
         }
 
         // The same two done by the centre are news: they reach the phone.
-        foreach (<String>['rescheduled', 'cancelled_by_provider'] as $to) {
+        foreach (['rescheduled', 'cancelled_by_provider'] as $to) {
             DB::table('notification_deliveries')->delete();
             DB::table('notifications')->delete();
             DB::table('outbox_events')->delete();
