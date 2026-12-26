@@ -462,17 +462,21 @@ final class ProviderCatalogue
         string $timezone,
         array $rules,
     ): array {
-        if ($doctorProfileId === '' || !DB::table('doctor_profiles')
+        $doctorExists = $doctorProfileId !== '' && DB::table('doctor_profiles')
             ->where('id', $doctorProfileId)
             ->where('provider_id', $providerId)
-            ->exists()) {
+            ->exists();
+
+        if (! $doctorExists) {
             throw new InvalidArgumentException('doctor_not_found');
         }
 
-        if (!DB::table('branches')
+        $branchExists = DB::table('branches')
             ->where('id', $branchId)
             ->where('provider_id', $providerId)
-            ->exists()) {
+            ->exists();
+
+        if (! $branchExists) {
             throw new InvalidArgumentException('branch_not_found');
         }
 
