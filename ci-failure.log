@@ -1,0 +1,545 @@
+22m[90m [39m[90ma birthdate in the future is refused[39m[90m                                [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma birthdate older than a hundred and twenty years is refused[39m[90m        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientServerFixesTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe offerings carry the categories and the doctor face[39m[90m              [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mavailability never offers a time that has passed[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot in the past is refused as bad input[39m[90m                          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe booking door says in arabic that the number is not verified[39m[90m     [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90msigning in with a code marks the number verified[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number a code already proved is marked verified[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe patient can put a picture on the account[39m[90m                        [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe url the upload returns actually serves the picture[39m[90m              [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma picture still loads after the link window has passed[39m[90m              [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe app photo route uploads and clears the picture[39m[90m                  [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma photo left on the old disk is never handed back as a dead url[39m[90m     [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma file that is not a picture is refused[39m[90m                             [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientTreatmentPlanApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe patient reads their plan with its items visits and money[39m[90m        [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe visit answers with the items obligation and its money[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90manother patient reads nothing of it[39m[90m                                 [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PaymentBeforeVisitTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma visit does not start before the payment is recorded[39m[90m               [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit cannot be closed before it starts[39m[90m                           [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit with nothing to collect still starts[39m[90m                        [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk cannot start a visit that is not theirs to move[39m[90m            [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe doctor sees an unpaid visit as not ready to start[39m[90m               [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk collects the payment and the visit starts[39m[90m                  [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second collection after a refund is recorded again[39m[90m                [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the finance grant cannot collect at the desk[39m[90m       [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk takes part of the amount with its own method[39m[90m               [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90man amount over what is owed is refused and records nothing[39m[90m          [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe receipt is read from the ledger and prints what was collected[39m[90m   [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the money grants cannot open the receipt[39m[90m           [39m [90m0.06s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PaymentObligationApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma booking creates an obligation from the price snapshot[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma later price change does not rewrite an existing obligation[39m[90m        [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma cash payment marks the obligation paid with one ledger entry[39m[90m      [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member holding only collection takes the money end to end[39m[90m         [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma refund marks the obligation refunded with a second entry[39m[90m          [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key does not record two payments[39m[90m               [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient cannot record a payment[39m[90m                                   [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient reads only their own obligation[39m[90m                           [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma partially paid obligation cannot be voided[39m[90m                        [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unpaid obligation can be voided[39m[90m                                  [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe ledger refuses updates[39m[90m                                          [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to another offering reopens the obligation at the new[39m[90m… [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to another offering is refused once money was taken[39m[90m    [39m [90m0.07s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PlatformAdminApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma provider supervisor cannot activate their own provider[39m[90m            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired grant is not platform authority[39m[90m                          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma platform admin sees the queue and opens and closes a provider[39m[90m     [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown provider or status is refused[39m[90m                            [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PlatformAdminSeederTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe seeder writes one administrator and running it again changes no[39m[90m…[39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnothing is seeded when the deployment has no credentials[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe seeded administrator can reach the platform screen[39m[90m              [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man existing account keeps its password when the role is granted[39m[90m     [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PlatformConsoleApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe trail spans every centre and names the one it belongs to[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe trail can be narrowed to one centre[39m[90m                             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma centre supervisor cannot read the platform trail or its settings[39m[90m  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe settings report each gate and that they are not editable here[39m[90m   [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PrescriptionApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe visits doctor writes a script and the patient reads it[39m[90m          [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second script is refused and an amendment appends[39m[90m                 [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90monly the visits doctor writes and the owner is refused[39m[90m              [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PriceOffersTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma percentage offer takes its share of the price[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo offers never stack and the bigger one wins[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma paused or expired offer is not applied[39m[90m                            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma discount never makes a visit free[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking locks the discounted price and keeps the original[39m[90m         [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProductionHardeningTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe public health page hides the server version in production[39m[90m       [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProfileApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma patient profile is created once and read back[39m[90m                     [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient profile requires a display name[39m[90m                           [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor profile is created validated and read back[39m[90m                 [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma licence number must be digits and unique[39m[90m                          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe daily limit is updated within its range[39m[90m                         [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mchanging the daily limit is recorded at each clinic the doctor work[39m[90m…[39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mone account never sees another profile[39m[90m                              [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe profile routes require a token[39m[90m                                  [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderAppointmentListApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma row carries the names and the patient phone[39m[90m                       [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe phone falls back to the linked user[39m[90m                             [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe filters narrow the list[39m[90m                                         [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe search matches the patient name or the booking reference[39m[90m        [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member of another provider never sees these rows[39m[90m                  [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor reads only their own visits whatever the parameter says[39m[90m    [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderCapabilityTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma booking employee cannot take payments or move appointments[39m[90m        [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor cannot check a patient in without the operations capabilit[39m[90m…[39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe finance capability takes money but does not move appointments[39m[90m   [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe operations capability moves appointments but not money[39m[90m          [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe supervisor holds everything[39m[90m                                     [39m [90m0.08s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderLogoTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma centre with no logo shows nothing[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe provider payload reports the logo the upload wrote[39m[90m              [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma logo from the older column is still served on this origin[39m[90m         [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderMemberPhotoTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma receptionists face reaches the team list[39m[90m                          [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreplacing my own photo changes the address the header draws[39m[90m         [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90muploading the same picture again keeps its address[39m[90m                  [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the staff grant cannot read a colleagues face[39m[90m      [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma membership from another centre is not found[39m[90m                       [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderPatientPageApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90msupervisor reads the patient page with their visits but no clinical[39m[90m…[39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe next visit is the nearest one still to come not the furthest[39m[90m    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreception with the operations grant reads the page[39m[90m                  [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe treating doctor reads the page and is told the file is open to[39m[90m… [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma role without a grant is refused[39m[90m                                   [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90manother centres patient is not found rather than answered[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe appointment list narrows to one patient[39m[90m                         [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderPatientStoreTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma patient of another clinic is not revealed by their phone[39m[90m          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe link is written only after the desk confirms the person[39m[90m         [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient this clinic already knows is answered with their record[39m[90m   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma phone that belongs to an account is linked not duplicated[39m[90m         [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk registers a patient it has never seen[39m[90m                      [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same number twice makes one patient not two[39m[90m                     [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the operations grant cannot register anybody[39m[90m       [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderPhotoUploadTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma supervisor sets a doctors face[39m[90m                                    [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma supervisor sets a picture for each service[39m[90m                        [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma supervisor sets a picture for each specialty[39m[90m                      [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member who is not a supervisor cannot set either[39m[90m                  [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90manother centres doctor and service are not this centres to touch[39m[90m    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma file that is not a picture is refused[39m[90m                             [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderStaffApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90monboarding makes the first member a supervisor[39m[90m                      [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe staff routes are rate limited[39m[90m                                   [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90madding a doctor makes them affiliated with the provider[39m[90m             [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member made a doctor is affiliated so the catalogue can sell for[39m[90m… [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma supervisor adds a member and changes their role[39m[90m                   [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma manager changes a members number and the old one stops being a wa[39m[90m…[39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number another account holds is refused with a sentence[39m[90m           [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90msuspending a member denies the next request[39m[90m                         [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the supervisor role cannot manage staff[39m[90m            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma supervisor cannot change their own role[39m[90m                           [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe last supervisor cannot be removed[39m[90m                               [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma supervisor cannot reach another provider[39m[90m                          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown email is rejected and a duplicate membership is a confli[39m[90m…[39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mstaff routes require a token[39m[90m                                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe staff capability delegates people management but not authority[39m[90m  [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90man accountant is hired with the money and nothing else[39m[90m              [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe supervisor sets what a job may open for every member in it[39m[90m      [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk and the call centre are two jobs with their own sets[39m[90m       [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma hire takes the set of the post they were hired into[39m[90m               [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor hired without a licence is hired and not yet working[39m[90m       [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe supervisor role cannot have its capabilities rewritten[39m[90m          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe jobs own capabilities are what a new member takes[39m[90m               [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member with their own grants is not moved by the jobs change[39m[90m      [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mchanging a members post moves their grants to the new job[39m[90m           [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90msaving the same member twice does not copy their grants[39m[90m             [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe centre owner may grant the clinical capability he does not hold[39m[90m [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma delegate cannot grant a capability they do not hold[39m[90m               [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma supervisor resets a members password and holds the account to the[39m[90m…[39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma plain member cannot reset a password[39m[90m                              [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderStatusApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90msuspending a provider denies its staff on the next request[39m[90m          [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma pending provider still lets its staff configure it[39m[90m                [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking on a suspended provider is refused with a reason[39m[90m          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking on a pending provider is refused until the platform opens[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking into a closed branch is refused with a reason[39m[90m             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking into a withdrawn offering is refused with a reason[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering outside its effective window is refused[39m[90m                 [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man open provider branch and offering still book[39m[90m                     [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderTreatmentPlanApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe doctor opens a plan adds an item and reads it back[39m[90m              [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90manother doctor cannot open a plan in his colleague name[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma follow up is booked only as a session of a plan[39m[90m                   [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe console books the next session through the appointments route[39m[90m   [39m [90m0.09s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PublicProfileFieldsTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma branch answers with the street the phone the hours and the map[39m[90m    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch whose hours are an object per day still answers[39m[90m            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe doctor answers with the speciality the gender the bio and the p[39m[90m…[39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe card shows the speciality the centre gave the doctor[39m[90m            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor who has said nothing answers null and not a guess[39m[90m          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe examination word leaves the service names[39m[90m                       [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PushChannelTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma switched off channel queues nothing[39m[90m                               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma phone that is not registered is skipped not failed[39m[90m                [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma registered phone gets the words and the visit[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma kind of event the patient turned off is not pushed[39m[90m                [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma composed offer reaches the phone with the persons own words[39m[90m       [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReadinessTest[39m
+  [32;1m✓[39;22m[90m [39m[90mreadiness endpoint reports a live mysql 84 connection[39m[90m               [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReceiptApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma member with the finance grant reads the visit receipt[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the finance grant is refused[39m[90m                       [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit of another centre is not found[39m[90m                              [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReceiptLanguageTest[39m
+  [32;1m✓[39;22m[90m [39m[90mevery receipt word exists in both languages[39m[90m                         [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\RefusalSentencesTest[39m
+  [32;1m✓[39;22m[90m [39m[90mevery refusal has a sentence in both languages[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery controller that catches a refusal answers with a sentence[39m[90m     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery clinical refusal thrown has a sentence[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe codes the console meets are all named[39m[90m                           [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe appointment report counts every appointment by status and day[39m[90m   [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma late evening appointment belongs to its local day[39m[90m                 [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe revenue report comes from the ledger[39m[90m                            [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe rates are computed from the counts[39m[90m                              [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member needs the reports capability and a patient is refused[39m[90m      [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90manother provider and a foreign branch are refused[39m[90m                   [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe range is required and must run forwards[39m[90m                         [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportExportApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe csv carries the report as utf8[39m[90m                                  [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe pdf is a real pdf file[39m[90m                                          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery report can be exported[39m[90m                                        [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown format is refused[39m[90m                                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the reports capability cannot export[39m[90m               [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\RescheduleHistoryTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma moved visit is the same visit at its new time[39m[90m                     [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe move writes one history row that names both times[39m[90m               [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe patient is told the visit moved[39m[90m                                 [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe money hanging on the visit follows it through the move[39m[90m          [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe picture url a client is given is one it can call[39m[90m                [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmoving a visit twice still leaves one appointment to attend[39m[90m         [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe slot of a moved visit can be booked by someone else[39m[90m             [39m [90m0.10s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ResendWindowTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe code door says how long until another message[39m[90m                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregistering says how long until another message[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second message inside the minute is refused and allowed after it[39m[90m  [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\RetireWeekApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mretiring a week stops the slots and keeps the booked one[39m[90m            [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the staff grant cannot retire a week[39m[90m               [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleEditApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma leave blocks the slots it covers[39m[90m                                  [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo leaves may not overlap[39m[90m                                          [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave may not strand a booked patient[39m[90m                             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot is closed and reopened[39m[90m                                       [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with an appointment is not edited[39m[90m                            [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma moved slot may not collide or land inside a leave[39m[90m                 [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the staff role cannot edit[39m[90m                         [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregenerating does not reopen a slot that is no longer open[39m[90m          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdeleting a leave reopens the slots it blocked[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgeneration skips the doctors break[39m[90m                                  [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave is refused over a patient still holding the slot[39m[90m            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcreating a leave locks the doctors guard rows for every day it touc[39m[90m…[39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SchedulePerDayLengthTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma rule with its own length cuts that day by it[39m[90m                      [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe published rule keeps the length it was given[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe resolution order names its source[39m[90m                               [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SchedulePreviewTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma ten to five day at half an hour holds fourteen visits[39m[90m             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same day at an hour holds seven[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma break takes its visits out of the count[39m[90m                           [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma day that ends before it starts holds nothing[39m[90m                      [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleVersionTest[39m
+  [32;1m✓[39;22m[90m [39m[90mpublishing a new week cancels the old weeks future slots[39m[90m            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a patient on it is not cancelled by a new week[39m[90m          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mavailability only offers the published week[39m[90m                         [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbooking a retired weeks slot is refused[39m[90m                             [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\ClinicalPrivacyTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma clinic admin holding every capability is refused the note on the[39m[90m… [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe patient reads their own record and cannot write it[39m[90m              [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\PlanItemPaidOnceTest[39m
+  [32;1m✓[39;22m[90m [39m[90mmoney paid on the visit comes off the item[39m[90m                          [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\PlanPatientRelationshipTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma plan is not opened for a patient with no visit here[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma cancelled visit is not a relationship[39m[90m                             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient with a visit here gets a plan[39m[90m                             [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\SurfaceScopingTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma plan is not opened for a patient with no visit here[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor does not move another doctors item[39m[90m                         [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmoney paid on a visit comes off the item it joins[39m[90m                   [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit is linked to one item once[39m[90m                                  [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma cancelled item cannot be collected[39m[90m                                [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma treatment is not booked as a visit[39m[90m                                [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe marketplace lists only what a patient may book[39m[90m                  [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90man apology refuses an offering of another centre[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma price is read exactly and never through a float[39m[90m                   [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ServiceCategoriesTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe marketplace lists the categories with their service counts[39m[90m      [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma service carries the name of its category[39m[90m                          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe centre adds a category without a release[39m[90m                        [39m [90m0.03s[39m  
+
+  [db] founder grant                  platform_role_assignments {"status":"active","revoked_at":null,"starts_at":"2026-12-26 01:55:25.000000"}
+  [db] founder's centre              providers                {"status":"active"}
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SetupFounderIsPlatformAdminTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe founder holds the platform admin row[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe centre the founder opens is active and a later one is not[39m[90m       [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SetupStatusApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma deployment with no accounts needs setup[39m[90m                           [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first administrator is made and the deployment is set up[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second administrator is refused and nothing is created[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregistration is closed once the deployment is set up[39m[90m                [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe closed door does not make staff either[39m[90m                          [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SpecialtyManagementTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe list answers every row with its doctor count[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma row is renamed and switched off[39m[90m                                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma name already in the list is refused[39m[90m                               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma row with doctors under it is not deleted[39m[90m                          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the staff grant cannot read the list[39m[90m               [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\StaffAccountCreationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma supervisor creates the account and the membership in one step[39m[90m     [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe new member can sign in and is held to the password screen[39m[90m       [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90man address that already has an account is refused not attached[39m[90m      [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma delegate cannot create a supervisor and leaves no account behind[39m[90m  [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe caller cannot grant themselves an account[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man address with no account and no password is still refused[39m[90m         [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma short temporary password is refused before anything is written[39m[90m    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma new member is never a platform administrator[39m[90m                      [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\TokenLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man issued token expires after thirty days[39m[90m                           [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account stops working on the next request and loses its[39m[90m…[39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma closed account loses its tokens the moment the row changes[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mone suspended account does not touch another accounts token[39m[90m         [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90msigning out deletes only that token[39m[90m                                 [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\TrustedProxiesTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma named proxy is the only one trusted[39m
+  [32;1m✓[39;22m[90m [39m[90man explicit star is kept[39m
+  [32;1m✓[39;22m[90m [39m[90mthe platform proxy is trusted when nothing is named[39m
+  [32;1m✓[39;22m[90m [39m[90mno proxy is trusted on a host that names none[39m
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\UiScreensCarryNoDemoDataTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe sample dataset is gone[39m[90m                                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mno screen carries a sample value[39m[90m                                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe deployment name stays on the doors[39m[90m                              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma currency glyph is written in one place only[39m[90m                       [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\UnrecordedVisitCloseTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma visit past its window is closed once as a no show[39m[90m                 [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit inside its window is left alone[39m[90m                             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwithout a setting the centre working day is the window[39m[90m              [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit somebody already recorded is not touched[39m[90m                    [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitCheckedInTypeTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe check in event carries a type of its own[39m[90m                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitDayNoticeTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma visit that is today is told once after the morning hour[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit booked today for today is not told it is today[39m[90m              [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitDurationTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe doctors own consultation time wins[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor without a time falls back to the service[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mneither set falls back to the configured default[39m[90m                    [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitOutcomeApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe visits doctor records the visit as attended in one request[39m[90m      [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk records a no show in one request[39m[90m                           [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe desk cannot say the patient came[39m[90m                                [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit that is no longer open is not closed again[39m[90m                  [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown outcome is refused[39m[90m                                       [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitOutcomeStateTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma visit past its end with no outcome needs one[39m
+  [32;1m✓[39;22m[90m [39m[90ma visit still to come does not[39m
+  [32;1m✓[39;22m[90m [39m[90ma visit that already has an outcome is left alone[39m
+  [32;1m✓[39;22m[90m [39m[90mthe state is the status until the end passes[39m
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitScreenApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe desk reads one visit of its own centre[39m[90m                          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma member without the operations grant is refused[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90manother centres visit is refused[39m[90m                                    [39m [90m0.04s[39m  
+
+  [db] before: centre                     providers                {"name_ar":null,"slogan":null,"brand_color":"#2d9189","secondary_color":null}
+  [db] after: centre                      providers                {"name_ar":"مركز إتقان","slogan":"طب أسنان بلا عجلة","brand_color":"#579189","secondary_color":"#c98b4b"}
+  [db] before: logo                       provider_logos           {"row":null}
+  [db] after: logo                        provider_logos           {"checksum":"145d9c3fc6c63f0ec5a3d6a6…85b4d59d","byte_size":103,"mime_type":"image\/png"}
+  [db] after: branch                      branches                 {"code":"ZAM","name":"فرع الزمالك","city":"Cairo","timezone":"Africa\/Cairo"}
+  [db] after: branch edit                 branches                 {"name":"فرع الزمالك الجديد"}
+  [db] after: membership                  provider_memberships     {"status":"active","provider_id":"aee8d944-5b2d-444c-a5df-2a61b928501f"}
+  [db] after: doctor account              users                    {"name":"د. سلمى فؤاد","email":"c55kjp@example.test"}
+  [db] after: doctor profile              doctor_profiles          {"user_id":"692cc714-13ac-47c5-abcd-c6eaad470c8a","verification_status":"verified"}
+  [db] after: doctor photo                user_avatars             {"checksum":"8bcbad87c944d9f722c8c37d…b9bf20f1","mime_type":"image\/png"}
+  [db] member photo_url               members payload          {"photo_url":"\/api\/v1\/doctors\/50568bea-6a55-4e30-8c37-b9326ec50ec6\/photo?v=8bcbad87c944"}
+  [db] after: specialty                   specialties              {"name":"تقويم الأسنان","is_active":1}
+  [db] before: doctor                     users                    {"name":"د. سلمى فؤاد"}
+  [db] after: doctor                      users                    {"name":"د. سلمى فؤاد علي"}
+  [db] after: doctor licence              doctor_profiles          {"license_number":"44556677"}
+  [db] after: doctor specialty            doctor_affiliations      {"specialty_id":"ca632f0d-d700-4b74-9a27-ab5982904556"}
+  [db] reopened doctor                catalogue                {"specialty":"تقويم الأسنان"}
+  [db] after: service                     provider_services        {"name_ar":"تنظيف الأسنان"}
+  [db] after: service photo               service_photos           {"checksum":"62ae41ce4f74549f24e202b2…f72740cd"}
+  [db] service price                  doctor_service_branches {"price_minor":45000,"currency":"EGP"}
+  [db] undetermined price             doctor_service_branches {"price_minor":null}
+  [db] before: members                 provider_memberships     {"count":1}
+  [db] after: member                      provider_memberships     {"status":"active","user_id":"7687d492-1e43-43e0-a224-520aed9f3286"}
+  [db] after: member account              users                    {"name":"منى عبد الله","email":"0zf2fn@example.test"}
+  [db] after: member roles            provider_role_assignments ["booking_employee"]
+  [db] before: schedule rules         doctor_schedule_rules    {"count":0}
+  [db] after: schedule rules          doctor_schedule_rules    {"count":2}
+  [db] before: account                    users                    {"name":"Fixture User","photo_url":null}
+  [db] after: account                     users                    {"name":"محمود رمضان"}
+  [db] after: account photo               user_photos              {"byte_size":106,"mime_type":"image\/png","updated_at":"2026-12-26 01:55:27.000000"}
+  [db] after: password hash           users                    {"changed":true,"algo":"$2y$"}
+  [db] before: number                     users                    {"phone":null,"phone_verified_at":null}
+  [db] after: number                      users                    {"phone":"+201001234567","phone_verified_at":"2026-12-26 01:55:27.000000"}
+  [db] obligation without amount      payment_obligations      {"amount_minor":null,"price_minor":null,"state":"unpaid"}
+  [db] paying it early                payment_obligations      {"status":409,"reason":"price_undetermined","body":{"state":"conflict","obligation_id":"495012c0-09c2-4ce5-bf94-fd9c6e9ca953","reason":"price_undetermined"},"amount_minor":null}
+  [db] amount set at the desk         payment_obligations      {"amount_minor":87500,"price_minor":87500,"state":"unpaid"}
+  [db] paid after setting             payment_obligations      {"state":"paid","paid_minor":"87500"}
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\WritePathPersistenceTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe centre settings reach the row and the public read[39m[90m               [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe logo is bytes in a row with a public address[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch is a row the patient app lists[39m[90m                             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor and a service and their pictures reach the app[39m[90m             [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma team member is rows and a role grant[39m[90m                              [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule is rows the app books from[39m[90m                               [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe account name and photo are rows the header reads[39m[90m                [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe password change is a hash that signs in[39m[90m                         [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe confirmed number is written on the account[39m[90m                      [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit can exist before its price does[39m[90m                             [39m [90m0.06s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown appointment status is refused[39m[90m                            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma non numeric licence number is refused[39m[90m                             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same licence number cannot be registered twice[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number taken between the read and the write is read again[39m[90m         [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery doctor lands with a number of their own[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [32;1m✓[39;22m[90m [39m[90man active membership with a supervisor grant resolves[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.02s[39m  
+
+  [90mTests:[39m    [32;1m835 passed[39;22m[90m (4600 assertions)[39m
+  [90mDuration:[39m [39m47.35s[39m
+
