@@ -496,54 +496,59 @@ final class ProviderCatalogue
 
             $retiredIds = $retired->map(static fn (object $week): string => (string) $week->id)->all();
 
+            // Nothing retired means nothing to withdraw - and that is the case the
+            // guard below is really for. A first week published for a doctor retires
+            // no week at all, and the withdrawal query, built from an empty set, loses
+            // its only condition: it would reach every open future slot the centre has
+            // and cancel the other doctors' weeks along with it. Saving one doctor's
+            // hours would empty every other doctor's diary.
             if ($retiredIds !== []) {
                 DB::table('doctor_schedules')
                     ->whereIn('id', $retiredIds)
                     ->update(['status' => 'retired', 'updated_at' => $now]);
+                // Their future slots go with them. A slot is a promise about a time the doctor
+                // works; the times changed, so those promises are withdrawn rather than left
+                // bookable in a schedule nobody works any more. Slots that already have a
+                // patient are untouched: cancelling a visit is a decision, not a side effect.
+                DB::table('appointment_slots')
+                    ->where('provider_id', $providerId)
+                    ->where(function ($retiring) use ($retired): void {
+                        // Exactly the slots the retired weeks generated: a week is identified
+                        // by the offering it was published through and its own version, so a
+                        // second service's week is not withdrawn by publishing the first.
+                        foreach ($retired as $week) {
+                            $retiring->orWhere(function ($weekSlots) use ($week): void {
+                                $weekSlots->where('offering_id', (string) $week->offering_id)
+                                    ->where('schedule_version', (int) $week->schedule_version);
+                            });
+                        }
+                    })
+                    ->where('status', 'open')
+                    ->where('starts_at', '>', $now)
+                    ->whereNotExists(function ($query) use ($now): void {
+                        $query->select(DB::raw('1'))
+                            ->from('appointment_reservations as reservations')
+                            ->whereColumn('reservations.slot_id', 'appointment_slots.id')
+                            ->whereIn('reservations.state', CapacityRelease::BLOCKING_STATES)
+                            // A hold whose deadline has passed is not a reservation any
+                            // more; only the sweep has yet to say so. Every level of this
+                            // nesting carries the same clock down, because a closure does
+                            // not see its parent's variables unless it asks for them: the
+                            // innermost comparison was being made against nothing, which
+                            // is how a live hold could lose the slot it was standing on.
+                            ->where(function ($deadline) use ($now): void {
+                                $deadline->where('reservations.state', 'confirmed')
+                                    ->orWhere(function ($waiting) use ($now): void {
+                                        $waiting->whereIn('reservations.state', CapacityRelease::HOLDING_STATES)
+                                            ->where(function ($expiry) use ($now): void {
+                                                $expiry->whereNull('reservations.expires_at')
+                                                    ->orWhere('reservations.expires_at', '>', $now);
+                                            });
+                                    });
+                            });
+                    })
+                    ->update(['status' => 'cancelled', 'updated_at' => $now]);
             }
-
-            // Their future slots go with them. A slot is a promise about a time the doctor
-            // works; the times changed, so those promises are withdrawn rather than left
-            // bookable in a schedule nobody works any more. Slots that already have a
-            // patient are untouched: cancelling a visit is a decision, not a side effect.
-            DB::table('appointment_slots')
-                ->where('provider_id', $providerId)
-                ->where(function ($retiring) use ($retired): void {
-                    // Exactly the slots the retired weeks generated: a week is identified
-                    // by the offering it was published through and its own version, so a
-                    // second service's week is not withdrawn by publishing the first.
-                    foreach ($retired as $week) {
-                        $retiring->orWhere(function ($weekSlots) use ($week): void {
-                            $weekSlots->where('offering_id', (string) $week->offering_id)
-                                ->where('schedule_version', (int) $week->schedule_version);
-                        });
-                    }
-                })
-                ->where('status', 'open')
-                ->where('starts_at', '>', $now)
-                ->whereNotExists(function ($query) use ($now): void {
-                    $query->select(DB::raw('1'))
-                        ->from('appointment_reservations as reservations')
-                        ->whereColumn('reservations.slot_id', 'appointment_slots.id')
-                        ->whereIn('reservations.state', CapacityRelease::BLOCKING_STATES)
-                        // A hold whose deadline has passed is not a reservation any
-                        // more; only the sweep has yet to say so. Every level of this
-                        // nesting carries the same clock down, because a closure does
-                        // not see its parent's variables unless it asks for them: the
-                        // innermost comparison was being made against nothing, which
-                        // is how a live hold could lose the slot it was standing on.
-                        ->where(function ($deadline) use ($now): void {
-                            $deadline->where('reservations.state', 'confirmed')
-                                ->orWhere(function ($waiting) use ($now): void {
-                                    $waiting->whereIn('reservations.state', CapacityRelease::HOLDING_STATES)
-                                        ->where(function ($expiry) use ($now): void {
-                                            $expiry->whereNull('reservations.expires_at')
-                                                ->orWhere('reservations.expires_at', '>', $now);
-                                        });
-                                });
-                        });
-                })
-                ->update(['status' => 'cancelled', 'updated_at' => $now]);
 
             unset($offering);
 
