@@ -35,7 +35,7 @@ final class AddProviderMemberRequest extends FormRequest
             // A new account needs both: a name to address the person by, and a
             // password that is temporary because the manager who typed it knows it.
             'name' => ['required_with:password', 'nullable', 'string', 'min:2', 'max:255'],
-            'password' => ['required_with:name', 'nullable', 'string', Password::min(12)],
+            'password' => ['required_with:name', 'nullable', 'string', Password::min(8)],
             // The number the member will confirm on their first sign-in. Optional: an
             // account hired with an address alone owes only the password.
             'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/', 'unique:users,phone'],

@@ -59,7 +59,7 @@ final class AuthController extends Controller
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['required', 'string', 'email:rfc', 'max:254', 'unique:users,email'],
                 'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
-                'password' => ['required', 'string', Password::min(12)],
+                'password' => ['required', 'string', Password::min(8)],
             ]);
 
             $founder = User::query()->create([
@@ -230,7 +230,7 @@ final class AuthController extends Controller
 
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', Password::min(12), 'different:current_password'],
+            'password' => ['required', 'string', Password::min(8), 'different:current_password'],
         ]);
 
         if ($user->password === null || Hash::check((string) $data['current_password'], (string) $user->password) === false) {
