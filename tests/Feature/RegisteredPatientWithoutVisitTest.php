@@ -15,8 +15,8 @@ use Tests\TestCase;
  * Somebody who registers at a centre and has not been seen yet.
  *
  * The account is this centre's from the link the sign-up writes, not from a booking that
- * may never happen. The row that comes from a link alone is the manager's: the call centre
- * works from the visits a person holds, and the desk's reach is one number - which it is
+ * may never happen. The row that comes from a link alone is the customers list's - the
+ * manager's and the call centre's - and not the desk's, whose reach is one number: it is
  * answered with a name and nothing it can open, because "no such patient" about a person
  * who has just registered is a lie the desk then argues with on the phone.
  */
@@ -51,7 +51,7 @@ final class RegisteredPatientWithoutVisitTest extends TestCase
         $this->assertSame($user, (string) DB::table('patients')->where('id', $patient)->value('user_id'));
     }
 
-    public function test_the_manager_sees_a_registered_patient_with_no_visit_and_the_call_centre_does_not(): void
+    public function test_the_manager_and_the_call_centre_see_a_registered_patient_with_no_visit(): void
     {
         $provider = $this->clinic();
         [, $patient] = $this->register('01000000001', $provider);
@@ -73,10 +73,10 @@ final class RegisteredPatientWithoutVisitTest extends TestCase
         $this->actAs($this->memberAt($provider, 'call_center', 'booking_employee', ['booking', 'calls']));
 
         $callCentre = $this->getJson('/api/v1/providers/'.$provider.'/patients')->assertOk();
-        $this->assertNull(
-            collect($callCentre->json('data'))->firstWhere('patient_id', $patient),
-            'a registered patient nobody has seen is not a row the call centre is sent',
-        );
+        $row = collect($callCentre->json('data'))->firstWhere('patient_id', $patient);
+
+        $this->assertNotNull($row, 'the call centre works the customers list, so it sees the account');
+        $this->assertTrue($row['registered_no_visit']);
     }
 
     public function test_the_desk_is_told_the_account_exists_and_given_nothing_to_open(): void
@@ -98,8 +98,14 @@ final class RegisteredPatientWithoutVisitTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('reason', 'patient_not_found');
 
-        // The manager owns that record and opens it.
+        // The manager and the call centre own that record and open it.
         $this->actAs($this->memberAt($provider, 'supervisor', 'provider_supervisor', []));
+
+        $this->getJson('/api/v1/providers/'.$provider.'/patients/'.$patient)
+            ->assertOk()
+            ->assertJsonPath('patient.id', $patient);
+
+        $this->actAs($this->memberAt($provider, 'call_center', 'booking_employee', ['booking', 'calls']));
 
         $this->getJson('/api/v1/providers/'.$provider.'/patients/'.$patient)
             ->assertOk()

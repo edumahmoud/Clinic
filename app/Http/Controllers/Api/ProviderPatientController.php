@@ -90,10 +90,12 @@ final class ProviderPatientController extends Controller
         // person who registered here, or whom the desk entered, is this centre's from the
         // link alone, and a directory built only from visits could not see them at all.
         //
-        // A link is not a visit, so it is not everybody's row: a patient with no visit is
-        // the manager's to see. The call centre and the desk work from the visits a person
-        // holds, and a registered name nobody has seen yet is not a row they can act on.
-        $manager = $post === 'supervisor' || $access->hasRole($provider, 'provider_supervisor');
+        // A link is not a visit, so it is not everybody's row. A registered account with
+        // no visit belongs to the people who work the customers list - the manager and the
+        // call centre - and not to the desk, whose reach is one number at a time.
+        $manager = $post === 'supervisor'
+            || $post === 'call_center'
+            || $access->hasRole($provider, 'provider_supervisor');
 
         $related = $manager
             ? DB::table('appointments')
@@ -275,9 +277,8 @@ final class ProviderPatientController extends Controller
         }
 
         // The patient belongs to this centre through a visit or an explicit link. A visit
-        // is everybody's who may read the file; a link alone is the manager's, because a
-        // registered person nobody here has seen is a name the manager owns and the desk
-        // does not hold.
+        // is everybody's who may read the file; a link alone belongs to the manager and the
+        // call centre, who work the customers list, and not to the desk.
         $seenHere = DB::table('appointments')
             ->where('provider_id', $provider)
             ->where('patient_id', $patient)
@@ -288,7 +289,8 @@ final class ProviderPatientController extends Controller
             ->where('patient_id', $patient)
             ->exists();
 
-        $manager = $supervisor || $this->post($provider, (string) $user->id) === 'supervisor';
+        $post = $this->post($provider, (string) $user->id);
+        $manager = $supervisor || $post === 'supervisor' || $post === 'call_center';
 
         $related = $seenHere || ($manager && $linkedHere);
 
