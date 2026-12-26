@@ -8,6 +8,7 @@ use App\Booking\AppointmentHistory;
 use App\Booking\BookingResult;
 use App\Booking\BookingService;
 use App\Models\User;
+use App\Scheduling\DoctorAvailability;
 use App\Services\ProviderCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -142,6 +143,28 @@ final class DailyAppointmentLimitTest extends TestCase
 
         // The first branch has taken its one visit, and the evening does not count there.
         $this->assertSame('daily_limit_reached', $this->book($context, $context['slots'][1])->reason);
+    }
+
+    public function test_the_week_read_carries_each_days_number(): void
+    {
+        $context = $this->context(limit: null);
+        $this->publishWeek($context, [3 => 15]);
+
+        $read = app(DoctorAvailability::class)->read($context['provider'], $context['doctor']);
+
+        $numbers = [];
+
+        foreach ($read['branches'] as $branch) {
+            if ($branch['branch_id'] !== $context['branch']) {
+                continue;
+            }
+
+            foreach ($branch['days'] as $day) {
+                $numbers[(int) $day['weekday']] = $day['max_appointments'];
+            }
+        }
+
+        $this->assertSame(15, $numbers[3]);
     }
 
     public function test_the_doctor_sets_the_limit_through_their_own_route(): void

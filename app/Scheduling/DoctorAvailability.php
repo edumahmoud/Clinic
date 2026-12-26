@@ -48,28 +48,25 @@ final class DoctorAvailability
         /** @var array<string, mixed> $doctorRow */
         $doctorRow = (array) $doctor;
 
+        // Every branch of the centre, not only the ones he already has a service in: the
+        // week is his in a branch, and the services he takes on there are a separate
+        // question, so a doctor can be given his hours before anyone decides what he sells.
         $branches = [];
 
-        $offerings = DB::table('doctor_service_branches')
+        $rows = DB::table('branches')
             ->where('provider_id', $providerId)
-            ->where('doctor_profile_id', $doctorId)
             ->where('status', 'active')
-            ->whereNotNull('branch_id')
-            ->orderBy('created_at')
-            ->get(['id', 'branch_id']);
+            ->orderBy('code')
+            ->get(['id', 'name']);
 
-        foreach ($offerings as $offering) {
-            /** @var array<string, mixed> $offeringRow */
-            $offeringRow = (array) $offering;
-            $branchId = (string) $offeringRow['branch_id'];
-
-            if (isset($branches[$branchId])) {
-                continue;
-            }
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $branchRow */
+            $branchRow = (array) $row;
+            $branchId = (string) $branchRow['id'];
 
             $branches[$branchId] = [
                 'branch_id' => $branchId,
-                'branch_name' => (string) (DB::table('branches')->where('id', $branchId)->value('name') ?? ''),
+                'branch_name' => (string) $branchRow['name'],
                 'days' => $this->daysOf($providerId, $doctorId, $branchId),
             ];
         }
@@ -104,16 +101,15 @@ final class DoctorAvailability
             throw new InvalidArgumentException('availability_needs_days');
         }
 
+        // A service is what the slots are sold as, not what the hours belong to: the week
+        // is published whether or not he has been given one here yet, and the services he
+        // has are filled from it. With none, nothing is generated and nothing breaks.
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('doctor_profile_id', $doctorId)
             ->where('branch_id', $branchId)
             ->where('status', 'active')
             ->pluck('id');
-
-        if ($offerings->isEmpty()) {
-            throw new InvalidArgumentException('doctor_has_no_offering_in_that_branch');
-        }
 
         $doctorChanges = [];
 

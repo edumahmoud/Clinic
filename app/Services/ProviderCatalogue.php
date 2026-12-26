@@ -10,7 +10,6 @@ use App\Scheduling\DoctorWeekScope;
 use App\Scheduling\SlotGenerator;
 use App\Scheduling\WeekOverlapException;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;

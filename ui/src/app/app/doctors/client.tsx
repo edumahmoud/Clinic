@@ -133,6 +133,7 @@ export default function DoctorsPage() {
   const [week, setWeek] = useState<DoctorWeek | null>(null);
   const [weekState, setWeekState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [weekBranch, setWeekBranch] = useState("");
+  const [copyFrom, setCopyFrom] = useState("");
   const [duration, setDuration] = useState(30);
   const [days, setDays] = useState<Record<number, AvailabilityDay>>({});
 
@@ -554,7 +555,23 @@ export default function DoctorsPage() {
 
   const pickBranch = (branchId: string) => {
     setWeekBranch(branchId);
+    setCopyFrom("");
     setDays(daysOf(week?.branches.find((one) => one.branchId === branchId)?.days ?? []));
+  };
+
+  // A week written once should not be written again from memory: the other branch's days
+  // are filled in here as a draft, and they are only saved when the person saves.
+  const copyWeekFrom = () => {
+    const source = week?.branches.find((one) => one.branchId === copyFrom);
+
+    if (source === undefined || source.days.length === 0) {
+      toast("لا أسبوع هناك", "الفرع المختار ليس فيه أسبوع محفوظ بعد.", "warning");
+
+      return;
+    }
+
+    setDays(daysOf(source.days));
+    toast("نُسخ الأسبوع", `${source.branchName} · راجعه ثم احفظه لهذا الفرع`, "success");
   };
 
   const toggleDay = (weekday: number) => {
@@ -562,7 +579,7 @@ export default function DoctorsPage() {
       const next = { ...current };
 
       if (next[weekday] === undefined) {
-        next[weekday] = { weekday, from: "09:00", to: "17:00", breakFrom: null, breakTo: null };
+        next[weekday] = { weekday, from: "09:00", to: "17:00", breakFrom: null, breakTo: null, maxAppointments: null };
       } else {
         delete next[weekday];
       }
@@ -1311,15 +1328,14 @@ export default function DoctorsPage() {
           <p className="py-8 text-center text-[14px] text-[var(--alert)]">تعذّر تحميل أسبوع هذا الطبيب.</p>
         ) : week !== null && week.branches.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-[14px] font-semibold text-[var(--ink)]">الطبيب غير مرتبط بخدمة في أي فرع بعد</p>
+            <p className="text-[14px] font-semibold text-[var(--ink)]">لا فرع في هذا المركز بعد</p>
             <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-5 text-[var(--muted)]">
-              الأسبوع يُحفظ لكل فرع على حدة، ولا فرع لهذا الطبيب حتى تُسند إليه خدمة في فرع. اربط خدمة به من شاشة
-              الخدمات والأسعار ثم عُد إلى هنا.
+              الأسبوع يُحفظ لكل فرع على حدة، ولا فرع في المركز حتى يُضاف واحد. أضف فرعًا ثم عُد إلى هنا.
             </p>
             {/* The way out is a button, always: a sentence that names a screen the person
                 then has to find is not a step. */}
-            <Link href="/app/services" className="btn btn-primary btn-sm mt-3">
-              <Plus size={14} /> أضف خدمة لهذا الطبيب
+            <Link href="/app/branches" className="btn btn-primary btn-sm mt-3">
+              <Plus size={14} /> أضف فرعًا
             </Link>
           </div>
         ) : week === null ? null : (
@@ -1358,13 +1374,49 @@ export default function DoctorsPage() {
               </div>
             </div>
 
+            {/* A week already written in another branch is the quickest start for this
+                one: it fills the form, and the form is still the thing that gets saved. */}
+            {week.branches.filter((one) => one.branchId !== weekBranch && one.days.length > 0).length > 0 ? (
+              <div className="flex items-end gap-2">
+                <div className="grow">
+                  <label className="label" htmlFor="week-copy-from">
+                    انسخ أسبوعًا من فرع
+                  </label>
+                  <select
+                    id="week-copy-from"
+                    className="input"
+                    value={copyFrom}
+                    onChange={(event) => setCopyFrom(event.target.value)}
+                  >
+                    <option value="">اختر فرعًا فيه أسبوع محفوظ…</option>
+                    {week.branches
+                      .filter((one) => one.branchId !== weekBranch && one.days.length > 0)
+                      .map((one) => (
+                        <option key={one.branchId} value={one.branchId}>
+                          {one.branchName === "" ? "فرع" : one.branchName}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  disabled={copyFrom === "" || busy}
+                  onClick={copyWeekFrom}
+                  className="btn btn-soft btn-sm"
+                >
+                  انسخ
+                </button>
+              </div>
+            ) : null}
+
             <div className="overflow-hidden rounded-2xl border border-[var(--line)]">
-              <div className="hidden grid-cols-[84px_repeat(4,minmax(0,1fr))] gap-2 border-b border-[var(--line-soft)] bg-[var(--wash)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] sm:grid">
+              <div className="hidden grid-cols-[84px_repeat(5,minmax(0,1fr))] gap-2 border-b border-[var(--line-soft)] bg-[var(--wash)] px-3 py-1.5 text-[12px] font-semibold text-[var(--muted)] sm:grid">
                 <span>اليوم</span>
                 <span>من</span>
                 <span>إلى</span>
                 <span>استراحة من</span>
                 <span>استراحة إلى</span>
+                <span>عدد الحجوزات</span>
               </div>
               {WEEKDAYS.map((label, weekday) => {
                 const day = days[weekday];
@@ -1373,7 +1425,7 @@ export default function DoctorsPage() {
                 return (
                   <div
                     key={label}
-                    className={`grid grid-cols-2 items-center gap-2 px-3 py-2 sm:grid-cols-[84px_repeat(4,minmax(0,1fr))] ${
+                    className={`grid grid-cols-2 items-center gap-2 px-3 py-2 sm:grid-cols-[84px_repeat(5,minmax(0,1fr))] ${
                       weekday === 0 ? "" : "border-t border-[var(--line-soft)]"
                     }`}
                   >
@@ -1423,9 +1475,26 @@ export default function DoctorsPage() {
                             editDay(weekday, { breakTo: event.target.value === "" ? null : event.target.value })
                           }
                         />
+                        {/* The day's own number of visits. Empty means the doctor's own
+                            cap decides, and a doctor with neither takes whatever fits. */}
+                        <input
+                          type="number"
+                          min={1}
+                          max={200}
+                          dir="ltr"
+                          aria-label={`${label} عدد الحجوزات`}
+                          placeholder="بلا حد"
+                          className="input h-8 min-w-0 px-2 text-[12px]"
+                          value={day.maxAppointments ?? ""}
+                          onChange={(event) =>
+                            editDay(weekday, {
+                              maxAppointments: event.target.value === "" ? null : Number(event.target.value),
+                            })
+                          }
+                        />
                       </>
                     ) : (
-                      <span className="col-span-2 text-[12px] text-[var(--muted)] sm:col-span-4">لا يعمل</span>
+                      <span className="col-span-2 text-[12px] text-[var(--muted)] sm:col-span-5">لا يعمل</span>
                     )}
                   </div>
                 );
@@ -1433,8 +1502,9 @@ export default function DoctorsPage() {
             </div>
 
             <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[12px] leading-5 text-[var(--muted)]">
-              الحفظ يكتب الأسبوع ويولّد المواعيد المتاحة لخدمات هذا الطبيب في هذا الفرع. الاستراحة تحتاج بداية ونهاية،
-              وتقع داخل ساعات اليوم.
+              الحفظ يكتب أسبوع هذا الطبيب في الفرع المختار ويولّد المواعيد المتاحة لخدماته فيه. «عدد الحجوزات» حدّ اليوم
+              وحده: اتركه فارغًا ليحكم حدّ الطبيب، وإن كان لا حدّ له فلا حدّ لليوم. الاستراحة تحتاج بداية ونهاية، وتقع
+              داخل ساعات اليوم.
             </p>
           </div>
         )}
