@@ -450,11 +450,11 @@ final class ConfirmationCallApiTest extends TestCase
         $moved->assertJsonPath('status', 'rescheduled');
 
         $newId = (string) $moved->json('appointment_id');
-        $this->assertNotSame($context['appointment'], $newId);
+        // The same visit at its new time: the id the patient holds does not change.
+        $this->assertSame($context['appointment'], $newId);
         // The operator moved it on the patient's word, so the new time is مؤكد from
-        // the moment it exists: no second call is needed to say so.
+        // the moment it lands: no second call is needed to say so.
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
-        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
     }
 
     public function test_the_desk_moving_the_operators_own_visit_is_still_the_desk(): void

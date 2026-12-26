@@ -54,26 +54,27 @@ final class CrossBranchRescheduleTest extends TestCase
         $moved = (app(BookingService::class))->reschedule($provider, $appointmentId, $dubaiSlot, $actor, 'provider');
 
         $this->assertTrue($moved->isSuccess(), 'reschedule refused: '.$moved->reason);
-        $newAppointmentId = (string) $moved->appointmentId;
+        // The same visit, moved: it is the row the patient booked, at the new branch.
+        $this->assertSame($appointmentId, (string) $moved->appointmentId);
 
-        $new = (array) DB::table('appointments')->where('id', $newAppointmentId)->first();
+        $new = (array) DB::table('appointments')->where('id', $appointmentId)->first();
 
         $this->assertSame($dubai, $new['branch_id']);
         $this->assertSame($dubaiOffering, $new['offering_id']);
         // The column keeps microseconds; the instant is what matters.
         $this->assertSame('2027-11-01 20:30:00', substr((string) $new['starts_at'], 0, 19));
-        $this->assertSame('rescheduled', DB::table('appointments')->where('id', $appointmentId)->value('status'));
 
         // Guard rows are UTC dates now, so the move holds the date of each end of the
         // interval it enters and leaves. The branch timezone decides the day for the
         // daily limit, not for the lock.
         $this->assertTrue($this->guardExists($doctor, '2027-11-01'), 'the UTC date of the move was not held');
 
-        // A different service at a different branch is a different amount.
-        $this->assertSame('void', DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('state'));
+        // A different service at a different branch is a different amount: the old
+        // obligation is voided and a new one opened, both on this same visit.
+        $this->assertSame(1, DB::table('payment_obligations')->where('appointment_id', $appointmentId)->where('state', 'void')->count());
         $this->assertSame(
             40000,
-            (int) DB::table('payment_obligations')->where('appointment_id', $newAppointmentId)->value('amount_minor')
+            (int) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->where('state', '!=', 'void')->value('amount_minor')
         );
     }
 

@@ -293,7 +293,9 @@ final class PaymentObligationApiTest extends TestCase
 
         $this->assertTrue($moved->isSuccess());
 
-        $newAppointment = (array) DB::table('appointments')->where('id', (string) $moved->appointmentId)->first();
+        // The visit is the same visit, now priced at the new offering.
+        $this->assertSame($appointmentId, (string) $moved->appointmentId);
+        $newAppointment = (array) DB::table('appointments')->where('id', $appointmentId)->first();
         $this->assertSame($otherOffering, $newAppointment['offering_id']);
         $this->assertSame(40000, (int) $newAppointment['price_minor']);
 
@@ -310,6 +312,7 @@ final class PaymentObligationApiTest extends TestCase
 
         $newObligation = (array) DB::table('payment_obligations')
             ->where('appointment_id', (string) $moved->appointmentId)
+            ->where('state', '!=', 'void')
             ->first();
 
         $this->assertSame(40000, (int) $newObligation['amount_minor']);
