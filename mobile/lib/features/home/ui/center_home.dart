@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
+import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
 import '../../../core/media.dart';
@@ -995,7 +996,10 @@ class _BranchCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      branch.hours!,
+                      formatWindow(
+                        branch.hours!,
+                        Localizations.localeOf(context).languageCode,
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,

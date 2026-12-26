@@ -95,6 +95,37 @@ String formatTime(DateTime value, String locale) {
   return '\u2066$text\u2069';
 }
 
+/// A clock time the API writes as "HH:mm" — the hour a branch opens, the hour
+/// it shuts — printed the way every other time in the app is printed: twelve
+/// hours with ص/م. A string that is not a clock time comes back as it went in,
+/// so a day the clinic wrote as a word stays that word.
+String formatClock(String value, String locale) {
+  final RegExpMatch? match =
+      RegExp(r'^(\d{1,2}):(\d{2})(?::\d{2})?$').firstMatch(value.trim());
+  if (match == null) {
+    return value;
+  }
+  final int hour = int.parse(match.group(1)!);
+  final int minute = int.parse(match.group(2)!);
+  if (hour > 23 || minute > 59) {
+    return value;
+  }
+  return formatTime(DateTime(2000, 1, 1, hour, minute), locale);
+}
+
+/// A window — "09:00-23:00", with the API's hyphen or an en dash — with each
+/// end printed as a clock time. Anything else, such as «مقفول», is left alone.
+String formatWindow(String value, String locale) {
+  final RegExpMatch? match = RegExp(
+    r'^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—]\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*$',
+  ).firstMatch(value);
+  if (match == null) {
+    return value;
+  }
+  return '${formatClock(match.group(1)!, locale)} – '
+      '${formatClock(match.group(2)!, locale)}';
+}
+
 /// "الأربعاء، ١٠ مارس، ١٠:٠٠ ص" - the weekday, then the date, then the time.
 ///
 /// One order everywhere the app prints an appointment: the weekday first because a
