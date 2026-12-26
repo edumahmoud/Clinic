@@ -112,8 +112,28 @@ final class RegisteredPatientWithoutVisitTest extends TestCase
             ->assertJsonPath('patient.id', $patient);
     }
 
-    public function test_a_sign_up_that_names_no_centre_links_nothing(): void
+    public function test_a_sign_up_with_no_centre_named_links_to_the_deployment_centre(): void
     {
+        $provider = $this->clinic();
+
+        // One centre per deployment: the sign-up is that centre's without naming it.
+        config(['clinic.provider_id' => $provider]);
+
+        [, $patient] = $this->register('01112223344', null);
+
+        $this->assertSame(1, DB::table('provider_patient_links')->where('patient_id', $patient)->count());
+        $this->assertSame($provider, (string) DB::table('provider_patient_links')->where('patient_id', $patient)->value('provider_id'));
+    }
+
+    public function test_a_deployment_that_cannot_say_which_centre_links_nothing(): void
+    {
+        $this->clinic();
+        $this->makeProvider();
+
+        // No centre named in the environment and two in the table: the deployment cannot
+        // answer, and a guess would file a patient under a clinic they never spoke to.
+        config(['clinic.provider_id' => null]);
+
         $this->register('01112223344', null);
 
         $this->assertSame(0, DB::table('provider_patient_links')->count());

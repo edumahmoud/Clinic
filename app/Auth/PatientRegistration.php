@@ -83,10 +83,13 @@ final class PatientRegistration
             'phone' => $normalized,
             'name' => $name,
             'birthdate' => $birthdate,
-            // The centre the person signed up at, when the client named one. It is held
-            // here for the few minutes the code lives and written as a link only when the
-            // code creates the account: a sign-up that is never confirmed links nothing.
-            'provider_id' => $this->namedProvider($providerId),
+            // The centre this account belongs to. The product is one centre per
+            // deployment, so a sign-up is that centre's whether or not the client named
+            // it: the id the client sent is honoured when it is a real centre, and the
+            // deployment's own centre is the answer when none was sent. It is held here
+            // for the few minutes the code lives and written as a link only when the code
+            // creates the account - a sign-up that is never confirmed links nothing.
+            'provider_id' => $this->centreFor($providerId),
             'password_hash' => bcrypt($password),
             'code_hash' => $this->codes->hash($code),
             'attempts' => 0,
@@ -264,15 +267,29 @@ final class PatientRegistration
      * malformed id is not a refusal of the registration: the account is still the
      * person's, it simply starts with no centre attached.
      */
-    private function namedProvider(?string $providerId): ?string
+    private function centreFor(?string $providerId): ?string
     {
-        if ($providerId === null || ! Str::isUuid($providerId)) {
-            return null;
+        if (is_string($providerId) && Str::isUuid($providerId)
+            && DB::table('providers')->where('id', $providerId)->exists()) {
+            return $providerId;
         }
 
-        $exists = DB::table('providers')->where('id', $providerId)->exists();
+        // The centre this deployment serves, the same identifier the console and the
+        // booking route open on. One centre per deployment is the product's shape, so
+        // this is not a guess between centres: it is the only one there is.
+        $configured = config('clinic.provider_id');
 
-        return $exists ? $providerId : null;
+        if (is_string($configured) && Str::isUuid($configured)
+            && DB::table('providers')->where('id', $configured)->exists()) {
+            return $configured;
+        }
+
+        // A deployment with no centre named and more than one in the table cannot say
+        // which one this person signed up at, and inventing an answer would file a
+        // patient under a clinic they have never spoken to. No link is the honest answer.
+        $all = DB::table('providers')->pluck('id');
+
+        return $all->count() === 1 ? (string) $all->first() : null;
     }
 
     private function guardRate(string $key, int $maxAttempts, int $decaySeconds): void
