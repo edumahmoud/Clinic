@@ -1,6 +1,7 @@
 "use client";
 
 import { BranchLine } from "@/components/branch-line";
+import { DisplayLinks } from "@/components/display-links";
 import { Building2, MapPin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Empty, Modal } from "@/components/ui";
@@ -74,6 +75,8 @@ export default function BranchesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  // The branch whose screen link is open: null means the page is just the list.
+  const [displayFor, setDisplayFor] = useState<BranchRow | null>(null);
 
   const branches = centre?.branches ?? [];
   const mayWrite = profile === null ? false : canManageStaff(profile);
@@ -190,6 +193,7 @@ export default function BranchesPage() {
               busy={busy}
               centreHours={centre?.hours ?? null}
               onEdit={() => setDraft(draftOf(branch))}
+              onDisplayLink={() => setDisplayFor(branch)}
               onMakePrimary={() =>
                 void patch(branch, { is_primary: true }, ["صار الفرع الرئيسي", "المركز يُعرف بهذا الفرع الآن."])
               }
@@ -205,6 +209,17 @@ export default function BranchesPage() {
             />
           ))}
         </div>
+      )}
+
+      {/* The screen link belongs to the branch, so it is opened from the branch and
+          nowhere else: one press here hands the reception monitor its own link. */}
+      {displayFor === null || providerId === null ? null : (
+        <DisplayLinks
+          providerId={providerId}
+          branches={branches}
+          only={displayFor}
+          onClose={() => setDisplayFor(null)}
+        />
       )}
 
       <Modal
