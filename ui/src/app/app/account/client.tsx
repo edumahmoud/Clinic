@@ -99,8 +99,8 @@ export default function AccountPage() {
   };
 
   const savePassword = async () => {
-    if (current === "" || next.length < 12) {
-      toast("كلمة المرور قصيرة", "كلمة المرور الجديدة ١٢ حرفًا على الأقل.", "warning");
+    if (current === "" || next.length < 8) {
+      toast("كلمة المرور قصيرة", "كلمة المرور الجديدة ٨ أحرف على الأقل.", "warning");
 
       return;
     }
@@ -251,7 +251,7 @@ export default function AccountPage() {
 
         <section className="border-b border-[var(--line)] py-3">
           <h2 className="mb-1 text-[14px] font-semibold text-[var(--ink)]">كلمة المرور</h2>
-          <p className="mb-2 text-[12px] text-[var(--muted)]">١٢ حرفًا على الأقل. تُطلب الحالية قبل التغيير.</p>
+          <p className="mb-2 text-[12px] text-[var(--muted)]">٨ أحرف على الأقل. تُطلب الحالية قبل التغيير.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <input
               value={current}
@@ -266,7 +266,7 @@ export default function AccountPage() {
               value={next}
               onChange={(event) => setNext(event.target.value)}
               type="password"
-              placeholder="الجديدة (١٢ حرفًا على الأقل)"
+              placeholder="الجديدة (٨ أحرف على الأقل)"
               dir="ltr"
               className="input"
               aria-label="كلمة المرور الجديدة"

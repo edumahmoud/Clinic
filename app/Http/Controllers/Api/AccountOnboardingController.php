@@ -250,7 +250,7 @@ final class AccountOnboardingController extends Controller
             // The address the holder wants on the account. The one the clinic typed may
             // be a placeholder, and this is the one step that can replace it.
             'email' => ['sometimes', 'required', 'string', 'email:rfc', 'max:254', Rule::unique('users', 'email')->ignore((string) $user->id)],
-            'password' => ['required', 'string', Password::min(12), 'confirmed'],
+            'password' => ['required', 'string', Password::min(8), 'confirmed'],
         ]);
 
         $email = isset($data['email']) ? mb_strtolower(trim((string) $data['email'])) : null;

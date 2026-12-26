@@ -66,8 +66,8 @@ export default function SetupClient() {
       return;
     }
 
-    if (password.length < 12) {
-      setFailure("كلمة المرور يجب أن تكون 12 حرفًا على الأقل.");
+    if (password.length < 8) {
+      setFailure("كلمة المرور يجب أن تكون 8 أحرف على الأقل.");
 
       return;
     }
@@ -225,7 +225,7 @@ export default function SetupClient() {
             <label className="label mb-0" htmlFor="setup-password">
               كلمة المرور
             </label>
-            <span className="text-[12px] text-[var(--muted)]">12 حرفًا على الأقل</span>
+            <span className="text-[12px] text-[var(--muted)]">8 أحرف على الأقل</span>
           </div>
           <div className="relative">
             <input

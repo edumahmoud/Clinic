@@ -131,7 +131,7 @@ final class PatientAuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'phone' => ['required', 'string', 'max:20'],
-            'password' => ['required', 'string', Password::min(12), 'confirmed'],
+            'password' => ['required', 'string', Password::min(8), 'confirmed'],
             // The centre the person signed up at, when the flow that started the sign-up
             // knows one. Optional: the account is the person's either way, and a client
             // that names nothing simply attaches no centre.

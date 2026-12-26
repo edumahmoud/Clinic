@@ -203,8 +203,8 @@ export default function DoctorsPage() {
       return;
     }
 
-    if (password !== "" && password.length < 12) {
-      toast("كلمة المرور قصيرة", "كلمة المرور المؤقتة ١٢ حرفًا على الأقل.", "warning");
+    if (password !== "" && password.length < 8) {
+      toast("كلمة المرور قصيرة", "كلمة المرور المؤقتة ٨ أحرف على الأقل.", "warning");
 
       return;
     }
@@ -1093,7 +1093,7 @@ export default function DoctorsPage() {
                 id="doctor-password"
                 type="password"
                 dir="ltr"
-                placeholder="12 حرفًا على الأقل"
+                placeholder="8 أحرف على الأقل"
                 className="input"
                 aria-invalid={fieldErrors.password !== undefined}
                 value={password}

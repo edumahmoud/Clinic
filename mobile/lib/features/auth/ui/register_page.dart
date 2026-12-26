@@ -241,7 +241,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     color: AppColors.subtle,
                   ),
                 ),
-                validator: (value) => (value == null || value.length < 12)
+                validator: (value) => (value == null || value.length < 8)
                     ? l10n.t('common.shortPassword')
                     : null,
               ),
