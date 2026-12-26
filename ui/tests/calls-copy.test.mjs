@@ -17,38 +17,28 @@ import { navLabel } from "../src/lib/nav.js";
 const working = { capabilities: ["booking", "calls"] };
 const reading = { capabilities: ["booking", "operations", "collection"] };
 
-test("the phone line's screen is the call centre's", () => {
+test("the worklist names the work it holds", () => {
   const copy = callsCopy(false);
 
-  assert.equal(copy.title, "مكالمات الكول سنتر");
-  assert.ok(copy.subtitle.includes("استلم المكالمة"));
+  assert.equal(copy.title, "تأكيد الحجز");
+  assert.ok(copy.subtitle.includes("مكالمة التأكيد"));
   assert.ok(copy.hint.includes("استلام المكالمة"));
 });
 
-test("the desk's screen is the day's confirmed visits, and asks nothing of it", () => {
-  const copy = callsCopy(true);
-
-  assert.equal(copy.title, "الزيارات المؤكدة");
-  assert.ok(!copy.title.includes("كول سنتر"));
-  assert.ok(copy.subtitle.includes("المؤكدة وغير المؤكدة"));
-  // The desk does not claim, decide or cancel: its words must not name those actions.
-  assert.ok(!copy.hint.includes("استلام"));
-  assert.ok(!copy.hint.includes("قائمتك"));
-  assert.ok(copy.hint.includes("للقراءة"));
+test("the worklist is one screen with one name, whoever reads it", () => {
+  // The owner settled the split: the screen holds the calls still owed, so it is named
+  // for that work and not for the result. One version for the caller and the reader.
+  assert.equal(callsCopy(true).title, "تأكيد الحجز");
+  assert.equal(callsCopy(false).title, "تأكيد الحجز");
+  assert.equal(callsCopy(true).hint, callsCopy(false).hint);
+  assert.ok(callsCopy(false).subtitle.includes("مكالمة التأكيد"));
 });
 
-test("the two versions do not share a single heading", () => {
-  assert.notEqual(callsCopy(true).eyebrow, callsCopy(false).eyebrow);
-  assert.notEqual(callsCopy(true).title, callsCopy(false).title);
-  assert.notEqual(callsCopy(true).subtitle, callsCopy(false).subtitle);
-  assert.notEqual(callsCopy(true).hint, callsCopy(false).hint);
-});
+test("the sidebar gives the worklist one name, whoever is reading it", () => {
+  const item = { key: "calls", label: "تأكيد الحجز" };
 
-test("the sidebar names the calls screen for whoever is reading it", () => {
-  const item = { key: "calls", label: "مكالمات اليوم" };
-
-  assert.equal(navLabel(item, working), "مكالمات الكول سنتر");
-  assert.equal(navLabel(item, reading), "الزيارات المؤكدة");
+  assert.equal(navLabel(item, working), "تأكيد الحجز");
+  assert.equal(navLabel(item, reading), "تأكيد الحجز");
 });
 
 test("every other sidebar entry keeps its own name", () => {

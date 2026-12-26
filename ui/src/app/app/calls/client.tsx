@@ -15,7 +15,7 @@ import { dayLabel, money, time12 } from "@/lib/format";
 import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
-import { useDayVisits, type Visit } from "@/lib/visits";
+import { useCallWorklist, type Visit } from "@/lib/visits";
 
 const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
   booked: "لم يُتصل بعد",
@@ -59,7 +59,8 @@ export default function CallsPage() {
   const today = todayInBranch();
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabKey>("queue");
+  // The filter over one list: everything, the calls nobody holds, or one employee's load.
+  const [holder, setHolder] = useState<string>("all");
   const [selected, setSelected] = useState<Visit | null>(null);
 
   // The capabilities the list names are the API's own strings; the profile holds the
@@ -72,18 +73,17 @@ export default function CallsPage() {
   const receptionView = !mayAct;
 
   const copy = callsCopy(receptionView);
-  // The desk reads one day and one day only: the one it is standing in. Nothing on its
-  // screen can move it, so nothing in the navigation state decides it either.
-  const day = receptionView ? today : (pickedDay ?? shiftDay(today, 1));
-  const setDay = setPickedDay;
-  const { visits, state, staleSince, reload } = useDayVisits(providerId, day, branchId, true);
+  // The worklist is not a day: a call owed is owed whatever day the visit falls on. The
+  // list is read by state - still waiting for the call - oldest first, and it empties as
+  // the calls are made.
+  const { visits, state, reload } = useCallWorklist(providerId, branchId);
 
   // A link can open the screen on one tab (`?tab=mine`), which is how a manager points an
   // employee at his own list.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab");
+    const wanted = new URLSearchParams(window.location.search).get("holder");
 
-    if (wanted === "queue" || wanted === "all" || wanted === "mine") setTab(wanted);
+    if (wanted === "free" || wanted === "all") setHolder(wanted);
   }, []);
 
   // What this employee can see at all: the shared pool and his own calls. A row a
@@ -99,18 +99,30 @@ export default function CallsPage() {
       : visits.filter(inBranch);
   }, [visits, receptionView, branchId]);
 
-  const queue = visible.filter((visit) => !visit.hasOwner && visit.confirmation === "booked");
+  const queue = visible.filter((visit) => !visit.hasOwner);
   const mine = visible.filter((visit) => visit.claimedByMe);
 
-  const tabs: { key: TabKey; label: string; count: number; icon: React.ReactNode }[] = receptionView
-    ? [{ key: "all", label: "مؤكدة اليوم", count: visible.length, icon: <ListChecks size={13} /> }]
-    : [
-        { key: "queue", label: "طلبات الحجز", count: queue.length, icon: <Inbox size={13} /> },
-        { key: "all", label: "كل الطلبات", count: visible.length, icon: <ListChecks size={13} /> },
-        { key: "mine", label: "قائمتي", count: mine.length, icon: <UserRound size={13} /> },
-      ];
+  // The employees who actually hold a call in this list, by name, with their count: the
+  // filters are made from the list rather than from the team, so no chip can be empty.
+  const holders = useMemo(() => {
+    const byHolder = new Map<string, { id: string; name: string; count: number }>();
 
-  const rows = receptionView ? visible : tab === "queue" ? queue : tab === "mine" ? mine : visible;
+    for (const visit of visible) {
+      if (!visit.hasOwner || visit.ownerName === "") continue;
+
+      const current = byHolder.get(visit.ownerName);
+      byHolder.set(visit.ownerName, {
+        id: visit.ownerName,
+        name: visit.ownerName,
+        count: (current?.count ?? 0) + 1,
+      });
+    }
+
+    return [...byHolder.values()].sort((left, right) => right.count - left.count);
+  }, [visible]);
+
+  const rows =
+    holder === "all" ? visible : holder === "free" ? queue : visible.filter((visit) => visit.ownerName === holder);
 
   const take = async (visit: Visit) => {
     if (providerId === null) return;
@@ -119,7 +131,9 @@ export default function CallsPage() {
     try {
       await claimCall(providerId, visit.id);
       toast("تم استلام المكالمة", `${visit.patientName} · ${visit.ref} — بقت في قائمتك`, "success");
-      setTab("mine");
+      // The row stays in the list with the holder's name on it: a claim does not hide the
+      // patient from everyone else, it says who is calling them.
+      setHolder("all");
       reload();
     } catch {
       toast("لم تُستلم", "سبقك موظف آخر إلى هذا المريض. حُدِّثت القائمة.", "warning");
@@ -156,13 +170,7 @@ export default function CallsPage() {
     }
   };
 
-  const empty = receptionView
-    ? "لا زيارات مؤكدة في هذا اليوم. القائمة تُبنى من نتيجة المكالمات."
-    : tab === "queue"
-      ? "لا حجوزات في القائمة الآن: كل ما هو بانتظار الاتصال استلمه أحدهم."
-      : tab === "mine"
-        ? "لم تستلم أي مكالمة بعد. خُذ واحدة من طلبات الحجز."
-        : "لا حجوزات في هذا اليوم داخل نطاقك.";
+  const empty = "لا حجوزات بانتظار المكالمة الآن: كل ما كان في القائمة اتصل به أحدهم.";
 
   return (
     <div className="page-enter">
@@ -170,99 +178,30 @@ export default function CallsPage() {
 
       {/* This screen polls while it is open, so it is the one that can go stale under
           someone's hands: the queue it is reading was true at the time printed below. */}
-      <DataNotice state={state} staleSince={staleSince} onRetry={reload} what="طلبات اليوم" />
+      <DataNotice state={state} onRetry={reload} what="مكالمات التأكيد" />
 
-      {/* The day being worked. Tomorrow is where the list opens, because a booking
-          taken today is usually for tomorrow - but the call centre also chases the
-          people who did not answer yesterday, so every day is one press away. The desk
-          has no such list to work: its day is the day it is standing in, and nothing on
-          its screen moves it. */}
-      {receptionView ? (
-        branchId === "" ? (
-          <p className="mb-3 text-[12px] text-[var(--amber)]">لا فرع محدَّد، فالقائمة لا تعرف أي زيارة تعرض.</p>
-        ) : null
-      ) : (
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="inline-flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setDay(shiftDay(day, -1))}
-            className="grid size-7 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
-            aria-label="اليوم السابق"
-          >
-            <ChevronRight size={15} />
-          </button>
-          <input
-            type="date"
-            value={day}
-            aria-label="تاريخ اليوم المعروض"
-            onChange={(event) => {
-              if (event.target.value !== "") setDay(event.target.value);
-            }}
-            className="bg-transparent px-1 text-[14px] font-semibold tabular-nums text-[var(--ink)] outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => setDay(shiftDay(day, 1))}
-            className="grid size-7 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
-            aria-label="اليوم التالي"
-          >
-            <ChevronLeft size={15} />
-          </button>
-        </div>
-
+      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
+        {/* One list, told apart by who holds the call: the free queue, everyone, and a
+            chip per employee who actually holds something - a filter that offers ten
+            names and empties the screen for nine of them is noise. */}
         {[
-          { key: "yesterday", label: "أمس", value: shiftDay(today, -1) },
-          { key: "today", label: "اليوم", value: today },
-          { key: "tomorrow", label: "غدًا", value: shiftDay(today, 1) },
+          { key: "all", label: "الكل", count: visible.length },
+          { key: "free", label: "بلا مستلم", count: queue.length },
+          ...holders.map((holder) => ({ key: holder.id, label: holder.name, count: holder.count })),
         ].map((entry) => (
           <button
             key={entry.key}
             type="button"
-            onClick={() => setDay(entry.value)}
+            onClick={() => setHolder(entry.key)}
+            aria-pressed={holder === entry.key}
             className={
-              day === entry.value
-                ? "text-[14px] font-semibold text-[var(--ink)] underline decoration-[var(--brand)] decoration-2 underline-offset-[7px]"
-                : "text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
-            }
-          >
-            {entry.label}
-          </button>
-        ))}
-
-      </div>
-      )}
-
-      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
-        {receptionView ? (
-          <span className="inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)]">
-            <ListChecks size={16} />
-            مؤكدة اليوم · {dayLabel(day)}
-            <span className="tabular-nums font-semibold text-[var(--ink)]">{visible.length}</span>
-          </span>
-        ) : null}
-        {receptionView ? null : tabs.map((entry) => (
-          <button
-            key={entry.key}
-            type="button"
-            onClick={() => setTab(entry.key)}
-            className={
-              tab === entry.key
+              holder === entry.key
                 ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[14px] font-semibold text-[var(--ink)]"
-                : "inline-flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
+                : "inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
             }
           >
-            {entry.icon}
             {entry.label}
-            <span
-              className={
-                tab === entry.key
-                  ? "tabular-nums text-[12px] font-semibold"
-                  : "tabular-nums text-[12px] text-[var(--muted)]"
-              }
-            >
-              {entry.count}
-            </span>
+            <span className="tabular-nums text-[12px]">{entry.count}</span>
           </button>
         ))}
         {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة</span> : null}

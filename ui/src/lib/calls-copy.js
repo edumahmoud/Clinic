@@ -1,31 +1,22 @@
 /**
- * What the calls screen says, to whom.
+ * What the worklist says.
  *
- * One screen, two jobs. The phone line works it - claims a call, decides it - and the
- * desk reads what those calls decided. A single heading told the desk it had calls to
- * make, which is not its work, so the words follow the capability that opened the
- * screen. Kept in plain JavaScript so a test can hold both versions to account.
+ * It is one screen with one job now: the calls still owed, whoever is reading it. The old
+ * split - the phone line's words for the caller and the desk's for the reader - named the
+ * screen after its result and told the desk it had calls to make. The owner settled it:
+ * «تأكيد الحجز» holds what still needs the call, and «المواعيد المؤكدة» holds what the
+ * calls produced.
  */
 
-const WORKING = {
-  nav: "مكالمات الكول سنتر",
-  eyebrow: "الكول سنتر",
-  title: "مكالمات الكول سنتر",
-  subtitle: "حجوزات اليوم المختار من منتصف ليل الفرع: استلم المكالمة، ثم أكّد أو سجّل عدم التأكيد أو ألغِ.",
+const COPY = {
+  nav: "تأكيد الحجز",
+  eyebrow: "الحجز والمواعيد",
+  title: "تأكيد الحجز",
+  subtitle: "كل حجز ما زال ينتظر مكالمة التأكيد، أيًّا كان يومه، الأقدم أولًا. القائمة تفرغ كلما تمت المكالمات.",
   hint:
-    "التأكيد وعدم التأكيد يسجّلان نتيجة المكالمة فقط، والوقت يبقى محجوزًا. الإلغاء وحده يعيد الوقت للمنصة. " +
-    "واستلام المكالمة يجعل المريض في قائمتك وحدك، ويمنع زميلًا من القرار عليه في اللحظة نفسها.",
+    "استلام المكالمة يضع اسمك على الحجز ويبقيه في القائمة، فلا يتصل به زميل مرة ثانية. " +
+    "التأكيد ينقل الحجز إلى «المواعيد المؤكدة»، والإلغاء وحده يعيد الوقت للمنصة.",
 };
 
-const READING = {
-  nav: "الزيارات المؤكدة",
-  eyebrow: "الاستقبال",
-  title: "الزيارات المؤكدة",
-  subtitle: "زيارات يومك في فرعك بعد المكالمة: المؤكدة وغير المؤكدة، لتعرف من سيأتي ومن لم يؤكد. لا شيء هنا يحتاج إجراءً منك.",
-  hint:
-    "هذه القائمة للقراءة: الكول سنتر هو من يتصل ويؤكد أو يلغي، ونتيجة المكالمة تظهر هنا بمجرد أن يسجّلها. " +
-    "الصفحة تُحدِّث نفسها كل ثلاث ثوانٍ، والزيارة لا تحتاج منك زرًّا.",
-};
-
-/** The screen's own words: the phone line's, or the desk's. */
-export const callsCopy = (reception) => (reception ? READING : WORKING);
+/** The screen's own words. One version: the work is the same for everyone who works it. */
+export const callsCopy = (_reception) => COPY;

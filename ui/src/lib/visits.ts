@@ -423,6 +423,76 @@ export function useTodayVisits(providerId: string | null, branchId = ""): {
  * request rather than seven. The rows come back for the whole range; the grid decides
  * which day each one belongs to, so nothing here filters by date.
  */
+/**
+ * The worklist: every booking still waiting for its confirmation call.
+ *
+ * Not a day's view - the calls owed are owed whatever day the visit falls on - so the
+ * question is asked of the API by state rather than by date, oldest first, which is the
+ * order the list answers them in. It empties as the calls are made, and a booking leaves
+ * the moment it is confirmed or cancelled.
+ */
+export function useCallWorklist(
+  providerId: string | null,
+  branchId = "",
+): { visits: Visit[]; state: LoadState; error: string | null; reload: () => void } {
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [state, setState] = useState<LoadState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setVisits([]);
+      setState("no-provider");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const collected: ApiVisit[] = [];
+        const scope = branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`;
+
+        for (let page = 1; page <= 10; page += 1) {
+          const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
+            `providers/${providerId}/appointments?confirmation_state=booked&per_page=100&page=${page}${scope}`,
+          );
+          collected.push(...(body.data ?? []));
+
+          if (page >= (body.meta?.last_page ?? 1)) break;
+        }
+
+        if (!live) return;
+
+        // Oldest first: the call owed longest is the one to make next.
+        setVisits(
+          collected
+            .map(mapVisit)
+            .filter((visit) => visit.confirmation === "booked")
+            .sort((left, right) => `${left.date} ${left.time}`.localeCompare(`${right.date} ${right.time}`)),
+        );
+        setState("ready");
+        setError(null);
+      } catch (failure) {
+        if (!live) return;
+
+        setError(failure instanceof Error ? failure.message : null);
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, branchId, tick]);
+
+  return { visits, state, error, reload };
+}
+
 export function useWeekVisits(
   providerId: string | null,
   startDay: string,
