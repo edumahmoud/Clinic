@@ -202,7 +202,12 @@ function statusLine(state: LoadState, staleSince: string | null, now: Date | nul
   if (state === "ready") return `آخر تحديث ${clock(now)} — يتحدث تلقائيًا كل دقيقة`;
   if (state === "no-provider") return "لا يوجد مركز بعد — أنشئ المركز أولًا";
 
-  return staleSince === null ? "جارٍ التحديث…" : `تعذر التحديث — آخر قراءة ${staleSince}`;
+  // A failed first read is not "still loading": a screen that says it is updating when it
+  // has nothing and cannot reach the server is the one lie a wall can tell for hours.
+  if (state === "error" && staleSince === null) return "تعذر الوصول إلى الخادم — لا بيانات بعد";
+  if (state === "stale" && staleSince !== null) return `تعذر التحديث — آخر قراءة ${staleSince}`;
+
+  return "جارٍ التحديث…";
 }
 
 /** The doctor, as every patient-facing sentence says it: «د. فلان». */
