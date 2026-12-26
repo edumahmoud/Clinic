@@ -88,15 +88,16 @@ class MarketplaceRepository {
     }
   }
 
-  /// The centre's departments, in the order the centre put them in.
+  /// `GET /marketplace/providers/{provider}/branches` — the centre's branches,
+  /// with the contact details a patient needs to turn up.
   ///
-  /// A failure here is not the home's failure: the row falls back to the
-  /// services it already has, so this answers with what it can or with nothing.
-  /// `GET /providers/{provider}/branches` — the centre's branches with the
-  /// contact details the patient needs to turn up. Not the marketplace prefix:
-  /// the marketplace routes answer 404 for branches.
+  /// The marketplace prefix, not the centre's own `/providers/…` route: that
+  /// one asks for a membership in the centre, which a patient booking a visit
+  /// has not got. A branch is the centre's own fact and not a consequence of
+  /// what it sells, so a branch it has added and priced nothing at yet still
+  /// answers here, which is the whole reason the branches screen reads it.
   Future<List<Branch>> branches(String providerId) async {
-    final json = await _api.get('/providers/$providerId/branches');
+    final json = await _api.get('/marketplace/providers/$providerId/branches');
     final List<Map<String, dynamic>> rows = _mapList(json['data']);
     return <Branch>[
       for (final Map<String, dynamic> row in rows)
