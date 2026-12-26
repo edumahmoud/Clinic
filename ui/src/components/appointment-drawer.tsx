@@ -24,6 +24,27 @@ const SESSION_REFUSAL: Record<string, string> = {
   slot_taken: "الوقت ده اتحجز. اختر وقتًا آخر.",
 };
 
+/**
+ * Why the manager ended a visit the call centre had already confirmed.
+ *
+ * The four the owner named, and the API keeps the words as the history row's reason. The
+ * free text is only for «أخرى»: a list of everything would be a list nobody reads.
+ */
+const CANCEL_CHOICES: { key: CancelChoice; label: string }[] = [
+  { key: "patient", label: "طلب المريض" },
+  { key: "doctor", label: "الطبيب" },
+  { key: "mistake", label: "خطأ في الحجز" },
+  { key: "other", label: "أخرى" },
+];
+
+type CancelChoice = "patient" | "doctor" | "mistake" | "other";
+
+const CANCEL_REASONS: Record<Exclude<CancelChoice, "other">, string> = {
+  patient: "طلب المريض",
+  doctor: "الطبيب",
+  mistake: "خطأ في الحجز",
+};
+
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
   booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#8a6524" },
   confirmed: { label: "مؤكد هاتفيًا", note: "المريض أكد حضوره في المكالمة.", tone: "var(--brand)" },
@@ -208,6 +229,11 @@ export function AppointmentDrawer({
   // Giving the call back: the row returns to the queue everyone sees, so the list is
   // reloaded rather than patched here.
   const [releasing, setReleasing] = useState(false);
+  // The manager's own cancel: closed until they open it, and its reason chosen there.
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelChoice, setCancelChoice] = useState<CancelChoice>("patient");
+  const [cancelNote, setCancelNote] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const [released, setReleased] = useState(false);
   // WhatsApp: composed here, opened there, and sent by his own thumb.
   const [waOpen, setWaOpen] = useState(false);
@@ -503,8 +529,33 @@ export function AppointmentDrawer({
   const canConfirm = allow("confirm_booking", openCall);
   const canNotConfirmed = allow("not_confirmed", openCall);
 
+  // The API answers this per row: the centre's manager, on any visit still cancellable.
+  const canManagerCancel = allow("cancel_booking_manager", false);
+
   const canStart = isOwner || isOwnVisit;
   const standingIn = isOwner && !isOwnVisit;
+
+  // The manager's cancel is the cancel that already exists, with the reason they chose:
+  // the slot goes back to the doctor's week, the patient is told, one history row is
+  // written, and the reference stays on the visit.
+  const cancelVisit = async (): Promise<void> => {
+    const reason = cancelChoice === "other" ? cancelNote.trim() : CANCEL_REASONS[cancelChoice];
+
+    if (reason.length < 3) return;
+
+    setCancelling(true);
+    setFailure(null);
+
+    try {
+      await cancelBooking(appointment.id, reason);
+      onMove();
+      onClose();
+    } catch (error) {
+      setFailure(refusalMessage(error) ?? "تعذّر إلغاء الحجز. حدّث الصفحة وحاول مرة أخرى.");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const decide = async (what: "claim" | "confirmed" | "not_confirmed" | "cancel"): Promise<void> => {
     if (providerId === null) return;
@@ -1177,6 +1228,71 @@ export function AppointmentDrawer({
                 <button type="button" disabled={busy} onClick={() => setMoving(true)} className="btn btn-ghost w-full">
                   <CalendarClock size={15} /> تأجيل
                 </button>
+              ) : null}
+
+              {canManagerCancel && !cancelOpen ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setCancelOpen(true)}
+                  className="btn btn-ghost w-full text-[var(--alert)]"
+                >
+                  <X size={15} /> إلغاء الحجز
+                </button>
+              ) : null}
+
+              {canManagerCancel && cancelOpen ? (
+                <div className="rounded-xl border border-[var(--line)] p-3">
+                  <p className="label">سبب الإلغاء</p>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {CANCEL_CHOICES.map((choice) => (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        onClick={() => setCancelChoice(choice.key)}
+                        className={
+                          cancelChoice === choice.key
+                            ? "rounded-[4px] bg-[var(--brand)] px-2.5 py-1 text-[12px] font-semibold text-white"
+                            : "rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
+                        }
+                      >
+                        {choice.label}
+                      </button>
+                    ))}
+                  </div>
+                  {cancelChoice === "other" ? (
+                    <input
+                      className="input mt-2"
+                      aria-label="سبب الإلغاء"
+                      value={cancelNote}
+                      onChange={(event) => setCancelNote(event.target.value)}
+                      placeholder="ثلاثة أحرف على الأقل"
+                    />
+                  ) : null}
+                  <p className="mt-2 text-[11px] leading-5 text-[var(--muted)]">
+                    يرجع الوقت إلى جدول الطبيب، ويُبلَّغ المريض، ويبقى رقم الحجز على الزيارة.
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={cancelling || (cancelChoice === "other" && cancelNote.trim().length < 3)}
+                      onClick={() => void cancelVisit()}
+                      className="btn btn-danger flex-1"
+                    >
+                      {cancelling ? "جارٍ الإلغاء…" : "تأكيد إلغاء الحجز"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelOpen(false);
+                        setCancelNote("");
+                      }}
+                      className="btn btn-ghost"
+                    >
+                      رجوع
+                    </button>
+                  </div>
+                </div>
               ) : null}
 
               {reasonOpen ? (

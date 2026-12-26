@@ -174,6 +174,19 @@ final class AppointmentController extends Controller
             true,
         );
 
+        // Once the call centre has confirmed a visit, ending it is the centre's manager's
+        // decision alone: the phone line decided what the call said, and the manager is who
+        // answers for the centre after it. The desk keeps its own cancel for the booking
+        // that is still waiting for that call, which is the call's own answer.
+        if ((string) ($row['confirmation_state'] ?? 'booked') === 'confirmed'
+            && ! (new ProviderAccess((string) $user->id))->hasRole((string) $row['provider_id'], 'provider_supervisor')
+        ) {
+            return response()->json([
+                'reason' => 'manager_only',
+                'message' => 'إلغاء حجز مؤكد من صلاحية مدير المركز وحده.',
+            ], 403);
+        }
+
         // A visit another employee has taken is not silently yours to end either - but
         // the patient on the record may always let their own visit go.
         $owner = $row['confirmation_owner_user_id'] ?? null;
@@ -183,6 +196,9 @@ final class AppointmentController extends Controller
             && (string) $owner !== (string) $user->id
             && $patientUserId !== (string) $user->id
             && ! (new ProviderAccess((string) $user->id))->hasCapability((string) $row['provider_id'], 'staff')
+            // A claim is a colleague's hold on the call, not a wall above the centre's
+            // manager: the manager ends the visit the call centre already confirmed.
+            && ! (new ProviderAccess((string) $user->id))->hasRole((string) $row['provider_id'], 'provider_supervisor')
         ) {
             $holder = (string) DB::table('users')->where('id', (string) $owner)->value('name');
 
