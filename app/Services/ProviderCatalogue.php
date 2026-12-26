@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Booking\CapacityRelease;
 use App\Scheduling\SlotGenerator;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -495,14 +496,9 @@ final class ProviderCatalogue
         return DB::transaction(function () use ($providerId, $doctorProfileId, $offeringId, $branchId, $actorId, $timezone, $rules): array {
             // The version counts the weeks this doctor already has in this branch: the
             // week is his in a branch, and the offering is only how the screen got here.
-            $version = (int) DB::table('doctor_schedules')
-                ->where('provider_id', $providerId)
-                ->where('doctor_profile_id', $doctorProfileId)
-                ->when(
-                    $branchId === '',
-                    static fn ($week) => $week->whereNull('branch_id'),
-                    static fn ($week) => $week->where('branch_id', $branchId),
-                )
+            // A week written before the branch column existed is counted too, because the
+            // key on (provider, offering, version) does not know it moved.
+            $version = (int) $this->doctorWeeksInBranch($providerId, $doctorProfileId, $offeringId, $branchId)
                 ->max('schedule_version') + 1;
 
             $scheduleId = (string) Str::uuid();
@@ -548,27 +544,8 @@ final class ProviderCatalogue
             // Republishing replaces the week in this branch: every other published week he
             // has here - whichever service it was published through - stops being the
             // current one. His week in another branch is that branch's, and it stays.
-            $retired = DB::table('doctor_schedules')
-                ->where('provider_id', $providerId)
-                ->where(function ($doctor) use ($doctorProfileId, $offeringId): void {
-                    // A week written before the doctor column existed names its doctor
-                    // only through the offering, and it is still his week.
-                    $doctor->where('doctor_profile_id', $doctorProfileId)
-                        ->orWhere(function ($legacy) use ($offeringId): void {
-                            $legacy->whereNull('doctor_profile_id')->when(
-                                $offeringId !== null,
-                                static fn ($only) => $only->where('offering_id', $offeringId),
-                            );
-                        });
-                })
+            $retired = $this->doctorWeeksInBranch($providerId, $doctorProfileId, $offeringId, $branchId)
                 ->where('id', '<>', $scheduleId)
-                // A week in another branch is that branch's, and publishing here leaves it
-                // alone: a doctor who works in two places keeps two weeks.
-                ->when(
-                    $branchId === '',
-                    static fn ($week) => $week->whereNull('branch_id'),
-                    static fn ($week) => $week->where('branch_id', $branchId),
-                )
                 ->where('status', 'published')
                 ->get(['id', 'offering_id', 'schedule_version']);
 
@@ -629,6 +606,65 @@ final class ProviderCatalogue
 
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });
+    }
+
+    /**
+     * The weeks one doctor has in one branch.
+     *
+     * The week is his in a branch, so a week in another branch is that branch's and stays
+     * out of this. A week written before the doctor and branch columns existed names both
+     * only through its offering, and it is still his week here: it counts when it was
+     * published through the offering the caller came through, or through any offering he
+     * has in this branch.
+     */
+    private function doctorWeeksInBranch(
+        string $providerId,
+        string $doctorProfileId,
+        ?string $offeringId,
+        string $branchId,
+    ): Builder {
+        $offeringsInBranch = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->where('branch_id', $branchId)
+            ->select('id');
+
+        $reachedThroughItsOffering = static function (Builder $reach) use ($offeringId, $offeringsInBranch): void {
+            $reach->whereIn('offering_id', $offeringsInBranch);
+
+            if ($offeringId !== null) {
+                $reach->orWhere('offering_id', $offeringId);
+            }
+        };
+
+        return DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where(function (Builder $doctor) use ($doctorProfileId, $reachedThroughItsOffering): void {
+                // A week written before the doctor column existed names its doctor only
+                // through its offering, and it is still his week.
+                $doctor->where('doctor_profile_id', $doctorProfileId)
+                    ->orWhere(function (Builder $legacy) use ($reachedThroughItsOffering): void {
+                        $legacy->whereNull('doctor_profile_id')
+                            ->where(function (Builder $reach) use ($reachedThroughItsOffering): void {
+                                $reachedThroughItsOffering($reach);
+                            });
+                    });
+            })
+            ->where(function (Builder $branch) use ($branchId, $reachedThroughItsOffering): void {
+                if ($branchId === '') {
+                    $branch->whereNull('branch_id');
+
+                    return;
+                }
+
+                $branch->where('branch_id', $branchId)
+                    ->orWhere(function (Builder $legacy) use ($reachedThroughItsOffering): void {
+                        $legacy->whereNull('branch_id')
+                            ->where(function (Builder $reach) use ($reachedThroughItsOffering): void {
+                                $reachedThroughItsOffering($reach);
+                            });
+                    });
+            });
     }
 
     /**
