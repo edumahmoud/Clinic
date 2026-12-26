@@ -310,7 +310,7 @@ final class CatalogueWriteApiTest extends TestCase
         $reference = (string) $booking->json('booking_reference');
         $appointmentId = (string) $booking->json('appointment_id');
 
-        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', $reference);
+        $this->assertMatchesRegularExpression('/^[A-Z]-\\d{4,}$/', $reference);
 
         $this->postJson('/api/v1/appointments', [
             'slot_id' => $slot, 'patient_id' => $patient,

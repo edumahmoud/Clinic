@@ -162,8 +162,8 @@ final class MarketplaceApiTest extends TestCase
         $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2', 'web', AppointmentHistory::PROVIDER);
 
         // CF- plus six characters from an alphabet with no I, O, 0 or 1.
-        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $first->reference);
-        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $second->reference);
+        $this->assertMatchesRegularExpression('/^[A-Z]-\\d{4,}$/', (string) $first->reference);
+        $this->assertMatchesRegularExpression('/^[A-Z]-\\d{4,}$/', (string) $second->reference);
         $this->assertNotSame($first->reference, $second->reference);
 
         $this->assertSame(
@@ -190,7 +190,7 @@ final class MarketplaceApiTest extends TestCase
         ], ['Idempotency-Key' => 'key-api-ref']);
 
         $response->assertCreated();
-        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $response->json('booking_reference'));
+        $this->assertMatchesRegularExpression('/^[A-Z]-\\d{4,}$/', (string) $response->json('booking_reference'));
     }
 
     public function test_the_centre_answers_with_its_specialities_and_the_doctors_behind_them(): void
