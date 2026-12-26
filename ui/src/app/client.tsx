@@ -91,7 +91,9 @@ export default function LoginPage() {
         window.sessionStorage.setItem(PHONE_KEY, answer.phone);
       }
 
-      router.replace("/onboarding");
+      // The server says which step the account is on - a member hired without a number
+      // owes a password, not a code it was never sent - and the screen opens there.
+      router.replace(answer.step === undefined || answer.step === null ? "/onboarding" : `/onboarding?step=${answer.step}`);
 
       return;
     }

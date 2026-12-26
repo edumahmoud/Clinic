@@ -136,10 +136,13 @@ const clockIn = (value: string, timezone: string): string =>
     hour12: false,
   }).format(asInstant(value));
 
+// The day the centre is living, not the day in Greenwich. A report's from/to are the
+// branch's own dates, and the API reads them that way: asking for the UTC day at 1am in
+// Cairo asks for yesterday, and the home screen then reports yesterday's money as today's.
 const dayOffset = (days: number): string => {
   const date = new Date(Date.now() + days * 86_400_000);
 
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FALLBACK_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 };
 
 const todayIn = (timezone: string): string =>

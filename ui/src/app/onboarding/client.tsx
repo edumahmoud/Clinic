@@ -48,6 +48,13 @@ export default function OnboardingClient() {
     const kept = window.sessionStorage.getItem(PHONE_KEY);
 
     if (kept !== null && kept !== "") setPhone(kept);
+
+    // The step the server named when the sign-in came back. An account that owes only a
+    // password is not asked for a number first: it has none, and the code would go
+    // nowhere. Read from the address rather than a hook so the page stays prerenderable.
+    const named = new URLSearchParams(window.location.search).get("step");
+
+    if (named === "password") setStep("password");
   }, []);
 
   const call = async (path: string, body: Record<string, unknown>): Promise<Answer> => {
