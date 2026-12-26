@@ -1822,17 +1822,20 @@ void main() {
     await tester.pumpWidget(
       harness.screen(
         // The row as the clinic page and the doctor list draw it: the published
-        // price struck, the price the patient pays, and «عرض» beside them.
-        Center(
-          child: OfferPrice(
-            priceMinor: 30000,
-            currency: 'EGP',
-            priceKnown: true,
-            locale: 'ar',
-            offer: const PriceOffer(
-              label: 'عرض الشتاء',
-              discountMinor: 5000,
-              finalMinor: 25000,
+        // price struck, the price the patient pays, and «عرض» beside them. Inside
+        // a page, because that is where the type family comes from.
+        Scaffold(
+          body: Center(
+            child: OfferPrice(
+              priceMinor: 30000,
+              currency: 'EGP',
+              priceKnown: true,
+              locale: 'ar',
+              offer: const PriceOffer(
+                label: 'عرض الشتاء',
+                discountMinor: 5000,
+                finalMinor: 25000,
+              ),
             ),
           ),
         ),
@@ -1851,12 +1854,14 @@ void main() {
     final harness = await harnessFor(tester, locale: 'ar');
     await tester.pumpWidget(
       harness.screen(
-        const Center(
-          child: OfferPrice(
-            priceMinor: 30000,
-            currency: 'EGP',
-            priceKnown: true,
-            locale: 'ar',
+        const Scaffold(
+          body: Center(
+            child: OfferPrice(
+              priceMinor: 30000,
+              currency: 'EGP',
+              priceKnown: true,
+              locale: 'ar',
+            ),
           ),
         ),
       ),
