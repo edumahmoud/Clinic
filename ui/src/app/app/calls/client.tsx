@@ -12,7 +12,7 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
 import { dayLabel, money, time12 } from "@/lib/format";
-import { isManager, worksCalls } from "@/lib/permissions";
+import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
 import { useCallWorklist, type Visit } from "@/lib/visits";
@@ -108,7 +108,7 @@ export default function CallsPage() {
   // - the API refuses that question outright. The manager reads every load, so the names
   // are his to sort by. The holder's name stays on every row either way: that is what
   // stops two people calling the same patient.
-  const manager = profile !== null && isManager(profile);
+  const manager = profile !== null && profile.roles.includes("provider_supervisor");
 
   // The employees who actually hold a call in this list, by name, with their count: the
   // filters are made from the list rather than from the team, so no chip can be empty.
