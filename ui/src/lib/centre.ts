@@ -1426,6 +1426,67 @@ interface ApiProviderFace {
  * institution draws this and not the deployment's name: the centre's name, the colour it
  * picked at setup, and its logo when it has one.
  */
+/* ── the messaging credential: what sends a patient's code ─────────────────── */
+
+/**
+ * The state of the credential the centre's patient codes are sent with.
+ *
+ * The API answers four characters and where they came from, never the key itself: there
+ * is no route that returns it, so this screen cannot show it even by mistake.
+ */
+export interface MessagingState {
+  gateway: string;
+  baseUrl: string;
+  language: string;
+  keySet: boolean;
+  keyLast4: string | null;
+  /** Which answer is in force: the centre's own row, or the deployment's settings. */
+  source: "database" | "environment";
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+interface ApiMessaging {
+  gateway?: string | null;
+  base_url?: string | null;
+  language?: string | null;
+  key_set?: boolean;
+  key_last4?: string | null;
+  source?: string | null;
+  updated_at?: string | null;
+  updated_by?: string | null;
+}
+
+export function useMessaging(providerId: string | null): {
+  messaging: MessagingState | null;
+  state: LoadState;
+  forbidden: boolean;
+  reload: () => void;
+} {
+  const { data, state, forbidden, reload } = useOne<ApiMessaging>(
+    providerId === null ? null : `providers/${providerId}/messaging`,
+  );
+
+  return {
+    messaging:
+      data === null
+        ? null
+        : {
+            gateway: data.gateway ?? "authevo",
+            baseUrl: data.base_url ?? "https://api.authevo.dev",
+            language: data.language ?? "ar",
+            keySet: data.key_set === true,
+            keyLast4: typeof data.key_last4 === "string" && data.key_last4 !== "" ? data.key_last4 : null,
+            source: data.source === "database" ? "database" : "environment",
+            updatedAt: data.updated_at ?? null,
+            updatedBy: data.updated_by ?? null,
+          },
+    state,
+    forbidden,
+    reload,
+  };
+}
+
 export function useCentreBranding(providerId: string | null): { branding: CentreBranding; state: LoadState } {
   const { data, state } = useOne<{ provider?: ApiProviderFace }>(providerId === null || providerId === "" ? null : `providers/${providerId}`);
   const row = data?.provider;
