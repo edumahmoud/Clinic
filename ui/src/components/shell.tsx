@@ -272,7 +272,7 @@ function NavRow({
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId, error: sessionError, reloadAccount } = useSession();
+  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId, error: sessionError, pending, reloadAccount } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -413,6 +413,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [accountOpen, notifOpen]);
 
   const gate = sessionGate({ mounted, signedIn, hasProfile: profile !== null });
+
+  // On the staff list and not yet activated: the centre has not said yes yet, so there is
+  // no screen to wait for. The words say what to do, and the way out is a button.
+  if (mounted && pending) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[var(--bg)]">
+        <div className="max-w-[340px] px-4 text-center">
+          <div className="mx-auto mb-3 grid size-11 place-items-center rounded-[8px] bg-[var(--brand-tint)] text-[var(--brand)]">
+            <ShieldCheck size={20} />
+          </div>
+          <p className="text-[15px] font-bold text-[var(--ink)]">حسابك لسه ما اتفعّلش</p>
+          <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
+            أنت على قائمة موظفي المركز، وينتظر تفعيل مدير المركز. كلّم مدير المركز ليُفعّل حسابك، وبعدها ادخل تاني.
+          </p>
+          <button type="button" className="btn btn-soft btn-sm mt-3" onClick={logout}>
+            تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Signed in with no centre at all: the wizard's last step is where that account
   // belongs, not a spinner. The platform grant has its own console instead.
