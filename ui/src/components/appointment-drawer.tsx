@@ -1055,9 +1055,10 @@ export function AppointmentDrawer({
             </p>
           ) : moving ? (
             <div className="space-y-2">
-              <p className="text-[14px] font-semibold text-[var(--ink)]">تغيير الموعد</p>
+              <p className="text-[14px] font-semibold text-[var(--ink)]">تأجيل</p>
               <p className="text-[12px] leading-5 text-[var(--muted)]">
-                الوقت فقط يتغيّر، بنفس الطبيب والخدمة والفرع. لطبيب آخر، احجز موعدًا جديدًا.
+                الزيارة نفسها تنتقل: يبقى كودها وحسابها، ويتغيّر وقتها فقط. المريض يُبلَّغ،
+                ويُسجَّل في سجلها الوقت القديم والجديد. لطبيب آخر، احجز موعدًا جديدًا.
               </p>
               <p className="text-[12px] font-semibold text-[var(--ink-soft)]">
                 الوقت الحالي: {time12(appointment.time)} · {dayLabel(appointment.date, appointment.timezone)}
@@ -1174,7 +1175,7 @@ export function AppointmentDrawer({
 
               {canCall && appointment.confirmation !== "cancelled" && ["confirmed", "checked_in"].includes(appointment.status) ? (
                 <button type="button" disabled={busy} onClick={() => setMoving(true)} className="btn btn-ghost w-full">
-                  <CalendarClock size={15} /> تغيير الموعد
+                  <CalendarClock size={15} /> تأجيل
                 </button>
               ) : null}
 

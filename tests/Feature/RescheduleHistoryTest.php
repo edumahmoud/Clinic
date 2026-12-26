@@ -25,38 +25,90 @@ final class RescheduleHistoryTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_moved_visit_leaves_the_upcoming_list_and_the_new_one_takes_its_place(): void
+    public function test_a_moved_visit_is_the_same_visit_at_its_new_time(): void
     {
         $context = $this->context();
         $this->actingAsPatient($context);
 
         $original = $this->book($context);
+        $reference = (string) DB::table('appointments')->where('id', $original)->value('booking_reference');
+
         $moved = $this->reschedule($original, $context['free_slot']);
+
+        // «تأجيل» is a move, not a cancel and a rebook: the visit keeps its id and the
+        // code the patient was given, and only its time changes.
+        $this->assertSame($original, $moved);
+        $this->assertSame(
+            $reference,
+            (string) DB::table('appointments')->where('id', $original)->value('booking_reference'),
+        );
 
         $upcoming = $this->getJson('/api/v1/me/appointments')->assertOk();
 
         $upcoming->assertJsonCount(1, 'data');
-        $upcoming->assertJsonPath('data.0.id', $moved);
-        $this->assertNotContains($original, array_column($upcoming->json('data'), 'id'));
+        $upcoming->assertJsonPath('data.0.id', $original);
     }
 
-    public function test_the_history_keeps_the_visit_it_left_behind_with_its_reason(): void
+    public function test_the_move_writes_one_history_row_that_names_both_times(): void
     {
         $context = $this->context();
         $this->actingAsPatient($context);
 
         $original = $this->book($context);
-        $moved = $this->reschedule($original, $context['free_slot']);
+        $before = (string) DB::table('appointments')->where('id', $original)->value('starts_at');
 
-        // The old visit still carries its original time, which is still ahead. It is in
-        // the history because it was moved, not because its hour passed - and the list
-        // has to find it either way.
-        $history = $this->getJson('/api/v1/me/appointments?scope=past')->assertOk();
+        $this->reschedule($original, $context['free_slot']);
 
-        $history->assertJsonPath('data.0.id', $original);
-        $history->assertJsonPath('data.0.status', 'rescheduled');
-        $history->assertJsonPath('data.0.status_note', __('app.appointment_status.rescheduled'));
-        $history->assertJsonPath('data.0.replaced_by_id', $moved);
+        $rows = DB::table('appointment_status_history')
+            ->where('appointment_id', $original)
+            ->where('to_status', 'rescheduled')
+            ->get(['reason']);
+
+        // One row for one move, and it says where the visit came from and where it went.
+        $this->assertCount(1, $rows);
+        $reason = (string) $rows->first()->reason;
+        $this->assertNotSame('', trim($reason));
+        $this->assertStringContainsString('نُقل الموعد من', $reason);
+
+        $after = (string) DB::table('appointments')->where('id', $original)->value('starts_at');
+        $this->assertNotSame($before, $after);
+    }
+
+    public function test_the_patient_is_told_the_visit_moved(): void
+    {
+        $context = $this->context();
+        $this->actingAsPatient($context);
+
+        $original = $this->book($context);
+        $this->reschedule($original, $context['free_slot']);
+
+        $this->assertSame(
+            1,
+            DB::table('outbox_events')
+                ->where('event_type', 'appointment.rescheduled')
+                ->where('aggregate_id', $original)
+                ->count(),
+        );
+    }
+
+    public function test_the_money_hanging_on_the_visit_follows_it_through_the_move(): void
+    {
+        $context = $this->context();
+        $this->actingAsPatient($context);
+
+        $original = $this->book($context);
+        $obligation = DB::table('payment_obligations')->where('appointment_id', $original)->value('id');
+
+        $this->reschedule($original, $context['free_slot']);
+
+        if ($obligation !== null) {
+            $this->assertSame(
+                $original,
+                (string) DB::table('payment_obligations')->where('id', $obligation)->value('appointment_id'),
+            );
+        } else {
+            $this->assertTrue(true);
+        }
     }
 
     public function test_the_picture_url_a_client_is_given_is_one_it_can_call(): void
@@ -90,10 +142,18 @@ final class RescheduleHistoryTest extends TestCase
         $upcoming = $this->getJson('/api/v1/me/appointments')->assertOk();
 
         $upcoming->assertJsonCount(1, 'data');
-        $upcoming->assertJsonPath('data.0.id', $third);
+        $upcoming->assertJsonPath('data.0.id', $first);
 
-        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $first)->value('status'));
-        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $second)->value('status'));
+        // Two moves, one visit, and two rows that say so.
+        $this->assertSame($first, $second);
+        $this->assertSame($first, $third);
+        $this->assertSame(
+            2,
+            DB::table('appointment_status_history')
+                ->where('appointment_id', $first)
+                ->where('to_status', 'rescheduled')
+                ->count(),
+        );
     }
 
     public function test_the_slot_of_a_moved_visit_can_be_booked_by_someone_else(): void

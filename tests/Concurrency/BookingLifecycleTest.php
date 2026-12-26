@@ -183,32 +183,28 @@ final class BookingLifecycleTest extends TestCase
 
         $this->assertTrue($moved->isSuccess());
         $this->assertSame('rescheduled', $moved->status);
-        $this->assertNotSame($booked->appointmentId, $moved->appointmentId);
+        // One visit, moved: the id does not change.
+        $this->assertSame($booked->appointmentId, $moved->appointmentId);
 
         $new = (array) DB::table('appointments')->where('id', $moved->appointmentId)->first();
 
-        $this->assertSame($booked->appointmentId, $new['rescheduled_from_id']);
         $this->assertSame($newSlot, $new['slot_id']);
         $this->assertSame('confirmed', $new['status']);
         $this->assertSame('2027-06-02 09:00:00', CarbonImmutable::parse((string) $new['starts_at'], 'UTC')->toDateTimeString());
 
-        $this->assertSame('rescheduled', DB::table('appointments')->where('id', $booked->appointmentId)->value('status'));
         $this->assertSame('open', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
         $this->assertSame('held', DB::table('appointment_slots')->where('id', $newSlot)->value('status'));
+        // The visit's own reservation moved with it, and its occupancy block followed.
         $this->assertSame(
-            'released',
-            DB::table('appointment_reservations')->where('appointment_id', $booked->appointmentId)->value('state')
+            $newSlot,
+            DB::table('appointment_reservations')->where('appointment_id', $booked->appointmentId)->value('slot_id')
         );
         $this->assertSame(
             'confirmed',
-            DB::table('appointment_reservations')->where('appointment_id', $moved->appointmentId)->value('state')
+            DB::table('appointment_reservations')->where('appointment_id', $booked->appointmentId)->value('state')
         );
         $this->assertSame(
             'active',
-            DB::table('doctor_occupancy_blocks')->where('appointment_id', $moved->appointmentId)->value('status')
-        );
-        $this->assertSame(
-            'released',
             DB::table('doctor_occupancy_blocks')->where('appointment_id', $booked->appointmentId)->value('status')
         );
 

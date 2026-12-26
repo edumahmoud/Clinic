@@ -293,13 +293,15 @@ final class PaymentObligationApiTest extends TestCase
 
         $this->assertTrue($moved->isSuccess());
 
-        $newAppointment = (array) DB::table('appointments')->where('id', (string) $moved->appointmentId)->first();
+        // The visit is the same visit, now priced at the new offering.
+        $this->assertSame($appointmentId, (string) $moved->appointmentId);
+        $newAppointment = (array) DB::table('appointments')->where('id', $appointmentId)->first();
         $this->assertSame($otherOffering, $newAppointment['offering_id']);
         $this->assertSame(40000, (int) $newAppointment['price_minor']);
 
-        // The old obligation is closed, not deleted, and the new one carries the
-        // price of the service the patient is actually moving to.
-        $this->assertSame('void', DB::table('payment_obligations')->where('id', $oldObligation)->value('state'));
+        // The one obligation is repriced to the service the patient is moving to, and
+        // the change is written into its history rather than replacing the row.
+        $this->assertSame('unpaid', DB::table('payment_obligations')->where('id', $oldObligation)->value('state'));
         $this->assertSame(
             1,
             DB::table('payment_obligation_status_history')
@@ -308,6 +310,7 @@ final class PaymentObligationApiTest extends TestCase
                 ->count()
         );
 
+        // One obligation per appointment: the same row, repriced.
         $newObligation = (array) DB::table('payment_obligations')
             ->where('appointment_id', (string) $moved->appointmentId)
             ->first();

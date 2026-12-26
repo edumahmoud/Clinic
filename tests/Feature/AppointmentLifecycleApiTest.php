@@ -358,7 +358,10 @@ final class AppointmentLifecycleApiTest extends TestCase
         $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
         $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $newSlot)->value('status'));
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $movedVisit)->value('confirmation_state'));
-        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $visit)->value('status'));
+        // The move is the visit's own: same id, same code, and it stays the visit the
+        // patient is coming to rather than a replacement beside it.
+        $this->assertSame($visit, $movedVisit);
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $visit)->value('status'));
         // The move's own row, not "the newest row": both rows of this visit land in the
         // same second, and the timestamps the driver writes carry no fraction to break
         // the tie with.

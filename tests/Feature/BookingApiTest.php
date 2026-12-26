@@ -343,7 +343,8 @@ final class BookingApiTest extends TestCase
 
         $moved->assertCreated();
         $moved->assertJsonPath('status', 'rescheduled');
-        $this->assertNotSame($appointmentId, $moved->json('appointment_id'));
+        // «تأجيل» moves the visit itself, so the id the patient already holds stays his.
+        $this->assertSame($appointmentId, $moved->json('appointment_id'));
     }
 
     public function test_the_doctor_schedule_lists_published_versions_only(): void
