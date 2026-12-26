@@ -10,12 +10,17 @@ class ProviderSpecialty {
     required this.name,
     this.sortOrder = 0,
     this.doctorsCount = 0,
+    this.photoUrl,
   });
 
   final String id;
   final String name;
   final int sortOrder;
   final int doctorsCount;
+
+  /// What the centre set as this specialty's picture, or null when it set none:
+  /// the disc then falls back to its icon rather than drawing an empty frame.
+  final String? photoUrl;
 
   /// A specialty a patient can actually reach: the API hides the count for the
   /// ones it wants kept, and a row with nobody in it is dropped here too.
@@ -27,6 +32,7 @@ class ProviderSpecialty {
       name: '${json['name'] ?? ''}'.trim(),
       sortOrder: _int(json['sort_order']),
       doctorsCount: _int(json['doctors_count']),
+      photoUrl: _text(json['photo_url']),
     );
   }
 
@@ -35,7 +41,13 @@ class ProviderSpecialty {
     'name': name,
     'sort_order': sortOrder,
     'doctors_count': doctorsCount,
+    if (photoUrl != null) 'photo_url': photoUrl,
   };
+
+  static String? _text(Object? value) {
+    final text = '${value ?? ''}'.trim();
+    return text.isEmpty ? null : text;
+  }
 
   static int _int(Object? value) {
     if (value is int) {
