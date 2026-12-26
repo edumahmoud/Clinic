@@ -50,8 +50,8 @@ final class PushWordsTest extends TestCase
         // The new time leads, and the time it moved from follows it on the same line.
         $this->assertStringContainsString('الموعد الجديد', (string) $words['body']);
         $this->assertStringContainsString('كان', (string) $words['body']);
-        $this->assertStringContainsString('٣:٠٠ م', (string) $words['body']);
-        $this->assertStringContainsString('١٢:٠٠ م', (string) $words['body']);
+        $this->assertStringContainsString('3:00 م', (string) $words['body']);
+        $this->assertStringContainsString('12:00 م', (string) $words['body']);
     }
 
     public function test_a_doctor_is_a_doctor_in_every_sentence(): void
