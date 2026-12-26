@@ -232,6 +232,10 @@ final class ProviderPatientController extends Controller
                 'a.id',
                 'a.starts_at',
                 'a.status',
+                // The call centre's axis travels with the visit: without it the file drew
+                // a booked visit as «مؤكد», because a status of confirmed was all it had
+                // to go on and the call had not been made yet.
+                'a.confirmation_state',
                 'a.booking_reference',
                 'du.name as doctor_name',
                 's.name_ar as service_name_ar',
@@ -283,6 +287,7 @@ final class ProviderPatientController extends Controller
                 'id' => (string) $visit->id,
                 'starts_at' => (string) $visit->starts_at,
                 'status' => (string) $visit->status,
+                'confirmation_state' => $visit->confirmation_state === null ? null : (string) $visit->confirmation_state,
                 'booking_reference' => $visit->booking_reference === null ? null : (string) $visit->booking_reference,
                 'doctor_name' => $visit->doctor_name,
                 'service_name' => $visit->service_name_ar ?? $visit->service_name_en,
