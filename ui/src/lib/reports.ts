@@ -121,6 +121,9 @@ export function useReports(
   // is looking at: a strip that ignored it would print the centre's day above one
   // branch's list without saying so.
   branchId: string | null = null,
+  // A counter the screen bumps when it knows the ledger moved. The hook has no other way
+  // to hear about a payment recorded through another request: its deps are the range.
+  revision = 0,
 ): { data: ReportBundle; state: LoadState; forbidden: boolean } {
   const [data, setData] = useState<ReportBundle>({ appointments: null, rates: null, revenue: [] });
   const [state, setState] = useState<LoadState>("idle");
@@ -187,7 +190,7 @@ export function useReports(
     return () => {
       live = false;
     };
-  }, [providerId, from, to, branchId]);
+  }, [providerId, from, to, branchId, revision]);
 
   return { data, state, forbidden };
 }
@@ -196,6 +199,7 @@ export function useReports(
 export function useLedgerToday(
   providerId: string | null,
   branchId: string | null = null,
+  revision = 0,
 ): { rows: ReportBundle["revenue"]; state: LoadState; forbidden: boolean } {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo",
@@ -203,7 +207,7 @@ export function useLedgerToday(
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const { data, state, forbidden } = useReports(providerId, today, today, branchId);
+  const { data, state, forbidden } = useReports(providerId, today, today, branchId, revision);
 
   return { rows: data.revenue, state, forbidden };
 }
