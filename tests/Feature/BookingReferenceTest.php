@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\BookingReference;
+use App\Booking\BookingResult;
 use App\Booking\BookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,7 +105,7 @@ final class BookingReferenceTest extends TestCase
         return DB::transaction(static fn (): string => BookingReference::mint($providerId, $serviceId));
     }
 
-    private function book(array $context, string $key, int $inDays = 2): \App\Booking\BookingResult
+    private function book(array $context, string $key, int $inDays = 2): BookingResult
     {
         $slot = $this->makeSlot(
             $context['provider'],
