@@ -23,14 +23,42 @@ const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string;
 };
 
 /** The hour and minute alone: the day is the row's own label above it. */
-const hourOnly = (iso: string): string =>
-  new Intl.DateTimeFormat("en-GB", {
+const hourOnly = (iso: string): string => {
+  // A timestamp and a database datetime both reach here, and appending "Z" to one that
+  // already carries it made an invalid date.
+  const at = new Date(iso.includes("T") ? iso : `${iso.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(at.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Cairo",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  }).format(new Date(iso.replace(" ", "T") + "Z"));
+  }).format(at);
+};
 
+
+/**
+ * A slot's own clock, written the way the rest of the screen writes a time.
+ *
+ * A slot arrives as a timestamp, not as "HH:MM", so handing it straight to time12 read the
+ * hours as NaN. The minutes are taken in the branch's own zone first.
+ */
+const slotTime12 = (iso: string): string => {
+  const at = new Date(iso.includes("T") ? iso : `${iso.replace(" ", "T")}Z`);
+
+  if (Number.isNaN(at.getTime())) return "";
+
+  return time12(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(at),
+  );
+};
 
 const dayHeading = (day: string): string =>
   new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
@@ -892,7 +920,7 @@ export function AppointmentDrawer({
                                 onClick={() => void bookSession(slot.id)}
                                 className="rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--ink)] transition hover:bg-[var(--wash)]"
                               >
-                                {dayLabel(slot.startsAt.slice(0, 10), appointment.timezone)} · {time12(slot.startsAt)}
+                                {dayLabel(slot.startsAt.slice(0, 10), appointment.timezone)} · {slotTime12(slot.startsAt)}
                               </button>
                             ))}
                           </div>
