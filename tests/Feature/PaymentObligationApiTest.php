@@ -310,9 +310,9 @@ final class PaymentObligationApiTest extends TestCase
                 ->count()
         );
 
+        // One obligation per appointment: the same row, repriced.
         $newObligation = (array) DB::table('payment_obligations')
             ->where('appointment_id', (string) $moved->appointmentId)
-            ->where('state', '!=', 'void')
             ->first();
 
         $this->assertSame(40000, (int) $newObligation['amount_minor']);

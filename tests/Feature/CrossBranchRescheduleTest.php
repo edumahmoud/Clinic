@@ -71,10 +71,9 @@ final class CrossBranchRescheduleTest extends TestCase
 
         // A different service at a different branch is a different amount: the old
         // obligation is voided and a new one opened, both on this same visit.
-        $this->assertSame(1, DB::table('payment_obligations')->where('appointment_id', $appointmentId)->where('state', 'void')->count());
         $this->assertSame(
             40000,
-            (int) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->where('state', '!=', 'void')->value('amount_minor')
+            (int) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('amount_minor')
         );
     }
 

@@ -1081,20 +1081,30 @@ final class BookingService
                     ->update(['status' => 'held', 'updated_at' => $now]);
 
                 if ($offeringChanged) {
-                    // A different service is a different amount: close the old obligation
-                    // and open a new one at the new price, on this same visit.
+                    // A different service is a different amount. The visit keeps its one
+                    // obligation - the schema allows exactly one per appointment - so the
+                    // row is repriced rather than replaced, and the change is written into
+                    // its own history.
                     if ($obligationRow !== null) {
                         DB::table('payment_obligations')
                             ->where('provider_id', $providerId)
                             ->where('id', (string) $obligationRow['id'])
-                            ->update(['state' => 'void', 'updated_at' => $now]);
+                            ->update([
+                                'amount_minor' => (int) $offeringRow['price_minor'],
+                                'price_minor' => (int) $offeringRow['price_minor'],
+                                'currency' => (string) $offeringRow['currency'],
+                                'collection_policy' => (string) $offeringRow['collection_policy'],
+                                'payment_method' => (string) $offeringRow['collection_policy'] === 'online_required' ? 'online' : 'cash',
+                                'state' => 'unpaid',
+                                'updated_at' => $now,
+                            ]);
 
                         DB::table('payment_obligation_status_history')->insert([
                             'id' => (string) Str::uuid(),
                             'provider_id' => $providerId,
                             'obligation_id' => (string) $obligationRow['id'],
                             'from_status' => (string) $obligationRow['state'],
-                            'to_status' => 'void',
+                            'to_status' => 'unpaid',
                             'reason' => 'superseded_by_reschedule',
                             'actor_user_id' => $actorUserId,
                             'actor_role' => $actorRole,
@@ -1102,19 +1112,20 @@ final class BookingService
                             'correlation_id' => $correlationId,
                             'created_at' => $now,
                         ]);
+                    } else {
+                        ObligationService::createForAppointment(
+                            $providerId,
+                            $appointmentId,
+                            (int) $offeringRow['price_minor'],
+                            (string) $offeringRow['currency'],
+                            (string) $offeringRow['collection_policy'],
+                            (string) $offeringRow['collection_policy'] === 'online_required' ? 'online' : 'cash',
+                            $actorUserId,
+                            $correlationId,
+                        );
                     }
-
-                    ObligationService::createForAppointment(
-                        $providerId,
-                        $appointmentId,
-                        (int) $offeringRow['price_minor'],
-                        (string) $offeringRow['currency'],
-                        (string) $offeringRow['collection_policy'],
-                        (string) $offeringRow['collection_policy'] === 'online_required' ? 'online' : 'cash',
-                        $actorUserId,
-                        $correlationId,
-                    );
                 }
+
                 // Same service: the obligation already hangs on this visit and follows it.
 
                 // One row for the move, and it names both times: this is the row the
