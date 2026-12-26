@@ -565,5 +565,5 @@ final class MarketplaceController extends Controller
                 ];
             }, $rows),
         ]);
-    }}
+    }
 }
