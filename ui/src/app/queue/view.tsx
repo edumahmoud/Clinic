@@ -1,0 +1,197 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Visit } from "@/lib/visits";
+import type { LoadState } from "@/lib/visits";
+
+/**
+ * The waiting room's own screen: what is on the wall, not a page in the console.
+ *
+ * A person sitting in a reception looks up at this. It answers three questions and no
+ * others - who is in with the doctor now, who goes next, and who is still waiting - and it
+ * answers them with the booking reference, because that is the only name the room is
+ * allowed to read. A patient's name on a screen by the door tells everyone in the room who
+ * is being treated and for what, so the reference is the whole of what it shows.
+ *
+ * No console chrome: no sidebar, no header, no buttons. It is meant to sit open on a
+ * monitor all day, so it refreshes itself and says, in one quiet line at the bottom, when
+ * it last managed to read and whether that read is current.
+ */
+export function QueueView({
+  rows,
+  state,
+  staleSince,
+  centre,
+  now,
+}: {
+  rows: Visit[];
+  state: LoadState;
+  staleSince: string | null;
+  centre: string;
+  now: Date;
+}) {
+  const serving = pickServing(rows);
+  const waiting = pickWaiting(rows);
+  const next = pickNext(rows);
+  const finished = rows.filter((row) => row.status === "completed").length;
+
+  return (
+    <main className="flex min-h-screen flex-col gap-8 p-8 lg:p-12">
+      <header className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--line)] pb-6">
+        <div>
+          <p className="text-[15px] font-semibold text-[var(--muted)]">{centre}</p>
+          <h1 className="mt-1 text-[34px] font-bold leading-tight text-[var(--ink)] lg:text-[42px]">قائمة الانتظار</h1>
+        </div>
+        <p className="text-[30px] font-bold tabular-nums text-[var(--ink-soft)] lg:text-[38px]" dir="ltr">
+          {clock(now)}
+        </p>
+      </header>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-8">
+          <section aria-labelledby="serving">
+            <h2 id="serving" className="text-[15px] font-semibold tracking-wide text-[var(--muted)]">الآن في العيادة</h2>
+            <Panel quiet={serving === null}>
+              {serving === null ? (
+                <p className="text-[26px] font-semibold text-[var(--muted)]">لا أحد داخل العيادة الآن</p>
+              ) : (
+                <>
+                  <p className="text-[52px] font-bold leading-none tabular-nums text-[var(--ink)] lg:text-[64px]" dir="ltr">
+                    {serving.ref}
+                  </p>
+                  <p className="mt-3 text-[24px] font-semibold text-[var(--ink-soft)]">{doctor(serving)}</p>
+                  <p className="mt-1 text-[16px] text-[var(--muted)]">
+                    {serving.serviceName} — دخل {time(serving.startedAt ?? serving.checkedInAt)}
+                  </p>
+                </>
+              )}
+            </Panel>
+          </section>
+
+          <section aria-labelledby="next">
+            <h2 id="next" className="text-[15px] font-semibold tracking-wide text-[var(--muted)]">التالي</h2>
+            <Panel quiet={next === null}>
+              {next === null ? (
+                <p className="text-[24px] font-semibold text-[var(--muted)]">لا موعد تالٍ اليوم</p>
+              ) : (
+                <>
+                  <p className="text-[40px] font-bold leading-none tabular-nums text-[var(--ink)]" dir="ltr">
+                    {next.ref}
+                  </p>
+                  <p className="mt-2 text-[20px] font-semibold text-[var(--ink-soft)]">{doctor(next)}</p>
+                  <p className="mt-1 text-[15px] text-[var(--muted)]">
+                    {next.serviceName} — {next.time}
+                  </p>
+                </>
+              )}
+            </Panel>
+          </section>
+        </div>
+
+        <section aria-labelledby="waiting" className="flex min-h-0 flex-col">
+          <div className="flex items-baseline justify-between">
+            <h2 id="waiting" className="text-[15px] font-semibold tracking-wide text-[var(--muted)]">في الانتظار</h2>
+            <span className="text-[15px] tabular-nums text-[var(--muted)]">{waiting.length === 0 ? "" : `${waiting.length}`}</span>
+          </div>
+
+          {waiting.length === 0 ? (
+            <div className="mt-3 flex flex-1 items-center justify-center rounded-[4px] border border-dashed border-[var(--line)] px-6 py-16">
+              <p className="text-[24px] font-semibold text-[var(--muted)]">لا يوجد أحد في الانتظار</p>
+            </div>
+          ) : (
+            <ol className="mt-3 flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {waiting.map((row) => (
+                <li key={row.id} className="flex items-baseline justify-between gap-4 py-4">
+                  <span className="text-[34px] font-bold tabular-nums text-[var(--ink)]" dir="ltr">
+                    {row.ref}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[19px] font-semibold text-[var(--ink-soft)]">{doctor(row)}</span>
+                  <span className="text-[16px] tabular-nums text-[var(--muted)]">{row.time}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+
+      <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4 text-[14px] text-[var(--muted)]">
+        <p>
+          {state === "ready"
+            ? `آخر تحديث ${clock(now)} — يتحدث تلقائيًا كل دقيقة`
+            : staleSince === null
+              ? "جارٍ التحديث…"
+              : `تعذر التحديث — آخر قراءة ${staleSince}`}
+        </p>
+        <p className="tabular-nums">
+          {rows.length === 0 ? "لا مواعيد اليوم" : `مواعيد اليوم ${rows.length} — انتهى ${finished}`}
+        </p>
+      </footer>
+    </main>
+  );
+}
+
+/** A panel that keeps its shape when it has nothing to say. */
+function Panel({ quiet, children }: { quiet: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={
+        quiet
+          ? "mt-3 flex min-h-[190px] flex-col justify-center rounded-[4px] border border-dashed border-[var(--line)] px-6 py-8"
+          : "mt-3 flex min-h-[190px] flex-col justify-center rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-6 py-8"
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The doctor, as every patient-facing sentence says it: «د. فلان». */
+function doctor(row: Visit): string {
+  const name = row.doctorName.trim();
+  if (name === "") return "طبيب";
+  return name.startsWith("د.") || name.startsWith("د ") ? name : `د. ${name}`;
+}
+
+function pickServing(rows: Visit[]): Visit | null {
+  const inside = rows.filter((row) => row.status === "in_progress");
+  if (inside.length === 0) return null;
+  return [...inside].sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? ""))[0];
+}
+
+/** Everyone who arrived and has not been taken in yet, in the order they arrived. */
+function pickWaiting(rows: Visit[]): Visit[] {
+  return rows
+    .filter((row) => row.status === "checked_in")
+    .sort((a, b) => (a.checkedInAt ?? a.time).localeCompare(b.checkedInAt ?? b.time));
+}
+
+/** The next visit today that has not started: an arrival waiting, or a booked time still to come. */
+function pickNext(rows: Visit[]): Visit | null {
+  const ahead = rows.filter((row) => row.status === "confirmed" || row.status === "pending_approval");
+  if (ahead.length === 0) return null;
+  return [...ahead].sort((a, b) => a.time.localeCompare(b.time))[0];
+}
+
+function clock(now: Date): string {
+  return now.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hour12: true });
+}
+
+function time(value: string | null): string {
+  if (value === null || value === "") return "—";
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return "—";
+  return at.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hour12: true });
+}
+
+/** The clock in the header ticks on its own, so a screen left open all day is never showing yesterday. */
+export function useClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return now;
+}
