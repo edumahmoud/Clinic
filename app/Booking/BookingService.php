@@ -1148,6 +1148,22 @@ final class BookingService
                     $actorRole,
                     $spoken,
                     $correlationId,
+                    $oldStartsAt->toDateTimeString(),
+                );
+
+                // The old time in a field, not only in a sentence: the patient's card
+                // strikes through the time the visit came from, and a sentence is not
+                // something a screen can read back.
+                app(AuditLog::class)->record(
+                    $providerId,
+                    $actorUserId,
+                    null,
+                    'appointment.rescheduled',
+                    'appointment',
+                    $appointmentId,
+                    ['starts_at' => $oldStartsAt->toDateTimeString()],
+                    ['starts_at' => $newStartsAt->toDateTimeString()],
+                    $destinationBranch,
                 );
 
                 if ($movedByStaff) {

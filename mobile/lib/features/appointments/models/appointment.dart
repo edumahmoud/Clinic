@@ -18,6 +18,7 @@ class Appointment {
     this.rescheduledFromId,
     this.replacedById,
     this.rescheduledTo,
+    this.previousStartsAt,
     this.reason,
     this.graceMinutes,
     this.doctorName,
@@ -60,6 +61,11 @@ class Appointment {
   /// The moment the reception moved this booking to, and why. Null when the
   /// booking was never moved.
   final DateTime? rescheduledTo;
+
+  /// The time the visit came from, when the centre or the patient moved it. The card
+  /// draws the new time as the thing to read and this one struck through beneath it,
+  /// and it says nothing at all when the API does not send it.
+  final DateTime? previousStartsAt;
 
   /// What the centre wrote about the move or the cancellation.
   final String? reason;
@@ -150,6 +156,7 @@ class Appointment {
     rescheduledTo: tryParseApiInstant(
       '${json['rescheduled_at'] ?? json['rescheduled_to_at'] ?? json['moved_to_at'] ?? ''}',
     ),
+    previousStartsAt: tryParseApiInstant('${json['previous_starts_at'] ?? ''}'),
     cancelDeadline: tryParseApiInstant(
       '${json['reschedule_deadline_at'] ?? json['cancellation_deadline_at'] ?? ''}',
     ),

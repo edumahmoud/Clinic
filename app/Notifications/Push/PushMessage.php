@@ -62,9 +62,12 @@ final class PushMessage
             // A visit that moved: the patient is told it moved, and told when it moved
             // to. Without this the event fell to the registry, found nothing to say and
             // the push was skipped as `nothing_to_say` - a silent move.
+            // A visit moved earlier is not postponed, and «تأجيل» told patients the
+            // wrong thing about the wrong direction. One wording for both ways, the new
+            // time first, then the time it came from.
             'appointment.rescheduled' => [
-                'title' => 'تم تأجيل موعدك',
-                'body' => 'الموعد الجديد '.self::when($payload, 'مع '),
+                'title' => 'تم تغيير الموعد',
+                'body' => 'الموعد الجديد '.self::when($payload, 'مع ').self::was($payload),
                 'data' => $data,
             ],
             'appointment.cancelled' => [
@@ -179,6 +182,47 @@ final class PushMessage
     private static function takenOnThePhone(array $payload): bool
     {
         return ($payload['booking_channel'] ?? null) === BookingChannels::CALL_CENTER;
+    }
+
+    /**
+     * The time the visit came from, on the same line as the new one.
+     *
+     * A lock screen has room for one line, so the old time is named only as precisely as
+     * it needs to be: the clock when the visit moved within its day, the day as well when
+     * it moved to another one.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function was(array $payload): string
+    {
+        $previous = trim((string) ($payload['previous_starts_at'] ?? ''));
+
+        if ($previous === '') {
+            return '';
+        }
+
+        try {
+            $old = CarbonImmutable::parse($previous)->locale('ar');
+        } catch (\Throwable) {
+            return '';
+        }
+
+        $now = trim((string) ($payload['starts_at'] ?? ''));
+        $sameDay = false;
+
+        if ($now !== '') {
+            try {
+                $sameDay = CarbonImmutable::parse($now)->locale('ar')->isSameDay($old);
+            } catch (\Throwable) {
+                $sameDay = false;
+            }
+        }
+
+        $spoken = $sameDay
+            ? $old->translatedFormat('g:i a')
+            : $old->translatedFormat('l j F').' · '.$old->translatedFormat('g:i a');
+
+        return ' · كان '.$spoken;
     }
 
     /**
