@@ -59,8 +59,6 @@ final class CatalogueController extends Controller
             ->where('ends_at', '>', now()->utc()->toDateTimeString())
             ->exists();
 
-        $offers = app(Offers::class);
-
         // An offering is a service sold for a doctor at a branch, and the screen reads it
         // as one row: without the service's own names it had nothing to print but the word
         // «خدمة». The names travel with the row, in both languages, so a screen never has
@@ -89,7 +87,7 @@ final class CatalogueController extends Controller
                 's.category_id',
                 'c.name as category_name',
             ])
-            ->map(static function (object $row) use ($provider, $hasLiveOffer, $offers): array {
+            ->map(function (object $row) use ($hasLiveOffer, $provider): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -108,20 +106,14 @@ final class CatalogueController extends Controller
                     'price_minor' => $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
                     // The desk quotes the price the patient pays: an offer here is the
                     // same one the patient sees, so both sides say the same number.
-                    'offer' => ($hasLiveOffer && $offering['price_minor'] !== null)
-                        ? (static function (?array $best): ?array {
-                            return $best === null ? null : [
-                                'label' => (string) $best['label'],
-                                'discount_minor' => (int) $best['discount_minor'],
-                                'final_minor' => (int) $best['final_minor'],
-                            ];
-                        })($offers->best(
+                    'offer' => $hasLiveOffer
+                        ? app(Offers::class)->shape(
                             $provider,
-                            (int) $offering['price_minor'],
+                            $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
                             (string) $offering['provider_service_id'],
                             (string) $offering['doctor_profile_id'],
                             $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
-                        ))
+                        )
                         : null,
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],

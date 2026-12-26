@@ -16,6 +16,38 @@ use Illuminate\Support\Facades\DB;
 final class Offers
 {
     /**
+     * The offer for one price, in the shape a screen reads.
+     *
+     * The reads send this next to the published price, so a screen never has to
+     * work out an offer for itself and cannot show a number the till disagrees with.
+     *
+     * @return array{label: string, discount_minor: int, final_minor: int}|null
+     */
+    public function shape(
+        string $providerId,
+        ?int $priceMinor,
+        ?string $serviceId = null,
+        ?string $doctorId = null,
+        ?string $branchId = null,
+    ): ?array {
+        if ($priceMinor === null) {
+            return null;
+        }
+
+        $best = $this->best($providerId, $priceMinor, $serviceId, $doctorId, $branchId);
+
+        if ($best === null) {
+            return null;
+        }
+
+        return [
+            'label' => (string) $best['label'],
+            'discount_minor' => (int) $best['discount_minor'],
+            'final_minor' => (int) $best['final_minor'],
+        ];
+    }
+
+    /**
      * The best offer for one price, and what it takes off.
      *
      * @return array{id: string, label: string, discount_minor: int, final_minor: int}|null

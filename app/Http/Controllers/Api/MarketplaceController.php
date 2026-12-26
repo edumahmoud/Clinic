@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Booking\BranchTime;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MarketplaceAvailabilityRequest;
+use App\Pricing\Offers;
 use App\Scheduling\Availability;
 use App\Support\BranchProfile;
 use App\Support\Branding;
@@ -248,15 +249,13 @@ final class MarketplaceController extends Controller
             ->where('ends_at', '>', now()->utc()->toDateTimeString())
             ->exists();
 
-        $offers = app(\App\Pricing\Offers::class);
-
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
             ->whereIn('provider_service_id', $directServices)
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor, $serviceNames, $hasLiveOffer, $offers, $provider): array {
+            ->map(function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor, $serviceNames, $hasLiveOffer, $provider): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -289,22 +288,16 @@ final class MarketplaceController extends Controller
                     'duration_minutes' => (int) $offering['duration_minutes'],
                     // Undetermined is null, not zero: the app draws «يُحدد لاحقاً».
                     'price_minor' => $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
-                    // An offer is shown as an offer: the price the centre published stays
-                    // the price, and what the patient pays is the offer's own number.
-                    'offer' => ($hasLiveOffer && $offering['price_minor'] !== null)
-                        ? (static function (?array $best): ?array {
-                            return $best === null ? null : [
-                                'label' => (string) $best['label'],
-                                'discount_minor' => (int) $best['discount_minor'],
-                                'final_minor' => (int) $best['final_minor'],
-                            ];
-                        })($offers->best(
+                    // An offer is shown as an offer: the price the centre published
+                    // stays the price, and what the patient pays is the offer's number.
+                    'offer' => $hasLiveOffer
+                        ? app(Offers::class)->shape(
                             $provider,
-                            (int) $offering['price_minor'],
+                            $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
                             (string) $offering['provider_service_id'],
                             (string) $offering['doctor_profile_id'],
                             $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
-                        ))
+                        )
                         : null,
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
