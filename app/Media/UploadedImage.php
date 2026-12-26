@@ -87,7 +87,7 @@ final class UploadedImage
         }
 
         try {
-            $image = new \Imagick();
+            $image = new \Imagick;
             $image->readImageBlob($bytes);
             $image->setImageFormat('webp');
             $image->setImageCompressionQuality(self::QUALITY);

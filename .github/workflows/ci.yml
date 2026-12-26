@@ -76,7 +76,7 @@ jobs:
           php artisan key:generate --ansi
 
       - name: Code style
-        run: ./vendor/bin/pint --test
+        run: ./vendor/bin/pint --test -v
 
       - name: Static analysis
         run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress

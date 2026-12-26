@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Media\UploadedImage;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
+use App\Media\UploadedImage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +48,6 @@ final class ProviderServicePhotoController extends Controller
         // answer says image/webp so every reader decodes the same thing.
         $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
         $bytes = $image['bytes'];
-
 
         if (! is_string($bytes) || $bytes === '') {
             return response()->json(['reason' => 'photo_not_stored'], 500);

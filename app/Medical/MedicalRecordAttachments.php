@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Medical;
 
-use App\Media\UploadedImage;
 use App\Authorization\ClinicalAccess;
+use App\Media\UploadedImage;
 use App\Support\ProviderSlug;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
