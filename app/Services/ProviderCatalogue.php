@@ -462,9 +462,12 @@ final class ProviderCatalogue
         string $timezone,
         array $rules,
     ): array {
-        $doctorExists = $doctorProfileId !== '' && DB::table('doctor_profiles')
-            ->where('id', $doctorProfileId)
-            ->where('provider_id', $providerId)
+        // A doctor profile names its person, not its centre: the membership is what says
+        // this doctor works here.
+        $doctorExists = $doctorProfileId !== '' && DB::table('doctor_profiles as profiles')
+            ->join('provider_memberships as memberships', 'memberships.user_id', '=', 'profiles.user_id')
+            ->where('profiles.id', $doctorProfileId)
+            ->where('memberships.provider_id', $providerId)
             ->exists();
 
         if (! $doctorExists) {
