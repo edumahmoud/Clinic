@@ -468,7 +468,13 @@ export default function ServicesPage() {
                             <div className="flex shrink-0 items-center gap-2">
                               {offering.offer === null ? (
                                 <span className="text-[12px] font-bold text-[var(--brand)]">
-                                  {priceText(offering.priceMinor, offering.currency)}
+                                  {/* Zero is a price the centre set, and the app says
+                                      «مجانًا» for it; the console says the same word so the
+                                      two screens cannot describe one service two ways. An
+                                      undetermined price is null, and reads «يُحدد لاحقاً». */}
+                                  {offering.priceMinor === 0
+                                    ? "مجانًا"
+                                    : priceText(offering.priceMinor, offering.currency)}
                                 </span>
                               ) : (
                                 // The offer is shown as an offer: the published price stays

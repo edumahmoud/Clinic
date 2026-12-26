@@ -580,6 +580,85 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
   });
 
+  // The mark is an animation, so it is photographed as one: four frames taken at known
+  // moments. Frame 1 is before the beat - the mark is not drawn. Frame 2 is inside the
+  // draw, so the circle is part-way round. Frame 3 is near the end of the draw. Frame 4
+  // is after the words arrive. A screen that drew the mark instantly would show the same
+  // finished circle in all four, which is the bug this test exists to catch.
+  // The screen arrives as a sequence, so it is photographed as one: five frames at known
+  // moments. 100ms: nothing drawn yet. 250ms: the circle part-way round. 520ms: the tick
+  // part-way along its path. 800ms: the heading has arrived and the line is following.
+  // 1400ms: the card is in place and the screen is finished. A screen that drew
+  // everything at once would show the same finished picture in all five.
+  testWidgets('golden: the result screen draws itself in sequence', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    final slot = Slot(
+      id: 'slot-0',
+      startsAt: DateTime(2027, 3, 10, 10),
+      endsAt: DateTime(2027, 3, 10, 10, 30),
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        BookingConfirmedPage(
+          outcome: const BookingOutcome(
+            status: 'confirmed',
+            appointmentId: 'appt1',
+            reference: 'BK-1001',
+          ),
+          offering: _offering(),
+          slot: slot,
+          providerName: 'عيادة سمايل',
+          serviceName: 'كشف أسنان',
+        ),
+      ),
+    );
+
+    // The first painted frame: the screen is on the glass and nothing is drawn yet.
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/90_result_sequence_0100_ar.png'),
+    );
+
+    // The beat after the first frame, then the circle starts.
+    await tester.pump(const Duration(milliseconds: 420));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/90b_result_sequence_0420_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 150));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/91_result_sequence_0250_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 270));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/92_result_sequence_0520_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 280));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/93_result_sequence_0800_ar.png'),
+    );
+
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/94_result_sequence_1400_ar.png'),
+    );
+
+    // The screen at rest: the sequence is over and nothing is still moving.
+    await tester.pump(const Duration(milliseconds: 600));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/95_result_at_rest_ar.png'),
+    );
+  });
+
   testWidgets('golden: my bookings, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(harness.screen(const MyBookingsPage()));

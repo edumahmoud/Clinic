@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'clock.dart';
+
 /// What the patient sees on a service card. The catalogue calls a visit a
 /// "كشف"; the app says what the visit is for and drops the word.
 String cleanServiceName(String name) {
@@ -93,8 +95,23 @@ String formatTime(DateTime value, String locale) {
   return '\u2066$text\u2069';
 }
 
-String formatDayTime(DateTime value, String locale) =>
-    '${formatDay(value, locale)} · ${formatTime(value, locale)}';
+/// "الأربعاء، ١٠ مارس، ١٠:٠٠ ص" - the weekday, then the date, then the time.
+///
+/// One order everywhere the app prints an appointment: the weekday first because a
+/// patient books by the day, then the date, then the hour. The year is written only when
+/// the visit is not in this year - a year on every line is noise, and a year on none is
+/// wrong the moment a visit is booked for next January.
+String formatDayTime(DateTime value, String locale, {DateTime? now}) {
+  final String comma = locale.startsWith('ar') ? '،' : ',';
+  final DateTime today = now ?? appNow();
+  final bool sameYear = value.year == today.year;
+  final String date = DateFormat(
+    sameYear ? 'EEEE d MMM' : 'EEEE d MMM yyyy',
+    locale,
+  ).format(value);
+
+  return '$date$comma ${formatTime(value, locale)}';
+}
 
 /// A day label for the date strip: today and tomorrow get words, the rest a date.
 String formatStripDay(
