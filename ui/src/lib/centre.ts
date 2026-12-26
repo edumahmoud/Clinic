@@ -1117,13 +1117,18 @@ export const rescheduleVisit = async (
 };
 
 export const bookSlot = async (
+  providerId: string,
   slotId: string,
   patientId: string,
   // A session of a treatment plan: the item this visit belongs to. Without it a
   // follow-up service is refused by the API, which is the point of the gate.
   planItemId?: string | null,
 ): Promise<{ appointment_id?: string; booking_reference?: string; status?: string; reason?: string }> => {
-  const answer = await fetch("/api/proxy/appointments", {
+  // The centre books through its own route, not the patient's. The patient route asks
+  // for a proved phone number, which is the number a patient books with; a member of
+  // staff has no such number and does not need one - their right to take the booking is
+  // the grant on the branch, and the provider route is where that is asked for.
+  const answer = await fetch(`/api/proxy/providers/${providerId}/appointments`, {
     method: "POST",
     cache: "no-store",
     headers: {

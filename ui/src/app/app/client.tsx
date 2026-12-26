@@ -540,7 +540,19 @@ const clinicNow = (): string =>
                     </span>
                   )}
                   <span className="w-[60px] shrink-0 text-end sm:w-[84px]">
-                    {isDoctor && showClinical ? (
+                    {!profile.readOnly && may(item, "start", isDoctor && showClinical) && item.status === "checked_in" ? (
+                      <button
+                        type="button"
+                        onClick={() => void move(item, "start")}
+                        disabled={busyVisit === item.id}
+                        className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                      >
+                        بدء
+                      </button>
+                    ) : isDoctor && showClinical ? (
+                      // The note is the doctor's second door, offered once the visit is
+                      // not waiting on him to start it: a row that needs his press says so
+                      // instead of pointing him at a screen that does not.
                       <Link href="/app/records" className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
                         السجل
                       </Link>

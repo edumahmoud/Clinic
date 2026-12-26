@@ -32,12 +32,18 @@ final class Workspace
 
         $memberships = DB::table('provider_memberships as m')
             ->join('providers as p', 'p.id', '=', 'm.provider_id')
+            // The doctor's own profile, when this member is one: starting and finishing a
+            // visit are the visit's own doctor's acts, and the console can only know which
+            // doctor this person is if the membership says so. A member with no profile
+            // answers null, and the console treats them as not that doctor.
+            ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
             ->where('m.user_id', $userId)
             ->orderBy('p.display_name')
             ->get([
                 'm.id',
                 'm.provider_id',
                 'm.status',
+                'd.id as doctor_profile_id',
                 // The post is the member's own label for their job, and the person is the
                 // only one who sees it here: without it a call-centre session falls back to
                 // the role and the header names the wrong desk.
@@ -94,6 +100,9 @@ final class Workspace
                     'provider_status' => (string) $membership->provider_status,
                     'membership_id' => $id,
                     'membership_status' => (string) $membership->status,
+                    'doctor_profile_id' => $membership->doctor_profile_id === null
+                        ? null
+                        : (string) $membership->doctor_profile_id,
                     'post' => $membership->post === null ? null : (string) $membership->post,
                     'job_title' => $membership->job_title === null ? null : (string) $membership->job_title,
                     'branch_id' => $branchId,

@@ -46,6 +46,10 @@ interface SessionValue {
   /** The centre's own face: its name, its two colours and its logo. */
   branding: CentreBranding;
   reloadBranding: () => Promise<void>;
+  /** Why the session could not be read, when it could not. Null once it is read. */
+  error: string | null;
+  /** Signed in, on the staff list, and not yet activated: the shell is not theirs to see. */
+  pending: boolean;
   signIn: (email: string, password: string) => Promise<SignInAnswer>;
   switchRole: (role: RoleId) => void;
   setBranch: (id: string) => void;
@@ -80,6 +84,13 @@ const roleOf = (membership: Membership | undefined): RoleId | null => {
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  // A phone on a moving connection loses a request now and then. That is not a verdict on
+  // the account, and it must not become an endless spinner: the failure is kept here and
+  // the shell offers the retry.
+  const [error, setError] = useState<string | null>(null);
+  // A member whose activation is still owed. The API answers with the row, so the account
+  // is real; what it lacks is the centre's yes. That is a screen with words, not a wait.
+  const [pending, setPending] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [role, setRoleState] = useState<RoleId | null>(null);
   const [account, setAccount] = useState<{ name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean; photoUrl: string | null }>({
@@ -190,9 +201,32 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       })(),
     });
 
-    const answer = (await fetch("/api/proxy/me/memberships", { cache: "no-store" })) as Response;
-    const body = answer.ok ? ((await answer.json()) as { data?: Membership[] }) : { data: [] };
-    const rows = (body.data ?? []).filter((row) => row.membership_status === "active");
+    // Where this person works decides which screen they get, so a lost answer is asked for
+    // once more before it is called a failure. Without this the account was signed in with
+    // no role, and the shell spun on «جارٍ التحميل…» for ever on a flaky phone connection.
+    let answer: Response | null = null;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      answer = await fetch("/api/proxy/me/memberships", { cache: "no-store" }).catch(() => null);
+
+      if (answer !== null && answer.ok) break;
+
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+
+    if (answer === null || !answer.ok) {
+      setError("memberships_unreachable");
+
+      return [];
+    }
+
+    setError(null);
+
+    const body = (await answer.json().catch(() => ({ data: [] }))) as { data?: Membership[] };
+    const answered = body.data ?? [];
+    const rows = answered.filter((row) => row.membership_status === "active");
+
+    setPending(answered.length > 0 && rows.length === 0);
 
     setMemberships(rows);
     setBranchNames(rows);
@@ -329,7 +363,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       providerId: membership?.provider_id ?? null,
       providerName: membership?.provider_name ?? null,
       account,
+      error,
+      pending,
       reloadAccount: async () => {
+        setError(null);
         await load();
       },
       branding,
@@ -342,7 +379,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       logout,
       reload: load,
     }),
-    [mounted, signedIn, role, profile, branchId, branchChosen, membership, memberships, account, branding, loadBranding, signIn, switchRole, setBranch, logout, load],
+    [mounted, signedIn, role, profile, branchId, branchChosen, membership, memberships, account, branding, error, pending, loadBranding, signIn, switchRole, setBranch, logout, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

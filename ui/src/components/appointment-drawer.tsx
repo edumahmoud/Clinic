@@ -411,7 +411,7 @@ export function AppointmentDrawer({
     setSessionBusy(true);
     setSessionFailure(null);
     try {
-      await bookSlot(slotId, appointment.patientId, sessionItem.id);
+      await bookSlot(providerId, slotId, appointment.patientId, sessionItem.id);
       setSessionItem(null);
       // The counter is the API's, so the panel asks again: a session that was booked has
       // to read as one of the three without the operator reopening the visit.
@@ -564,6 +564,12 @@ export function AppointmentDrawer({
   // checks above are the fallback for a row that carries no `can` yet.
   const allow = (action: string, fallback: boolean): boolean =>
     typeof appointment.can[action] === "boolean" ? appointment.can[action] === true : fallback;
+
+  // The screen says whether this member's post carries the desk's or the money's powers.
+  // The API answers per row, and its answer is the one that counts: the visit's own
+  // doctor holds no `operations` grant and still starts and finishes his visit. So a
+  // sheet is read-only only when the row offers this member nothing at all.
+  const sheetReadOnly = readOnly && !Object.values(appointment.can ?? {}).some((one) => one === true);
 
   // The phone decision belongs to the bookings the phone line took. The API answers that
   // per row now (can.confirm_booking / can.not_confirmed, false for a booking the desk
@@ -1038,7 +1044,7 @@ export function AppointmentDrawer({
               <p className="text-[12px] leading-5 text-[var(--muted)]">
                 لا خطة على هذا المريض بعد. تُفتح على طبيب هذه الزيارة وفرعها.
               </p>
-              {readOnly ? null : (
+              {sheetReadOnly ? null : (
                 <button
                   type="button"
                   onClick={() => void startThePlan()}
@@ -1116,7 +1122,7 @@ export function AppointmentDrawer({
                 ))}
               </div>
 
-              {readOnly ? null : addingItem ? (
+              {sheetReadOnly ? null : addingItem ? (
                 <div className="mt-2 space-y-2 border-t border-[var(--line-soft)] pt-2">
                   <p className="text-[12px] font-semibold text-[var(--ink)]">بند جديد</p>
                   {planServices.length === 0 ? (
@@ -1212,7 +1218,7 @@ export function AppointmentDrawer({
             </p>
           ) : null}
 
-          {readOnly ? (
+          {sheetReadOnly ? (
             <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[var(--muted)]">
               هذا الدور يقرأ الموعد فقط — لا صلاحية لتعديل الحالة.
             </p>

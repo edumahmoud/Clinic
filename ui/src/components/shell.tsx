@@ -272,12 +272,13 @@ function NavRow({
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId } = useSession();
+  const { profile, logout, branchId, setBranch, memberships, account, branding, mounted, signedIn, providerId, error: sessionError, pending, reloadAccount } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [waited, setWaited] = useState(false);
   // B is the shipped face of the rail: the shell and the content are one surface. A, the
   // dark rail, is still reachable at ?nav=rail so the two can be held side by side.
   const [railTone, setRailTone] = useState<"rail" | "paper">("paper");
@@ -412,6 +413,64 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [accountOpen, notifOpen]);
 
   const gate = sessionGate({ mounted, signedIn, hasProfile: profile !== null });
+
+  // On the staff list and not yet activated: the centre has not said yes yet, so there is
+  // no screen to wait for. The words say what to do, and the way out is a button.
+  if (mounted && pending) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[var(--bg)]">
+        <div className="max-w-[340px] px-4 text-center">
+          <div className="mx-auto mb-3 grid size-11 place-items-center rounded-[8px] bg-[var(--brand-tint)] text-[var(--brand)]">
+            <ShieldCheck size={20} />
+          </div>
+          <p className="text-[15px] font-bold text-[var(--ink)]">حسابك لسه ما اتفعّلش</p>
+          <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
+            أنت على قائمة موظفي المركز، وينتظر تفعيل مدير المركز. كلّم مدير المركز ليُفعّل حسابك، وبعدها ادخل تاني.
+          </p>
+          <button type="button" className="btn btn-soft btn-sm mt-3" onClick={logout}>
+            تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Signed in with no centre at all: the wizard's last step is where that account
+  // belongs, not a spinner. The platform grant has its own console instead.
+  useEffect(() => {
+    if (mounted && signedIn && sessionError === null && memberships.length === 0) {
+      router.replace(account.platform ? "/platform" : "/start");
+    }
+  }, [mounted, signedIn, sessionError, memberships.length, account.platform, router]);
+
+  useEffect(() => {
+    if (gate !== "waiting") {
+      setWaited(false);
+
+      return;
+    }
+
+    const timer = setTimeout(() => setWaited(true), 12000);
+
+    return () => clearTimeout(timer);
+  }, [gate]);
+
+  // A phone that lost its connection halfway must not be left on a spinner: the answer is
+  // said out loud, with the retry next to it. A wait longer than a page load says the same
+  // thing, because no answer is also an answer.
+  if (sessionError !== null || (gate === "waiting" && waited)) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[var(--bg)]">
+        <div className="max-w-[320px] px-4 text-center">
+          <p className="text-[14px] font-bold text-[var(--ink)]">تعذّر تحميل حسابك</p>
+          <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">الاتصال انقطع في النص. بياناتك زي ما هي — جرّب تاني.</p>
+          <button type="button" className="btn btn-primary mt-3" onClick={() => void reloadAccount()}>
+            حاول تاني
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (gate === "waiting") {
     return (
