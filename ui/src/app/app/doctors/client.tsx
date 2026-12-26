@@ -2,7 +2,7 @@
 
 import { Pencil, CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { PhotoView } from "@/components/photo-view";
 import { useSession } from "@/components/session";
@@ -75,6 +75,10 @@ export default function DoctorsPage() {
   const [editServices, setEditServices] = useState<
     Record<string, { offeringId: string | null; checked: boolean; price: string; later: boolean; branchId: string | null }>
   >({});
+  // What the services looked like when the dialog opened: a row nobody touched is a row
+  // nobody meant to write, and writing it is how a save turned into "some services were
+  // not saved" for a doctor whose services were never the subject.
+  const [editBaseline, setEditBaseline] = useState<Record<string, { checked: boolean; price: string; later: boolean; branchId: string | null }>>({});
   const [editPhoto, setEditPhoto] = useState<File | null>(null);
   const [editRemovePhoto, setEditRemovePhoto] = useState(false);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
@@ -133,6 +137,9 @@ export default function DoctorsPage() {
   const [week, setWeek] = useState<DoctorWeek | null>(null);
   const [weekState, setWeekState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [weekBranch, setWeekBranch] = useState("");
+  // The branch an unlinked service is about to join: a centre with one branch has only
+  // one answer, so it is chosen rather than asked.
+  const [branchToLink, setBranchToLink] = useState("");
   const [duration, setDuration] = useState(30);
   const [days, setDays] = useState<Record<number, AvailabilityDay>>({});
 
@@ -172,11 +179,24 @@ export default function DoctorsPage() {
     setAdding(true);
   };
 
+  // The service is offered in a branch, always: an offering with no branch is a row the
+  // week screen cannot open and the patient app cannot book. A centre with one branch is
+  // not asked a question with one answer - the branch is chosen for it.
+  useEffect(() => {
+    if (branches.length === 1 && branch === "") setBranch(branches[0].id);
+  }, [branches, branch]);
+
   const saveDoctor = async () => {
     if (providerId === null) return;
 
     if (name.trim() === "" || email.trim() === "") {
       toast("ناقص", "اسم الطبيب وبريده مطلوبان.", "warning");
+
+      return;
+    }
+
+    if (branches.length > 1 && branch === "") {
+      toast("اختر الفرع", "خدمات الطبيب تُسعَّر في فرع، والأسبوع يُحفظ لكل فرع على حدة.", "warning");
 
       return;
     }
@@ -374,6 +394,11 @@ export default function DoctorsPage() {
     }
 
     setEditServices(services);
+    setEditBaseline(
+      Object.fromEntries(
+        Object.entries(services).map(([id, row]) => [id, { checked: row.checked, price: row.price, later: row.later, branchId: row.branchId }]),
+      ),
+    );
     setEditing({
       membershipId: member.membership_id,
       doctorId: doctor.id,
@@ -383,6 +408,28 @@ export default function DoctorsPage() {
       specialty: specialties.find((one) => one.name === doctor.specialty)?.id ?? "",
       photoUrl: doctor.photoUrl,
     });
+  };
+
+  /**
+   * Why a service was not saved, in the words a manager can act on.
+   *
+   * The API answers a refusal with a `reason` and an unexpected failure with Laravel's
+   * own "Server Error", which is a sentence about the server and nothing about the
+   * service. Neither belongs on a screen next to a doctor's name.
+   */
+  const whyNotSaved = (body: { reason?: string; message?: string } | null): string => {
+    switch (body?.reason) {
+      case "offering_not_found":
+        return "الخدمة لم تعد موجودة على هذا الطبيب، حدّث الصفحة";
+      case "branch_not_found":
+        return "الفرع غير موجود، اختر فرعًا آخر";
+      case "approval_mode_retired":
+        return "الحجز بموافقة لم يعد متاحًا";
+      case "online_collection_not_available":
+        return "الدفع أونلاين غير متاح بعد";
+      default:
+        return "تعذّر حفظ هذه الخدمة، حاول مرة أخرى";
+    }
   };
 
   const saveEdit = async (): Promise<void> => {
@@ -441,6 +488,19 @@ export default function DoctorsPage() {
 
         if (service === undefined) continue;
 
+        // Nothing typed, nothing ticked, nothing changed: there is no request to send.
+        const before = editBaseline[serviceId];
+
+        if (
+          before !== undefined &&
+          before.checked === row.checked &&
+          before.price === row.price &&
+          before.later === row.later &&
+          before.branchId === row.branchId
+        ) {
+          continue;
+        }
+
         const amount = row.later ? null : row.price.trim() === "" ? null : Number(row.price);
         const ready = row.later || (amount !== null && Number.isFinite(amount) && amount >= 0);
 
@@ -465,7 +525,11 @@ export default function DoctorsPage() {
             }),
           }).catch(() => null);
 
-          if (answer === null || !answer.ok) notes.push(`${service.nameAr}: لم تُربط`);
+          if (answer === null || !answer.ok) {
+            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { reason?: string; message?: string } | null);
+
+            notes.push(`${service.nameAr}: ${whyNotSaved(body)}`);
+          }
 
           continue;
         }
@@ -495,15 +559,15 @@ export default function DoctorsPage() {
           const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${row.offeringId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "inactive" }),
+            body: JSON.stringify({ status: "retired" }),
           }).catch(() => null);
 
           if (answer === null || !answer.ok) {
             // The API's own sentence: a bare "did not remove" leaves the manager with no
             // idea whether it was a permission, a price, or the network.
-            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { message?: string } | null);
+            const body = answer === null ? null : ((await answer.json().catch(() => null)) as { reason?: string; message?: string } | null);
 
-            notes.push(`${service.nameAr}: ${body?.message ?? "لم يُزل، ولم يقل الخادم السبب."}`);
+            notes.push(`${service.nameAr}: ${whyNotSaved(body)}`);
           }
         }
       }
@@ -529,6 +593,38 @@ export default function DoctorsPage() {
     }
   };
 
+  // A service a doctor carries in no branch is a service whose week cannot be kept: the
+  // week is per branch. The screen that says so gives the way out itself instead of
+  // sending the person to another screen to find it.
+  const linkOffering = async (offeringId: string, branchId: string): Promise<void> => {
+    if (providerId === null || weekFor === null) return;
+
+    setBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${offeringId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ branch_id: branchId }),
+      });
+
+      if (!answer.ok) throw new Error(String(answer.status));
+
+      const read = await readWeek(providerId, weekFor.id);
+
+      setWeek(read);
+      const first = read.branches[0];
+
+      setWeekBranch(first?.branchId ?? "");
+      setDays(daysOf(first?.days ?? []));
+      toast("رُبط بالفرع", "الخدمة صارت في فرع، وأسبوعه جاهز للحفظ.", "success");
+      reload();
+    } catch {
+      toast("لم يُربط", "تعذّر ربط الخدمة بالفرع. حاول مرة أخرى.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openWeek = async (doctor: { id: string; name: string }) => {
     if (providerId === null) return;
 
@@ -545,6 +641,7 @@ export default function DoctorsPage() {
       const first = read.branches[0];
 
       setWeekBranch(first?.branchId ?? "");
+      setBranchToLink(first?.branchId ?? data.branches[0]?.id ?? "");
       setDays(daysOf(first?.days ?? []));
       setWeekState("ready");
     } catch {
@@ -604,6 +701,19 @@ export default function DoctorsPage() {
       setBusy(false);
     }
   };
+
+  // The services this doctor carries in no branch: the reason a week cannot be kept, and
+  // the thing the week screen fixes in place.
+  const unlinked =
+    weekFor === null
+      ? []
+      : data.offerings
+          .filter((one) => one.doctorId === weekFor.id && one.branchId === null)
+          .map((one) => ({
+            offeringId: one.id,
+            serviceName: data.services.find((service) => service.id === one.serviceId)?.nameAr ?? "خدمة",
+          }));
+
 
   return (
     <div className="page-enter">
@@ -1162,7 +1272,7 @@ export default function DoctorsPage() {
 
           <div>
             <label className="label" htmlFor="doctor-branch">
-              الفرع (اختياري)
+              الفرع
             </label>
             <select id="doctor-branch" className="input" value={branch} onChange={(event) => setBranch(event.target.value)}>
               <option value="">كل الفروع</option>
@@ -1310,16 +1420,47 @@ export default function DoctorsPage() {
         ) : weekState === "error" ? (
           <p className="py-8 text-center text-[14px] text-[var(--alert)]">تعذّر تحميل أسبوع هذا الطبيب.</p>
         ) : week !== null && week.branches.length === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-[14px] font-semibold text-[var(--ink)]">الطبيب غير مرتبط بخدمة في أي فرع بعد</p>
-            <p className="mx-auto mt-1 max-w-[420px] text-[12px] leading-5 text-[var(--muted)]">
-              الأسبوع يُحفظ لكل فرع على حدة، ولا فرع لهذا الطبيب حتى تُسند إليه خدمة في فرع. اربط خدمة به من شاشة
-              الخدمات والأسعار ثم عُد إلى هنا.
+          <div className="py-2">
+            <p className="text-[14px] font-semibold text-[var(--ink)]">لا فرع لخدمات هذا الطبيب بعد</p>
+            <p className="mt-1 max-w-[460px] text-[12px] leading-5 text-[var(--muted)]">
+              الأسبوع يُحفظ لكل فرع على حدة. اربط خدمة الطبيب بفرع من هنا مباشرة، أو أضف خدمة له أولًا.
             </p>
-            {/* The way out is a button, always: a sentence that names a screen the person
-                then has to find is not a step. */}
-            <Link href="/app/services" className="btn btn-primary btn-sm mt-3">
-              <Plus size={14} /> أضف خدمة لهذا الطبيب
+
+            {unlinked.length === 0 ? (
+              <p className="mt-3 text-[12px] text-[var(--muted)]">لا خدمات لهذا الطبيب بعد.</p>
+            ) : (
+              <div className="mt-3 divide-y divide-[var(--line-soft)] border-y border-[var(--line-soft)]">
+                {unlinked.map((one) => (
+                  <div key={one.offeringId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="text-[13px] text-[var(--ink)]">{one.serviceName}</span>
+                    <button
+                      type="button"
+                      disabled={busy || branchToLink === ""}
+                      onClick={() => void linkOffering(one.offeringId, branchToLink)}
+                      className="btn btn-primary btn-sm disabled:opacity-40"
+                    >
+                      اربطه بالفرع
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {data.branches.length > 1 ? (
+              <label className="mt-3 block max-w-[280px]">
+                <span className="label">الفرع</span>
+                <select className="input" value={branchToLink} onChange={(event) => setBranchToLink(event.target.value)}>
+                  {data.branches.map((one) => (
+                    <option key={one.id} value={one.id}>
+                      {one.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            <Link href="/app/services" className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--brand)] hover:underline">
+              <Plus size={12} /> أضف خدمة لهذا الطبيب
             </Link>
           </div>
         ) : week === null ? null : (

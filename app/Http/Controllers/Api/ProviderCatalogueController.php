@@ -128,7 +128,7 @@ final class ProviderCatalogueController extends Controller
             'description_ar' => ['nullable', 'string', 'max:2000'],
             'description_en' => ['nullable', 'string', 'max:2000'],
             'default_duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
-            'status' => ['nullable', 'in:active,inactive'],
+            'status' => ['nullable', 'in:active,paused,retired'],
         ], [
             'booking_letter.required' => 'الخدمة تحتاج حرفًا: كل حجز عليها يبدأ به. اختر حرفًا واحدًا من A إلى Z.',
             'booking_letter.size' => 'حرف لاتيني واحد فقط.',
@@ -161,7 +161,7 @@ final class ProviderCatalogueController extends Controller
             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'description_en' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'default_duration_minutes' => ['sometimes', 'integer', 'min:5', 'max:480'],
-            'status' => ['sometimes', 'in:active,inactive'],
+            'status' => ['sometimes', 'in:active,paused,retired'],
         ]);
 
         return $this->attempt(function () use ($request, $provider, $service, $data): JsonResponse {
@@ -195,7 +195,7 @@ final class ProviderCatalogueController extends Controller
             'price_undetermined' => ['sometimes', 'boolean'],
             'currency' => ['nullable', 'string', 'size:3'],
             'collection_policy' => ['nullable', 'in:online_required,pay_at_clinic,either'],
-            'status' => ['nullable', 'in:active,inactive'],
+            'status' => ['nullable', 'in:active,paused,retired'],
         ]);
 
         return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
@@ -226,7 +226,7 @@ final class ProviderCatalogueController extends Controller
             'price_undetermined' => ['sometimes', 'boolean'],
             'currency' => ['sometimes', 'string', 'size:3'],
             'collection_policy' => ['sometimes', 'in:online_required,pay_at_clinic,either'],
-            'status' => ['sometimes', 'in:active,inactive'],
+            'status' => ['sometimes', 'in:active,paused,retired'],
         ]);
 
         return $this->attempt(function () use ($request, $provider, $offering, $data): JsonResponse {
