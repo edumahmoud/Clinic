@@ -102,6 +102,7 @@ export function ManagerHome() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
+          name="kpi-appointments"
           label="مواعيد اليوم"
           value={loaded ? number(visits.length) : "—"}
           hint="كل الفروع المصرّح بها"
@@ -109,12 +110,14 @@ export function ManagerHome() {
           icon={<CalendarClock size={14} />}
         />
         <StatCard
+          name="kpi-arrived"
           label="وصلوا"
           value={loaded ? number(arrived) : "—"}
           hint={loaded && visits.length > 0 ? `${number(Math.round((arrived / visits.length) * 100))}% من مواعيد اليوم` : "لا مواعيد بعد"}
           icon={<UserRoundCheck size={14} />}
         />
         <StatCard
+          name="kpi-revenue"
           label="إيراد اليوم"
           value={revenue.state === "loading" ? "—" : money(revenue.net, weekMoney.currency || branding.currency || undefined)}
           hint="صافي المحصّل"
@@ -122,6 +125,7 @@ export function ManagerHome() {
           icon={<Wallet size={14} />}
         />
         <StatCard
+          name="kpi-missed"
           label="لم يحضروا"
           value={loaded ? number(missed) : "—"}
           hint={loaded && waiting > 0 ? `${number(waiting)} لم يصلوا بعد` : "لا غياب مسجّل"}
@@ -131,7 +135,7 @@ export function ManagerHome() {
 
       <div className="grid items-start gap-4 xl:grid-cols-3">
         <div className="grid gap-4 xl:col-span-2">
-          <DashCard>
+          <DashCard name="chart">
             <CardHead title="مواعيد الأسبوع" hint="آخر سبعة أيام، من واقع المواعيد المسجّلة" />
             {week.state === "loading" ? (
               <div className="h-[190px]" />
@@ -140,7 +144,7 @@ export function ManagerHome() {
             )}
           </DashCard>
 
-          <DashCard>
+          <DashCard name="next">
             <CardHead
               title="التالي اليوم"
               hint={loaded ? `${number(visits.length)} موعد في يوم المركز` : undefined}
@@ -170,7 +174,7 @@ export function ManagerHome() {
             )}
           </DashCard>
 
-          <DashCard>
+          <DashCard name="shortcuts">
             <CardHead title="اختصارات" />
             <div className="grid gap-1.5 text-[12px] font-semibold">
               <Link href="/app/appointments" className="rounded-[8px] px-2 py-1.5 text-[var(--ink)] hover:bg-[var(--brand-soft)]">
@@ -198,12 +202,12 @@ export function ManagerHome() {
             photoUrl={account.photoUrl}
           />
 
-          <DashCard>
+          <DashCard name="calendar">
             <CardHead title="الشهر" hint="نقطة تحت كل يوم فيه مواعيد" />
             <MiniCalendar anchor={now} counts={week.byDay} />
           </DashCard>
 
-          <DashCard>
+          <DashCard name="attendance">
             <CardHead title="حضور اليوم" hint="من وصل من مواعيد اليوم" />
             <div className="flex items-end gap-3">
               <span className="text-[26px] font-bold leading-none text-[var(--ink)]">

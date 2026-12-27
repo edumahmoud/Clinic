@@ -13,9 +13,19 @@ import { number } from "@/lib/format";
  * centre's two colours and the tokens derived from them.
  */
 
-export function DashCard({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function DashCard({
+  children,
+  className = "",
+  name,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** A name for the measurement harness, so a screenshot can report each card's height. */
+  name?: string;
+}) {
   return (
     <section
+      data-card={name}
       className={`rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-4 shadow-[0_1px_3px_rgba(34,30,24,0.06)] ${className}`}
     >
       {children}
@@ -67,15 +77,17 @@ export function StatCard({
   hint,
   trend,
   icon,
+  name,
 }: {
   label: string;
   value: string;
   hint?: string;
   trend?: Trend;
   icon?: ReactNode;
+  name?: string;
 }) {
   return (
-    <DashCard className="flex flex-col gap-2">
+    <DashCard name={name} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-[var(--muted)]">{label}</span>
         {icon === undefined ? null : (
@@ -103,7 +115,10 @@ export function WelcomeBanner({
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[14px] bg-[linear-gradient(120deg,var(--brand)_0%,var(--brand-dark)_100%)] p-5 text-[var(--brand-on)]">
+    <section
+      data-card="banner"
+      className="relative overflow-hidden rounded-[14px] bg-[linear-gradient(120deg,var(--brand)_0%,var(--brand-dark)_100%)] p-5 text-[var(--brand-on)]"
+    >
       {/* Two quiet discs, not a picture: the surface is the centre's colour, and a
           drawing behind the words would fight them on a narrow screen. */}
       <span aria-hidden className="pointer-events-none absolute -end-8 -top-10 size-40 rounded-full bg-[var(--brand-on)]/10" />

@@ -94,10 +94,19 @@ export function RevenueAreaChart({
   );
 }
 
-export function WeekBars({ data, height = 190 }: { data: { day: string; appointments: number }[]; height?: number }) {
+export function WeekBars({
+  data,
+  height = 190,
+  barGap = 14,
+}: {
+  data: { day: string; appointments: number }[];
+  height?: number;
+  /** Space between bars: a narrow chart gives the bars more of it. */
+  barGap?: number;
+}) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={14}>
+      <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={barGap}>
         <CartesianGrid stroke="var(--line-soft)" strokeDasharray="4 6" vertical={false} />
         <XAxis dataKey="day" tick={{ fill: "var(--muted)", fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
         <YAxis

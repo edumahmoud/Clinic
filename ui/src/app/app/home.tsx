@@ -3,7 +3,7 @@
 import { useSession } from "@/components/session";
 import { isManager } from "@/lib/permissions";
 import ClientPage from "./client";
-import { ManagerHome } from "./manager-home";
+import { ManagerHomeV2 } from "./manager-home-v2";
 
 /**
  * Which home this member gets.
@@ -16,7 +16,7 @@ import { ManagerHome } from "./manager-home";
 export function Home() {
   const { profile } = useSession();
 
-  if (profile !== null && isManager(profile)) return <ManagerHome />;
+  if (profile !== null && isManager(profile)) return <ManagerHomeV2 />;
 
   return <ClientPage />;
 }
