@@ -128,7 +128,7 @@ final class DoctorAvailabilityTest extends TestCase
         $context = $this->context();
         // A second service the same doctor sells in the same branch: publishing writes
         // his week for both, so the grid holds the same instant twice.
-        $second = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $this->makeService($context['provider']));
+        $second = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $this->makeService($context['provider'], 'FOLLOWUP'));
 
         $this->authenticate($context['member']);
 
