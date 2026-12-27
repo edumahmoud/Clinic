@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\BookingService;
+use App\Booking\RescheduleRequests;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -370,12 +371,24 @@ final class BookingApiTest extends TestCase
         $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $taken])
             ->assertStatus(409);
 
-        $moved = $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $free]);
+        // A free slot is a request, not a move: the visit stays where it is until the
+        // centre agrees, and the patient's own id is the one that moves.
+        $asked = $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $free]);
 
-        $moved->assertCreated();
-        $moved->assertJsonPath('status', 'rescheduled');
-        // «تأجيل» moves the visit itself, so the id the patient already holds stays his.
-        $this->assertSame($appointmentId, $moved->json('appointment_id'));
+        $asked->assertStatus(202);
+        $asked->assertJsonPath('appointment.id', $appointmentId);
+
+        app(RescheduleRequests::class)->approve(
+            $context['provider'],
+            (string) $asked->json('request.id'),
+            $this->makeUser(),
+        );
+
+        $this->assertSame(
+            (string) DB::table('appointment_slots')->where('id', $free)->value('starts_at'),
+            (string) DB::table('appointments')->where('id', $appointmentId)->value('starts_at'),
+        );
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $free)->value('status'));
     }
 
     public function test_the_doctor_schedule_lists_published_versions_only(): void

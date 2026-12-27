@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
+use App\Booking\RescheduleRequests;
 use App\Models\User;
 use App\Notifications\OutboxDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -635,11 +636,15 @@ final class ConfirmationCallApiTest extends TestCase
 
         $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-13 09:00:00');
 
-        $moved = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
+        // The patient asks and the centre agrees; the visit that moves is the same visit,
+        // and nobody has rung about the new time, so it is still محجوز.
+        $asked = $this->postJson('/api/v1/appointments/'.$context['appointment'].'/reschedule', ['slot_id' => $target]);
 
-        $moved->assertCreated();
+        $asked->assertStatus(202);
 
-        $newId = (string) $moved->json('appointment_id');
+        app(RescheduleRequests::class)->approve($context['provider'], (string) $asked->json('request.id'), $this->makeUser());
+
+        $newId = $context['appointment'];
         $this->assertSame('booked', (string) DB::table('appointments')->where('id', $newId)->value('confirmation_state'));
     }
 
