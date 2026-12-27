@@ -236,8 +236,10 @@ final class ProviderStaff
                 // Where the member works. No branch rows at all is the whole centre,
                 // which is what a hire wrote before branches existed.
                 'branch_ids' => $branches[$id] ?? [],
-                'roles' => $roles[$id] ?? [],
-                'capabilities' => $capabilities[$id] ?? [],
+                // A member at two branches holds the same role and the same capability
+                // twice, once per branch: the screen lists each of them once.
+                'roles' => array_values(array_unique($roles[$id] ?? [])),
+                'capabilities' => array_values(array_unique($capabilities[$id] ?? [])),
                 'capabilities_overridden' => in_array($id, $overrides, true),
                 'starts_at' => $member['starts_at'],
                 'ends_at' => $member['ends_at'],

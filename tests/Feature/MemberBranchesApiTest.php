@@ -107,10 +107,12 @@ final class MemberBranchesApiTest extends TestCase
         $this->authenticate($deskUser);
 
         // The branch the member was hired into takes a booking.
-        $this->postJson("/api/v1/providers/{$provider}/appointments", [
+        $booked = $this->postJson("/api/v1/providers/{$provider}/appointments", [
             'slot_id' => $slotHere,
             'patient_id' => $patient,
-        ], ['Idempotency-Key' => 'branches-'.Str::uuid()])->assertCreated();
+        ], ['Idempotency-Key' => 'branches-'.Str::uuid()]);
+
+        $this->assertSame(201, $booked->status(), 'the desk books at its own branch: '.$booked->content());
 
         // The centre's other branch is not theirs: the desk there is somebody else's.
         $this->postJson("/api/v1/providers/{$provider}/appointments", [
