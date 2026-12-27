@@ -9,6 +9,9 @@
 
 const HEX = /^#?([0-9a-fA-F]{6})$/;
 
+/** The ink the whole console writes in, and the colour a pale surface carries its words in. */
+const INK_HEX = "#221e18";
+
 export interface Ramp {
   base: string;
   secondary: string;
@@ -22,6 +25,13 @@ export interface Ramp {
   ring: string;
   glow: string;
   light: string;
+  darkOn: string;
+  rail: string;
+  railOn: string;
+  railLine: string;
+  railActive: string;
+  railBar: string;
+  railAccentInk: string;
 }
 
 const parse = (hex: string): [number, number, number] | null => {
@@ -39,6 +49,18 @@ const hex = (r: number, g: number, b: number): string =>
   [r, g, b]
     .map((one) => Math.max(0, Math.min(255, Math.round(one))).toString(16).padStart(2, "0"))
     .join("");
+
+/** The same mix as a triplet, for the places that need to measure it. */
+const mixToRgb = (colour: [number, number, number], amount: number): [number, number, number] => {
+  const target = amount >= 0 ? 0 : 255;
+  const weight = Math.abs(amount);
+
+  return [
+    colour[0] + (target - colour[0]) * weight,
+    colour[1] + (target - colour[1]) * weight,
+    colour[2] + (target - colour[2]) * weight,
+  ];
+};
 
 /** Toward black when `amount` is positive, toward white when it is negative. */
 const mix = (colour: [number, number, number], amount: number): string => {
@@ -169,8 +191,45 @@ export function rampFor(colour: string | null | undefined, secondary?: string | 
     ring: `${base}33`,
     glow: `${base}1f`,
     light: mix(rgb, -0.45),
+    // The dark shade is a surface of its own (the rail of a centre with no second colour),
+    // so it carries its own readable colour rather than borrowing the base's.
+    darkOn: contrast(relative(mixToRgb(rgb, 0.22)), 1) >= 4.5 ? "#ffffff" : "#221e18",
+    // The rail: the second colour as a wash - ten per cent of it over white - so a vivid
+    // second colour is a hint on the surface rather than the surface itself. The readable
+    // colour, the line between sections and the selected row all follow from that wash.
+    // The rail is the console's own paper; the second colour is the accent on it, never the
+    // surface. A pale second colour cannot be a word - #96e3e8 on paper is under 2:1 - so a
+    // darker shade of it is derived for the words and marks, and the pale one is kept for
+    // the fill behind a dark word.
+    rail: "#f1ebe0",
+    railOn: INK_HEX,
+    railLine: `${INK_HEX}1f`,
+    railActive: mix(second.colour, -0.78),
+    railBar: secondaryInk(second.colour),
+    railAccentInk: secondaryInk(second.colour),
   };
 }
+
+/**
+ * The second colour as a word on the console's paper.
+ *
+ * A pale accent (#96e3e8 is one) is a fill, not a word: on paper it reads at under 2:1.
+ * This walks it toward black until it passes 4.5:1 against the paper, so a centre's accent
+ * can label a row or mark an icon without a second colour being invented for it.
+ */
+const secondaryInk = (colour: [number, number, number]): string => {
+  const paper = relative([241, 235, 224]);
+
+  for (const step of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6]) {
+    const candidate = mixToRgb(colour, step);
+
+    if (contrast(relative(candidate), paper) >= 4.5) {
+      return hex(candidate[0], candidate[1], candidate[2]);
+    }
+  }
+
+  return mix(colour, 0.6);
+};
 
 /** Every variable the interface reads, as one object the shell writes onto the root. */
 export function brandVariables(colour: string | null | undefined, secondary?: string | null): Record<string, string> {
@@ -190,5 +249,12 @@ export function brandVariables(colour: string | null | undefined, secondary?: st
     "--brand-ring": ramp.ring,
     "--brand-glow": ramp.glow,
     "--brand-light": ramp.light,
+    "--brand-dark-on": ramp.darkOn,
+    "--rail": ramp.rail,
+    "--rail-on": ramp.railOn,
+    "--rail-line": ramp.railLine,
+    "--rail-active": ramp.railActive,
+    "--rail-bar": ramp.railBar,
+    "--rail-accent-ink": ramp.railAccentInk,
   };
 }
