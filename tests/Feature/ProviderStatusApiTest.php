@@ -19,7 +19,7 @@ use Tests\TestCase;
  *
  * The staff check and the booking check are deliberately separate: staff access
  * needs the provider not suspended or closed, while a booking needs it `active`,
- * because the platform is the only thing that opens a provider to patients.
+ * because a suspended centre is the one state that closes it to its own staff.
  */
 final class ProviderStatusApiTest extends TestCase
 {
@@ -34,12 +34,9 @@ final class ProviderStatusApiTest extends TestCase
 
         $this->getJson("/api/v1/providers/{$provider}/appointments")->assertOk();
 
-        $admin = $this->makeUser();
-        $this->grantPlatformAdmin($admin);
-        $this->authenticate($admin);
-        $this->postJson("/api/v1/providers/{$provider}/status", ['status' => 'suspended'])
-            ->assertOk()
-            ->assertJsonPath('status', 'suspended');
+        // Suspension is the centre's own state, set where a centre is administered; there
+        // is no layer above it to ask.
+        DB::table('providers')->where('id', $provider)->update(['status' => 'suspended']);
 
         // Same token, nothing expired: the provider's own state is the check.
         $this->authenticate($supervisor);
@@ -161,19 +158,6 @@ final class ProviderStatusApiTest extends TestCase
             'patient' => $this->makePatient(),
             'member' => $this->makeUser(),
         ];
-    }
-
-    private function grantPlatformAdmin(string $userId): void
-    {
-        DB::table('platform_role_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $userId,
-            'role' => 'platform_admin',
-            'status' => 'active',
-            'starts_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
     }
 
     private function supervisorFor(string $providerId): string

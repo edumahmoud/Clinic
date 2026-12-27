@@ -60,14 +60,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const key = ROUTES[pathname];
   const allowed = !key || !profile ? true : canScreen(profile, key);
 
-  if (mounted && profile && (profile.patient || profile.platform) && pathname.startsWith("/app")) {
+  if (mounted && profile && profile.patient && pathname.startsWith("/app")) {
     return (
       <Shell>
         <ForbiddenScreen
           title="هذا الدور لا يعمل داخل مركز طبي"
           body={`${ROLE_LABEL[profile.id]} يملك نطاقًا مختلفًا عن شاشات المركز.`}
-          href="/platform"
-          linkLabel={profile.patient ? "فتح بوابة المريض" : "الانتقال إلى إدارة المنصة"}
+          href="/"
+          linkLabel={profile.patient ? "فتح بوابة المريض" : "رجوع"}
         />
       </Shell>
     );

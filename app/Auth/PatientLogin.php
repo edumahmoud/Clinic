@@ -445,15 +445,9 @@ final class PatientLogin
             ->where('status', 'active')
             ->exists();
 
-        if ($holdsClinicRole) {
-            return false;
-        }
-
-        return DB::table('platform_role_assignments')
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->whereNull('revoked_at')
-            ->exists() === false;
+        // A member of a centre works there; everybody else is a patient here. There is no
+        // account above a centre to keep out of this door.
+        return $holdsClinicRole === false;
     }
 
     /**

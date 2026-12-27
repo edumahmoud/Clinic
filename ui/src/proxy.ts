@@ -19,7 +19,6 @@ interface Facts {
   needsSetup: boolean | null;
   signedIn: boolean;
   membershipCount: number;
-  platformAdmin: boolean;
 }
 
 const needsSetup = async (): Promise<boolean | null> =>
@@ -34,20 +33,14 @@ const needsSetup = async (): Promise<boolean | null> =>
     .catch(() => null);
 
 const readFacts = async (token: string | null): Promise<Omit<Facts, "needsSetup">> => {
-  if (token === null) return { signedIn: false, membershipCount: 0, platformAdmin: false };
+  if (token === null) return { signedIn: false, membershipCount: 0 };
 
   const auth = { Accept: "application/json", authorization: `Bearer ${token}` };
   const me = await fetch(`${base()}/api/v1/auth/me`, { headers: auth, cache: "no-store" }).catch(() => null);
 
   // The API said no session, or did not answer at all: nothing here can be concluded
   // about a membership, so the account is treated as not signed in for this decision.
-  if (me === null || !me.ok) return { signedIn: false, membershipCount: 0, platformAdmin: false };
-
-  const body = (await me.json().catch(() => ({}))) as {
-    user?: { platform_admin?: unknown };
-    data?: { platform_admin?: unknown };
-  };
-  const platformAdmin = body.user?.platform_admin === true || body.data?.platform_admin === true;
+  if (me === null || !me.ok) return { signedIn: false, membershipCount: 0 };
 
   const memberships = await fetch(`${base()}/api/v1/me/memberships`, { headers: auth, cache: "no-store" })
     .then(async (answer) =>
@@ -57,7 +50,7 @@ const readFacts = async (token: string | null): Promise<Omit<Facts, "needsSetup"
 
   const active = (memberships.data ?? []).filter((row) => row.membership_status === "active").length;
 
-  return { signedIn: true, membershipCount: active, platformAdmin };
+  return { signedIn: true, membershipCount: active };
 };
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {

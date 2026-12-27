@@ -8,14 +8,12 @@ use App\Auth\AccountOnboarding;
 use App\Auth\LoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\PlatformAdminGrant;
 use App\Support\AccountPhoto;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -69,14 +67,6 @@ final class AuthController extends Controller
                 'password' => Hash::make($data['password']),
                 'account_status' => 'active',
             ]);
-
-            // The first account of a deployment is the platform's administrator, and it
-            // is granted here rather than left to an operator: without the row there is
-            // no administrator at all, the platform screens refuse everyone, and the
-            // centre this account opens is born `pending` with nobody able to approve it.
-            // Same transaction as the account: a founder without the grant is not a state
-            // this deployment can end up in.
-            app(PlatformAdminGrant::class)->grant((string) $founder->id);
 
             return $founder;
         });
@@ -370,9 +360,6 @@ final class AuthController extends Controller
             'photo_url' => AccountPhoto::urlFor((string) $user->id),
             'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
-            // An account-level grant, not a membership: the platform screens are the only
-            // ones that open without a clinic behind them.
-            'platform_admin' => Gate::forUser($user)->allows('platform_admin'),
         ];
     }
 }

@@ -120,26 +120,12 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
 
-        $platformAdmin = $this->makeUser();
-        DB::table('platform_role_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $platformAdmin,
-            'role' => 'platform_admin',
-            'status' => 'active',
-            'starts_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        $this->authenticate($platformAdmin);
-        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
-            ->assertForbidden();
-
         $unrelated = $this->makeUser();
         $this->authenticate($unrelated);
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
 
-        foreach ([$supervisor, $reception, $accountant, $platformAdmin, $unrelated] as $deniedActor) {
+        foreach ([$supervisor, $reception, $accountant, $unrelated] as $deniedActor) {
             $this->assertDatabaseHas('patient_medical_file_access_log', [
                 'patient_id' => $context['patient'],
                 'actor_user_id' => $deniedActor,

@@ -294,7 +294,7 @@ const clinicNow = (): string =>
   const catalogue = useCatalogue(providerId);
   const firstRun = useMemo(() => {
     if (centre.centre === null || catalogue.state !== "ready") return null;
-    if (profile.platform || profile.patient) return null;
+    if (profile.patient) return null;
 
     const steps = [
       {
@@ -314,17 +314,27 @@ const clinicNow = (): string =>
         done: catalogue.data.doctors.length > 0,
       },
       {
+        // A service on its own is not a bookable thing: the desk needs a price to
+        // collect and the reference needs a letter, so the step counts only an offering
+        // that has both. Counting any offering let a centre look ready with a service
+        // nobody could be charged for.
         key: "services",
-        title: "أضف خدمة للطبيب",
-        hint: "بلا خدمة لا يمكن للطبيب أن يُحجز ولا أن يُسند له أسبوع.",
+        title: "أضف خدمة بسعر وحرف",
+        hint: "السعر عشان المكتب يحصّل، والحرف بتبدأ بيه أرقام الحجوزات. بلا الاتنين الطبيب ما ينفعش يتحجز.",
         action: "أضف خدمة",
         href: "/app/services",
-        done: catalogue.data.offerings.length > 0,
+        done: catalogue.data.offerings.some((offering) => {
+          if (offering.priceMinor === null) return false;
+
+          const service = catalogue.data.services.find((one) => one.id === offering.serviceId);
+
+          return service !== undefined && service.letter !== null && service.letter !== "";
+        }),
       },
       {
         key: "week",
-        title: "حدّد أيام حضور الطبيب",
-        hint: "الأسبوع هو ما تُولَّد منه المواعيد المتاحة للحجز.",
+        title: "انشر أسبوع الطبيب",
+        hint: "الأسبوع المنشور هو ما تُولَّد منه المواعيد المتاحة للحجز.",
         action: "افتح الأسبوع",
         href: "/app/schedule",
         done: catalogue.data.hasWeek,
@@ -342,7 +352,7 @@ const clinicNow = (): string =>
       done,
       steps: steps.map((step, index) => ({ ...step, current: index === current })),
     };
-  }, [centre.centre, catalogue.state, catalogue.data, profile.platform, profile.patient]);
+  }, [centre.centre, catalogue.state, catalogue.data, profile.patient]);
 
   return (
     <div className="page-enter">

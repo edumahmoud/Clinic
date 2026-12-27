@@ -56,8 +56,8 @@ final class AuditLog
     /**
      * The strongest role the actor holds in the provider, which is what the log records.
      *
-     * A platform administrator acting on a provider they are not a member of is recorded
-     * as `platform`, and an actor with no membership as `system`.
+     * An actor with no membership is `system`: the highest authority in the product is
+     * the centre's own manager, so there is no role above a membership to name.
      */
     public function roleOf(?string $actorUserId, string $providerId): string
     {
@@ -79,16 +79,6 @@ final class AuditLog
             return 'staff';
         }
 
-        return $this->isPlatformAdmin($actorUserId) ? 'platform' : 'system';
-    }
-
-    private function isPlatformAdmin(string $userId): bool
-    {
-        return DB::table('platform_role_assignments')
-            ->where('user_id', $userId)
-            ->where('role', 'platform_admin')
-            ->where('status', 'active')
-            ->whereNull('revoked_at')
-            ->exists();
+        return 'system';
     }
 }

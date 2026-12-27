@@ -39,7 +39,7 @@ final class ProviderStaffApiTest extends TestCase
         ]);
 
         $response->assertCreated();
-        $response->assertJsonPath('provider.status', 'pending');
+        $response->assertJsonPath('provider.status', 'active');
         $response->assertJsonPath('membership.role', 'provider_supervisor');
 
         $providerId = (string) $response->json('provider.id');
@@ -54,10 +54,11 @@ final class ProviderStaffApiTest extends TestCase
         $members->assertJsonPath('data.0.roles', ['provider_supervisor']);
         $members->assertJsonPath('data.0.status', 'active');
 
-        // A pending provider is not in the public marketplace.
+        // A centre that is open is a centre patients can find: nothing sits between a new
+        // installation and its first booking.
         $this->getJson('/api/v1/marketplace/providers')
             ->assertOk()
-            ->assertJsonMissing(['id' => $providerId]);
+            ->assertJsonFragment(['id' => $providerId]);
     }
 
     public function test_the_staff_routes_are_rate_limited(): void

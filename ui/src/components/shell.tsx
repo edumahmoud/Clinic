@@ -69,14 +69,6 @@ const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "الإدارة", keys: ["finance", "reports", "team", "messages", "settings"] },
 ];
 
-const PLATFORM_NAV = [
-  { href: "/platform", label: "لوحة المنصة", icon: LayoutDashboard, exact: true },
-  { href: "/platform/providers", label: "المزوّدون", icon: Hospital, exact: false },
-  { href: "/platform/activations", label: "طلبات الانضمام", icon: BadgeCheck, exact: false },
-  { href: "/platform/audit", label: "سجل التدقيق", icon: ClipboardList, exact: false },
-  { href: "/platform/settings", label: "إعدادات المنصة", icon: Settings, exact: false },
-];
-
 function SearchPalette({
   open,
   onClose,
@@ -259,8 +251,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const accountMenu = useRef<HTMLDivElement | null>(null);
   const notifMenu = useRef<HTMLDivElement | null>(null);
 
-  const platform = pathname.startsWith("/platform");
-
   // The centre's one colour becomes the whole ramp: the sidebar, the buttons, the links,
   // the selected nav item, the focus ring and the tinted panels all read these variables,
   // so a colour changed in settings repaints the interface with no rebuild.
@@ -279,8 +269,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // The tab's own mark is the centre's: its initial on its colour, drawn as an SVG icon
   // the browser reads, so the icon follows the setting like everything else.
   useEffect(() => {
-    if (platform) return;
-
     const initial = centreMark(branding.name) || "م";
     const colour = brandVariables(branding.colour)["--brand"];
     const on = brandVariables(branding.colour)["--brand-on"];
@@ -297,13 +285,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     link.type = "image/svg+xml";
     link.href = href;
-  }, [branding.name, branding.colour, platform]);
+  }, [branding.name, branding.colour]);
 
   useEffect(() => {
-    if (platform || branding.name === null) return;
+    if (branding.name === null) return;
 
     document.title = branding.name;
-  }, [branding.name, platform]);
+  }, [branding.name]);
 
   // Every amount on every screen is said in the centre's own currency, read from its own
   // record. A centre that bills in riyals never reads a pound sign.
@@ -326,7 +314,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // one - so offering it a per-branch view would be a different job than the one it has.
   const providerWide =
     profile !== null &&
-    !profile.platform &&
     !profile.patient &&
     profile.roles.includes("provider_supervisor") &&
     memberships.some((one) => one.provider_wide && one.roles.includes(profile.id));
@@ -388,13 +375,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const gate = sessionGate({ mounted, signedIn, hasProfile: profile !== null });
 
-  // Signed in with no centre at all: the wizard's last step is where that account
-  // belongs, not a spinner. The platform grant has its own console instead.
+  // Signed in with no centre at all: the centre step is where that account belongs, not
+  // a spinner. There is one door for it, because there is nothing above a centre.
   useEffect(() => {
     if (mounted && signedIn && answered && !pending && sessionError === null && memberships.length === 0) {
-      router.replace(account.platform ? "/platform" : "/start");
+      router.replace("/start");
     }
-  }, [mounted, signedIn, answered, pending, sessionError, memberships.length, account.platform, router]);
+  }, [mounted, signedIn, answered, pending, sessionError, memberships.length, router]);
 
   useEffect(() => {
     if (gate !== "waiting") {
@@ -473,7 +460,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isPlatformRole = profile.platform;
   const isPatientRole = profile.patient;
   const branchLabel =
     memberships.find((one) => one.branch_id === branchId)?.branch_name ??
@@ -481,26 +467,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     "";
 
 
-  const navBody = (tone: RailTone, onNavigate?: () => void) =>
-    isPlatformRole ? (
-      <div className="grid gap-px">
-        {PLATFORM_NAV.map((item) => {
-          const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-
-          return (
-            <NavRow
-              key={item.href}
-              href={item.href}
-              label={navLabel(item, profile)}
-              Icon={item.icon}
-              active={active}
-              onClick={onNavigate}
-              tone={tone}
-            />
-          );
-        })}
-      </div>
-    ) : (
+  const navBody = (tone: RailTone, onNavigate?: () => void) => (
       <div>
         {GROUPS.map((group, index) => {
           // The order inside an area is the order of the day, so it comes from the
@@ -543,15 +510,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // The centre says who it is once, at the head of the rail: mark, name and the branch
   // it is working in, on three tight lines. A slogan is marketing copy inside a working
   // tool and does not go here.
-  const railHead = (tone: RailTone) =>
-    isPlatformRole ? (
-      <div className={`mb-3 flex items-center gap-2 border-b pb-3 ${tone.head}`}>
-        <span className={`grid size-7 shrink-0 place-items-center rounded-[5px] ${tone.logo}`}>
-          <ShieldCheck size={15} />
-        </span>
-        <span className={`truncate text-[14px] font-semibold ${tone.headName}`}>إدارة المنصة</span>
-      </div>
-    ) : (
+  const railHead = (tone: RailTone) => (
       <div className={`mb-3 border-b pb-2.5 ${tone.head}`}>
         <div className="flex items-center gap-2">
           {branding.logoUrl === null ? (
@@ -785,7 +744,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-[1320px] overflow-x-clip px-4 pb-12 pt-5 sm:px-6 xl:pb-0">
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
-          {!isPlatformRole && !account.phoneVerified ? (
+          {!account.phoneVerified ? (
             <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[var(--amber-line)] bg-[var(--amber-soft)] px-3 py-1.5 text-[12px] text-[var(--amber)]">
               <span className="font-semibold">رقم موبايلك غير مؤكد.</span>
               <span>{account.phone === null ? "أضفه لتستعيد حسابك وتصلك رموز الدخول." : "أكّده لتستعيد حسابك وتصلك رموز الدخول عليه."}</span>

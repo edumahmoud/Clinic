@@ -12,21 +12,20 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * The centre a platform administrator opens is open, and one branch is the main one.
+ * A centre is open the moment it is made, and one branch is the main one.
  *
- * What is checked: a centre created by somebody who runs the platform is active at once,
- * one created by anybody else still waits for approval, and the "main branch" flag moves
- * from one branch to the next instead of being added to a second.
+ * What is checked: a centre is active the moment it is created - nobody is left above it
+ * to approve it - and the "main branch" flag moves from one branch to the next instead of
+ * being added to a second.
  */
 final class CentreStatusAndMainBranchTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_the_platform_administrator_opens_a_centre_that_is_already_active(): void
+    public function test_a_new_centre_opens_active(): void
     {
         $founder = $this->makeUser();
-        $this->makePlatformAdmin($founder);
         $this->authenticate($founder);
 
         $providerId = (string) $this->postJson('/api/v1/providers', [
@@ -38,18 +37,20 @@ final class CentreStatusAndMainBranchTest extends TestCase
         $this->assertSame('active', DB::table('providers')->where('id', $providerId)->value('status'));
     }
 
-    public function test_anybody_else_still_waits_for_approval(): void
+    public function test_a_second_centre_opens_active_too(): void
     {
-        $founder = $this->makeUser();
-        $this->authenticate($founder);
+        // The product is one centre per deployment and no layer above it: nobody is left
+        // to approve a centre, so a centre that waited for approval would wait for ever.
+        $second = $this->makeUser();
+        $this->authenticate($second);
 
         $providerId = (string) $this->postJson('/api/v1/providers', [
             'provider_type' => 'clinic',
-            'legal_name' => 'Waiting LLC',
-            'display_name' => 'Waiting',
+            'legal_name' => 'Second LLC',
+            'display_name' => 'Second',
         ])->assertCreated()->json('provider.id');
 
-        $this->assertSame('pending', DB::table('providers')->where('id', $providerId)->value('status'));
+        $this->assertSame('active', DB::table('providers')->where('id', $providerId)->value('status'));
     }
 
     public function test_one_branch_is_the_main_one_and_the_flag_moves(): void
@@ -83,19 +84,6 @@ final class CentreStatusAndMainBranchTest extends TestCase
         $this->assertSame($second, $main[0]['id']);
         $this->assertSame('NASR', $main[0]['code']);
         $this->assertSame('active', $main[0]['status']);
-    }
-
-    private function makePlatformAdmin(string $userId): void
-    {
-        DB::table('platform_role_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $userId,
-            'role' => 'platform_admin',
-            'status' => 'active',
-            'starts_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
     }
 
     private function supervisorFor(string $providerId): string

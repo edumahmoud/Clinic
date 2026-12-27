@@ -16,16 +16,6 @@ use Illuminate\Support\Str;
  */
 final class ProviderOnboarding
 {
-    private function founderRunsThePlatform(string $userId): bool
-    {
-        return DB::table('platform_role_assignments')
-            ->where('user_id', $userId)
-            ->where('role', 'platform_admin')
-            ->where('status', 'active')
-            ->whereNull('revoked_at')
-            ->exists();
-    }
-
     /**
      * @param  array{provider_type: string, legal_name: string, display_name: string, name_ar?: string|null, name_en?: string|null, slogan?: string|null, brand_color?: string|null, country_code?: string, default_currency?: string}  $attributes
      */
@@ -75,7 +65,7 @@ final class ProviderOnboarding
                 // The first account of a deployment is the platform's own administrator:
                 // the centre they open is theirs to use at once, and asking them to approve
                 // themselves would leave the deployment unable to book anything at all.
-                'status' => $this->founderRunsThePlatform($userId) ? 'active' : 'pending',
+                'status' => 'active',
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
