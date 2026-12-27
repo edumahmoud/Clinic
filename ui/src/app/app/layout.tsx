@@ -104,6 +104,7 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
     calls: "تأكيد الحجز",
     desk: "مكتب الاستقبال",
     appointments: "المواعيد المؤكدة",
+    archive: "أرشيف المواعيد",
     patients: "المرضى",
     records: "السجلات الطبية",
     messages: "رسالة للمرضى",

@@ -1081,3 +1081,136 @@ export function useProviderPatients(
     reload: () => setTick((value) => value + 1),
   };
 }
+
+/**
+ * One row of the archive: a visit that is over.
+ *
+ * The archive is not a list to work from. It answers the questions a dispute asks - when
+ * the booking was taken, when the visit was meant to happen, whether anyone rang, and who
+ * closed it and when - so a row carries all of them and none of the actions.
+ */
+export interface ArchivedVisit {
+  id: string;
+  ref: string | null;
+  patientName: string;
+  patientPhone: string | null;
+  doctorName: string | null;
+  branchName: string | null;
+  date: string;
+  time: string;
+  bookedOn: string | null;
+  outcome: "no_show" | "passed";
+  called: boolean;
+  calledAt: string | null;
+  calledBy: string | null;
+  closedAt: string | null;
+  closedBy: string | null;
+  closedReason: string | null;
+}
+
+interface ApiArchived {
+  id: string;
+  booking_reference: string | null;
+  patient: { name: string | null; phone: string | null };
+  doctor: { name: string | null };
+  branch: { name: string | null };
+  starts_at: string;
+  booked_at: string | null;
+  outcome: "no_show" | "passed";
+  called: boolean;
+  called_at: string | null;
+  called_by: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+  closed_reason: string | null;
+}
+
+/**
+ * The archive, read a month at a time.
+ *
+ * A month is the API's own bound on a list, and it is also the honest shape of the
+ * question: «what happened last month» is read once, at the desk or by the manager, not
+ * scrolled through for a year.
+ */
+export function useArchive(providerId: string | null, from: string, to: string): {
+  visits: ArchivedVisit[];
+  state: LoadState;
+  error: string | null;
+  more: boolean;
+  loadMore: () => void;
+} {
+  const [visits, setVisits] = useState<ArchivedVisit[]>([]);
+  const [state, setState] = useState<LoadState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [from, to]);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setVisits([]);
+      setState("no-provider");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const body = await get<{ data?: ApiArchived[]; meta?: { last_page?: number } }>(
+          `providers/${providerId}/appointments/archive?from=${from}&to=${to}&per_page=50&page=${page}`,
+        );
+
+        if (!live) return;
+
+        const rows = (body.data ?? []).map(
+          (row): ArchivedVisit => ({
+            id: row.id,
+            ref: row.booking_reference,
+            patientName: row.patient?.name ?? "",
+            patientPhone: row.patient?.phone ?? null,
+            doctorName: row.doctor?.name ?? null,
+            branchName: row.branch?.name ?? null,
+            date: visitDay(row.starts_at),
+            time: row.starts_at.slice(11, 16),
+            bookedOn: row.booked_at === null ? null : visitDay(row.booked_at),
+            outcome: row.outcome,
+            called: row.called,
+            calledAt: row.called_at,
+            calledBy: row.called_by,
+            closedAt: row.closed_at,
+            closedBy: row.closed_by,
+            closedReason: row.closed_reason,
+          }),
+        );
+
+        setVisits((held) => (page === 1 ? rows : [...held, ...rows]));
+        setLastPage(body.meta?.last_page ?? 1);
+        setState("ready");
+        setError(null);
+      } catch (failure) {
+        if (!live) return;
+
+        setError(failure instanceof Error ? failure.message : null);
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, from, to, page]);
+
+  return {
+    visits,
+    state,
+    error,
+    more: page < lastPage,
+    loadMore: () => setPage((held) => held + 1),
+  };
+}

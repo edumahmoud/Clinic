@@ -13,6 +13,7 @@ export const NAV_ITEMS = [
   { key: "book", label: "حجز موعد", href: "/app/book", group: "booking" },
   { key: "calls", label: "تأكيد الحجز", href: "/app/calls", group: "booking" },
   { key: "appointments", label: "المواعيد المؤكدة", href: "/app/appointments", group: "booking" },
+  { key: "archive", label: "أرشيف المواعيد", href: "/app/archive", group: "booking" },
   { key: "desk", label: "مكتب الاستقبال", href: "/app/desk", group: "main" },
   { key: "patients", label: "المرضى", href: "/app/patients", group: "main" },
   { key: "records", label: "السجلات الطبية", href: "/app/records", group: "clinical" },
@@ -87,6 +88,10 @@ export function canScreen(profile, screen) {
     case "calls":
       // The queue is its own grant: the door books too, and a screen must never depend on
       // what a member does not hold.
+      return supervisor || has("calls");
+    // The archive of visits that are over: the manager's, and the phone line's - the two
+    // the owner named. It is a record, not a list to work from.
+    case "archive":
       return supervisor || has("calls");
     // Operations: the door - arrivals, no-shows, the walk-in patient.
     case "desk":
