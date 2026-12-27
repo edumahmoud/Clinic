@@ -147,57 +147,65 @@ export function MiniCalendar({ anchor, counts }: { anchor: Date | null; counts: 
   const month = anchor.getMonth();
   const firstWeekday = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
+  // Whole weeks only: the grid is filled with the days either side of the month
+  // so every cell lines up under its weekday name.
+  const weeks = Math.ceil((firstWeekday + daysInMonth) / 7);
 
   const key = (day: number): string =>
     `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
   const monthName = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric" }).format(anchor);
   const weekdays = ["أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت"];
+  const columns = "repeat(7, minmax(0, 1fr))";
 
   return (
     <div>
       <p className="mb-2 text-[12px] font-semibold text-[var(--muted)]">{monthName}</p>
-      <div
-        dir="rtl"
-        style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}
-        className="gap-y-1 text-center"
-      >
-        {weekdays.map((day, index) => (
-          <span
-            key={day}
-            style={{ gridColumnStart: index + 1, gridRowStart: 1 }}
-            className="text-[10px] font-semibold text-[var(--muted)]"
-          >
-            {day}
-          </span>
-        ))}
-        {Array.from({ length: 6 }, (_, week) =>
-          Array.from({ length: 7 }, (_, weekday) => {
-            const day = week * 7 + weekday - firstWeekday + 1;
-
-            if (day < 1 || day > daysInMonth) return null;
-
-            const isToday = day === anchor.getDate();
-            const has = (counts[key(day)] ?? 0) > 0;
+      <div dir="rtl" className="flex flex-col gap-2.5">
+        <div style={{ display: "grid", gridTemplateColumns: columns, gap: 5 }} className="text-center">
+          {weekdays.map((day, index) => (
+            <span
+              key={day}
+              style={{ gridColumnStart: index + 1 }}
+              className="text-[10px] font-semibold text-[var(--muted)]"
+            >
+              {day}
+            </span>
+          ))}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: columns, gap: 5 }}>
+          {Array.from({ length: weeks * 7 }, (_, index) => {
+            const weekday = index % 7;
+            const week = Math.floor(index / 7);
+            const date = new Date(year, month, index - firstWeekday + 1);
+            const inMonth = date.getMonth() === month;
+            const day = date.getDate();
+            const isToday = inMonth && day === anchor.getDate();
+            const has = inMonth && (counts[key(day)] ?? 0) > 0;
 
             return (
               <span
-                key={`${week}-${weekday}`}
-                style={{ gridColumnStart: weekday + 1, gridRowStart: week + 2 }}
-                className="mx-auto flex size-6 flex-col items-center justify-center"
+                key={index}
+                style={{
+                  gridColumnStart: weekday + 1,
+                  gridRowStart: week + 1,
+                  background: isToday ? "var(--brand)" : "color-mix(in srgb, var(--wash) 70%, transparent)",
+                  color: isToday ? "var(--brand-on)" : undefined,
+                }}
+                className={`flex h-12 flex-col items-center justify-center rounded-[8px] text-[11px] font-semibold ${
+                  inMonth ? "" : "opacity-20"
+                }`}
               >
+                <span>{number(day)}</span>
                 <span
-                  className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold ${
-                    isToday ? "bg-[var(--brand)] text-[var(--brand-on)]" : "text-[var(--ink)]"
-                  }`}
-                >
-                  {number(day)}
-                </span>
-                <span aria-hidden className={`mt-0.5 size-1 rounded-full ${has ? "bg-[var(--brand)]" : "bg-transparent"}`} />
+                  aria-hidden
+                  className="mt-1 size-1 rounded-full"
+                  style={{ background: has ? (isToday ? "var(--brand-on)" : "var(--brand)") : "transparent" }}
+                />
               </span>
             );
-          }),
-        )}
+          })}
+        </div>
       </div>
     </div>
   );
