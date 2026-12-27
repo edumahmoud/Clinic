@@ -104,6 +104,35 @@ List<CenterDoctor> doctorsForService(
       .toList(growable: false);
 }
 
+/// The centre's specialties with the number of doctors each one actually opens.
+///
+/// The platform counts a specialty's doctors from the doctors' affiliations, which
+/// counts a doctor whose only offering on the specialty is retired: the disc said
+/// «طبيبان» and the tap opened one. The number printed here is the length of the
+/// list the tap opens - the same catalogue, the same filter - so a disc can never
+/// promise more doctors than it can show. A specialty with nobody reachable keeps
+/// its row and says so, because the centre added it before it added its doctors.
+List<ProviderSpecialty> specialtiesWithLiveCounts(
+  List<ProviderSpecialty> specialties,
+  ClinicCatalogue? catalogue,
+  String locale,
+) {
+  if (catalogue == null) {
+    return specialties;
+  }
+
+  return <ProviderSpecialty>[
+    for (final ProviderSpecialty specialty in specialties)
+      ProviderSpecialty(
+        id: specialty.id,
+        name: specialty.name,
+        sortOrder: specialty.sortOrder,
+        photoUrl: specialty.photoUrl,
+        doctorsCount: doctorsInCategory(catalogue, locale, specialty.name).length,
+      ),
+  ];
+}
+
 /// "٣ أطباء", "طبيب واحد", "مفيش أطباء" — Arabic counts its nouns by number.
 String doctorCountLabel(L10n l10n, int count) {
   if (count <= 0) {
