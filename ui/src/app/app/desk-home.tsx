@@ -90,9 +90,12 @@ export function DeskHome() {
             <h2 className="text-[13px] font-bold text-[var(--ink)]">المكالمات المستحقة</h2>
             <p className="mt-0.5 text-[11px] text-[var(--muted)]">الأقدم أولاً</p>
           </div>
+          {/* The ring is the share of the day that has arrived, the same measure the
+              manager's home draws, so a desk with no calls left does not show a closed
+              ring for work that is not done. */}
           <Ring
-            share={calls.length === 0 ? 100 : Math.max(0, 100 - Math.round((calls.length / Math.max(1, calls.length + arrived)) * 100))}
-            label={`${number(calls.length)} متبقية`}
+            share={visits.length === 0 ? 0 : Math.round((arrived / visits.length) * 100)}
+            label={`${number(arrived)} من ${number(visits.length)} وصلوا`}
           />
         </div>
 
@@ -153,12 +156,12 @@ export function DeskHome() {
             .sort((left, right) => left.time.localeCompare(right.time))
             .slice(0, 4)
             .map((visit) => (
-              <li key={visit.id} className="flex items-center justify-between gap-3 py-1.5 text-[12px]">
-                <span className="truncate text-[var(--ink)]">
-                  {visit.patientName} · {visit.doctorName}
-                </span>
-                <span className="shrink-0 text-[11px] text-[var(--muted)]" dir="ltr">
+              <li key={visit.id} className="grid grid-cols-[64px_1fr] items-center gap-2 py-2 text-[12px]">
+                <span className="text-[11px] font-semibold text-[var(--muted)]" dir="ltr">
                   {time12(visit.time)}
+                </span>
+                <span className="min-w-0 truncate text-[var(--ink)]">
+                  {visit.patientName} · {visit.doctorName}
                 </span>
               </li>
             ))}
