@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,5 +80,14 @@ final class BookingTakesTheTimeFromEveryServiceTest extends TestCase
         $this->assertSame(3, $free->count(), 'the other service loses the time too');
         $this->assertNotContains($bookedAt, $free->pluck('starts_at')->all());
         $this->assertSame('booked', (string) $after->firstWhere('starts_at', $bookedAt)['state']);
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $this->app['auth']->forgetGuards();
+
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('one-grid-test')->plainTextToken);
     }
 }
