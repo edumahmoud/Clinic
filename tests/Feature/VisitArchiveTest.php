@@ -138,7 +138,7 @@ final class VisitArchiveTest extends TestCase
     /** @param array<string, string> $context */
     private function pastVisit(array $context): string
     {
-        return $this->makeAppointment(
+        $id = $this->makeAppointment(
             $context['provider'],
             $context['branch'],
             $context['offering'],
@@ -148,6 +148,12 @@ final class VisitArchiveTest extends TestCase
             '2026-12-20 09:00:00',
             '2026-12-20 09:30:00',
         );
+
+        // Booked the day before it was due: the archive says when the booking was taken,
+        // and a fixture that leaves the column empty cannot tell whether it does.
+        DB::table('appointments')->where('id', $id)->update(['created_at' => '2026-12-19 10:00:00']);
+
+        return $id;
     }
 
     /** @return array<string, string> */
