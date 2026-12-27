@@ -10,7 +10,7 @@ import '../../../core/theme/app_theme.dart';
 /// uploaded nothing draws nothing: the app belongs to the centre and carries no
 /// mark of its own, and a stand-in mark would be a logo nobody chose.
 class BrandMark extends StatelessWidget {
-  const BrandMark({this.size = 56, bare = false, super.key});
+  const BrandMark({this.size = 56, this.bare = false, super.key});
 
   final double size;
 
