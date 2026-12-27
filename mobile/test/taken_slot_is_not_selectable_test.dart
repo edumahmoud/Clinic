@@ -55,8 +55,10 @@ void main() {
       if (clock.firstMatch((text.data ?? '').replaceAll(marks, '')) == null) {
         continue;
       }
+      // A free time is wrapped in a button for the finger; a taken one is
+      // drawn inside ExcludeSemantics with no tap at all.
       final Finder self = find.byWidget(text);
-      if (find.ancestor(of: self, matching: find.byType(GestureDetector)).evaluate().isEmpty) {
+      if (find.ancestor(of: self, matching: find.byType(ExcludeSemantics)).evaluate().isNotEmpty) {
         booked = self;
         break;
       }
