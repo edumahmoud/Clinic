@@ -177,23 +177,31 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     footIcon: "text-[#9db3ac] hover:bg-white/10 hover:text-white",
     close: "border-white/15 text-white",
   },
+  // The rail wears the centre's own colour, not a paper grey: the header and the sidebar
+  // are the two places a person sees the clinic they work for. Every word on them is
+  // `--brand-on`, the colour the ramp proved readable on that base (white on a dark
+  // colour, ink on a pale one), and the hierarchy is weight and size rather than opacity:
+  // a faded word on a coloured rail is a word that fails 4.5:1.
   paper: {
-    aside: "border-e border-[var(--line)] bg-[var(--wash)]",
-    head: "border-[var(--line)]",
-    headName: "text-[var(--ink)]",
-    headBranch: "text-[var(--muted)]",
-    headSelect: "border-[var(--line-soft)] text-[var(--ink)]",
-    logo: "bg-[var(--brand-soft)] text-[var(--brand)]",
-    sectionRule: "bg-[var(--line)]",
-    sectionLabel: "text-[var(--muted)]",
-    row: "font-normal text-[var(--muted-strong)] hover:bg-[var(--wash)] hover:text-[var(--ink)]",
-    rowActive: "bg-[var(--brand-soft)] font-semibold text-[var(--ink)]",
-    badge: "bg-[var(--line)] text-[var(--ink-soft)]",
-    foot: "border-[var(--line)]",
-    footName: "text-[var(--ink)]",
-    footRole: "text-[var(--muted)]",
-    footIcon: "text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--ink)]",
-    close: "border-[var(--line-soft)] text-[var(--ink-soft)]",
+    aside: "border-e border-[var(--rail-line)] bg-[var(--rail)]",
+    head: "border-[var(--rail-line)]",
+    headName: "text-[var(--rail-on)]",
+    headBranch: "text-[var(--rail-on)]",
+    headSelect: "border-[var(--rail-line)] text-[var(--rail-on)]",
+    logo: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
+    sectionRule: "bg-[var(--rail-line)]",
+    sectionLabel: "text-[var(--rail-on)]",
+    row: "font-normal text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
+    // The selected row is where the second colour earns its place: a fill behind the row
+    // and a bar in the shade of it that can be read, never a coloured surface.
+    rowActive:
+      "border-s-[3px] border-[var(--rail-bar)] bg-[var(--rail-active)] ps-[7px] font-semibold text-[var(--rail-on)]",
+    badge: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
+    foot: "border-[var(--rail-line)]",
+    footName: "text-[var(--rail-on)]",
+    footRole: "text-[var(--rail-on)]",
+    footIcon: "text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
+    close: "border-[var(--rail-line)] text-[var(--rail-on)]",
   },
 };
 
@@ -257,11 +265,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
 
-    // The centre's second colour is not passed in: the console carries one brand colour
-    // and a neutral chrome, so a second colour cannot arrive and paint the interface
-    // somewhere the design never intended. Anything that needs a tint is derived from
-    // the brand itself.
-    for (const [name, value] of Object.entries(brandVariables(branding.colour, null))) {
+    // Both of the centre's colours are passed in: the header wears the first and the rail
+    // wears the second, and everything either of them needs - the readable text on them,
+    // the shade of a selected row, the line under the header - is derived from them here.
+    for (const [name, value] of Object.entries(brandVariables(branding.colour, branding.secondary))) {
       root.style.setProperty(name, value);
     }
   }, [branding.colour]);
@@ -601,12 +608,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* main */}
       <div className="lg:pr-[224px]">
-        <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]">
+        {/* The header wears the same colour as the rail: the centre's own, with the words on
+          it in the colour the ramp proved readable on that base. */}
+      {/* The centre's colour as it chose it. White on #ce5840 reads at 4.12:1, which is
+          under the rule - and the owner chose the colour over the rule, which is his call
+          to make: a clinic's own red is worth more to it than a tenth of a point. */}
+      <header className="sticky top-0 z-30 border-b border-[var(--brand-dark)] bg-[var(--brand)] text-[var(--brand-on)]">
           <div className="flex h-[52px] items-center gap-3 px-4 lg:px-6">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--ink)] hover:bg-[var(--line-soft)] lg:hidden"
+              className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--brand-on)] hover:bg-[var(--brand-on)]/12 lg:hidden"
               aria-label="فتح القائمة"
             >
               <Menu size={18} />
@@ -649,7 +661,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setNotifOpen((value) => !value)}
-                className="relative grid size-8 place-items-center rounded-[6px] text-[var(--ink)] hover:bg-[var(--line-soft)]"
+                className="relative grid size-8 place-items-center rounded-[6px] text-[var(--brand-on)] hover:bg-[var(--brand-on)]/12"
                 aria-label="الإشعارات"
               >
                 <Bell size={17} />
@@ -703,15 +715,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setAccountOpen((value) => !value)}
-                className="flex shrink-0 items-center gap-2 rounded-[6px] px-1 py-1 hover:bg-[var(--line-soft)]"
+                className="flex shrink-0 items-center gap-2 rounded-[6px] px-1 py-1 hover:bg-[var(--brand-on)]/12"
                 aria-label="الحساب"
               >
                 <Avatar name={profile.name} color={profile.color} size={26} initials={profile.initials} photoUrl={account.photoUrl} />
                 <span className="hidden text-start leading-tight sm:block">
-                  <span className="block max-w-[130px] truncate text-[12px] font-semibold text-[var(--ink)]">{profile.name}</span>
-                  <span className="block text-[12px] text-[var(--muted)]">{profile.title === "" ? ROLE_LABEL[profile.id] : profile.title}</span>
+                  <span className="block max-w-[130px] truncate text-[12px] font-semibold text-[var(--brand-on)]">{profile.name}</span>
+                  <span className="block text-[12px] text-[var(--brand-on)]">{profile.title === "" ? ROLE_LABEL[profile.id] : profile.title}</span>
                 </span>
-                <ChevronDown size={12} className="hidden text-[var(--muted)] sm:block" />
+                <ChevronDown size={12} className="hidden text-[var(--brand-on)] sm:block" />
               </button>
               {accountOpen ? (
                 <div className="absolute end-0 top-10 z-40 w-[190px] overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-1 shadow-[var(--shadow-overlay)]">
