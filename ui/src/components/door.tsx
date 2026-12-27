@@ -102,7 +102,10 @@ export function DoorShell({
             <div className="dot-pattern absolute inset-0 opacity-40" />
             <div className="absolute -left-20 top-16 size-[380px] rounded-full border border-white/[.08]" />
             <div className="absolute -left-32 top-4 size-[520px] rounded-full border border-white/[.06]" />
-            <div className="absolute -bottom-24 -right-16 size-[420px] rounded-full bg-[#2f6455]/25 blur-[80px]" />
+            <div
+              className="absolute -bottom-24 -right-16 size-[420px] rounded-full blur-[80px]"
+              style={{ background: "color-mix(in srgb, var(--brand) 25%, transparent)" }}
+            />
           </div>
 
           <div className="relative z-10 flex w-full flex-col justify-between p-10 xl:p-14">
