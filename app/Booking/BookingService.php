@@ -740,6 +740,7 @@ final class BookingService
         string $actorUserId,
         string $actorRole,
         ?string $correlationId = null,
+        bool $confirmedByTheMove = true,
     ): BookingResult {
         $this->assertActorRole($actorRole);
 
@@ -750,7 +751,8 @@ final class BookingService
                 $newSlotId,
                 $actorUserId,
                 $actorRole,
-                $correlationId
+                $correlationId,
+                $confirmedByTheMove
             ): BookingResult {
                 $appointment = DB::table('appointments')
                     ->where('provider_id', $providerId)
@@ -1004,7 +1006,11 @@ final class BookingService
                 // made: the centre moves a visit on the patient's word, so the time it
                 // lands on is confirmed as it is booked; a move the patient makes alone
                 // has had no call, and the visit that lands there is محجوز again.
-                $movedByStaff = $actorRole === AppointmentHistory::PROVIDER;
+                // A move the desk makes while taking a booking is confirmed as it is
+                // booked. A move it makes by agreeing to a patient's request is not a
+                // call: the visit lands محجوز, exactly as the patient's own move does,
+                // and stays that way until somebody rings them.
+                $movedByStaff = $actorRole === AppointmentHistory::PROVIDER && $confirmedByTheMove;
 
                 // The visit is the same visit. It keeps its id, its reference and the money
                 // hanging on it, and only its time changes: a new row would be a cancel and

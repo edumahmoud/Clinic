@@ -16,6 +16,7 @@ import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
 import { useCallWorklist, type Visit } from "@/lib/visits";
+import { decideMove, moveTimes, useMoveRequests } from "@/lib/reschedule";
 
 const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
   booked: "لم يُتصل بعد",
@@ -51,6 +52,31 @@ type TabKey = "queue" | "all" | "mine";
 export default function CallsPage() {
   const { providerId, profile, branchId } = useSession();
   const { toast } = useToast();
+  // The patients waiting on an answer about a new time. Answering is this screen's own
+  // work: approving moves the visit and tells the patient the new time; rejecting leaves
+  // their original time standing and says so.
+  const moves = useMoveRequests(providerId, branchId);
+  const [moving, setMoving] = useState<string | null>(null);
+
+  const answerMove = async (requestId: string, decision: "approve" | "reject") => {
+    if (providerId === null) return;
+
+    setMoving(requestId);
+    try {
+      await decideMove(providerId, requestId, decision);
+      toast(
+        decision === "approve" ? "اتغيّر الموعد" : "مرفوض",
+        decision === "approve" ? "الزيارة اتنقلت والمريض هيوصله الموعد الجديد." : "ميعاد المريض الأصلي زي ما هو.",
+        "success",
+      );
+      moves.reload();
+      reload();
+    } catch {
+      toast("لم يتغيّر", "تعذّر تنفيذ القرار. جرّب تاني.", "warning");
+    } finally {
+      setMoving(null);
+    }
+  };
   // Two people read this screen on two different days. The call centre calls the people
   // coming next, so it opens on tomorrow; the desk works the day it is standing in, so
   // it opens on today - the day the visit actually happens. Neither is stored until the
@@ -217,6 +243,55 @@ export default function CallsPage() {
       {/* This screen polls while it is open, so it is the one that can go stale under
           someone's hands: the queue it is reading was true at the time printed below. */}
       <DataNotice state={state} onRetry={reload} what="مكالمات التأكيد" />
+
+      {/* A patient asking for another time is work for this desk, not for a screen of its
+          own: it sits above the calls, and it disappears when nobody is waiting. The visit
+          has not moved while it is here - «موافق» is what moves it. */}
+      {moves.requests.length === 0 ? null : (
+        <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[13px] font-semibold text-[var(--ink)]">طلبات تغيير الموعد</h2>
+            <span className="text-[12px] text-[var(--muted)]">الزيارة ما اتحركتش لحد ما توافق</span>
+          </div>
+          {moves.requests.map((request) => {
+            const times = moveTimes(request);
+
+            return (
+              <div key={request.id} className="flex min-h-11 flex-wrap items-center gap-3 border-t border-[var(--line-soft)] py-1.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">{request.patientName}</span>
+                  <span className="block truncate text-[12px] text-[var(--muted)]" dir="ltr">
+                    {request.patientPhone ?? ""}
+                    {request.reference === null ? "" : ` · ${request.reference}`}
+                  </span>
+                </span>
+                <span className="text-[12px] text-[var(--muted)]">
+                  من <span className="tabular-nums text-[var(--ink)]" dir="ltr">{times.from}</span> إلى{" "}
+                  <span className="tabular-nums text-[var(--ink)]" dir="ltr">{times.to}</span>
+                </span>
+                <span className="ms-auto flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={moving === request.id}
+                    onClick={() => void answerMove(request.id, "approve")}
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--brand)] hover:underline disabled:opacity-50"
+                  >
+                    <Check size={12} /> موافق
+                  </button>
+                  <button
+                    type="button"
+                    disabled={moving === request.id}
+                    onClick={() => void answerMove(request.id, "reject")}
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-50"
+                  >
+                    <X size={12} /> مرفوض
+                  </button>
+                </span>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
         {/* One list, told apart by who holds the call: the free queue, everyone, and a

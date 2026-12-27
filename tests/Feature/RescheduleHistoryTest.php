@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\BookingService;
+use App\Booking\RescheduleRequests;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -212,11 +213,18 @@ final class RescheduleHistoryTest extends TestCase
      */
     private function reschedule(string $appointmentId, string $slotId): string
     {
-        $response = $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $slotId]);
+        // The patient asks from the app and a person in the centre agrees. The move is
+        // still the same move - same history, same messages - so the helper walks the two
+        // steps the product now takes, and the visit keeps its id.
+        $requestId = (string) $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $slotId])
+            ->assertStatus(202)
+            ->json('request.id');
 
-        $response->assertCreated();
+        $provider = (string) DB::table('appointments')->where('id', $appointmentId)->value('provider_id');
 
-        return (string) $response->json('appointment_id');
+        app(RescheduleRequests::class)->approve($provider, $requestId, $this->makeUser());
+
+        return $appointmentId;
     }
 
     /**

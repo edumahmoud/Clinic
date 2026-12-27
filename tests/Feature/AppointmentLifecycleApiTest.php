@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
+use App\Booking\RescheduleRequests;
 use App\Models\User;
 use App\Payments\ObligationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -462,10 +463,14 @@ final class AppointmentLifecycleApiTest extends TestCase
 
         $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 10:00:00');
 
-        $moved = $this->postJson('/api/v1/appointments/'.$visit.'/reschedule', ['slot_id' => $newSlot]);
+        // The app asks, the centre agrees, and only then does the visit move.
+        $asked = $this->postJson('/api/v1/appointments/'.$visit.'/reschedule', ['slot_id' => $newSlot]);
 
-        $moved->assertCreated();
-        $movedVisit = (string) $moved->json('appointment_id');
+        $asked->assertStatus(202);
+
+        app(RescheduleRequests::class)->approve($context['provider'], (string) $asked->json('request.id'), $this->makeUser());
+
+        $movedVisit = $visit;
 
         $this->assertSame('booked', (string) DB::table('appointments')->where('id', $movedVisit)->value('confirmation_state'));
         $this->assertNull(DB::table('appointments')->where('id', $movedVisit)->value('confirmation_owner_user_id'));

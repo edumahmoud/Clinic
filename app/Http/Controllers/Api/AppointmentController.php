@@ -8,6 +8,7 @@ use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingResult;
 use App\Booking\BookingService;
+use App\Booking\RescheduleRequests;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelAppointmentRequest;
 use App\Http\Requests\CreateAppointmentRequest;
@@ -242,18 +243,29 @@ final class AppointmentController extends Controller
             403,
             'not_your_visit',
         );
-        $actorRole = AppointmentHistory::PATIENT;
-
-        $result = $this->bookings->reschedule(
+        // The app asks; the centre answers. A patient's move is a request from the moment
+        // it is made, and the visit does not shift until a person in the centre agrees -
+        // so the time the patient holds stays the time they were told, whatever they pick
+        // in the app. The desk's own move is its own route, and it still lands directly.
+        $pending = app(RescheduleRequests::class)->request(
             (string) $row['provider_id'],
             $appointment,
             $request->slotId(),
             (string) $user->id,
-            $actorRole,
-            $request->correlationId(),
         );
 
-        return $this->respond($result);
+        $visit = DB::table('appointments')
+            ->where('id', $appointment)
+            ->first(['starts_at', 'status']);
+
+        return response()->json([
+            'request' => $pending,
+            'appointment' => [
+                'id' => $appointment,
+                'starts_at' => $visit->starts_at ?? null,
+                'status' => $visit->status ?? null,
+            ],
+        ], 202);
     }
 
     /**
