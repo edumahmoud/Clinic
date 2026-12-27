@@ -163,6 +163,10 @@ final class ProviderStaff
         $roles = $this->activeGrants($providerId, 'provider_role_assignments', 'role', $ids);
         $capabilities = $this->activeGrants($providerId, 'provider_capability_assignments', 'capability', $ids);
 
+        // The branches each member's active grants name. One list per member, empty when
+        // the grant is provider-wide.
+        $branches = $this->branchScopes($providerId, $ids);
+
         // Which doctors the centre has a service for. A visit's doctor comes from the
         // offering, so a doctor with no offering has nowhere for a visit to land - the
         // second half of "hired but not working", and the one a manager cannot see.
@@ -192,7 +196,7 @@ final class ProviderStaff
             ->map(static fn ($id): string => (string) $id)
             ->all();
 
-        return $memberships->map(function (object $row) use ($providerId, $roles, $capabilities, $overrides, $withOffering): array {
+        return $memberships->map(function (object $row) use ($providerId, $roles, $capabilities, $branches, $overrides, $withOffering): array {
             /** @var array<string, mixed> $member */
             $member = (array) $row;
             $id = (string) $member['id'];
@@ -229,6 +233,9 @@ final class ProviderStaff
                     ? MemberPhoto::urlFor($providerId, $id, (string) $member['user_id'])
                     : DoctorPhoto::urlFor((string) $member['doctor_profile_id']),
                 'status' => (string) $member['status'],
+                // Where the member works. No branch rows at all is the whole centre,
+                // which is what a hire wrote before branches existed.
+                'branch_ids' => $branches[$id] ?? [],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],
                 'capabilities_overridden' => in_array($id, $overrides, true),
@@ -444,8 +451,14 @@ final class ProviderStaff
             // live on. Writing it provider-wide when the hire wrote it at a branch is how
             // the same grant ended up stored twice, and how a branch hire quietly became
             // provider-wide on their first edit.
+            // Every scope the member's grants live on. A member who works at two
+            // branches holds two sets of rows, and an edit has to reach both: writing the
+            // replacement at one scope would either widen the member to the whole centre
+            // or leave the second branch holding the old set.
+            $scopeKeys = $this->grantScopeKeys($providerId, $membershipId);
+            $singleScope = count($scopeKeys) === 1;
             $scopeBranchId = $this->grantScopeFor($providerId, $membershipId);
-            $scopeKey = $scopeBranchId ?? '00000000-0000-0000-0000-000000000000';
+            $scopeKey = $scopeKeys[0];
 
             $namedPost = $attributes['post'] ?? null;
 
@@ -495,15 +508,26 @@ final class ProviderStaff
                     ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
 
                 // The same role stored at another scope is a copy, and the member's own
-                // row would list it twice. The edit keeps one scope only.
-                DB::table('provider_role_assignments')
-                    ->where('provider_id', $providerId)
-                    ->where('membership_id', $membershipId)
-                    ->where('status', 'active')
-                    ->where('branch_scope_key', '<>', $scopeKey)
-                    ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+                // row would list it twice - but only for a member who works in one place.
+                // A member at several branches holds one row per branch on purpose.
+                if ($singleScope) {
+                    DB::table('provider_role_assignments')
+                        ->where('provider_id', $providerId)
+                        ->where('membership_id', $membershipId)
+                        ->where('status', 'active')
+                        ->where('branch_scope_key', '<>', $scopeKey)
+                        ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+                }
 
-                $this->grantRole($providerId, $membershipId, $role, $scopeBranchId, $actorId);
+                foreach ($scopeKeys as $oneScope) {
+                    $this->grantRole(
+                        $providerId,
+                        $membershipId,
+                        $role,
+                        $oneScope === self::PROVIDER_WIDE ? null : $oneScope,
+                        $actorId,
+                    );
+                }
 
                 // A role change carries its post: the two booking posts share a role, so
                 // one of them keeps the post it already had, and everybody else takes the
@@ -565,12 +589,15 @@ final class ProviderStaff
 
                 // A capability kept in the list but stored at another scope is the same
                 // grant twice: the edit keeps the member's own scope and drops the copy.
-                DB::table('provider_capability_assignments')
-                    ->where('provider_id', $providerId)
-                    ->where('membership_id', $membershipId)
-                    ->where('status', 'active')
-                    ->where('branch_scope_key', '<>', $scopeKey)
-                    ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+                // Several branches is not a copy - those rows stay.
+                if ($singleScope) {
+                    DB::table('provider_capability_assignments')
+                        ->where('provider_id', $providerId)
+                        ->where('membership_id', $membershipId)
+                        ->where('status', 'active')
+                        ->where('branch_scope_key', '<>', $scopeKey)
+                        ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+                }
 
                 // A set derived from the post is the job's own, so a later change to the
                 // job reaches it; a set the request named is this person's alone.
@@ -578,7 +605,16 @@ final class ProviderStaff
                     ? 'role_default'
                     : 'override';
 
-                $this->grantCapabilities($providerId, $membershipId, $capabilities, $scopeBranchId, $actorId, $source);
+                foreach ($scopeKeys as $oneScope) {
+                    $this->grantCapabilities(
+                        $providerId,
+                        $membershipId,
+                        $capabilities,
+                        $oneScope === self::PROVIDER_WIDE ? null : $oneScope,
+                        $actorId,
+                        $source,
+                    );
+                }
             }
         });
 
@@ -1399,6 +1435,41 @@ final class ProviderStaff
      * stray provider-wide copy sits beside it - keeping that copy would quietly widen a
      * branch hire to every branch. Only a member with no branch at all is provider-wide.
      */
+    /**
+     * Every scope the member's active grants live on, as branch scope keys. A member with
+     * no branch row is provider-wide, which is the one key that means the whole centre.
+     *
+     * @return array<int, string>
+     */
+    private function grantScopeKeys(string $providerId, string $membershipId): array
+    {
+        $keys = DB::table('provider_role_assignments')
+            ->where('provider_id', $providerId)
+            ->where('membership_id', $membershipId)
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->pluck('branch_scope_key')
+            ->map(static fn ($key): string => (string) $key)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($keys === []) {
+            $keys = DB::table('provider_capability_assignments')
+                ->where('provider_id', $providerId)
+                ->where('membership_id', $membershipId)
+                ->where('status', 'active')
+                ->whereNull('revoked_at')
+                ->pluck('branch_scope_key')
+                ->map(static fn ($key): string => (string) $key)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return $keys === [] ? [self::PROVIDER_WIDE] : array_values(array_unique($keys));
+    }
+
     private function grantScopeFor(string $providerId, string $membershipId): ?string
     {
         $branches = DB::table('provider_role_assignments')
@@ -1658,6 +1729,172 @@ final class ProviderStaff
                 'updated_at' => $now,
             ]);
         }
+    }
+
+    /**
+     * @param  array<int, string>  $membershipIds
+     * @return array<string, array<int, string>>
+     */
+    /**
+     * The branches a member's active grants name. Empty for a provider-wide member:
+     * a grant with no branch is the whole centre by definition.
+     *
+     * @param  array<int, string>  $membershipIds
+     * @return array<string, array<int, string>>
+     */
+    private function branchScopes(string $providerId, array $membershipIds): array
+    {
+        $rows = DB::table('provider_role_assignments')
+            ->where('provider_id', $providerId)
+            ->whereIn('membership_id', $membershipIds)
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->whereNotNull('branch_id')
+            ->get(['membership_id', 'branch_id']);
+
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $grant */
+            $grant = (array) $row;
+            $grouped[(string) $grant['membership_id']][] = (string) $grant['branch_id'];
+        }
+
+        return array_map(static fn (array $list): array => array_values(array_unique($list)), $grouped);
+    }
+
+    /**
+     * Where a member works. The grants a member already holds are re-written at the
+     * branches they are given: the roles and the capabilities stay exactly as they
+     * were, and only their reach changes. A branch the member no longer holds is
+     * revoked, which is what closes the desk there - the booking, the check-in and the
+     * money all ask the branch the work lives in.
+     *
+     * An empty list is the whole centre: the grant rows then name no branch, which is
+     * what a hire wrote before this screen existed.
+     *
+     * @param  array<int, string>  $branchIds
+     * @return array<string, mixed>
+     */
+    public function setBranches(string $providerId, string $membershipId, string $actorId, array $branchIds): array
+    {
+        $wanted = [];
+
+        foreach (array_values(array_unique($branchIds)) as $branchId) {
+            $resolved = $this->resolveBranch($providerId, $branchId);
+
+            if ($resolved !== null) {
+                $wanted[] = $resolved;
+            }
+        }
+
+        $scopeKeys = $wanted === [] ? [self::PROVIDER_WIDE] : $wanted;
+
+        DB::transaction(function () use ($providerId, $membershipId, $actorId, $scopeKeys): void {
+            $this->lockedMembership($providerId, $membershipId);
+
+            $now = now();
+
+            /** @var array<int, array{table: string, column: string}> $kinds */
+            $kinds = [
+                ['table' => 'provider_role_assignments', 'column' => 'role'],
+                ['table' => 'provider_capability_assignments', 'column' => 'capability'],
+            ];
+
+            foreach ($kinds as $kind) {
+                // Only a capability row carries the source it was granted from; a role
+                // row has no such column, so the select names what the table has.
+                $columns = ['id', $kind['column'], 'branch_id', 'branch_scope_key'];
+
+                if ($kind['table'] === 'provider_capability_assignments') {
+                    $columns[] = 'source';
+                }
+
+                $rows = DB::table($kind['table'])
+                    ->where('provider_id', $providerId)
+                    ->where('membership_id', $membershipId)
+                    ->where('status', 'active')
+                    ->whereNull('revoked_at')
+                    ->get($columns);
+
+                // The reach the member holds today, kept per grant: a role or a
+                // capability is re-written at the new branches with its own source, so a
+                // hand-written grant stays hand-written.
+                $held = [];
+
+                foreach ($rows as $row) {
+                    /** @var array<string, mixed> $grant */
+                    $grant = (array) $row;
+                    $held[(string) $grant[$kind['column']]] ??= [
+                        'source' => isset($grant['source']) ? (string) $grant['source'] : null,
+                        'scope' => $grant['branch_id'] === null ? self::PROVIDER_WIDE : (string) $grant['branch_id'],
+                    ];
+                }
+
+                foreach ($rows as $row) {
+                    /** @var array<string, mixed> $grant */
+                    $grant = (array) $row;
+                    $scope = $grant['branch_id'] === null ? self::PROVIDER_WIDE : (string) $grant['branch_id'];
+
+                    if (in_array($scope, $scopeKeys, true)) {
+                        continue;
+                    }
+
+                    DB::table($kind['table'])
+                        ->where('provider_id', $providerId)
+                        ->where('id', (string) $grant['id'])
+                        ->update([
+                            'status' => 'revoked',
+                            'revoked_at' => $now,
+                            'ends_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                }
+
+                foreach ($held as $value => $meta) {
+                    foreach ($scopeKeys as $scopeKey) {
+                        $branchId = $scopeKey === self::PROVIDER_WIDE ? null : $scopeKey;
+
+                        $exists = DB::table($kind['table'])
+                            ->where('provider_id', $providerId)
+                            ->where('membership_id', $membershipId)
+                            ->where($kind['column'], $value)
+                            ->where('branch_scope_key', $scopeKey)
+                            ->where('status', 'active')
+                            ->whereNull('revoked_at')
+                            ->exists();
+
+                        if ($exists) {
+                            continue;
+                        }
+
+                        $insert = [
+                            'id' => (string) Str::uuid(),
+                            'provider_id' => $providerId,
+                            'membership_id' => $membershipId,
+                            $kind['column'] => $value,
+                            'branch_id' => $branchId,
+                            'status' => 'active',
+                            'starts_at' => $now,
+                            'granted_by_user_id' => $actorId,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
+
+                        if ($meta['source'] !== null) {
+                            $insert['source'] = $meta['source'];
+                        }
+
+                        DB::table($kind['table'])->insert($insert);
+                    }
+                }
+            }
+
+        });
+
+        app(AccessCache::class)->flush();
+
+        return $this->member($providerId, $membershipId);
     }
 
     /**

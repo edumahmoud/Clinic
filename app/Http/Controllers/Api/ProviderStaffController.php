@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\AnswersRefusals;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AddProviderMemberRequest;
+use App\Http\Requests\UpdateMemberBranchesRequest;
 use App\Http\Requests\UpdateProviderMemberRequest;
 use App\Models\User;
 use App\Services\DoctorRegistration;
@@ -156,6 +157,37 @@ final class ProviderStaffController extends Controller
                 $request,
                 $provider,
                 'member.activated',
+                'provider_membership',
+                $membership,
+                $before,
+                $this->memberSnapshot($provider, $membership),
+            );
+
+            return response()->json($member);
+        });
+    }
+
+    /**
+     * Where a member works. An empty list is the whole centre; a list of branches means
+     * the member's work lives there and nowhere else, because the desk, the visit and
+     * the money all ask the branch they belong to.
+     */
+    public function branches(UpdateMemberBranchesRequest $request, string $provider, string $membership): JsonResponse
+    {
+        $actor = $this->user($request);
+
+        return $this->attempt(function () use ($request, $provider, $membership, $actor): JsonResponse {
+            $before = $this->memberSnapshot($provider, $membership);
+
+            /** @var array<int, string> $branchIds */
+            $branchIds = array_values(array_unique(array_map('strval', $request->validated()['branch_ids'] ?? [])));
+
+            $member = $this->staff->setBranches($provider, $membership, $actor, $branchIds);
+
+            $this->audit(
+                $request,
+                $provider,
+                'member.branches_changed',
                 'provider_membership',
                 $membership,
                 $before,
