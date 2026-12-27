@@ -13,9 +13,14 @@ use Illuminate\Support\Facades\DB;
  *
  * The rule is about the person, not about a capability: clinical content — the note, the
  * diagnosis, the plan and its items, the investigations ordered — belongs to the patient
- * and to the doctors who treat them at the centre. A clinic admin, a supervisor, a
- * platform admin, the desk or the call centre may hold every capability in the product
- * and still be refused, because no capability grants this.
+ * and to the doctors who treat them at the centre. A clinic admin, a platform admin, the
+ * desk or the call centre may hold every capability in the product and still be refused,
+ * because no capability grants this.
+ *
+ * The centre's owner is the one exception, and only for reading: the record is the
+ * clinic's record of the clinic's patient, and the manager answers for both. He reads and
+ * never writes — `mayWrite` is still the visit's own doctor's alone, so no note opens to
+ * an edit because the person signing the payroll asked to see it.
  *
  * It lives here, once, so that a new screen or a new endpoint cannot quietly answer the
  * question differently: every clinical path asks these methods.
@@ -42,6 +47,12 @@ final class ClinicalAccess
         ?string $consentProviderId = null,
     ): bool {
         if ($this->isOnTheVisit($providerId, $appointmentId, $actorUserId)) {
+            return true;
+        }
+
+        // The owner of the centre reads its records; he does not write them. The role, not
+        // a capability: this is the one seat that answers for the clinic as a whole.
+        if ((new ProviderAccess($actorUserId))->hasRole($providerId, 'provider_supervisor')) {
             return true;
         }
 
