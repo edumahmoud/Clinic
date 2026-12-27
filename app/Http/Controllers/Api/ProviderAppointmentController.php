@@ -20,10 +20,10 @@ use App\Notifications\DeskReminder;
 use App\Notifications\Outbox;
 use App\Payments\ObligationService;
 use App\Scheduling\OpeningHours;
+use App\Support\DayBounds;
 use App\Support\PatientPhoto;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
-use DateTimeZone;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -829,29 +829,7 @@ final class ProviderAppointmentController extends Controller
      */
     private function startOfTodayUtc(string $provider): string
     {
-        $zones = DB::table('branches')
-            ->where('provider_id', $provider)
-            ->distinct()
-            ->pluck('timezone')
-            ->map(static fn ($zone): string => trim((string) $zone) === '' ? 'Africa/Cairo' : (string) $zone)
-            ->unique();
-
-        if ($zones->isEmpty()) {
-            $zones = collect(['Africa/Cairo']);
-        }
-
-        $earliest = null;
-
-        foreach ($zones as $zone) {
-            $start = (new DateTimeImmutable('today', new DateTimeZone($zone)))
-                ->setTimezone(new DateTimeZone('UTC'));
-
-            if ($earliest === null || $start < $earliest) {
-                $earliest = $start;
-            }
-        }
-
-        return $earliest->format('Y-m-d H:i:s');
+        return DayBounds::startOfToday($provider);
     }
 
     /**
@@ -962,6 +940,8 @@ final class ProviderAppointmentController extends Controller
         // here, so this cannot disagree with the ledger.
         // One patient's visits at this centre: the patient screen reads the same rows the
         // desk works, so its history cannot disagree with the day list.
+        $bounds = DayBounds::range($provider, is_string($from) ? $from : null, is_string($to) ? $to : null);
+
         $query = $this->visitQuery($provider)
             ->when(
                 is_string($patient) && Str::isUuid($patient),
@@ -1030,8 +1010,11 @@ final class ProviderAppointmentController extends Controller
                         ->orWhere('a.confirmation_owner_user_id', (string) $user->id);
                 })
             )
-            ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
-            ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
+            // `from` and `to` are days as the centre lives them, not days in Greenwich:
+            // the console asks for the branch's own date, and between midnight and two in
+            // the morning a UTC reading of that date loses the visits already booked.
+            ->when($bounds !== null, static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $bounds[0]))
+            ->when($bounds !== null && $to !== null, static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $bounds[1]))
             // A counter search: the patient's name, or the booking reference they
             // read out. Wildcards in the term are escaped so a name cannot widen it.
             ->when(is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
