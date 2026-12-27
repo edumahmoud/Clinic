@@ -77,6 +77,36 @@ final class DoctorWeekScope
         ?string $offeringId,
         string $branchId,
     ): ?array {
+        // The week that speaks for an offering is the one published for it. A
+        // doctor who sells two services in one branch keeps two weeks, and a week
+        // published for one of them must not answer for the other: it did, and the
+        // other service's slots vanished from the patient's calendar the moment its
+        // sibling was published.
+        if ($offeringId !== null && $offeringId !== '') {
+            $own = self::inBranch($providerId, $doctorProfileId, $offeringId, $branchId)
+                ->where('offering_id', $offeringId)
+                ->where('status', 'published')
+                ->orderByDesc('schedule_version')
+                ->first(['id', 'provider_id', 'offering_id', 'branch_id', 'doctor_profile_id', 'schedule_version', 'timezone', 'status']);
+
+            if ($own !== null) {
+                /** @var array<string, mixed> $ownRow */
+                $ownRow = (array) $own;
+
+                return $ownRow;
+            }
+
+            // No week of its own: only a week written before the offering was named
+            // on the row can still be this service's, and it is found by having none.
+            $legacy = self::inBranch($providerId, $doctorProfileId, $offeringId, $branchId)
+                ->whereNull('offering_id')
+                ->where('status', 'published')
+                ->orderByDesc('schedule_version')
+                ->first(['id', 'provider_id', 'offering_id', 'branch_id', 'doctor_profile_id', 'schedule_version', 'timezone', 'status']);
+
+            return $legacy === null ? null : (array) $legacy;
+        }
+
         $week = self::inBranch($providerId, $doctorProfileId, $offeringId, $branchId)
             ->where('status', 'published')
             ->orderByDesc('schedule_version')
