@@ -146,6 +146,22 @@ export default function CallsPage() {
           ? mine
           : visible.filter((visit) => visit.ownerName === holder);
 
+  // A call owed is owed for a day, and the queue now holds days other than this one: the
+  // reader's timetable is drawn per day, so a booking for January is never laid on this
+  // morning's grid as if it were happening now.
+  const dayGroups = useMemo(() => {
+    const byDay = new Map<string, Visit[]>();
+
+    for (const visit of rows) {
+      const held = byDay.get(visit.date);
+
+      if (held === undefined) byDay.set(visit.date, [visit]);
+      else held.push(visit);
+    }
+
+    return [...byDay.entries()].sort((left, right) => left[0].localeCompare(right[0])).map(([date, visits]) => ({ date, visits }));
+  }, [rows]);
+
   const take = async (visit: Visit) => {
     if (providerId === null) return;
 
@@ -243,8 +259,19 @@ export default function CallsPage() {
           }
         />
       ) : receptionView ? (
-        // The desk reads the day as a timetable: it wants to see where the gaps are.
-        <DayGrid doctors={[]} visits={rows} timezone="Africa/Cairo" now={-1} onVisit={(visit) => setSelected(visit)} />
+        // The desk reads the day as a timetable: it wants to see where the gaps are. One
+        // grid per day, oldest first, each under its own day, because the queue carries
+        // every booking still waiting for its call and not only today's.
+        <div className="space-y-6">
+          {dayGroups.map((group) => (
+            <section key={group.date}>
+              <h3 className="mb-2 text-[14px] font-semibold text-[var(--ink)]">
+                {group.date === today ? "اليوم" : ""} {dayLabel(group.date)}
+              </h3>
+              <DayGrid doctors={[]} visits={group.visits} timezone="Africa/Cairo" now={-1} onVisit={(visit) => setSelected(visit)} />
+            </section>
+          ))}
+        </div>
       ) : (
         // The phone line reads a list of calls, in the order they will be made, with the
         // three answers it can give on the row itself: opening a sheet to find out that a
