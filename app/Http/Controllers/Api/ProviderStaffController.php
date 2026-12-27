@@ -114,6 +114,35 @@ final class ProviderStaffController extends Controller
         });
     }
 
+    /**
+     * Takes a member off the team.
+     *
+     * Revoked, not deleted: the row stops being a way in and stops being on the list, and
+     * every record of the person's work keeps their name.
+     */
+    public function destroy(Request $request, string $provider, string $membership): JsonResponse
+    {
+        $actor = $this->user($request);
+
+        return $this->attempt(function () use ($request, $provider, $membership, $actor): JsonResponse {
+            $before = $this->memberSnapshot($provider, $membership);
+
+            $member = $this->staff->remove($provider, $membership, $actor);
+
+            $this->audit(
+                $request,
+                $provider,
+                'member.removed',
+                'provider_membership',
+                $membership,
+                $before,
+                $this->memberSnapshot($provider, $membership),
+            );
+
+            return response()->json($member);
+        });
+    }
+
     public function activate(Request $request, string $provider, string $membership): JsonResponse
     {
         $actor = $this->user($request);

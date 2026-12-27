@@ -688,6 +688,12 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.members.suspend');
                 Route::post('providers/{provider}/members/{membership}/activate', [ProviderStaffController::class, 'activate'])
                     ->name('providers.members.activate');
+
+                // Leaving the team: the membership is revoked, the grants go with it and
+                // the calls the member held go back to the queue. The person's history
+                // keeps their name - this closes the door, it does not erase the work.
+                Route::delete('providers/{provider}/members/{membership}', [ProviderStaffController::class, 'destroy'])
+                    ->name('providers.members.destroy');
                 Route::post('providers/{provider}/members/{membership}/reset-password', [ProviderStaffController::class, 'resetPassword'])
                     ->name('providers.members.reset-password');
                 // The job's own permissions: one set, written onto every member who

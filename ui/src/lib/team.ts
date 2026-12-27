@@ -74,6 +74,16 @@ export const setMemberStatus = async (
 ): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}/${status}`, "POST");
 
 /**
+ * Off the team.
+ *
+ * The API revokes the membership, withdraws the grants and puts the calls the member was
+ * holding back in the queue. Their visits and payments keep their name, so the team list
+ * is the only place they disappear from.
+ */
+export const removeMember = async (providerId: string, membershipId: string): Promise<unknown> =>
+  send(`providers/${providerId}/members/${membershipId}`, "DELETE");
+
+/**
  * A new temporary password for one member.
  *
  * The server writes the hash, marks the account as owing a change at first sign-in, and

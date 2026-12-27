@@ -318,6 +318,86 @@ final class ProviderStaffApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertOk();
     }
 
+    public function test_removing_a_member_closes_the_door_and_keeps_their_work(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $patient = $this->makePatient();
+        $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-03-03 10:00:00');
+
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $membershipId = $this->membershipWithRole($provider, $employee, 'booking_employee');
+        $this->makeCapabilityGrant($provider, $membershipId, 'operations');
+
+        DB::table('appointments')->where('id', $visit)->update([
+            'confirmation_state' => 'booked',
+            'confirmation_owner_user_id' => $employee,
+        ]);
+
+        // Before: on the team and in the centre.
+        $this->authenticate($supervisor);
+        $this->getJson('/api/v1/providers/'.$provider.'/members')
+            ->assertOk()
+            ->assertJsonFragment(['status' => 'active']);
+
+        $this->authenticate($employee);
+        $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertOk();
+
+        $this->authenticate($supervisor);
+        $this->deleteJson('/api/v1/providers/'.$provider.'/members/'.$membershipId)
+            ->assertOk()
+            ->assertJsonPath('status', 'revoked');
+
+        // Off the team list, and the row is revoked rather than deleted.
+        $list = $this->getJson('/api/v1/providers/'.$provider.'/members')->assertOk();
+        $ids = array_column((array) $list->json('data'), 'membership_id');
+        $this->assertNotContains($membershipId, $ids);
+        $this->assertSame('revoked', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
+
+        // The door: the same token is refused on the very next request.
+        $this->authenticate($employee);
+        $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertForbidden();
+
+        // The grants went with them.
+        $this->assertSame(0, DB::table('provider_role_assignments')
+            ->where('membership_id', $membershipId)->where('status', 'active')->count());
+        $this->assertSame(0, DB::table('provider_capability_assignments')
+            ->where('membership_id', $membershipId)->where('status', 'active')->count());
+
+        // The calls came back to the queue, still محجوز, with the release on the record.
+        $this->assertNull(DB::table('appointments')->where('id', $visit)->value('confirmation_owner_user_id'));
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $visit)->value('confirmation_state'));
+        $this->assertSame(1, DB::table('provider_audit_log')
+            ->where('action', 'appointment.claim.released_on_removal')->where('entity_id', $visit)->count());
+
+        // And the work keeps their name: the account, the visit and the audit lines are
+        // all still there. Nothing is erased.
+        $this->assertSame(1, DB::table('users')->where('id', $employee)->count());
+        $this->assertSame(1, DB::table('appointments')->where('id', $visit)->count());
+        $this->assertGreaterThanOrEqual(1, DB::table('provider_audit_log')
+            ->where('entity_id', $membershipId)->where('action', 'member.removed')->count());
+    }
+
+    public function test_the_last_supervisor_cannot_remove_themselves(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $membershipId = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)->where('user_id', $supervisor)->value('id');
+
+        // The refusal the service already gives a role change: the centre never loses its
+        // last supervisor, and the reason travels with the code.
+        $this->authenticate($supervisor);
+        $this->deleteJson('/api/v1/providers/'.$provider.'/members/'.$membershipId)
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'last_supervisor');
+
+        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
+    }
+
     public function test_a_member_without_the_supervisor_role_cannot_manage_staff(): void
     {
         $provider = $this->makeProvider();

@@ -113,9 +113,14 @@ final class ProviderStaff
     ];
 
     /**
+     * The team, as the screen lists it.
+     *
+     * `$includeRevoked` is for the one reader that must still find a removed member: the
+     * removal itself, which answers with the row it just revoked.
+     *
      * @return array<int, array<string, mixed>>
      */
-    public function members(string $providerId): array
+    public function members(string $providerId, bool $includeRevoked = false): array
     {
         $memberships = DB::table('provider_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
@@ -128,6 +133,9 @@ final class ProviderStaff
             })
             ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
             ->where('m.provider_id', $providerId)
+            // A removed member is off the team: the row is revoked, and the list is the
+            // team, not the archive. Their work keeps their name; this list does not.
+            ->when(! $includeRevoked, static fn (Builder $query): Builder => $query->where('m.status', '<>', 'revoked'))
             ->orderBy('u.name')
             ->get([
                 'm.id',
@@ -966,6 +974,110 @@ final class ProviderStaff
     }
 
     /**
+     * A member leaves the team.
+     *
+     * The door closes: the membership is revoked, which is what the staff middleware, the
+     * console shell and the membership list all read, so the person is out of the centre
+     * and off the team list. Every grant goes with them - role and capability rows are
+     * revoked, not deleted, so a re-add starts from a clean sheet without losing the record
+     * of what they held.
+     *
+     * The calls they were holding go back to the queue: unclaimed, still محجوز, with the
+     * release written down under the person who had them. Nothing of their work is
+     * deleted - visits, payments and audit lines keep their name - so removing somebody
+     * never rewrites the clinic's history.
+     *
+     * The phone is left alone on purpose. `device_tokens` is keyed by the person, not by
+     * the centre, and the same token is how their own patient app reaches them; what stops
+     * the centre's notifications is the revoked membership, because the centre addresses
+     * its notifications to its members.
+     *
+     * @return array<string, mixed>
+     */
+    public function remove(string $providerId, string $membershipId, string $actorId): array
+    {
+        $before = $this->member($providerId, $membershipId);
+
+        DB::transaction(function () use ($providerId, $membershipId, $actorId): void {
+            $membership = $this->lockedMembership($providerId, $membershipId);
+
+            if ((string) $membership['status'] === 'revoked') {
+                return;
+            }
+
+            $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
+            $this->assertAnotherSupervisorRemains($providerId, $membershipId);
+
+            $userId = (string) $membership['user_id'];
+            $now = now();
+
+            // The calls go back to the queue before the door closes, so the desk sees them
+            // free the moment the team list drops the member.
+            $held = DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('confirmation_owner_user_id', $userId)
+                ->where('confirmation_state', 'booked')
+                ->get(['id', 'branch_id'])
+                ->all();
+
+            foreach ($held as $visit) {
+                /** @var array<string, mixed> $row */
+                $row = (array) $visit;
+
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $row['id'])
+                    ->update(['confirmation_owner_user_id' => null, 'updated_at' => $now]);
+
+                (new AuditLog)->record(
+                    $providerId,
+                    $actorId,
+                    null,
+                    'appointment.claim.released_on_removal',
+                    'appointment',
+                    (string) $row['id'],
+                    ['confirmation_owner_user_id' => $userId],
+                    ['confirmation_owner_user_id' => null],
+                    $row['branch_id'] === null ? null : (string) $row['branch_id'],
+                );
+            }
+
+            DB::table('provider_memberships')
+                ->where('provider_id', $providerId)
+                ->where('id', $membershipId)
+                ->update(['status' => 'revoked', 'updated_at' => $now]);
+
+            DB::table('provider_role_assignments')
+                ->where('provider_id', $providerId)
+                ->where('membership_id', $membershipId)
+                ->where('status', 'active')
+                ->update(['status' => 'revoked', 'revoked_at' => $now, 'updated_at' => $now]);
+
+            DB::table('provider_capability_assignments')
+                ->where('provider_id', $providerId)
+                ->where('membership_id', $membershipId)
+                ->where('status', 'active')
+                ->update(['status' => 'revoked', 'revoked_at' => $now, 'updated_at' => $now]);
+
+            // A doctor's offerings leave the marketplace with him, as they do on
+            // suspension. The visits already booked stay the clinic's to honour.
+            $doctorProfileId = DB::table('doctor_profiles')
+                ->where('user_id', $userId)
+                ->value('id');
+
+            if ($doctorProfileId !== null) {
+                DB::table('doctor_service_branches')
+                    ->where('provider_id', $providerId)
+                    ->where('doctor_profile_id', (string) $doctorProfileId)
+                    ->where('status', 'active')
+                    ->update(['status' => 'paused', 'updated_at' => $now]);
+            }
+        });
+
+        return ['membership_id' => $membershipId, 'status' => 'revoked'] + $before;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function activate(string $providerId, string $membershipId, string $actorId): array
@@ -1074,7 +1186,7 @@ final class ProviderStaff
      */
     public function member(string $providerId, string $membershipId): array
     {
-        foreach ($this->members($providerId) as $member) {
+        foreach ($this->members($providerId, true) as $member) {
             if ($member['membership_id'] === $membershipId) {
                 return $member;
             }
