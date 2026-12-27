@@ -440,10 +440,11 @@ export function useTodayVisits(providerId: string | null, branchId = ""): {
  * order the list answers them in. It empties as the calls are made, and a booking leaves
  * the moment it is confirmed or cancelled.
  *
- * One bound, and it is not a date filter: a visit whose day has ended cannot be called
+ * One bound, and it only looks backwards: a visit whose day has ended cannot be called
  * any more. The sweep has already recorded it as a no-show, and leaving it here would put
- * a visit nobody can ring at the top of a list of calls to make, forever. Today's visits
- * stay until the day is over, which is the whole of the time they can be called.
+ * a visit nobody can ring at the top of a list of calls to make, forever. There is no
+ * forward bound, because a booking for next month owes the same call as one for this
+ * afternoon - capping the list at today hid every booking made ahead of its day.
  */
 export function useCallWorklist(
   providerId: string | null,
@@ -472,8 +473,10 @@ export function useCallWorklist(
         const scope = branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`;
 
         for (let page = 1; page <= 10; page += 1) {
+          // From today onwards, with no end: every booking that still owes a call,
+          // whenever its day is. The API drops the closed statuses on its own.
           const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
-            `providers/${providerId}/appointments?confirmation_state=booked&to=${todayInBranch()}&per_page=100&page=${page}${scope}`,
+            `providers/${providerId}/appointments?confirmation_state=booked&from=${todayInBranch()}&per_page=100&page=${page}${scope}`,
           );
           collected.push(...(body.data ?? []));
 
@@ -486,10 +489,11 @@ export function useCallWorklist(
         setVisits(
           collected
             .map(mapVisit)
-            // A visit the sweep has already closed is a record, not a call: its
-            // confirmation still says `booked` because nobody rang, and that is exactly
-            // why it must not sit in the list of people to ring.
-            .filter((visit) => visit.confirmation === "booked" && visit.status !== "no_show")
+            // A visit that is over is a record, not a call: its confirmation still says
+            // `booked` because nobody rang, and that is exactly why it must not sit in the
+            // list of people to ring. Only the two states still ahead of the phone line
+            // belong in the queue.
+            .filter((visit) => visit.confirmation === "booked" && (visit.status === "confirmed" || visit.status === "checked_in"))
             .sort((left, right) => `${left.date} ${left.time}`.localeCompare(`${right.date} ${right.time}`)),
         );
         setState("ready");
