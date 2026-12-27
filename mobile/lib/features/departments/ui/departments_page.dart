@@ -77,6 +77,33 @@ List<CenterDoctor> doctorsInCategory(
       .toList(growable: false);
 }
 
+/// Everyone who gives one service.
+///
+/// The catalogue names the service on every offering, so this is the same
+/// question the department screen asks - and it is answered from the catalogue
+/// the previous screen already loaded, without a second request. A service
+/// nobody is assigned to answers with nobody, never with every doctor in the
+/// centre: a list of everybody is the one answer that looks right and is wrong.
+List<CenterDoctor> doctorsForService(
+  ClinicCatalogue catalogue,
+  String locale,
+  String serviceId,
+) {
+  final String wanted = serviceId.trim();
+
+  if (wanted.isEmpty) {
+    return const <CenterDoctor>[];
+  }
+
+  return groupDoctors(catalogue, locale)
+      .where(
+        (CenterDoctor doctor) => doctor.offerings.any(
+          (Offering offering) => offering.serviceId == wanted,
+        ),
+      )
+      .toList(growable: false);
+}
+
 /// "٣ أطباء", "طبيب واحد", "مفيش أطباء" — Arabic counts its nouns by number.
 String doctorCountLabel(L10n l10n, int count) {
   if (count <= 0) {
@@ -547,6 +574,153 @@ class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage> {
                 title: l10n.t('doctors.empty'),
                 body: l10n.t('departments.emptyBody'),
                 icon: Icons.groups_outlined,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    if (_catalogue?.isStale ?? false) const CachedBanner(),
+                    DoctorGrid(
+                      cards: <Widget>[
+                        for (final CenterDoctor doctor in doctors)
+                          DoctorCard(
+                            doctor: doctor,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DoctorPage(
+                                  doctor: doctor,
+                                  providerName:
+                                      widget.providerName ??
+                                      AppConfig.brandName,
+                                  catalogue: catalogue!,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// One service's doctors.
+///
+/// The screen a service disc on the home opens: the doctors the centre assigned
+/// that service to, drawn with the same card as the doctors tab so a doctor
+/// looks the same wherever a patient meets them. A service with nobody assigned
+/// says so, in the patient's own words, instead of showing every doctor in the
+/// centre.
+class OfferingDoctorsPage extends StatefulWidget {
+  const OfferingDoctorsPage({
+    required this.providerId,
+    required this.serviceId,
+    required this.serviceName,
+    this.providerName,
+    this.catalogue,
+    super.key,
+  });
+
+  final String providerId;
+
+  /// The service the patient tapped, as the catalogue names it.
+  final String serviceId;
+
+  /// Its name, for the title: the patient came here from the disc that carried it.
+  final String serviceName;
+
+  final String? providerName;
+
+  /// The catalogue the previous screen already loaded. Given one, this screen
+  /// opens filled instead of loading the same thing again.
+  final ClinicCatalogue? catalogue;
+
+  @override
+  State<OfferingDoctorsPage> createState() => _OfferingDoctorsPageState();
+}
+
+class _OfferingDoctorsPageState extends State<OfferingDoctorsPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  Cached<ClinicCatalogue>? _catalogue;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.catalogue != null) {
+      _catalogue = Cached<ClinicCatalogue>(widget.catalogue!);
+      _loading = false;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      if (widget.catalogue == null) {
+        _load();
+      }
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final catalogue = await AppScope.of(context).marketplace
+          .catalogue(widget.providerId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _catalogue = catalogue;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final catalogue = _catalogue?.value;
+    final doctors = catalogue == null
+        ? const <CenterDoctor>[]
+        : doctorsForService(catalogue, locale, widget.serviceId);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.serviceName)),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView()
+            : _error != null
+            ? ErrorView(error: _error!, onRetry: _load)
+            : doctors.isEmpty
+            ? EmptyView(
+                title: l10n.t('services.noDoctors'),
+                body: l10n.t('services.noDoctorsBody'),
+                icon: Icons.medical_services_outlined,
               )
             : RefreshIndicator(
                 onRefresh: _load,
