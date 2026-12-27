@@ -14,7 +14,7 @@ import { InitialsAvatar } from "@/components/initials-avatar";
 import { PhotoView } from "@/components/photo-view";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
-import { addMember, CAPABILITIES, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
+import { addMember, CAPABILITIES, removeMember, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 import { POST_LABEL as POST_WORDS, type PostLabelMap } from "@/lib/permissions";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -163,6 +163,9 @@ export default function TeamPage() {
   // never fetched again: the route hashes on write and has no read that returns it.
   const [resetResult, setResetResult] = useState<{ name: string; password: string } | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
+  // Removal is the one action on this screen that cannot be undone by clicking again, so
+  // it asks twice: the first click arms the button, the second one removes the member.
+  const [removeArmed, setRemoveArmed] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const needle = query.trim();
@@ -326,6 +329,23 @@ export default function TeamPage() {
       toast("لم تتغيّر كلمة المرور", refusalMessage(error) ?? "تعذّرت إعادة التعيين.", "warning");
     } finally {
       setResetBusy(false);
+    }
+  };
+
+  const remove = async (member: Member) => {
+    if (providerId === null) return;
+
+    setBusy(true);
+    try {
+      await removeMember(providerId, member.membershipId);
+      toast("خرج من الفريق", `${member.name} — شغله باقي باسمه، ومكالماته رجعت للقائمة.`, "success");
+      setEditing(null);
+      setRemoveArmed(null);
+      reload();
+    } catch {
+      toast("لم يتغيّر", "تعذّرت الإزالة. لا يمكن ترك المركز بلا مدير.", "warning");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -662,7 +682,7 @@ export default function TeamPage() {
           anything else. */}
       <Modal
         open={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={() => { setEditing(null); setRemoveArmed(null); }}
         title={`إعدادات ${editing?.name ?? ""}`}
         subtitle={
           isOwner
@@ -696,6 +716,21 @@ export default function TeamPage() {
                     <UserMinus size={12} />
                     {editing.status === "active" ? "إيقاف العضو" : "إعادة التفعيل"}
                   </button>
+                  <button
+                    type="button"
+                    disabled={busy || editing.status === "revoked"}
+                    onClick={() => {
+                      if (removeArmed !== editing.membershipId) {
+                        setRemoveArmed(editing.membershipId);
+                        return;
+                      }
+                      void remove(editing);
+                    }}
+                    className={removeArmed === editing.membershipId ? "btn btn-danger btn-sm" : "btn btn-soft btn-sm"}
+                  >
+                    <UserMinus size={12} />
+                    {removeArmed === editing.membershipId ? "تأكيد الإزالة من الفريق" : "إزالة من الفريق"}
+                  </button>
                 </>
               )}
             </div>
@@ -709,6 +744,11 @@ export default function TeamPage() {
         }
       >
         <div className="grid gap-3">
+          {removeArmed !== null && removeArmed === editing?.membershipId ? (
+            <p className="text-[12px] leading-6 text-[var(--muted)]">
+              الإزالة تقفل عليه المركز: مش هيشوفه ولا يدخله، وصلاحياته بتسقط، والمكالمات اللي في إيده بترجع للقائمة. شغله اللي فات باقي باسمه.
+            </p>
+          ) : null}
           <div className="border-b border-[var(--line-soft)] pb-2">
             <p className="truncate text-[14px] font-semibold text-[var(--ink)]">{editing?.name}</p>
             <p className="truncate text-[12px] text-[var(--muted)]" dir="ltr">
