@@ -1313,6 +1313,13 @@ export interface CentreBranding {
    * that gets null draws the original: a logo is never missing, only sometimes a square.
    */
   logoTransparentUrl: string | null;
+  /**
+   * The texture the centre put behind its coloured surfaces.
+   *
+   * Null for a centre that never uploaded one, and a surface that gets null keeps its
+   * flat colour: a pattern is a choice, never something the screens invent.
+   */
+  patternUrl: string | null;
   /** The centre's own currency, as every amount on its screens is said in it. */
   currency: string | null;
 }
@@ -1325,6 +1332,7 @@ interface ApiProviderFace {
   brand_color?: string | null;
   logo_url?: string | null;
   logo_transparent_url?: string | null;
+  pattern_url?: string | null;
   currency?: string | null;
 }
 
@@ -1415,6 +1423,10 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
       logoTransparentUrl:
         typeof row?.logo_transparent_url === "string" && row.logo_transparent_url !== ""
           ? proxied(row.logo_transparent_url)
+          : null,
+      patternUrl:
+        typeof row?.pattern_url === "string" && row.pattern_url !== ""
+          ? proxied(row.pattern_url)
           : null,
       currency: typeof row?.currency === "string" ? row.currency : null,
     },

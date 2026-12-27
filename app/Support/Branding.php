@@ -48,6 +48,31 @@ final class Branding
         return '/api/v1/providers/'.$providerId.'/logo?variant=transparent&v='.substr((string) $row->transparent_checksum, 0, 12);
     }
 
+    /**
+     * The texture the centre put behind its coloured surfaces, or null when it has none.
+     *
+     * A surface that gets null keeps its flat colour: a pattern is a choice, never a
+     * requirement, and a centre that never uploaded one looks exactly as it did before.
+     */
+    public static function patternUrl(?string $providerId = null): ?string
+    {
+        if ($providerId === null || $providerId === '') {
+            return null;
+        }
+
+        $row = DB::table('provider_patterns')
+            ->where('provider_id', $providerId)
+            ->first(['checksum']);
+
+        if ($row === null) {
+            return null;
+        }
+
+        // Versioned by the bytes: a replaced pattern is a changed address, so no screen
+        // draws yesterday's texture from its cache.
+        return '/api/v1/providers/'.$providerId.'/pattern?v='.substr((string) $row->checksum, 0, 12);
+    }
+
     /** The square mark a favicon or a launcher icon needs, or null when the centre has none. */
     public static function iconUrl(?string $providerId = null): ?string
     {
