@@ -67,9 +67,9 @@ void main() {
 
   testWidgets('the auth screens carry the centre the platform names',
       (tester) async {
-    // Nothing about a centre is baked in: with no logo from the platform the
-    // mark is the centre's own initials on its own colour, the way the console
-    // draws it, and never a picture the build shipped for one clinic.
+    // Nothing about a centre is baked in, and nothing of the platform's own is
+    // drawn: with no logo from the platform the band carries the centre's name
+    // and no mark at all, never a picture the build shipped for one clinic.
     Branding.current = const Branding(
       providerId: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
       name: 'مركز النور',
@@ -89,12 +89,15 @@ void main() {
       expect(
         find.descendant(of: mark, matching: find.byType(Image)),
         findsNothing,
-        reason: 'a centre with no logo draws its initials, not a shipped logo',
+        reason: 'a centre with no logo draws no picture at all',
       );
       expect(
-        find.descendant(of: mark, matching: find.text('مر')),
-        findsWidgets,
-        reason: 'the first two letters of the centre name stand in for a logo',
+        find.descendant(
+          of: find.byType(CoralWaveHeader),
+          matching: find.text('مركز النور'),
+        ),
+        findsOneWidget,
+        reason: 'the band carries the centre name when it has no logo',
       );
     }
   });
@@ -103,6 +106,15 @@ void main() {
     for (final MapEntry<String, Widget Function()> screen in screens.entries) {
       testWidgets('${screen.key}: the mark stays whole inside the band ($locale)',
           (tester) async {
+        // The band carries the centre's name when it has no logo; the whole
+        // lockup has to stay inside the coral at every keyboard height.
+        Branding.current = const Branding(
+          providerId: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
+          name: 'مركز النور',
+          color: Color(0xFF2D9189),
+        );
+        addTearDown(() => Branding.current = const Branding());
+
         final harness = await _harness(tester, locale);
         await tester.pumpWidget(harness.screen(screen.value()));
         await _settle(tester);
@@ -111,16 +123,20 @@ void main() {
         // the whole mark plus both words stay inside the coral, with air on
         // every side, never clipped by the band or by the top of the screen.
         final Rect band = tester.getRect(find.byType(CoralWaveHeader));
-        final Rect mark = tester.getRect(find.byType(BrandMark));
+        // What the band carries is the centre's own: its logo, or its name when
+        // it uploaded none. It stays whole inside the coral, with air on every
+        // side, and the platform's own mark is nowhere on the screen.
+        final Rect mark = tester.getRect(
+          find.descendant(
+            of: find.byType(CoralWaveHeader),
+            matching: find.text('مركز النور'),
+          ),
+        );
         expect(band.top, 0, reason: 'the coral is pinned to the top');
         expect(mark.top, greaterThan(band.top + 4));
         expect(mark.bottom, lessThan(band.bottom - 4));
         expect(mark.left, greaterThan(band.left + 4));
         expect(mark.right, lessThan(band.right - 4));
-        // The mark is the centre's own: its square plate, or the logo it
-        // uploaded. The lockup the build used to ship for one clinic is gone.
-        expect(mark.height / mark.width, closeTo(1, 0.02),
-            reason: 'the centre mark is square');
 
         // Scrolling the page never turns the band into a slice of red: the
         // coral stays where it is while the form moves under it.

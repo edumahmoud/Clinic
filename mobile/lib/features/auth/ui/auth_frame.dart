@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/branding.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import 'brand_mark.dart';
@@ -253,13 +254,32 @@ class CoralWaveHeader extends StatelessWidget {
       width: double.infinity,
       child: CustomPaint(
         painter: _WavePainter(mirror: rtl),
+        // The centre's logo, or its name when it uploaded none: the band is the
+        // centre's, and a band with a stand-in mark in it belongs to nobody.
         child: showMark
             ? Align(
                 alignment: Alignment.center,
-                child: SizedBox(
-                  height: fitted,
-                  child: BrandMark(size: fitted, bare: true),
-                ),
+                child: Branding.current.logoUrl == null
+                    ? (Branding.current.name.trim().isEmpty
+                        ? const SizedBox.expand()
+                        : Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                            ),
+                            child: Text(
+                              Branding.current.name,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: fitted.clamp(20.0, 34.0),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ))
+                    : SizedBox(
+                        height: fitted,
+                        child: BrandMark(size: fitted, bare: true),
+                      ),
               )
             : const SizedBox.expand(),
       ),
