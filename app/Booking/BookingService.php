@@ -228,9 +228,32 @@ final class BookingService
                     ->where('provider_id', $providerId)
                     ->where('slot_id', $slotId)
                     ->whereIn('state', CapacityRelease::BLOCKING_STATES)
-                    ->exists();
+                    ->first(['patient_id', 'appointment_id']);
 
-                if ($liveReservation) {
+                if ($liveReservation !== null) {
+                    // A hold on this slot that is this patient's own is their booking,
+                    // not somebody else's: pressing confirm twice, or coming back to the
+                    // screen, must land on the visit it already made instead of being
+                    // told the time was taken. Anyone else's hold is still a refusal.
+                    $ownAppointment = (string) $liveReservation->patient_id === $patientId
+                        ? DB::table('appointments')
+                            ->where('id', (string) $liveReservation->appointment_id)
+                            ->first(['id', 'status', 'booking_reference'])
+                        : null;
+
+                    if ($ownAppointment !== null) {
+                        return new BookingResult(
+                            (string) $ownAppointment->status,
+                            (string) $ownAppointment->id,
+                            null,
+                            true,
+                            false,
+                            $ownAppointment->booking_reference === null
+                                ? null
+                                : (string) $ownAppointment->booking_reference,
+                        );
+                    }
+
                     return new BookingResult('slot_unavailable', null, 'slot_already_reserved');
                 }
 
