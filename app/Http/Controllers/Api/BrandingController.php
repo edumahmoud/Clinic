@@ -58,6 +58,7 @@ final class BrandingController extends Controller
                 'name_en' => null,
                 'color' => null,
                 'logo_url' => null,
+                'logo_transparent_url' => null,
                 'slogan' => null,
             ]);
         }
@@ -77,6 +78,9 @@ final class BrandingController extends Controller
             // provider row for a path answered "no logo" for every centre that
             // uploaded one through the settings screen.
             'logo_url' => Branding::logoUrl($id),
+            // The copy a coloured surface draws; null when the upload was already
+            // transparent and there was nothing to strip.
+            'logo_transparent_url' => Branding::logoTransparentUrl($id),
         ]);
     }
 }

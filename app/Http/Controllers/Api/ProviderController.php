@@ -242,6 +242,7 @@ final class ProviderController extends Controller
                 // in this one, so a centre that bills in riyals never reads a pound sign.
                 'currency' => $row['default_currency'] ?? null,
                 'logo_url' => Branding::logoUrl($provider),
+                'logo_transparent_url' => Branding::logoTransparentUrl($provider),
                 // The centre's own week: the default every branch inherits. Returned in
                 // the two shapes a branch is returned in, so one screen reads both the
                 // same way - `opening_hours` as one string per day, `hours` with all

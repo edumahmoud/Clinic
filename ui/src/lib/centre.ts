@@ -1306,6 +1306,13 @@ export interface CentreBranding {
   slogan: string | null;
   colour: string | null;
   logoUrl: string | null;
+  /**
+   * The same logo with its white background taken out, for the coloured surfaces.
+   *
+   * Null when the upload was already transparent or needed no stripping, and a surface
+   * that gets null draws the original: a logo is never missing, only sometimes a square.
+   */
+  logoTransparentUrl: string | null;
   /** The centre's own currency, as every amount on its screens is said in it. */
   currency: string | null;
 }
@@ -1317,6 +1324,7 @@ interface ApiProviderFace {
   secondary_color?: string | null;
   brand_color?: string | null;
   logo_url?: string | null;
+  logo_transparent_url?: string | null;
   currency?: string | null;
 }
 
@@ -1403,6 +1411,10 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
       logoUrl:
         typeof row?.logo_url === "string" && row.logo_url !== ""
           ? proxied(row.logo_url)
+          : null,
+      logoTransparentUrl:
+        typeof row?.logo_transparent_url === "string" && row.logo_transparent_url !== ""
+          ? proxied(row.logo_transparent_url)
           : null,
       currency: typeof row?.currency === "string" ? row.currency : null,
     },

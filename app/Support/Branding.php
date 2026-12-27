@@ -24,6 +24,30 @@ final class Branding
         return self::stored($providerId);
     }
 
+    /**
+     * The same logo with its white background taken out, or null when the centre has none.
+     *
+     * A coloured header draws this one: the original, with a white card behind the artwork,
+     * reads as a white square on a coloured surface. A centre that uploaded a PNG which was
+     * already transparent has no second copy, and a screen that gets null draws the original.
+     */
+    public static function logoTransparentUrl(?string $providerId = null): ?string
+    {
+        if ($providerId === null || $providerId === '') {
+            return null;
+        }
+
+        $row = DB::table('provider_logos')
+            ->where('provider_id', $providerId)
+            ->first(['transparent_checksum']);
+
+        if ($row === null || $row->transparent_checksum === null) {
+            return null;
+        }
+
+        return '/api/v1/providers/'.$providerId.'/logo?variant=transparent&v='.substr((string) $row->transparent_checksum, 0, 12);
+    }
+
     /** The square mark a favicon or a launcher icon needs, or null when the centre has none. */
     public static function iconUrl(?string $providerId = null): ?string
     {
