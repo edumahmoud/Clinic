@@ -361,7 +361,13 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                 const SizedBox(height: AppSpacing.lg),
                 DayCards(
                   days: days,
-                  grouped: grouped,
+                  // The chosen day carries an entry even when it has no time
+                  // left, so its card can say so.
+                  grouped: <String, List<Slot>>{
+                    ...grouped,
+                    if (_selectedDay != null && !grouped.containsKey(_selectedDay))
+                      _selectedDay!: const <Slot>[],
+                  },
                   selectedDay: _selectedDay,
                   today: today,
                   locale: locale,
