@@ -106,7 +106,9 @@ export function DoctorHome() {
           <Ring share={visits.length === 0 ? 0 : Math.round((arrived / visits.length) * 100)} label={`${number(arrived)} من ${number(visits.length)}`} />
         </div>
 
-        {schedule.length === 0 ? (
+        {failed ? (
+          <LoadFailed onRetry={today.reload} />
+        ) : schedule.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
             <CalendarDays size={18} className="text-[var(--muted)]" />
             <p className="text-[12px] text-[var(--muted)]">{loaded ? "لا مواعيد لك اليوم." : "جارٍ التحميل…"}</p>
