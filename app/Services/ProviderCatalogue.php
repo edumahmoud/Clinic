@@ -671,10 +671,10 @@ final class ProviderCatalogue
                     ->update(['status' => 'cancelled', 'updated_at' => $now]);
             }
 
-            // Every service he sells here is sold inside the week he just published:
-            // publishing used to withdraw the other services' slots and generate
-            // nothing for them, so the centre saw a published week while the patient
-            // saw an empty calendar.
+            // Every service he sells here is sold inside the week he just published.
+            // A row per service is what a booking needs: the visit takes its service -
+            // and its price - from the row it was booked on, so a week generated for
+            // one service only would sell every other service under the wrong name.
             $this->generateForEveryOffering($providerId, $doctorProfileId, $branchId, $now);
 
             return ['schedule_id' => $scheduleId, 'version' => $version];

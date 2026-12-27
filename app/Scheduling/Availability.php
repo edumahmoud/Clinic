@@ -198,7 +198,14 @@ final class Availability
         // is offered a time, not a service's copy of it, so each instant is answered once
         // - by the row that belongs to the service in hand when there is one.
         $rows = $rows
-            ->sortBy(static fn (object $row): int => ((array) $row)['offering_id'] === $offeringId ? 0 : 1)
+            // A row somebody is on wins first, then the row of the service in hand:
+            // a booked time must read as booked for every service, not as free from
+            // the one that was not booked.
+            ->sortBy(static fn (object $row): string => sprintf(
+                '%d-%d',
+                ((array) $row)['status'] === 'open' ? 1 : 0,
+                ((array) $row)['offering_id'] === $offeringId ? 0 : 1,
+            ))
             ->unique(static fn (object $row): string => (string) ((array) $row)['starts_at'])
             ->values();
 
