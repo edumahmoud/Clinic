@@ -9,13 +9,23 @@ import '../../../core/media.dart';
 /// uploaded nothing draws nothing: the app belongs to the centre and carries no
 /// mark of its own, and a stand-in mark would be a logo nobody chose.
 class BrandMark extends StatelessWidget {
-  const BrandMark({this.size = 56, this.bare = false, super.key});
+  const BrandMark({
+    this.size = 56,
+    this.bare = false,
+    this.onColour = false,
+    super.key,
+  });
 
   final double size;
 
   /// The mark alone, with no plate behind it: the logo sits straight on
   /// whatever is behind it, keeping its own proportions.
   final bool bare;
+
+  /// Whether the mark sits on a coloured surface. There the logo is the cut-out
+  /// the platform made for it, because a logo with its own white background
+  /// reads as a white square on coral.
+  final bool onColour;
 
   @override
   Widget build(BuildContext context) {

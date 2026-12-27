@@ -259,6 +259,11 @@ class CoralWaveHeader extends StatelessWidget {
         child: showMark
             ? Align(
                 alignment: Alignment.center,
+                // The centre's logo, or its name when it uploaded none: the band
+                // is the centre's, and a band with a stand-in mark in it belongs
+                // to nobody. On this coral the logo is the cut-out the platform
+                // made, so a logo with its own white background is not a white
+                // square here.
                 child: Branding.current.logoUrl == null
                     ? (Branding.current.name.trim().isEmpty
                         ? const SizedBox.expand()
@@ -278,7 +283,11 @@ class CoralWaveHeader extends StatelessWidget {
                           ))
                     : SizedBox(
                         height: fitted,
-                        child: BrandMark(size: fitted, bare: true),
+                        child: BrandMark(
+                          size: fitted,
+                          bare: true,
+                          onColour: true,
+                        ),
                       ),
               )
             : const SizedBox.expand(),
