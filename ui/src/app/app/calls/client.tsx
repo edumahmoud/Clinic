@@ -192,10 +192,10 @@ export default function CallsPage() {
       } else {
         await confirmBooking(providerId, visit.id, what);
         toast(
-          what === "confirmed" ? "تم التأكيد" : "لم يتم التأكيد",
+          what === "confirmed" ? "تم التأكيد" : "أُلغي الحجز — لم يرد",
           what === "confirmed"
             ? `${visit.patientName} · ${visit.ref}`
-            : `${visit.patientName} · ${visit.ref} — الوقت يبقى محجوزًا`,
+            : `${visit.patientName} · ${visit.ref} — الوقت رجع للمنصة`,
           "success",
         );
       }
@@ -324,18 +324,25 @@ export default function CallsPage() {
                     <span className="text-[12px] text-[var(--muted)]">—</span>
                   ) : heldByOther ? (
                     <span className="truncate text-[12px] text-[var(--muted)]">مع {visit.ownerName || "موظف آخر"}</span>
+                  ) : holder !== "mine" ? (
+                    // The queue's own answer is one button: استلام. The three decisions
+                    // belong to the employee holding the call, and he holds it in
+                    // «قائمتي» - a row that could be confirmed from «الكل» is a call
+                    // answered without ever being taken.
+                    !visit.hasOwner ? (
+                      <button
+                        type="button"
+                        onClick={() => void take(visit)}
+                        disabled={busy === visit.id}
+                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                      >
+                        استلام
+                      </button>
+                    ) : (
+                      <span className="text-[12px] text-[var(--muted)]">في قائمتك</span>
+                    )
                   ) : (
                     <>
-                      {!visit.hasOwner ? (
-                        <button
-                          type="button"
-                          onClick={() => void take(visit)}
-                          disabled={busy === visit.id}
-                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                        >
-                          استلام
-                        </button>
-                      ) : null}
                       {canConfirm ? (
                         <button
                           type="button"
