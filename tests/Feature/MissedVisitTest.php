@@ -101,7 +101,9 @@ final class MissedVisitTest extends TestCase
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $patient = $this->makePatient();
 
-        // A visit whose time has passed: a no-show cannot be recorded before it starts.
+        // A visit today, at an hour that has passed: a no-show cannot be recorded before
+        // the visit starts, and a visit from an earlier day is no longer on any list to
+        // leave - it is already in the archive.
         $appointment = $this->makeAppointment(
             $provider,
             $branch,
@@ -109,8 +111,8 @@ final class MissedVisitTest extends TestCase
             $doctor,
             $patient,
             null,
-            '2026-12-17 09:00:00',
-            '2026-12-17 09:30:00',
+            now()->format('Y-m-d').' 09:00:00',
+            now()->format('Y-m-d').' 09:30:00',
         );
 
         return [

@@ -401,6 +401,11 @@ Route::prefix('v1')->group(function (): void {
             // an appointment id.
             Route::get('providers/{provider}/appointments/revision', [ProviderAppointmentController::class, 'revision'])
                 ->name('providers.appointments.revision');
+
+            // The archive of visits that are over. Registered before `{appointment}` so the
+            // word is a list, not an id.
+            Route::get('providers/{provider}/appointments/archive', [ProviderAppointmentController::class, 'archive'])
+                ->name('providers.appointments.archive');
             Route::get('providers/{provider}/appointments/{appointment}', [ProviderAppointmentController::class, 'show'])
                 ->name('providers.appointments.show');
             // What the desk owes the visit, read before it collects: the amount, what is

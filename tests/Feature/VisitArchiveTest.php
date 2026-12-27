@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The archive: the visits that are over.
+ *
+ * The owner's rule (2026-12-26): a visit that has passed, and one the centre closed as a
+ * no-show, disappears from every appointment screen - the day, the queue, the confirmed
+ * list, the app - and is read in one place instead, open to the manager and the phone
+ * line. That place answers when it was booked, when it was meant to happen, whether
+ * anyone rang, and who closed it, when, and why.
+ */
+final class VisitArchiveTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_day_that_is_over_draws_nothing_on_the_lists(): void
+    {
+        $context = $this->context();
+        $past = $this->pastVisit($context);
+
+        $this->actAs($context, ['operations', 'booking']);
+
+        $day = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2026-12-20&to=2026-12-20')->assertOk();
+
+        $this->assertNull(
+            collect($day->json('data'))->firstWhere('id', $past),
+            'a visit from a day that is over is not a row to work from',
+        );
+
+        $today = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from='.now()->format('Y-m-d').'&to='.now()->format('Y-m-d'))->assertOk();
+
+        $this->assertNotNull(
+            collect($today->json('data'))->firstWhere('id', $context['appointment']),
+            'today is still a day to work',
+        );
+    }
+
+    public function test_the_archive_answers_the_five_questions_and_is_the_phone_lines(): void
+    {
+        $context = $this->context();
+        $past = $this->pastVisit($context);
+
+        $this->actAs($context, ['operations', 'booking', 'calls']);
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/archive')->assertOk();
+
+        $row = collect($response->json('data'))->firstWhere('id', $past);
+        $this->assertNotNull($row, 'the archive holds the visit the lists dropped');
+        $this->assertNotNull($row['booking_reference'], 'the booking number the patient reads out');
+        $this->assertNotNull($row['booked_at'], 'when it was booked');
+        $this->assertSame('2026-12-20 09:00:00', $row['starts_at'], 'when it was meant to happen');
+        $this->assertFalse($row['called'], 'nobody rang it');
+        $this->assertSame('passed', $row['outcome']);
+        $this->assertNull($row['closed_at'], 'nobody closed it');
+    }
+
+    public function test_a_no_show_names_who_closed_it_and_when(): void
+    {
+        $context = $this->context();
+
+        $this->actAs($context, ['operations', 'booking', 'calls']);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/no-show', ['reason' => 'did not arrive'])
+            ->assertOk();
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/archive')->assertOk();
+
+        $row = collect($response->json('data'))->firstWhere('id', $context['appointment']);
+        $this->assertNotNull($row, 'a no-show is archived the moment it is recorded');
+        $this->assertSame('no_show', $row['outcome']);
+        $this->assertSame('did not arrive', $row['closed_reason']);
+        $this->assertNotNull($row['closed_at']);
+        $this->assertNotNull($row['closed_by'], 'the person who recorded it is named');
+    }
+
+    public function test_the_archive_is_not_open_to_every_member(): void
+    {
+        $context = $this->context();
+
+        $this->actAs($context, ['operations', 'booking']);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/archive')
+            ->assertStatus(403)
+            ->assertJsonPath('reason', 'archive_forbidden');
+    }
+
+    /** @param array<string, string> $context */
+    private function pastVisit(array $context): string
+    {
+        return $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $context['patient'],
+            null,
+            '2026-12-20 09:00:00',
+            '2026-12-20 09:30:00',
+        );
+    }
+
+    /** @return array<string, string> */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient();
+
+        // Today, at an hour that has passed: still a day to work, and late enough to be
+        // recorded as a no-show.
+        $appointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            now()->format('Y-m-d').' 09:00:00',
+            now()->format('Y-m-d').' 09:30:00',
+        );
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'offering' => $offering,
+            'patient' => $patient,
+            'appointment' => $appointment,
+            'member' => $this->makeUser(),
+        ];
+    }
+
+    /** @param array<string, string> $context @param list<string> $capabilities */
+    private function actAs(array $context, array $capabilities): void
+    {
+        $membership = $this->makeMembership($context['provider'], $context['member']);
+
+        foreach ($capabilities as $capability) {
+            $this->makeCapabilityGrant($context['provider'], $membership, $capability);
+        }
+
+        $this->app['auth']->forgetGuards();
+
+        $user = User::query()->findOrFail($context['member']);
+
+        $this->withToken((string) $user->createToken('archive')->plainTextToken);
+    }
+}
