@@ -120,12 +120,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     slogan: null,
     colour: null,
     logoUrl: null,
+    logoTransparentUrl: null,
     currency: null,
   });
 
   const loadBranding = useCallback(async (providerId: string | null): Promise<void> => {
     if (providerId === null || providerId === "") {
-      setBranding({ name: null, secondary: null, slogan: null, colour: null, logoUrl: null, currency: null });
+      setBranding({
+        name: null,
+        secondary: null,
+        slogan: null,
+        colour: null,
+        logoUrl: null,
+        logoTransparentUrl: null,
+        currency: null,
+      });
 
       return;
     }
@@ -142,6 +151,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         brand_color?: string | null;
         secondary_color?: string | null;
         logo_url?: string | null;
+        logo_transparent_url?: string | null;
         currency?: string | null;
       };
     };
@@ -157,6 +167,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       logoUrl:
         typeof row.logo_url === "string" && row.logo_url !== ""
           ? proxied(row.logo_url)
+          : null,
+      // The copy with its white background taken out, for the coloured surfaces. Null
+      // when the upload was already transparent, and then they draw the original.
+      logoTransparentUrl:
+        typeof row.logo_transparent_url === "string" && row.logo_transparent_url !== ""
+          ? proxied(row.logo_transparent_url)
           : null,
       currency: typeof row.currency === "string" ? row.currency : null,
     });

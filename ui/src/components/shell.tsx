@@ -525,7 +525,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {centreMark(branding.name) || "م"}
             </span>
           ) : (
-            <img src={branding.logoUrl} alt="" className="size-7 shrink-0 rounded-[5px] bg-[var(--surface)] object-contain" />
+            // The header is a coloured surface, so it draws the copy without the white
+            // card. A centre whose upload needed no stripping has only the original, and
+            // that is what this falls back to.
+            <img
+              src={branding.logoTransparentUrl ?? branding.logoUrl}
+              alt=""
+              className="size-7 shrink-0 rounded-[5px] bg-[var(--surface)] object-contain"
+            />
           )}
           <span className={`min-w-0 truncate text-[14px] font-semibold ${tone.headName}`}>{branding.name ?? "المركز"}</span>
         </div>

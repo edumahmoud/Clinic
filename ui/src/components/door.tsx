@@ -21,7 +21,13 @@ export function BrandMark() {
     <div className="mb-8 flex items-center gap-4">
       {branding.logoUrl === null ? null : (
         <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[15px] border border-[var(--line)] bg-[var(--surface)]">
-          <img src={branding.logoUrl} alt={branding.name} className="size-12 object-contain" />
+          {/* The door is a coloured panel: the logo without its white card sits on it,
+              and the original is what a centre with nothing stripped still draws. */}
+          <img
+            src={branding.logoTransparentUrl ?? branding.logoUrl}
+            alt={branding.name}
+            className="size-12 object-contain"
+          />
         </span>
       )}
       <div className="min-w-0">

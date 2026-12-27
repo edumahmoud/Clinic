@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
+use App\Media\LogoTransparency;
 use App\Media\UploadedImage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -62,6 +63,11 @@ final class ProviderLogoController extends Controller
         $image = UploadedImage::webp($bytes, (string) ($file->getMimeType() ?: 'image/jpeg'));
         $bytes = $image['bytes'];
 
+        // A logo drawn on white becomes a white square the moment it is put on a coloured
+        // header, so the upload keeps a second copy with that background taken out. A PNG
+        // that was already transparent has nothing to remove and gets no second copy.
+        $stripped = LogoTransparency::strip($bytes);
+
         $now = now();
 
         DB::table('provider_logos')->updateOrInsert(
@@ -72,6 +78,10 @@ final class ProviderLogoController extends Controller
                 'byte_size' => strlen($bytes),
                 'bytes_base64' => base64_encode($bytes),
                 'checksum' => hash('sha256', $bytes),
+                'transparent_bytes_base64' => $stripped === null ? null : base64_encode($stripped['bytes']),
+                'transparent_mime_type' => $stripped === null ? null : $stripped['mime_type'],
+                'transparent_checksum' => $stripped === null ? null : hash('sha256', $stripped['bytes']),
+                'transparent_byte_size' => $stripped === null ? null : strlen($stripped['bytes']),
                 'updated_at' => $now,
                 'created_at' => $now,
             ],
@@ -81,10 +91,15 @@ final class ProviderLogoController extends Controller
             'checksum' => hash('sha256', $bytes),
         ]);
 
-        return response()->json(['logo_url' => '/api/v1/providers/'.$provider.'/logo']);
+        return response()->json([
+            'logo_url' => '/api/v1/providers/'.$provider.'/logo',
+            // The copy a coloured surface draws. Null when the upload needed no stripping,
+            // and a screen that gets null draws the original.
+            'logo_transparent_url' => $stripped === null ? null : '/api/v1/providers/'.$provider.'/logo?variant=transparent',
+        ]);
     }
 
-    public function show(string $provider): Response
+    public function show(Request $request, string $provider): Response
     {
         $row = DB::table('provider_logos')->where('provider_id', $provider)->first();
 
@@ -94,6 +109,21 @@ final class ProviderLogoController extends Controller
 
         /** @var array<string, mixed> $logo */
         $logo = (array) $row;
+
+        // The transparent copy when a coloured surface asks for it, and the original when
+        // it does not - or when there was nothing to strip in the first place.
+        $wantsTransparent = $request->query('variant') === 'transparent';
+        $transparentBytes = $logo['transparent_bytes_base64'] ?? null;
+
+        if ($wantsTransparent && is_string($transparentBytes) && $transparentBytes !== '') {
+            $strippedBytes = (string) base64_decode($transparentBytes, true);
+
+            return response($strippedBytes, 200, [
+                'Content-Type' => (string) ($logo['transparent_mime_type'] ?? 'image/webp'),
+                'Content-Length' => (string) strlen($strippedBytes),
+                'Cache-Control' => 'public, max-age=86400',
+            ]);
+        }
 
         return response((string) base64_decode((string) $logo['bytes_base64'], true), 200, [
             'Content-Type' => (string) $logo['mime_type'],
