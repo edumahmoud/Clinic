@@ -12,13 +12,13 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * One grid for every service a doctor sells in a branch.
+ * A booked time belongs to the doctor, not to the service it was booked through.
  *
- * A visit is the doctor's time, so the week is written once per instant and every
- * service reads it. A row per service is the same time sold twice: book one and the
- * other stays open, so the time comes back to the next patient as if it were free.
+ * The week is written for every service the doctor sells, so each one books its own
+ * row and the visit carries the service it was sold as. What the patient sees is the
+ * instant: once one service has it, the others show it taken instead of free.
  */
-final class OneGridForEveryServiceTest extends TestCase
+final class BookingTakesTheTimeFromEveryServiceTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
