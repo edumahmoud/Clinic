@@ -35,7 +35,7 @@ final class RescheduleEarlierApiTest extends TestCase
             "/api/v1/providers/{$fixture['provider']}/appointments/{$fixture['visit']}/reschedule",
             ['slot_id' => $fixture['earlier']],
             ['Idempotency-Key' => 'earlier-day-'.Str::uuid()],
-        )->assertOk();
+        )->assertCreated();
 
         $this->assertSame(
             '2027-05-11 09:00:00.000000',
@@ -58,7 +58,7 @@ final class RescheduleEarlierApiTest extends TestCase
             "/api/v1/providers/{$fixture['provider']}/appointments/{$fixture['visit']}/reschedule",
             ['slot_id' => $fixture['earlier']],
             ['Idempotency-Key' => 'earlier-hour-'.Str::uuid()],
-        )->assertOk();
+        )->assertCreated();
 
         $this->assertSame(
             '2027-05-12 14:00:00.000000',
@@ -117,7 +117,7 @@ final class RescheduleEarlierApiTest extends TestCase
     {
         $fixture = $this->visitAndTwoTimes('2027-05-12 17:00:00', '2027-05-12 14:00:00');
 
-        DB::table('appointments')->where('id', $fixture['visit'])->update(['status' => 'cancelled']);
+        DB::table('appointments')->where('id', $fixture['visit'])->update(['status' => 'cancelled_by_patient']);
 
         $this->authenticate($this->deskAt($fixture['provider'], $fixture['branch']));
 
