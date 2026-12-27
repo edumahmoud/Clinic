@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/branding.dart';
-import '../../../core/config.dart';
 import '../../../core/media.dart';
-import '../../../core/theme/app_theme.dart';
 
 /// The centre's mark, as the platform describes it.
 ///
-/// In order: the logo the centre uploaded, read from `GET /branding`; the two
-/// letters of its name on its own colour, the way the console draws a centre
-/// that uploaded nothing; and, only when neither exists, the mark the build
-/// bundled. Nothing about a particular centre is drawn from the code.
+/// Only the logo the centre uploaded, read from `GET /branding`. A centre that
+/// uploaded nothing draws nothing: the app belongs to the centre and carries no
+/// mark of its own, and a stand-in mark would be a logo nobody chose.
 class BrandMark extends StatelessWidget {
   const BrandMark({this.size = 56, this.bare = false, super.key});
 
@@ -22,86 +19,28 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Branding brand = Branding.current;
-    final String? logo = mediaUrl(brand.logoUrl);
+    final String? logo = mediaUrl(Branding.current.logoUrl);
 
-    if (logo != null) {
-      // The centre's own picture, drawn at its own proportions. A logo is not
-      // always a square, and cropping one to a square cut the middle out of the
-      // picture the centre uploaded: the box the caller asked for is the most it
-      // may take in either direction, and the picture keeps its shape inside it.
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: size, maxHeight: size),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(bare ? 0 : size * 0.28),
-          child: Image.network(
-            logo,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => _initials(brand),
-          ),
-        ),
-      );
+    if (logo == null) {
+      return const SizedBox.shrink();
     }
 
-    if (brand.initials.isNotEmpty && brand.name.trim().isNotEmpty) {
-      return _initials(brand);
-    }
-
-    return _bundled();
-  }
-
-  /// The console's own fallback: the first two letters of the centre's name on
-  /// the centre's colour.
-  Widget _initials(Branding brand) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: brand.accent,
+    // The centre's own picture, drawn at its own proportions. A logo is not
+    // always a square, and cropping one to a square cut the middle out of the
+    // picture the centre uploaded: the box the caller asked for is the most it
+    // may take in either direction, and the picture keeps its shape inside it.
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: size, maxHeight: size),
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(bare ? 0 : size * 0.28),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        brand.initials,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * 0.4,
-          fontWeight: FontWeight.w700,
+        child: Image.network(
+          logo,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          // A picture that will not load leaves the space empty rather than
+          // filling it with a mark the centre never chose.
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         ),
-      ),
-    );
-  }
-
-  /// The last resort: the mark the build script bundled, when the platform
-  /// answered with no name and no logo at all.
-  Widget _bundled() {
-    final String buildIcon = AppConfig.centerIcon.trim();
-    final String icon = buildIcon.isEmpty
-        ? 'assets/branding/center_icon.png'
-        : buildIcon;
-    if (icon.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        child: Image.asset(
-          icon,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _plate(),
-        ),
-      );
-    }
-    return _plate();
-  }
-
-  Widget _plate() {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(size * 0.28),
       ),
     );
   }

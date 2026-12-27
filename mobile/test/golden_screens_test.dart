@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:clinicflow/core/branding.dart';
 import 'package:clinicflow/core/clock.dart';
+import 'package:clinicflow/core/theme/app_theme.dart';
 import 'package:clinicflow/features/appointments/models/appointment.dart';
 import 'package:clinicflow/features/appointments/ui/appointment_card.dart';
 import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
@@ -190,6 +192,28 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/01_sign_in_ar.png'),
+    );
+  });
+
+  // The centre's own app, as the centre sees it: its name in the band where the
+  // platform's mark used to sit, its colour on the buttons, and no platform name
+  // anywhere on the screen. A centre that uploaded no logo is the common case on
+  // the day it signs up, so it is the one worth a picture.
+  testWidgets("golden: sign in, Arabic, the centre's own", (tester) async {
+    Branding.current = const Branding(
+      providerId: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
+      name: 'مركز إتقان لطب الأسنان',
+      color: Color(0xFFCE5840),
+    );
+    addTearDown(() => Branding.current = const Branding());
+    addTearDown(() => AppColors.applyBrand(null));
+
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(harness.screen(const SignInPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/67_sign_in_centre_ar.png'),
     );
   });
 

@@ -37,9 +37,9 @@ on:
       # The centre's own mark, as a file in this repository. It becomes the launcher
       # icon - the one thing about a centre that cannot come from the API, because the
       # phone draws it before the app runs - and the picture the splash falls back to.
-      # Empty keeps the mark the repository ships.
+      # Empty draws the centre's own monogram: its first letter on its colour.
       centre_icon:
-        description: 'Path in the repository to the centre logo used for the launcher icon (empty keeps the bundled mark)'
+        description: 'Path in the repository to the centre logo used for the launcher icon (empty draws the centre first letter on its colour)'
         required: false
         default: ''
         type: string
@@ -154,20 +154,42 @@ jobs:
           defines=(--dart-define=CENTER_PROVIDER_ID="${CENTRE_PROVIDER_ID}"
                    --dart-define=APP_PACKAGE_ID="com.clinicflow.itqan")
 
-          # The centre's own mark, when the build was given one: it is copied over the
-          # asset the app draws when the API sends no logo, rendered into the launcher
-          # icons, and named in the build so the splash draws the same picture.
+          # The centre's own mark. Given a logo, it is that logo. Given none, it
+          # is the centre's first letter on the centre's own colour, drawn here:
+          # the phone draws an icon before any app code runs, so it cannot come
+          # from the API at runtime, and a picture of the platform's own would be
+          # a mark the centre never chose.
           ICON_ASSET="assets/branding/center_icon.png"
           if [ -n "${CENTRE_ICON}" ]; then
             cp "../${CENTRE_ICON}" "${ICON_ASSET}"
-            # Written with printf rather than a heredoc: a heredoc's terminator has to
-            # start at column zero, and a line at column zero would end the YAML block
-            # this script lives in.
-            printf 'flutter_launcher_icons:\n  image_path: "%s"\n  android: true\n  ios: false\n  adaptive_icon_background: "#FFFFFF"\n  adaptive_icon_foreground: "%s"\n' \
-              "${ICON_ASSET}" "${ICON_ASSET}" > flutter_launcher_icons-centre.yaml
-            dart run flutter_launcher_icons -f flutter_launcher_icons-centre.yaml
-            defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
+          else
+            API="${API_BASE_URL:-https://clinic-azure-eta.vercel.app/api/v1}"
+            answer="$(curl -fsS "${API}/branding?provider=${CENTRE_PROVIDER_ID}" || true)"
+            name="$(printf '%s' "${answer}" | jq -r '(.name_ar // .name_en // "")' 2>/dev/null || true)"
+            colour="$(printf '%s' "${answer}" | jq -r '(.color // "")' 2>/dev/null || true)"
+            letter="$(printf '%s' "${name}" | python3 -c 'import sys; s = sys.stdin.read().strip(); print(s[0] if s else "")' 2>/dev/null || true)"
+            case "${colour}" in
+              "#"[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+              *) colour="#2D9189" ;;
+            esac
+            if [ -z "${letter}" ]; then
+              echo "::error::No logo was given and the platform answered no centre name: there is nothing to draw an icon from."
+              exit 1
+            fi
+            echo "icon: the letter ${letter} on ${colour}"
+            draw() {
+              "$@" -size 512x512 "xc:${colour}" -gravity center \
+                -font assets/fonts/IBMPlexSansArabic-Bold.ttf -pointsize 300 -fill white \
+                -annotate 0 "${letter}" "${ICON_ASSET}"
+            }
+            draw magick || draw convert
           fi
+
+          printf 'flutter_launcher_icons:\n  image_path: "%s"\n  android: true\n  ios: false\n  adaptive_icon_background: "#FFFFFF"\n  adaptive_icon_foreground: "%s"\n' \
+              "${ICON_ASSET}" "${ICON_ASSET}" > flutter_launcher_icons-centre.yaml
+          dart run flutter_launcher_icons -f flutter_launcher_icons-centre.yaml
+          defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
+
           if [ -n "${API_BASE_URL}" ]; then
             flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
           else
