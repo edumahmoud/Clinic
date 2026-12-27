@@ -199,7 +199,7 @@ void main() {
   // platform's mark used to sit, its colour on the buttons, and no platform name
   // anywhere on the screen. A centre that uploaded no logo is the common case on
   // the day it signs up, so it is the one worth a picture.
-  testWidgets('golden: sign in, Arabic, the centre's own', (tester) async {
+  testWidgets("golden: sign in, Arabic, the centre's own", (tester) async {
     Branding.current = const Branding(
       providerId: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
       name: 'مركز إتقان لطب الأسنان',
