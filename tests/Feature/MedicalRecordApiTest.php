@@ -138,7 +138,7 @@ final class MedicalRecordApiTest extends TestCase
             ->assertJsonPath('reason', 'not_your_record');
     }
 
-    public function test_a_supervisor_holding_the_clinical_capability_is_still_refused_the_note(): void
+    public function test_a_supervisor_reads_the_note_and_still_cannot_write_it(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
@@ -159,18 +159,22 @@ final class MedicalRecordApiTest extends TestCase
 
         $this->authenticate($supervisor);
 
-        // The matrix gives a supervisor no default clinical access.
+        // The centre's owner reads its records: he answers for the clinic and for what
+        // its doctors wrote about its patients.
         $this->getJson($this->recordPath($context))
-            ->assertForbidden()
-            ->assertJsonPath('reason', 'clinical_access_refused');
+            ->assertOk()
+            ->assertJsonPath('current.diagnosis', 'Pharyngitis');
 
-        // Granting it changes nothing: the note belongs to the visit's doctor and its
-        // patient, and no capability is a key to it.
+        // A capability still is not a key: the clinical grant adds nothing to the role.
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'clinical');
 
-        $this->getJson($this->recordPath($context))
+        $this->getJson($this->recordPath($context))->assertOk();
+
+        // And the hand stays off: writing the note is the visit's own doctor's, so the
+        // manager who can read it cannot author it.
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Written by the manager'])
             ->assertForbidden()
-            ->assertJsonPath('reason', 'clinical_access_refused');
+            ->assertJsonPath('reason', 'not_the_appointment_doctor');
     }
 
     public function test_every_read_is_logged_without_the_clinical_text(): void

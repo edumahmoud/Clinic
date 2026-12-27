@@ -17,11 +17,12 @@ use Tests\TestCase;
 /**
  * Clinical content belongs to the patient and to that visit's doctor.
  *
- * The note, the diagnosis, the plan and its items are not the centre's to read. A clinic
- * admin, a supervisor, the desk or a platform admin may hold every capability the product
- * has and still be refused — the rule is about the person on the visit, not about a
- * capability — and the refusal is the same for a read as for a write, on the API and on
- * the web screen. The patient reads their own record and writes none of it.
+ * The note, the diagnosis, the plan and its items are the patient's and the treating
+ * doctor's. The desk, the call centre and a platform admin may hold every capability the
+ * product has and still be refused — the rule is about the person on the visit, not about
+ * a capability. The centre's owner is the exception for reading only: he answers for the
+ * clinic and its records, and no note opens to an edit because he asked to see it. The
+ * patient reads their own record and writes none of it.
  */
 final class ClinicalPrivacyTest extends TestCase
 {
@@ -38,21 +39,18 @@ final class ClinicalPrivacyTest extends TestCase
         $this->authenticate($context['doctor_user']);
         $this->postJson($this->recordPath($context), ['diagnosis' => 'Acute pharyngitis'])->assertCreated();
 
-        // Every capability the product names, plus the supervisor role: none of them
-        // opens a clinical note.
+        // The centre's owner reads what the centre wrote, and writes none of it: no
+        // capability opens the note, and the supervisor role opens it to the eye only.
         $this->authenticate($this->adminWithEveryCapability($context['provider']));
 
-        $this->getJson($this->recordPath($context))
-            ->assertForbidden()
-            ->assertJsonPath('reason', 'clinical_access_refused');
+        $this->getJson($this->recordPath($context))->assertOk();
 
         $this->postJson($this->recordPath($context), ['diagnosis' => 'Written by the admin'])
             ->assertForbidden()
             ->assertJsonPath('reason', 'not_the_appointment_doctor');
 
-        // Nothing was written and nothing was logged as a read.
+        // Nothing was written by him: the note is still the doctor's one row.
         $this->assertSame(1, DB::table('medical_records')->count());
-        $this->assertSame(0, DB::table('medical_record_access_log')->count());
     }
 
     public function test_the_patient_reads_their_own_record_and_cannot_write_it(): void
