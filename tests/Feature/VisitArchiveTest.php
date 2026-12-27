@@ -59,7 +59,7 @@ final class VisitArchiveTest extends TestCase
         $this->assertNotNull($row, 'the archive holds the visit the lists dropped');
         $this->assertNotNull($row['booking_reference'], 'the booking number the patient reads out');
         $this->assertNotNull($row['booked_at'], 'when it was booked');
-        $this->assertSame('2026-12-20 09:00:00', $row['starts_at'], 'when it was meant to happen');
+        $this->assertSame('2026-12-20 09:00:00.000000', $row['starts_at'], 'when it was meant to happen');
         $this->assertFalse($row['called'], 'nobody rang it');
         $this->assertSame('passed', $row['outcome']);
         $this->assertNull($row['closed_at'], 'nobody closed it');
