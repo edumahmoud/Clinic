@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -52,7 +53,7 @@ final class RescheduleRequestApiTest extends TestCase
         $this->postJson('/api/v1/appointments/'.$fixture['visit'].'/reschedule', ['slot_id' => $fixture['slot']])
             ->assertStatus(202)
             ->assertJsonPath('request.state', 'pending')
-            ->assertJsonPath('appointment.starts_at', '2027-04-05 09:00:00');
+            ->assertJsonPath('appointment.starts_at', '2027-04-05 09:00:00.000000');
 
         // Nothing about the visit moved: same slot, same time, same status.
         $visit = (array) DB::table('appointments')->where('id', $fixture['visit'])->first(['slot_id', 'starts_at', 'status']);
@@ -170,5 +171,39 @@ final class RescheduleRequestApiTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken((string) $user->createToken('reschedule-request-test')->plainTextToken);
+    }
+
+    /** The centre's manager, with the grants the queue and its answers ask for. */
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach (['booking', 'calls', 'operations', 'staff'] as $capability) {
+            DB::table('provider_capability_assignments')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'membership_id' => $membershipId,
+                'capability' => $capability,
+                'source' => 'role_default',
+                'status' => 'active',
+                'starts_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $userId;
     }
 }
