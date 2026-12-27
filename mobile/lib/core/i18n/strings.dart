@@ -628,7 +628,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "phone.needForBooking": "لا يمكن تأكيد الحجز قبل تأكيد رقم الهاتف.",
     "phone.codeOnItsWay": "الكود في السكة على واتساب.",
     "errors.notFound": "لم يعد هذا متاحًا.",
-    "errors.conflict": "تعذّر إتمام الحجز الآن. جرّب مرة أخرى أو اختر موعداً آخر.",
+    "errors.conflict": "تعذّر إكمال الحجز الآن. جرّب مرة أخرى أو اختر موعداً آخر.",
     "errors.slotReserved": "يحجز شخص آخر هذا الموعد الآن. اختر موعداً آخر.",
     "errors.validation": "راجع البيانات وحاول مرة أخرى.",
     "errors.server": "حدث خطأ من جانبنا. حاول بعد دقيقة.",

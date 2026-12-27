@@ -29,7 +29,19 @@ final class SchedulingIntegrityTest extends TestCase
 
         $this->expectException(QueryException::class);
 
-        $this->makeSlot($provider, $branch, $offering, 1, '2027-01-10 09:00:00');
+        // Written straight to the table: the fixture is idempotent on purpose, and what
+        // is under test here is the schema's own unique rule, not the fixture.
+        DB::table('appointment_slots')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'branch_id' => $branch,
+            'offering_id' => $offering,
+            'schedule_version' => 1,
+            'starts_at' => '2027-01-10 09:00:00',
+            'ends_at' => '2027-01-10 09:30:00',
+            'capacity' => 1,
+            'status' => 'open',
+        ]);
     }
 
     public function test_an_offering_cannot_bind_another_tenants_branch(): void
