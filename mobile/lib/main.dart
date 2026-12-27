@@ -13,6 +13,7 @@ import 'core/push/push_service.dart';
 import 'core/net/token_holder.dart';
 import 'core/storage/cache_store.dart';
 import 'core/storage/token_store.dart';
+import 'core/theme/app_theme.dart';
 import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
 import 'features/appointments/ui/booking_details_page.dart';
@@ -64,13 +65,20 @@ Future<void> main() async {
         icon: AppConfig.centerIcon.isEmpty ? null : AppConfig.centerIcon,
       );
     }
-  } else if (AppConfig.isSingleProvider) {
-    final String centre = await resolveCentreId(api);
-    if (centre != AppConfig.centerProviderId) {
-      AppConfig.overrideCenter(
-        id: centre,
-        icon: AppConfig.centerIcon.isEmpty ? null : AppConfig.centerIcon,
-      );
+  } else {
+    // The platform did not say who this app is for. The app paints its unbranded
+    // palette, which is deliberately not any centre's colour: a failure to read
+    // the centre has to look like one. It then tries again by itself, below.
+    AppColors.useUnbrandedPalette();
+
+    if (AppConfig.isSingleProvider) {
+      final String centre = await resolveCentreId(api);
+      if (centre != AppConfig.centerProviderId) {
+        AppConfig.overrideCenter(
+          id: centre,
+          icon: AppConfig.centerIcon.isEmpty ? null : AppConfig.centerIcon,
+        );
+      }
     }
   }
   await session.bootstrap();
@@ -88,8 +96,16 @@ Future<void> main() async {
       notifications: notifications,
       memberships: MembershipRepository(api),
       navigatorKey: navigatorKey,
+      // The centre can rename itself, pick another colour or upload another logo
+      // while the phone is in a pocket: the app reads it again when it comes back
+      // to the foreground, at most once a minute.
+      onResumed: () => Branding.refresh(api),
     ),
   );
+
+  // A launch that could not read the centre tries again on its own: the app is
+  // already on screen, and the first answer to arrive repaints it.
+  unawaited(_retryBranding(api));
 
   // The phone's own notifications. Started after the first frame so a tap that
   // launched the app has a navigator to open the visit on; a phone without
@@ -112,4 +128,14 @@ Future<void> main() async {
     },
   );
   unawaited(push.start());
+}
+
+/// Two more tries for a launch that could not read who the app is for, spaced a
+/// few seconds apart. Stops as soon as an answer lands: [Branding.refresh] applies
+/// it and the app repaints itself.
+Future<void> _retryBranding(ApiClient api) async {
+  for (int attempt = 0; attempt < 2 && !Branding.isKnown; attempt++) {
+    await Future<void>.delayed(Duration(seconds: 3 + attempt * 4));
+    await Branding.refresh(api, force: true);
+  }
 }
