@@ -68,6 +68,42 @@ void main() {
     expect(Branding.isKnown, isFalse);
   });
 
+  test('the logo on a coloured surface is the cut-out, and the ordinary one elsewhere', () {
+    const Branding withCutOut = Branding(
+      providerId: 'p-1',
+      name: 'مركز إتقان',
+      logoUrl: '/api/v1/providers/p-1/logo?v=aaa',
+      logoTransparentUrl: '/api/v1/providers/p-1/logo?v=bbb',
+    );
+
+    expect(withCutOut.logoFor(onColour: true), '/api/v1/providers/p-1/logo?v=bbb');
+    expect(withCutOut.logoFor(), '/api/v1/providers/p-1/logo?v=aaa');
+
+    // A centre whose logo has no cut-out yet keeps the ordinary one everywhere:
+    // a coloured surface must not go blank waiting for a field that is not there.
+    const Branding withoutCutOut = Branding(
+      providerId: 'p-1',
+      name: 'مركز إتقان',
+      logoUrl: '/api/v1/providers/p-1/logo?v=aaa',
+    );
+
+    expect(withoutCutOut.logoFor(onColour: true), '/api/v1/providers/p-1/logo?v=aaa');
+    expect(withoutCutOut.logoFor(), '/api/v1/providers/p-1/logo?v=aaa');
+  });
+
+  test('the transparent cut-out is read from the answer', () {
+    final Branding branding = Branding.fromJson(<String, dynamic>{
+      'provider_id': 'p-1',
+      'display_name': 'مركز إتقان',
+      'color': '#ce5840',
+      'logo_url': '/api/v1/providers/p-1/logo?v=aaa',
+      'logo_transparent_url': '/api/v1/providers/p-1/logo?v=bbb',
+    });
+
+    expect(branding.logoTransparentUrl, '/api/v1/providers/p-1/logo?v=bbb');
+    expect(branding.logoFor(onColour: true), '/api/v1/providers/p-1/logo?v=bbb');
+  });
+
   test('the app that could not read its centre paints a palette that is not a centre colour', () {
     AppColors.useUnbrandedPalette();
 
