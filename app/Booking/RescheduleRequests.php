@@ -153,6 +153,8 @@ final class RescheduleRequests
         return DB::transaction(function () use ($providerId, $requestId, $actorUserId, $correlationId): array {
             $request = $this->lock($providerId, $requestId);
 
+            // Agreeing to the new time is not the confirmation call: the visit moves and
+            // stays محجوز, because nobody has rung the patient about it.
             $this->bookings->reschedule(
                 $providerId,
                 (string) $request['appointment_id'],
@@ -160,6 +162,7 @@ final class RescheduleRequests
                 $actorUserId,
                 AppointmentHistory::PROVIDER,
                 $correlationId,
+                false,
             );
 
             DB::table('appointment_reschedule_requests')

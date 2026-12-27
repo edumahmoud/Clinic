@@ -160,4 +160,14 @@ final class RescheduleRequestApiTest extends TestCase
         $this->authenticate($employee);
         $this->getJson('/api/v1/providers/'.$fixture['provider'].'/reschedule-requests')->assertForbidden();
     }
+
+    /** The token the API reads, with the guards forgotten so the switch takes effect. */
+    private function authenticate(string $userId): void
+    {
+        $user = \App\Models\User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('reschedule-request-test')->plainTextToken);
+    }
 }
