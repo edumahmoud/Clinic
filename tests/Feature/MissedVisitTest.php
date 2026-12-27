@@ -25,7 +25,6 @@ use Tests\TestCase;
  */
 final class MissedVisitTest extends TestCase
 {
-
     protected function setUp(): void
     {
         parent::setUp();

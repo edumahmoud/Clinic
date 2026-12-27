@@ -27,7 +27,6 @@ use Tests\TestCase;
  */
 final class InstallFromScratchTest extends TestCase
 {
-
     protected function setUp(): void
     {
         parent::setUp();
