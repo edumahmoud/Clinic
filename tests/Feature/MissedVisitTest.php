@@ -6,9 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Notifications\OutboxDispatcher;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -29,29 +27,6 @@ final class MissedVisitTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        // A test that builds «today» and then reads it back owns the clock. The API
-        // answers the day in the branch's timezone, and between midnight and two in the
-        // morning in Cairo that day is not the UTC one the fixture wrote - so the visit
-        // was created for one day and looked for in another. A fixed midday instant keeps
-        // the two in agreement whatever hour the suite happens to run at.
-        // Both clocks: `now()` is the mutable one the fixtures write with, and the
-        // controller asks the immutable one for the day it is answering about. Pinning
-        // one and not the other leaves the visit on one day and the question on another.
-        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00', 'UTC'));
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-27 10:00:00', 'UTC'));
-    }
-
-    protected function tearDown(): void
-    {
-        Carbon::setTestNow();
-        CarbonImmutable::setTestNow();
-
-        parent::tearDown();
-    }
 
     public function test_the_patient_is_told_the_visit_was_missed_and_the_desk_is_not(): void
     {
@@ -98,13 +73,14 @@ final class MissedVisitTest extends TestCase
 
         $this->actAs($context);
 
-        $before = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments')->assertOk();
+        $day = 'from='.$context['day'].'&to='.$context['day'];
+        $before = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?'.$day)->assertOk();
         $this->assertNotNull(collect($before->json('data'))->firstWhere('id', $context['appointment']));
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/no-show', ['reason' => 'did not arrive'])
             ->assertOk();
 
-        $after = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments')->assertOk();
+        $after = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?'.$day)->assertOk();
         $this->assertNull(
             collect($after->json('data'))->firstWhere('id', $context['appointment']),
             'the day, the board and the calendar no longer draw a visit that did not happen',
@@ -127,9 +103,12 @@ final class MissedVisitTest extends TestCase
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $patient = $this->makePatient();
 
-        // A visit today, at an hour that has passed: a no-show cannot be recorded before
-        // the visit starts, and a visit from an earlier day is no longer on any list to
-        // leave - it is already in the archive.
+        // A visit that started half an hour ago: a no-show cannot be recorded before the
+        // visit starts, and a visit from an earlier day is no longer on any list to leave.
+        // The day is the visit's own, not "today": the server answers a day from the
+        // branch's clock, and between midnight and one in the morning a visit half an hour
+        // old belongs to yesterday - the test would then be asking about the wrong day.
+        $startedAt = now()->subMinutes(30);
         $appointment = $this->makeAppointment(
             $provider,
             $branch,
@@ -137,8 +116,8 @@ final class MissedVisitTest extends TestCase
             $doctor,
             $patient,
             null,
-            now()->format('Y-m-d').' 09:00:00',
-            now()->format('Y-m-d').' 09:30:00',
+            $startedAt->format('Y-m-d H:i:s'),
+            $startedAt->copy()->addMinutes(30)->format('Y-m-d H:i:s'),
         );
 
         return [
@@ -148,6 +127,7 @@ final class MissedVisitTest extends TestCase
             'offering' => $offering,
             'patient' => $patient,
             'appointment' => $appointment,
+            'day' => $startedAt->format('Y-m-d'),
             'member' => $this->makeUser(),
         ];
     }

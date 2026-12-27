@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -26,29 +24,6 @@ final class VisitArchiveTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        // A test that builds «today» and then reads it back owns the clock. The API
-        // answers the day in the branch's timezone, and between midnight and two in the
-        // morning in Cairo that day is not the UTC one the fixture wrote - so the visit
-        // was created for one day and looked for in another. A fixed midday instant keeps
-        // the two in agreement whatever hour the suite happens to run at.
-        // Both clocks: `now()` is the mutable one the fixtures write with, and the
-        // controller asks the immutable one for the day it is answering about. Pinning
-        // one and not the other leaves the visit on one day and the question on another.
-        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00', 'UTC'));
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-27 10:00:00', 'UTC'));
-    }
-
-    protected function tearDown(): void
-    {
-        Carbon::setTestNow();
-        CarbonImmutable::setTestNow();
-
-        parent::tearDown();
-    }
 
     public function test_a_day_that_is_over_draws_nothing_on_the_lists(): void
     {
@@ -64,7 +39,8 @@ final class VisitArchiveTest extends TestCase
             'a visit from a day that is over is not a row to work from',
         );
 
-        $today = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from='.now()->format('Y-m-d').'&to='.now()->format('Y-m-d'))->assertOk();
+        $day = now()->subMinutes(30)->format('Y-m-d');
+        $today = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from='.$day.'&to='.$day)->assertOk();
 
         $this->assertNotNull(
             collect($today->json('data'))->firstWhere('id', $context['appointment']),
@@ -201,8 +177,8 @@ final class VisitArchiveTest extends TestCase
             $doctor,
             $patient,
             null,
-            now()->format('Y-m-d').' 09:00:00',
-            now()->format('Y-m-d').' 09:30:00',
+            now()->subMinutes(30)->format('Y-m-d H:i:s'),
+            now()->addMinutes(0)->format('Y-m-d H:i:s'),
         );
 
         return [
