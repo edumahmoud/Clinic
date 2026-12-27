@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
@@ -164,7 +165,7 @@ final class RescheduleRequestApiTest extends TestCase
     /** The token the API reads, with the guards forgotten so the switch takes effect. */
     private function authenticate(string $userId): void
     {
-        $user = \App\Models\User::query()->findOrFail($userId);
+        $user = User::query()->findOrFail($userId);
 
         $this->app['auth']->forgetGuards();
 
