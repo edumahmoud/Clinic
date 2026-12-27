@@ -60,7 +60,7 @@ final class PatientAppointmentController extends Controller
             ->select(
                 'appointments.*',
                 'b.name as branch_name',
-                'b.address as branch_address',
+                'b.address_line as branch_address',
                 'b.city as branch_city',
                 'dp.photo_url as doctor_photo_url',
                 'dp.specialty as doctor_specialty',
@@ -156,7 +156,7 @@ final class PatientAppointmentController extends Controller
             ->first([
                 'appointments.*',
                 'b.name as branch_name',
-                'b.address as branch_address',
+                'b.address_line as branch_address',
                 'b.city as branch_city',
                 'dp.photo_url as doctor_photo_url',
                 'dp.specialty as doctor_specialty',

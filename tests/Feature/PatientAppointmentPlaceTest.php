@@ -28,7 +28,7 @@ final class PatientAppointmentPlaceTest extends TestCase
         $branch = $this->makeBranch($provider);
         DB::table('branches')->where('id', $branch)->update([
             'name' => 'مركز طامية',
-            'address' => 'أعلى محلات باتا، طامية، الفيوم',
+            'address_line' => 'أعلى محلات باتا، طامية، الفيوم',
             'city' => 'الفيوم',
         ]);
 
