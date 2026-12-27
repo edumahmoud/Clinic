@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -152,7 +153,7 @@ final class DoctorAvailabilityTest extends TestCase
             ->count());
 
         // A patient is offered the time, not each service's copy of it.
-        $times = app(\App\Scheduling\Availability::class)->timesFor(
+        $times = app(Availability::class)->timesFor(
             $context['provider'],
             $context['offering'],
             $day->setTime(0, 0)->utc(),
