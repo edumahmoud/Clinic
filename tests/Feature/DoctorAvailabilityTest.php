@@ -163,7 +163,6 @@ final class DoctorAvailabilityTest extends TestCase
     /**
      * @return array{provider: string, branch: string, service: string, doctor: string, offering: string, patient: string, member: string}
      */
-
     private function context(): array
     {
         $provider = $this->makeProvider();
