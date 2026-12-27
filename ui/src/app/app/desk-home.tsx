@@ -54,7 +54,7 @@ export function DeskHome() {
   const post = postLabel(profile?.post, role ?? "booking_employee");
 
   return (
-    <div className="grid grid-cols-12 gap-3">
+    <div className="grid grid-cols-12 items-start gap-3">
       <section
         data-card="banner"
         className="col-span-12 grid grid-cols-12 items-center gap-3 rounded-[12px] bg-[linear-gradient(120deg,var(--brand)_0%,var(--brand-dark)_100%)] px-4 py-3 text-[var(--brand-on)]"
@@ -97,9 +97,10 @@ export function DeskHome() {
         </div>
 
         {due.length === 0 ? (
-          <p className="py-2 text-[12px] text-[var(--muted)]">
-            {worklist.state === "loading" ? "جارٍ التحميل…" : "لا مكالمات مستحقة الآن."}
-          </p>
+          <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+            <PhoneCall size={18} className="text-[var(--muted)]" />
+            <p className="text-[12px] text-[var(--muted)]">{worklist.state === "loading" ? "جارٍ التحميل…" : "لا مكالمات مستحقة الآن."}</p>
+          </div>
         ) : (
           <table className="w-full text-start text-[12px]">
             <thead>

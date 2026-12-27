@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, MessagesSquare, Settings, Wallet } from "lucide-react";
+import { CalendarDays, History, MessagesSquare, Settings, Wallet } from "lucide-react";
 import { WeekBars } from "@/components/charts";
 import { CardHead, DashCard, Kpi, MiniCalendar, Ring } from "@/components/dashboard";
 import { useSession, branchName } from "@/components/session";
@@ -62,7 +62,7 @@ export function ManagerHomeV2() {
   const name = account.name ?? branding.name ?? "مدير المركز";
 
   return (
-    <div className="grid grid-cols-12 gap-3">
+    <div className="grid grid-cols-12 items-start gap-3">
       {/* The banner carries the day and the four places a manager goes next, so the row
           under it is numbers rather than a second row of buttons. */}
       <section
@@ -116,9 +116,10 @@ export function ManagerHomeV2() {
         </div>
 
         {schedule.length === 0 ? (
-          <p className="py-2 text-[12px] text-[var(--muted)]">
-            {loaded ? "لا مواعيد مسجّلة اليوم." : "جارٍ التحميل…"}
-          </p>
+          <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+            <CalendarDays size={18} className="text-[var(--muted)]" />
+            <p className="text-[12px] text-[var(--muted)]">{loaded ? "لا مواعيد مسجّلة اليوم." : "جارٍ التحميل…"}</p>
+          </div>
         ) : (
           <table className="w-full text-start text-[12px]">
             <thead>
@@ -172,15 +173,18 @@ export function ManagerHomeV2() {
       <DashCard name="activity" className="col-span-12 lg:col-span-8">
         <CardHead title="آخر ما حدث" hint="من سجل المركز" />
         {audit.entries.length === 0 ? (
-          <p className="py-2 text-[12px] text-[var(--muted)]">{audit.state === "loading" ? "جارٍ التحميل…" : "لا نشاط مسجّل بعد."}</p>
+          <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+            <History size={18} className="text-[var(--muted)]" />
+            <p className="text-[12px] text-[var(--muted)]">{audit.state === "loading" ? "جارٍ التحميل…" : "لا نشاط مسجّل بعد."}</p>
+          </div>
         ) : (
           <ul className="divide-y divide-[var(--line-soft)]">
             {audit.entries.slice(0, 4).map((entry) => (
-              <li key={entry.id} className="flex items-center justify-between gap-3 py-1.5 text-[12px]">
-                <span className="truncate text-[var(--ink)]">{actionLabel(entry.action)}</span>
-                <span className="shrink-0 text-[11px] text-[var(--muted)]" dir="ltr">
+              <li key={entry.id} className="flex items-center gap-2 py-1.5 text-[12px]">
+                <span className="w-[64px] shrink-0 text-[11px] text-[var(--muted)]" dir="ltr">
                   {clock(entry.occurredAt)}
                 </span>
+                <span className="min-w-0 flex-1 truncate text-[var(--ink)]">{actionLabel(entry.action)}</span>
               </li>
             ))}
           </ul>

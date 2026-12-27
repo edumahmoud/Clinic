@@ -700,7 +700,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden h-8 w-[240px] items-center gap-2 rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--muted)] hover:border-[var(--brand)] sm:flex"
+              className="hidden h-8 w-[200px] items-center gap-2 rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--muted)] hover:border-[var(--brand)] lg:w-[260px] sm:flex"
             >
               <Search size={14} className="shrink-0" />
               <span className="truncate">بحث…</span>
@@ -715,7 +715,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 <Bell size={17} />
                 {unread > 0 ? (
-                  <span className="absolute -end-1.5 -top-1 grid min-w-[18px] place-items-center rounded-full bg-[#b8462f] px-1 text-[12px] font-bold leading-[18px] text-white">
+                  <span className="absolute -end-2 -top-2 grid size-[18px] place-items-center rounded-full bg-[#b8462f] text-[11px] font-bold leading-none text-white">
                     {unread > 9 ? "9+" : unread}
                   </span>
                 ) : null}

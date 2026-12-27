@@ -132,7 +132,13 @@ export function WelcomeBanner({
   );
 }
 
-/** The month at a glance: today ringed, and a dot under every day that has visits. */
+/**
+ * The month at a glance: today filled, and a dot under every day that has visits.
+ *
+ * Six rows of seven are drawn whether the month needs them or not, and each day is
+ * placed by its own weekday rather than by the order it happened to arrive in: the
+ * number under "ثلا" is the Tuesday, on every month, in either direction.
+ */
 export function MiniCalendar({ anchor, counts }: { anchor: Date | null; counts: Record<string, number> }) {
   if (anchor === null) return <div className="h-[196px]" />;
 
@@ -140,10 +146,6 @@ export function MiniCalendar({ anchor, counts }: { anchor: Date | null; counts: 
   const month = anchor.getMonth();
   const firstWeekday = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells: (number | null)[] = [
-    ...Array.from({ length: firstWeekday }, () => null),
-    ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
-  ];
 
   const key = (day: number): string =>
     `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -160,28 +162,30 @@ export function MiniCalendar({ anchor, counts }: { anchor: Date | null; counts: 
             {day}
           </span>
         ))}
-        {cells.map((day, index) => {
-          if (day === null) return <span key={`empty-${index}`} />;
+        {Array.from({ length: 6 }, (_, week) =>
+          Array.from({ length: 7 }, (_, weekday) => {
+            const day = week * 7 + weekday - firstWeekday + 1;
+            const inside = day >= 1 && day <= daysInMonth;
 
-          const isToday = day === anchor.getDate();
-          const has = (counts[key(day)] ?? 0) > 0;
+            if (!inside) return <span key={`${week}-${weekday}`} className="mx-auto block size-6" />;
 
-          return (
-            <span key={day} className="relative flex flex-col items-center">
-              <span
-                className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold ${
-                  isToday ? "bg-[var(--brand)] text-[var(--brand-on)]" : "text-[var(--ink)]"
-                }`}
-              >
-                {number(day)}
+            const isToday = day === anchor.getDate();
+            const has = (counts[key(day)] ?? 0) > 0;
+
+            return (
+              <span key={`${week}-${weekday}`} className="mx-auto flex size-6 flex-col items-center justify-center">
+                <span
+                  className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold ${
+                    isToday ? "bg-[var(--brand)] text-[var(--brand-on)]" : "text-[var(--ink)]"
+                  }`}
+                >
+                  {number(day)}
+                </span>
+                <span aria-hidden className={`mt-0.5 size-1 rounded-full ${has ? "bg-[var(--brand)]" : "bg-transparent"}`} />
               </span>
-              <span
-                aria-hidden
-                className={`mt-0.5 size-1 rounded-full ${has ? "bg-[var(--brand)]" : "bg-transparent"}`}
-              />
-            </span>
-          );
-        })}
+            );
+          }),
+        )}
       </div>
     </div>
   );
@@ -242,12 +246,14 @@ export function Kpi({
 /** How much of the day has arrived, as a ring: the number beside it is the count itself. */
 export function Ring({ share, label }: { share: number; label: string }) {
   const radius = 15;
-  const circumference = 2 * Math.PI * radius;
+  const share100 = Math.min(100, Math.max(0, Math.round(share)));
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden>
         <circle cx="19" cy="19" r={radius} fill="none" stroke="var(--wash)" strokeWidth="4" />
+        {/* pathLength normalises the circle to a hundred units, so the dash is the
+            percentage itself: a full day draws a closed ring, not a ring with a gap. */}
         <circle
           cx="19"
           cy="19"
@@ -256,7 +262,8 @@ export function Ring({ share, label }: { share: number; label: string }) {
           stroke="var(--brand)"
           strokeWidth="4"
           strokeLinecap="round"
-          strokeDasharray={`${(circumference * share) / 100} ${circumference}`}
+          pathLength={100}
+          strokeDasharray={`${share100} 100`}
           transform="rotate(-90 19 19)"
         />
       </svg>

@@ -57,7 +57,7 @@ export function DoctorHome() {
   const greeting = profile?.name ?? "دكتور";
 
   return (
-    <div className="grid grid-cols-12 gap-3">
+    <div className="grid grid-cols-12 items-start gap-3">
       <section
         data-card="banner"
         className="col-span-12 grid grid-cols-12 items-center gap-3 rounded-[12px] bg-[linear-gradient(120deg,var(--brand)_0%,var(--brand-dark)_100%)] px-4 py-3 text-[var(--brand-on)]"
@@ -97,7 +97,10 @@ export function DoctorHome() {
         </div>
 
         {schedule.length === 0 ? (
-          <p className="py-2 text-[12px] text-[var(--muted)]">{loaded ? "لا مواعيد لك اليوم." : "جارٍ التحميل…"}</p>
+          <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+            <CalendarDays size={18} className="text-[var(--muted)]" />
+            <p className="text-[12px] text-[var(--muted)]">{loaded ? "لا مواعيد لك اليوم." : "جارٍ التحميل…"}</p>
+          </div>
         ) : (
           <table className="w-full text-start text-[12px]">
             <thead>
@@ -155,7 +158,10 @@ export function DoctorHome() {
               </li>
             ))}
           {schedule.filter((visit) => visit.status !== "completed").length === 0 ? (
-            <li className="py-2 text-[12px] text-[var(--muted)]">لا مواعيد متبقية اليوم.</li>
+            <li className="flex flex-col items-center justify-center gap-1 py-6 text-center">
+              <CalendarDays size={18} className="text-[var(--muted)]" />
+              <span className="text-[12px] text-[var(--muted)]">لا مواعيد متبقية اليوم.</span>
+            </li>
           ) : null}
         </ul>
       </DashCard>
