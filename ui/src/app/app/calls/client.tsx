@@ -11,7 +11,7 @@ import { canTransition } from "@/lib/permissions";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
-import { dayLabel, money, time12 } from "@/lib/format";
+import { dayHeading, dayLabel, money, time12 } from "@/lib/format";
 import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
@@ -86,7 +86,10 @@ export default function CallsPage() {
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The filter over one list: everything, the calls nobody holds, or one employee's load.
-  const [holder, setHolder] = useState<string>("all");
+  // The screen opens on the calls nobody holds: that is the work waiting, and it is the
+  // one list everybody on the phone line shares. «الكل» is gone - it was the same list
+  // with the claimed rows left in, which is what the employee chips already answer.
+  const [holder, setHolder] = useState<string>("free");
   const [selected, setSelected] = useState<Visit | null>(null);
 
   // The capabilities the list names are the API's own strings; the profile holds the
@@ -111,7 +114,10 @@ export default function CallsPage() {
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("holder");
 
-    if (wanted === "free" || wanted === "all") setHolder(wanted);
+    if (wanted === "free" || wanted === "mine") setHolder(wanted);
+    // A link that named «الكل» opens the manager on it; anybody else is opened on the
+    // pool, because the chip they were linked to is not one their screen carries.
+    if (wanted === "all" && manager) setHolder("all");
   }, []);
 
   // What this employee can see at all: the shared pool and his own calls. A row a
@@ -166,10 +172,10 @@ export default function CallsPage() {
   const rows =
     holder === "all"
       ? visible
-      : holder === "free"
-        ? queue
-        : holder === "mine"
-          ? mine
+      : holder === "mine"
+        ? mine
+        : holder === "free"
+          ? queue
           : visible.filter((visit) => visit.ownerName === holder);
 
   // A call owed is owed for a day, and the queue now holds days other than this one: the
@@ -185,7 +191,14 @@ export default function CallsPage() {
       else held.push(visit);
     }
 
-    return [...byDay.entries()].sort((left, right) => left[0].localeCompare(right[0])).map(([date, visits]) => ({ date, visits }));
+    // The days run oldest first and the calls inside a day run by the clock: the desk
+    // works the list from the top, so the next person to ring is the next row down.
+    return [...byDay.entries()]
+      .sort((left, right) => left[0].localeCompare(right[0]))
+      .map(([date, visits]) => ({
+        date,
+        visits: [...visits].sort((left, right) => left.time.localeCompare(right.time)),
+      }));
   }, [rows]);
 
   const take = async (visit: Visit) => {
@@ -195,9 +208,9 @@ export default function CallsPage() {
     try {
       await claimCall(providerId, visit.id);
       toast("تم استلام المكالمة", `${visit.patientName} · ${visit.ref} — بقت في قائمتك`, "success");
-      // The row stays in the list with the holder's name on it: a claim does not hide the
-      // patient from everyone else, it says who is calling them.
-      setHolder("all");
+      // The call just taken is the one being worked next: the screen moves to the list it
+      // landed on, so the row does not vanish from under the person who took it.
+      setHolder("mine");
       reload();
     } catch {
       toast("لم تُستلم", "سبقك موظف آخر إلى هذا المريض. حُدِّثت القائمة.", "warning");
@@ -298,7 +311,11 @@ export default function CallsPage() {
             chip per employee who actually holds something - a filter that offers ten
             names and empties the screen for nine of them is noise. */}
         {[
-          { key: "all", label: "الكل", count: visible.length },
+          // «الكل» is the manager's: it is the list with the calls colleagues already hold
+          // left in, and seeing who is calling whom is the manager's question. The phone
+          // line works the pool and its own calls, so the chip that would only add other
+          // people's work to the screen is not offered to it.
+          ...(manager ? [{ key: "all", label: "الكل", count: visible.length }] : []),
           { key: "free", label: "بلا مستلم", count: queue.length },
           { key: "mine", label: "قائمتي", count: mine.length },
           ...holders.map((entry) => ({ key: entry.id, label: entry.name, count: entry.count })),
@@ -340,8 +357,14 @@ export default function CallsPage() {
         <div className="space-y-6">
           {dayGroups.map((group) => (
             <section key={group.date}>
-              <h3 className="mb-2 text-[14px] font-semibold text-[var(--ink)]">
-                {group.date === today ? "اليوم" : ""} {dayLabel(group.date)}
+              <h3 className="mb-2 flex items-baseline gap-2 text-[14px] font-semibold text-[var(--ink)]">
+                <span>
+                  {group.date === today ? "اليوم · " : ""}
+                  {dayHeading(group.date)}
+                </span>
+                <span className="text-[12px] font-normal text-[var(--muted)]">
+                  {group.visits.length === 1 ? "حجز واحد" : `${group.visits.length} حجوزات`}
+                </span>
               </h3>
               <DayGrid doctors={[]} visits={group.visits} timezone="Africa/Cairo" now={-1} onVisit={(visit) => setSelected(visit)} />
             </section>
@@ -359,99 +382,116 @@ export default function CallsPage() {
             <span className="w-[112px] shrink-0">المكالمة</span>
             <span className="w-[188px] shrink-0 text-end">إجراء</span>
           </div>
-          {rows.map((visit) => {
-            const heldByOther = visit.hasOwner && !visit.claimedByMe;
-            // The row's own answer, not the state: a booking the desk took cannot be
-            // confirmed over the phone, and the API says so per row.
-            const openCall = visit.confirmation === "booked" && visit.status !== "cancelled";
-            const canConfirm = typeof visit.can.confirm_booking === "boolean" ? visit.can.confirm_booking : openCall;
-            const canNotConfirmed = typeof visit.can.not_confirmed === "boolean" ? visit.can.not_confirmed : openCall;
-            // Two different questions: the flags say whether this person may ever decide
-            // this booking, the state says whether it is still waiting for a decision.
-            const open = openCall && (canConfirm || canNotConfirmed);
+          {dayGroups.map((group) => (
+            <section key={group.date}>
+              {/* The day is the section: every booking under its own heading, with how
+                  many calls it holds, so a reader knows where one day ends and the next
+                  begins without reading the dates off every row. A day with nothing in
+                  it is not drawn at all - the list is built from the rows. */}
+              <h3 className="mt-4 mb-1 flex items-baseline gap-2 border-b border-[var(--line)] pb-1 text-[14px] font-semibold text-[var(--ink)]">
+                <span>
+                  {group.date === today ? "اليوم · " : ""}
+                  {dayHeading(group.date)}
+                </span>
+                <span className="text-[12px] font-normal text-[var(--muted)]">
+                  {group.visits.length === 1 ? "حجز واحد" : `${group.visits.length} حجوزات`}
+                </span>
+              </h3>
+              {group.visits.map((visit) => {
+                    const heldByOther = visit.hasOwner && !visit.claimedByMe;
+                // The row's own answer, not the state: a booking the desk took cannot be
+                // confirmed over the phone, and the API says so per row.
+                const openCall = visit.confirmation === "booked" && visit.status !== "cancelled";
+                const canConfirm = typeof visit.can.confirm_booking === "boolean" ? visit.can.confirm_booking : openCall;
+                const canNotConfirmed = typeof visit.can.not_confirmed === "boolean" ? visit.can.not_confirmed : openCall;
+                // Two different questions: the flags say whether this person may ever decide
+                // this booking, the state says whether it is still waiting for a decision.
+                const open = openCall && (canConfirm || canNotConfirmed);
 
-            return (
-              <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
-                <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
-                  {time12(visit.time)}
-                  {/* A call owed for another day says which day: the worklist is not a
-                      day, and two rows reading «٠٩:٠٠» for today and tomorrow are the
-                      same row to a person reading quickly. */}
-                  {visit.date === today ? null : (
-                    <span className="block text-[11px] font-normal text-[var(--muted)]">{dayLabel(visit.date)}</span>
-                  )}
-                </span>
-                <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
-                  <span className="block truncate text-[14px] text-[var(--ink)]">{visit.patientName}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
-                    {visit.patientPhone} · {visit.serviceName} · {visit.doctorName}
-                  </span>
-                </button>
-                <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
-                  {CONFIRMATION_LABEL[visit.confirmation]}
-                </span>
-                {/* Who holds the call: the fact a shared queue lives or dies by. */}
-                <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
-                  {visit.claimedByMe ? "في قائمتك" : heldByOther ? visit.ownerName || "موظف آخر" : "متاحة"}
-                </span>
-                <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
-                  {!open ? (
-                    <span className="text-[12px] text-[var(--muted)]">—</span>
-                  ) : heldByOther ? (
-                    <span className="truncate text-[12px] text-[var(--muted)]">مع {visit.ownerName || "موظف آخر"}</span>
-                  ) : holder !== "mine" ? (
-                    // The queue's own answer is one button: استلام. The three decisions
-                    // belong to the employee holding the call, and he holds it in
-                    // «قائمتي» - a row that could be confirmed from «الكل» is a call
-                    // answered without ever being taken.
-                    !visit.hasOwner ? (
-                      <button
-                        type="button"
-                        onClick={() => void take(visit)}
-                        disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                      >
-                        استلام
-                      </button>
-                    ) : (
-                      <span className="text-[12px] text-[var(--muted)]">في قائمتك</span>
-                    )
-                  ) : (
-                    <>
-                      {canConfirm ? (
-                        <button
-                          type="button"
-                          onClick={() => void answer(visit, "confirmed")}
-                          disabled={busy === visit.id}
-                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                        >
-                          مؤكد
-                        </button>
-                      ) : null}
-                      {canNotConfirmed ? (
-                        <button
-                          type="button"
-                          onClick={() => void answer(visit, "not_confirmed")}
-                          disabled={busy === visit.id}
-                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                        >
-                          لم يرد
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => void answer(visit, "cancel")}
-                        disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                      >
-                        إلغاء
-                      </button>
-                    </>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+                return (
+                  <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
+                    <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
+                      {time12(visit.time)}
+                      {/* A call owed for another day says which day: the worklist is not a
+                          day, and two rows reading «٠٩:٠٠» for today and tomorrow are the
+                          same row to a person reading quickly. */}
+                      {visit.date === today ? null : (
+                        <span className="block text-[11px] font-normal text-[var(--muted)]">{dayLabel(visit.date)}</span>
+                      )}
+                    </span>
+                    <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
+                      <span className="block truncate text-[14px] text-[var(--ink)]">{visit.patientName}</span>
+                      <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
+                        {visit.patientPhone} · {visit.serviceName} · {visit.doctorName}
+                      </span>
+                    </button>
+                    <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
+                      {CONFIRMATION_LABEL[visit.confirmation]}
+                    </span>
+                    {/* Who holds the call: the fact a shared queue lives or dies by. */}
+                    <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
+                      {visit.claimedByMe ? "في قائمتك" : heldByOther ? visit.ownerName || "موظف آخر" : "متاحة"}
+                    </span>
+                    <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
+                      {!open ? (
+                        <span className="text-[12px] text-[var(--muted)]">—</span>
+                      ) : heldByOther ? (
+                        <span className="truncate text-[12px] text-[var(--muted)]">مع {visit.ownerName || "موظف آخر"}</span>
+                      ) : holder !== "mine" ? (
+                        // The queue's own answer is one button: استلام. The three decisions
+                        // belong to the employee holding the call, and he holds it in
+                        // «قائمتي» - a row that could be confirmed from «الكل» is a call
+                        // answered without ever being taken.
+                        !visit.hasOwner ? (
+                          <button
+                            type="button"
+                            onClick={() => void take(visit)}
+                            disabled={busy === visit.id}
+                            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                          >
+                            استلام
+                          </button>
+                        ) : (
+                          <span className="text-[12px] text-[var(--muted)]">في قائمتك</span>
+                        )
+                      ) : (
+                        <>
+                          {canConfirm ? (
+                            <button
+                              type="button"
+                              onClick={() => void answer(visit, "confirmed")}
+                              disabled={busy === visit.id}
+                              className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                            >
+                              مؤكد
+                            </button>
+                          ) : null}
+                          {canNotConfirmed ? (
+                            <button
+                              type="button"
+                              onClick={() => void answer(visit, "not_confirmed")}
+                              disabled={busy === visit.id}
+                              className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                            >
+                              لم يرد
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => void answer(visit, "cancel")}
+                            disabled={busy === visit.id}
+                            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                          >
+                            إلغاء
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+          ))}
         </div>
       )}
 

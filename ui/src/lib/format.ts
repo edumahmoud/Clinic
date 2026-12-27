@@ -49,6 +49,31 @@ export function dayLabel(iso: string, timeZone = "Africa/Cairo"): string {
   return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone, day: "numeric", month: "long" }).format(at);
 }
 
+/**
+ * A day as a heading: the weekday, the date and the month, in the centre's own calendar.
+ *
+ * The weekday is what a person plans by («الأحد»), the date is what they write down, and a
+ * heading that carried only one of them sends the reader back to the calendar.
+ */
+export function dayHeading(day: string, timeZone = "Africa/Cairo"): string {
+  const at = new Date(`${day}T12:00:00Z`);
+
+  if (Number.isNaN(at.getTime())) return day;
+
+  // The parts are joined rather than trusting the locale's punctuation: the heading reads
+  // «الأحد ٢٧ ديسمبر», and the formatter's own comma is a detail of the locale.
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  })
+    .formatToParts(at)
+    .filter((part) => part.type !== "literal")
+    .map((part) => part.value)
+    .join(" ");
+}
+
 export function number(value: number): string {
   return latinDigits.format(value);
 }
