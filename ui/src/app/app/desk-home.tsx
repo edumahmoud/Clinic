@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, PhoneCall, UserRoundCheck, Wallet } from "lucide-react";
 import { WeekBars } from "@/components/charts";
-import { CardHead, DashCard, Kpi, MiniCalendar, Ring } from "@/components/dashboard";
+import { CardHead, DashCard, Kpi, LoadFailed, MiniCalendar, Ring } from "@/components/dashboard";
 import { useSession, branchName } from "@/components/session";
 import { StatusBadge } from "@/components/ui";
 import { useCallWorklist, useTodayVisits, useWeekCounts, lastSevenDays } from "@/lib/visits";
@@ -29,7 +29,7 @@ export function DeskHome() {
   useEffect(() => setNow(new Date()), []);
 
   const visits = today.visits;
-  const loaded = today.state !== "loading";
+  const loaded = today.state === "ready" || today.state === "stale";
   const calls = worklist.visits;
   const arrived = visits.filter(
     (visit) => visit.checkedInAt !== null || visit.status === "in_progress" || visit.status === "completed",
@@ -99,7 +99,9 @@ export function DeskHome() {
           />
         </div>
 
-        {due.length === 0 ? (
+        {worklist.state === "error" ? (
+          <LoadFailed onRetry={worklist.reload} />
+        ) : due.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
             <PhoneCall size={18} className="text-[var(--muted)]" />
             <p className="text-[12px] text-[var(--muted)]">{worklist.state === "loading" ? "جارٍ التحميل…" : "لا مكالمات مستحقة الآن."}</p>
@@ -140,7 +142,13 @@ export function DeskHome() {
 
       <DashCard name="chart" className="col-span-12 lg:col-span-5">
         <CardHead title="مواعيد الأسبوع" hint="آخر سبعة أيام" />
-        {week.state === "loading" ? <div className="h-[150px]" /> : <WeekBars data={weekSeries(week.byDay)} height={150} barGap={6} />}
+        {week.state === "loading" ? (
+          <div className="h-[150px]" />
+        ) : week.state === "error" ? (
+          <LoadFailed onRetry={week.reload} />
+        ) : (
+          <WeekBars data={weekSeries(week.byDay)} height={150} barGap={6} />
+        )}
       </DashCard>
 
       <DashCard name="calendar" className="col-span-12 lg:col-span-7">

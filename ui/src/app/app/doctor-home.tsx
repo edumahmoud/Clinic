@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ClipboardList, Stethoscope, Users } from "lucide-react";
 import { WeekBars } from "@/components/charts";
-import { CardHead, DashCard, Kpi, MiniCalendar, Ring } from "@/components/dashboard";
+import { CardHead, DashCard, Kpi, LoadFailed, MiniCalendar, Ring } from "@/components/dashboard";
 import { useSession, branchName } from "@/components/session";
 import { StatusBadge } from "@/components/ui";
-import { useTodayVisits, useWeekCounts, lastSevenDays } from "@/lib/visits";
+import { useTodayVisits, useWeekVisits, lastSevenDays } from "@/lib/visits";
 import { number, time12 } from "@/lib/format";
 
 /**
@@ -21,13 +21,23 @@ import { number, time12 } from "@/lib/format";
 export function DoctorHome() {
   const { providerId, branding, branchId, profile } = useSession();
   const today = useTodayVisits(providerId, branchId);
-  const week = useWeekCounts(providerId);
+  // A doctor's week is their own visits, read from the list they are allowed to read.
+  // The provider's report is the manager's: it answers 403 for a doctor, and a chart
+  // drawn from a refused call is a chart of nothing.
+  const days = lastSevenDays();
+  const week = useWeekVisits(providerId, days[0], branchId);
+  const weekByDay = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const visit of week.visits) counts[visit.date] = (counts[visit.date] ?? 0) + 1;
+    return counts;
+  }, [week.visits]);
 
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
 
   const visits = today.visits;
-  const loaded = today.state !== "loading";
+  const failed = today.state === "error";
+  const loaded = today.state === "ready" || today.state === "stale";
   const waiting = visits.filter((visit) => visit.status === "checked_in").length;
   const inside = visits.filter((visit) => visit.status === "in_progress").length;
   const done = visits.filter((visit) => visit.status === "completed").length;
@@ -135,12 +145,18 @@ export function DoctorHome() {
 
       <DashCard name="chart" className="col-span-12 lg:col-span-5">
         <CardHead title="مواعيدي هذا الأسبوع" hint="آخر سبعة أيام" />
-        {week.state === "loading" ? <div className="h-[150px]" /> : <WeekBars data={weekSeries(week.byDay)} height={150} barGap={6} />}
+        {week.state === "loading" ? (
+          <div className="h-[150px]" />
+        ) : week.state === "error" ? (
+          <LoadFailed onRetry={week.reload} />
+        ) : (
+          <WeekBars data={weekSeries(weekByDay)} height={150} barGap={6} />
+        )}
       </DashCard>
 
       <DashCard name="calendar" className="col-span-12 lg:col-span-7">
         <CardHead title="الشهر" hint="نقطة تحت كل يوم فيه مواعيد" />
-        <MiniCalendar anchor={now} counts={week.byDay} />
+        <MiniCalendar anchor={now} counts={weekByDay} />
       </DashCard>
 
       <DashCard name="next" className="col-span-12 lg:col-span-5">

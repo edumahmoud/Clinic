@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, History, MessagesSquare, Settings, Wallet } from "lucide-react";
 import { WeekBars } from "@/components/charts";
-import { CardHead, DashCard, Kpi, MiniCalendar, Ring } from "@/components/dashboard";
+import { CardHead, DashCard, Kpi, LoadFailed, MiniCalendar, Ring } from "@/components/dashboard";
 import { useSession, branchName } from "@/components/session";
 import { StatusBadge } from "@/components/ui";
 import { useAuditLog } from "@/lib/centre";
@@ -36,7 +36,7 @@ export function ManagerHomeV2() {
     (visit) => visit.checkedInAt !== null || visit.status === "in_progress" || visit.status === "completed",
   ).length;
   const missed = visits.filter((visit) => visit.status === "no_show").length;
-  const loaded = today.state !== "loading";
+  const loaded = today.state === "ready" || today.state === "stale";
   const currency = weekMoney.currency || branding.currency || undefined;
 
   const schedule = useMemo(
@@ -115,7 +115,9 @@ export function ManagerHomeV2() {
           <Ring share={arrivedShare} label={`${number(arrived)} من ${number(visits.length)}`} />
         </div>
 
-        {schedule.length === 0 ? (
+        {today.state === "error" ? (
+          <LoadFailed onRetry={today.reload} />
+        ) : schedule.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
             <CalendarDays size={18} className="text-[var(--muted)]" />
             <p className="text-[12px] text-[var(--muted)]">{loaded ? "لا مواعيد مسجّلة اليوم." : "جارٍ التحميل…"}</p>
@@ -160,6 +162,8 @@ export function ManagerHomeV2() {
         <CardHead title="مواعيد الأسبوع" hint="آخر سبعة أيام" />
         {week.state === "loading" ? (
           <div className="h-[150px]" />
+        ) : week.state === "error" ? (
+          <LoadFailed onRetry={week.reload} />
         ) : (
           <WeekBars data={weekSeries(week.byDay)} height={150} barGap={6} />
         )}
