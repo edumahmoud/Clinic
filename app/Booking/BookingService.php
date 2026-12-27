@@ -953,6 +953,12 @@ final class BookingService
                     return new BookingResult('conflict', null, 'slot_not_open');
                 }
 
+                // A time the clock has passed is not a place a visit can move to, whichever
+                // way the move goes: the desk can bring a visit forward, not into yesterday.
+                if (CarbonImmutable::parse((string) $newSlot['starts_at'], 'UTC')->lessThanOrEqualTo(now())) {
+                    return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
+                }
+
                 $claimed = DB::table('appointment_reservations')
                     ->where('provider_id', $providerId)
                     ->where('slot_id', $newSlotId)

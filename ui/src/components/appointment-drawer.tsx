@@ -313,13 +313,32 @@ export function AppointmentDrawer({
     return row?.id ?? null;
   }, [offerings, appointment.serviceId, appointment.doctorId, appointment.branchId]);
 
-  const from = appointment.date;
+  // The window the picker reads starts today, not at the visit's own day: a patient who
+  // rings to come in earlier is the ordinary call, and a picker that opens on the day
+  // they already hold can only push them back. The visit's own day stays inside the
+  // window when it is further out than the fortnight.
+  const today = useMemo(() => {
+    // Today where the centre is, not where the browser is: the branch's own timezone is
+    // what decides which times are still to come.
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: appointment.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    return parts;
+  }, [appointment.timezone]);
+
+  const from = today;
   const to = useMemo(() => {
-    const start = new Date(`${appointment.date}T00:00:00Z`);
+    const start = new Date(`${today}T00:00:00Z`);
     start.setUTCDate(start.getUTCDate() + 13);
 
-    return start.toISOString().slice(0, 10);
-  }, [appointment.date]);
+    const fortnight = start.toISOString().slice(0, 10);
+
+    return appointment.date > fortnight ? appointment.date : fortnight;
+  }, [today, appointment.date]);
   const { slots: moveSlots, state: moveSlotsState } = useOfferingSlots(moving ? offeringId : null, from, to);
 
   const { plans, reload: reloadPlans } = usePatientPlans(providerId, appointment.patientId ?? null);
