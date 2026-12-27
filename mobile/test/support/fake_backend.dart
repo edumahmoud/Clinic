@@ -1036,7 +1036,7 @@ class FakeBackend {
                 .toUtc()
                 .toIso8601String(),
             'state': 'booked',
-            'reason': 'held',
+            'reason': 'booked',
           },
           <String, dynamic>{
             'id': 'slot-0-45',

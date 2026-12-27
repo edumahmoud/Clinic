@@ -537,11 +537,15 @@ class _TimeGrid extends StatelessWidget {
     );
   }
 
-  /// A time in one of three states: a free one wears the centre's peach tint,
-  /// a taken one keeps the grey tile it has always had, and the time the
-  /// patient chose wears the light teal with a check. The brand colour belongs
-  /// to the page's button, so a chosen time is never the same red as the
-  /// button that takes them on.
+  /// A time in one of four states: a free one wears the centre's peach tint, a
+  /// booked one a grey tile with a lock, a held one the amber of something that
+  /// may come back with an hourglass, and the time the patient chose the light
+  /// teal with a check. The brand colour belongs to the page's button, so a
+  /// chosen time is never the same red as the button that takes them on.
+  ///
+  /// A busy time is never marked by a paler grey alone: the shade carries the
+  /// difference at a glance and the mark carries it for a patient who cannot
+  /// tell the shades apart.
   ///
   /// The teal is light, so everything written on it is the app's ink; white on
   /// it would be unreadable.
@@ -553,6 +557,11 @@ class _TimeGrid extends StatelessWidget {
     final Slot? slot = cell.slot;
     final bool open = slot?.isAvailable ?? false;
     final bool selected = open && slot!.id == selectedId;
+    // A time somebody is holding this minute is not the same as a visit that is
+    // already booked: one may come back, the other will not. The two are told
+    // apart by colour and by a mark, never by colour alone.
+    final bool held = !open && (slot?.reason ?? '') == 'held';
+    final bool booked = !open && !held;
     final double timeSize = (tileHeight * 0.28).clamp(11.0, 13.5);
     const Duration move = Duration(milliseconds: 170);
 
@@ -561,14 +570,18 @@ class _TimeGrid extends StatelessWidget {
       curve: Curves.easeOut,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: !open
+        color: held
+            ? AppColors.cautionSoft
+            : booked
             ? AppColors.surfaceAlt
             : selected
             ? AppColors.secondary
             : AppColors.peachSoft,
         borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(
-          color: !open
+          color: held
+              ? AppColors.cautionBorder
+              : booked
               ? AppColors.border
               : selected
               ? AppColors.secondary
@@ -593,8 +606,13 @@ class _TimeGrid extends StatelessWidget {
                   TextStyle(
                     fontSize: selected ? timeSize * 0.86 : timeSize,
                     fontWeight: open ? FontWeight.w600 : FontWeight.w500,
-                    color: !open
-                        ? AppColors.subtle
+                    // A busy time is read, not guessed at: the ink is dark
+                    // enough to read in daylight, and the tile says why it is
+                    // busy with a mark of its own rather than a paler grey.
+                    color: held
+                        ? AppColors.caution
+                        : booked
+                        ? AppColors.muted
                         : selected
                         ? AppColors.onSecondary
                         : AppColors.text,
@@ -610,14 +628,26 @@ class _TimeGrid extends StatelessWidget {
                   duration: move,
                   curve: Curves.easeOut,
                   alignment: Alignment.topCenter,
-                  heightFactor: selected ? 1 : 0,
+                  // The room under the time carries the state: a check for the
+                  // time the patient chose, a lock for a visit already booked,
+                  // an hourglass for a time somebody is holding. A shape is
+                  // read where a shade is not, by every eye and in the sun.
+                  heightFactor: selected || booked || held ? 1 : 0,
                   child: AnimatedOpacity(
                     duration: move,
-                    opacity: selected ? 1 : 0,
-                    child: const Icon(
-                      Icons.check_rounded,
+                    opacity: selected || booked || held ? 1 : 0,
+                    child: Icon(
+                      selected
+                          ? Icons.check_rounded
+                          : held
+                          ? Icons.hourglass_empty_rounded
+                          : Icons.lock_outline_rounded,
                       size: 12,
-                      color: AppColors.onSecondary,
+                      color: selected
+                          ? AppColors.onSecondary
+                          : held
+                          ? AppColors.caution
+                          : AppColors.muted,
                     ),
                   ),
                 ),
