@@ -1,6 +1,8 @@
 "use client";
 
-import { ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
+
+import { useSession } from "@/components/session";
 
 /** The mark and the name, the same on every door. */
 export function BrandMark() {
@@ -26,6 +28,30 @@ export function BrandMark() {
  * The frame the two first-sign-in screens share: the form on the inline-start side, and
  * the panel that says which step of the way the person is on the other.
  */
+/**
+ * The way out of a door that is not the app's.
+ *
+ * Every screen a person reaches before their account is open - the number, the code, the
+ * password, the wizard that asks for a centre - is a screen they may need to leave: the
+ * wrong account, a hire that was never activated, a number that is not theirs. The button
+ * clears the session and goes back to the door, and it asks the API for nothing, so no
+ * grant and no membership stands between a person and the exit.
+ */
+export function SignOutOfTheDoor() {
+  const { logout } = useSession();
+
+  return (
+    <button
+      type="button"
+      onClick={logout}
+      className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--muted-strong)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+    >
+      <LogOut size={13} />
+      تسجيل الخروج
+    </button>
+  );
+}
+
 export function DoorShell({
   title,
   body,
@@ -57,7 +83,12 @@ export function DoorShell({
       <div className="pointer-events-none absolute -bottom-24 -right-24 size-[360px] rounded-full bg-[#f7efe0]/70 blur-[90px]" />
 
       <div className="relative z-10 grid min-h-screen lg:grid-cols-[1.02fr_.98fr]">
-        <section className="flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-16 xl:px-24">
+        <section className="relative flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-16 xl:px-24">
+          {/* The exit sits in the corner of the screen, not under the form: a person who
+              opened the wrong account looks for the way out first, not after reading. */}
+          <div className="absolute start-5 top-5 sm:start-10 sm:top-8">
+            <SignOutOfTheDoor />
+          </div>
           <div className="mx-auto w-full max-w-[460px]">
             <BrandMark />
             <h1 className="text-[27px] font-bold leading-[1.25] tracking-[-0.02em] text-[var(--ink)]">{title}</h1>
