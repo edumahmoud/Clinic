@@ -99,7 +99,9 @@ final class RescheduleRequestApiTest extends TestCase
             ->assertJsonPath('state', 'approved');
 
         $this->assertSame('2027-04-07 11:00:00.000000', (string) DB::table('appointments')->where('id', $fixture['visit'])->value('starts_at'));
-        $this->assertSame('booked', (string) DB::table('appointment_slots')->where('id', $fixture['slot'])->value('status'));
+        // The new slot is held, not booked: the visit it now holds is محجوز until
+        // somebody rings the patient, which is the rule for every move nobody confirmed.
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $fixture['slot'])->value('status'));
 
         // The move is on the record like any other move.
         $this->assertGreaterThanOrEqual(1, DB::table('appointment_status_history')
