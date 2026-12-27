@@ -11,7 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// every offering, so the answer was already on the screen: these tests hold the
 /// filter to it, including the service nobody is assigned to.
 void main() {
-  Offering offer(String service, String doctor, {String? id}) => Offering(
+  Offering offer(
+    String service,
+    String doctor, {
+    String? id,
+    String? specialty,
+  }) => Offering(
     id: id ?? '$service-$doctor',
     serviceId: service,
     doctorProfileId: doctor,
@@ -21,6 +26,7 @@ void main() {
     currency: 'EGP',
     collectionPolicy: 'at_visit',
     doctorName: doctor,
+    doctorSpecialty: specialty,
   );
 
   ClinicCatalogue catalogue(List<Offering> offerings) => ClinicCatalogue(
@@ -113,7 +119,7 @@ void main() {
     // Two doctors carry the specialty «علاج الجذور»; one of them has a live
     // offering, the other's was retired and is not in the catalogue at all.
     final catalogueWithOne = catalogue(<Offering>[
-      offer('svc-checkup', 'doc-karim'),
+      offer('svc-checkup', 'doc-karim', specialty: 'علاج الجذور'),
     ]);
 
     final counted = specialtiesWithLiveCounts(
@@ -144,8 +150,8 @@ void main() {
         ),
       ],
       offerings: <Offering>[
-        offer('svc-checkup', 'doc-karim'),
-        offer('svc-checkup', 'doc-tajriba'),
+        offer('svc-checkup', 'doc-karim', specialty: 'علاج الجذور'),
+        offer('svc-checkup', 'doc-tajriba', specialty: 'علاج الجذور'),
       ],
     );
 
