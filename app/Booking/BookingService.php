@@ -472,16 +472,10 @@ final class BookingService
                     'updated_at' => $now,
                 ]);
 
-                // A visit that is confirmed takes its time; one still waiting on the
-                // desk holds it. The two are not the same row state, and calling both
-                // «held» made a booked morning read like a maybe.
                 DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
                     ->where('id', $slotId)
-                    ->update([
-                        'status' => $status === 'confirmed' ? 'booked' : 'held',
-                        'updated_at' => $now,
-                    ]);
+                    ->update(['status' => 'held', 'updated_at' => $now]);
 
                 AppointmentHistory::record(
                     $providerId,
@@ -1127,10 +1121,7 @@ final class BookingService
                 DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
                     ->where('id', $newSlotId)
-                    ->update([
-                        'status' => $status === 'confirmed' ? 'booked' : 'held',
-                        'updated_at' => $now,
-                    ]);
+                    ->update(['status' => 'held', 'updated_at' => $now]);
 
                 if ($offeringChanged) {
                     // A different service is a different amount. The visit keeps its one
