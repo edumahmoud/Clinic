@@ -6,6 +6,7 @@ import { Building2, MapPin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Empty, Modal } from "@/components/ui";
 import { MapPin as MapPicker } from "@/components/map-pin";
+import { HoursEditor, blankWeek, type HoursWeek, weekIssue } from "@/components/hours";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
@@ -30,6 +31,8 @@ interface Draft {
   isPrimary: boolean;
   latitude: number | null;
   longitude: number | null;
+  // The branch's own week. Null means "not set here", and the centre's week applies.
+  hours: HoursWeek | null;
 }
 
 const blank = (): Draft => ({
@@ -43,6 +46,7 @@ const blank = (): Draft => ({
   isPrimary: false,
   latitude: null,
   longitude: null,
+  hours: null,
 });
 
 const draftOf = (branch: BranchRow): Draft => ({
@@ -56,6 +60,7 @@ const draftOf = (branch: BranchRow): Draft => ({
   isPrimary: branch.isPrimary,
   latitude: branch.latitude,
   longitude: branch.longitude,
+  hours: branch.hours ?? null,
 });
 
 /**
@@ -118,6 +123,9 @@ export default function BranchesPage() {
       // Both or neither: the API and the table's own CHECK refuse half a pin.
       latitude: draft.latitude,
       longitude: draft.longitude,
+      // The branch's own week, sent only when it has one: an untouched form must not
+      // write an empty week over the centre's hours.
+      hours: draft.hours,
     };
 
     try {
@@ -295,6 +303,43 @@ export default function BranchesPage() {
                   placeholder="MAADI"
                 />
               </label>
+            </div>
+
+            {/* The branch's week, as a table: the days down the side, and for each one
+                either a pair of times or «مغلق». It used to be a line of text a person
+                had to write by hand, which is not a week anybody can keep straight. */}
+            <div className="border-t border-[var(--line-soft)] pt-3">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-[var(--muted)]">ساعات العمل</span>
+                <span className="text-[12px] text-[var(--muted)]">
+                  {draft.hours === null ? "يتبع ساعات المركز" : "ساعات خاصة بالفرع"}
+                </span>
+              </div>
+              <HoursEditor
+                week={draft.hours ?? blankWeek()}
+                onChange={(week) => setDraft({ ...draft, hours: weekIssue(week) === null ? week : draft.hours })}
+              />
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, hours: blankWeek() })}
+                  className="text-[12px] font-semibold text-[var(--brand)] hover:underline"
+                >
+                  حدّد ساعات الفرع
+                </button>
+                {draft.hours === null ? null : (
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, hours: null })}
+                    className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+                  >
+                    ارجع لساعات المركز
+                  </button>
+                )}
+                {draft.hours === null || weekIssue(draft.hours) === null ? null : (
+                  <span className="text-[12px] text-[var(--alert)]">{weekIssue(draft.hours)}</span>
+                )}
+              </div>
             </div>
 
             <div>
