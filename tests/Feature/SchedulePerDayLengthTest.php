@@ -56,6 +56,13 @@ final class SchedulePerDayLengthTest extends TestCase
             ->map(static fn (mixed $value): string => CarbonImmutable::parse((string) $value, 'UTC')
                 ->setTimezone('Africa/Cairo')
                 ->format('Y-m-d H:i'))
+            // Publishing materialises the doctor's whole week for every service he
+            // sells, so the offering carries more than these two days. The rule under
+            // test is the length of a day, so the answer is read on the two days this
+            // test asked the generator for.
+            ->filter(static fn (string $at): bool => str_starts_with($at, '2027-03-01')
+                || str_starts_with($at, '2027-03-02'))
+            ->values()
             ->all();
 
         // 09:00, 09:20 and 09:40 on Monday; 09:00 and 09:30 on Tuesday.

@@ -273,6 +273,18 @@ trait TenantFixtures
 
     protected function makeSlot(string $providerId, string $branchId, string $offeringId, int $version, string $startsAt): string
     {
+        // Idempotent: one slot per offering and start is the schema's own rule, and
+        // publishing now writes the week for every service, so a test that places a
+        // slot by hand may find the publisher already put one there.
+        $existing = DB::table('appointment_slots')
+            ->where('offering_id', $offeringId)
+            ->where('starts_at', $startsAt)
+            ->value('id');
+
+        if (is_string($existing)) {
+            return $existing;
+        }
+
         $id = (string) Str::uuid();
 
         DB::table('appointment_slots')->insert([
