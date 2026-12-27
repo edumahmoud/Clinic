@@ -170,6 +170,7 @@ export default function SetupClient() {
               className="input pr-10"
               required
               autoComplete="name"
+              placeholder="مدير المركز"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />

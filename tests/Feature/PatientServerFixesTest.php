@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\PatientPhoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -30,6 +31,19 @@ final class PatientServerFixesTest extends TestCase
 
         // The door answers 200 only when the code went: a provider that takes it.
         $this->acceptProviderMessages();
+
+        // A test that builds «today» and then reads it back owns the clock. The API
+        // answers the day in the branch's timezone, and between midnight and two in the
+        // morning in Cairo that day is not the UTC one the fixture wrote. A fixed midday
+        // instant keeps the two in agreement whatever hour the suite runs at.
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00', 'UTC'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
     }
 
     public function test_the_offerings_carry_the_categories_and_the_doctor_face(): void

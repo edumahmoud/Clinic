@@ -47,7 +47,7 @@ final class InstallSmoke extends Command
 
         // 1. the first account
         $setup = $this->call_($kernel, 'POST', '/api/v1/setup/admin', [
-            'name' => 'صاحب المركز',
+            'name' => 'مدير المركز',
             'email' => (string) $this->option('email'),
             'password' => 'OwnerPass123',
         ]);

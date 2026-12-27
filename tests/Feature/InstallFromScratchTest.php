@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,6 +27,25 @@ use Tests\TestCase;
  */
 final class InstallFromScratchTest extends TestCase
 {
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // A test that builds «today» and then reads it back owns the clock. The API
+        // answers the day in the branch's timezone, and between midnight and two in the
+        // morning in Cairo that day is not the UTC one the fixture wrote - so the visit
+        // was created for one day and looked for in another. A fixed midday instant keeps
+        // the two in agreement whatever hour the suite happens to run at.
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00', 'UTC'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
     use RefreshDatabase;
 
     private string $token = '';
@@ -34,7 +54,7 @@ final class InstallFromScratchTest extends TestCase
     {
         // ── 1. the first account, from the setup door ────────────────────────────────
         $setup = $this->postJson('/api/v1/setup/admin', [
-            'name' => 'صاحب المركز',
+            'name' => 'مدير المركز',
             'email' => 'owner@newclinic.test',
             'password' => 'OwnerPass123',
         ])->assertCreated();
