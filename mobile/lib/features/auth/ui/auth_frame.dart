@@ -258,7 +258,7 @@ class CoralWaveHeader extends StatelessWidget {
                 alignment: Alignment.center,
                 child: SizedBox(
                   height: fitted,
-                  child: BrandMark(size: fitted, bare: true),
+                  child: BrandMark(size: fitted, bare: true, onColour: true),
                 ),
               )
             : const SizedBox.expand(),

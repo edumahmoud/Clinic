@@ -18,6 +18,7 @@ class Branding {
     this.slogan = '',
     this.color,
     this.logoUrl,
+    this.logoTransparentUrl,
   });
 
   final String providerId;
@@ -29,6 +30,24 @@ class Branding {
 
   /// The centre's logo, as a path from the API, or null when it uploaded none.
   final String? logoUrl;
+
+  /// The same logo with its background taken out, when the platform made one.
+  ///
+  /// A logo on a white square reads as a white square on a coloured surface: the
+  /// cut-out is what belongs there. The platform generates it when the logo is
+  /// uploaded, so a centre that uploaded before that existed answers nothing here
+  /// and keeps the ordinary logo.
+  final String? logoTransparentUrl;
+
+  /// The logo for the surface it sits on: the cut-out on a coloured one, the
+  /// ordinary logo on a light one, and never a blank where a picture belongs.
+  String? logoFor({bool onColour = false}) {
+    final String? transparent = (logoTransparentUrl ?? '').trim().isEmpty
+        ? null
+        : logoTransparentUrl;
+
+    return onColour && transparent != null ? transparent : logoUrl;
+  }
 
   /// The branding the running app uses. Filled once at launch, before the
   /// first frame. A test that never loads it keeps the app's neutral defaults.
@@ -73,6 +92,9 @@ class Branding {
       slogan: _text(json['slogan']),
       color: _colour(json['color']),
       logoUrl: _text(json['logo_url']).isEmpty ? null : _text(json['logo_url']),
+      logoTransparentUrl: _text(json['logo_transparent_url']).isEmpty
+          ? null
+          : _text(json['logo_transparent_url']),
     );
   }
 
