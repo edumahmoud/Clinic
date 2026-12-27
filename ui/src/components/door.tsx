@@ -4,21 +4,31 @@ import { LogOut, ShieldCheck } from "lucide-react";
 
 import { useSession } from "@/components/session";
 
-/** The mark and the name, the same on every door. */
+/**
+ * The centre's own name and picture, on every door.
+ *
+ * There is no mark of the platform here: a person signing in works for one clinic, and a
+ * product's name above the form is somebody else's brand on the clinic's door. When the
+ * centre is not known yet - the door before anyone has signed in - nothing is drawn at
+ * all, because a guessed name is worse than a clean screen.
+ */
 export function BrandMark() {
+  const { branding } = useSession();
+
+  if (branding.name === null || branding.name.trim() === "") return null;
+
   return (
     <div className="mb-8 flex items-center gap-4">
-      <span className="relative grid size-12 shrink-0 place-items-center">
-        <span className="brand-ring absolute inset-0 rounded-[15px]" />
-        <span className="absolute inset-[2.5px] rounded-[13px] bg-[#1e2b24]" />
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="relative">
-          <path d="M12 5v14M5 12h14" stroke="#a8c6b4" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="12" cy="12" r="8.4" stroke="#a8c6b4" strokeWidth="1.1" opacity=".4" />
-        </svg>
-      </span>
+      {branding.logoUrl === null ? null : (
+        <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[15px] border border-[var(--line)] bg-[var(--surface)]">
+          <img src={branding.logoUrl} alt={branding.name} className="size-12 object-contain" />
+        </span>
+      )}
       <div className="min-w-0">
-        <p className="text-[19px] font-bold leading-none text-[var(--ink)]">ClinicFlow</p>
-        <p className="mt-1 text-[12px] text-[var(--muted)]">منصة إدارة العيادات</p>
+        <p className="text-[19px] font-bold leading-none text-[var(--ink)]">{branding.name}</p>
+        {branding.slogan === null || branding.slogan.trim() === "" ? null : (
+          <p className="mt-1 text-[12px] text-[var(--muted)]">{branding.slogan}</p>
+        )}
       </div>
     </div>
   );
