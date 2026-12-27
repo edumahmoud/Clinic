@@ -188,19 +188,22 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     headName: "text-[var(--rail-on)]",
     headBranch: "text-[var(--rail-on)]",
     headSelect: "border-[var(--rail-line)] text-[var(--rail-on)]",
-    logo: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
+    logo: "bg-[var(--brand-soft)] text-[var(--brand)]",
     sectionRule: "bg-[var(--rail-line)]",
     sectionLabel: "text-[var(--rail-on)]",
-    row: "font-normal text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
+    row: "font-normal text-[var(--rail-on)] hover:bg-[var(--brand-soft)] hover:text-[var(--rail-on)]",
     // The selected row is where the second colour earns its place: a fill behind the row
     // and a bar in the shade of it that can be read, never a coloured surface.
-    rowActive:
-      "border-s-[3px] border-[var(--rail-bar)] bg-[var(--rail-active)] ps-[7px] font-semibold text-[var(--rail-on)]",
-    badge: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
+    // The current page is marked in the centre's own colour: the row is a tenth of it
+    // over the rail's paper and the bar is the colour itself. The second colour is a
+    // cool wash that has no place inside a warm surface - it was a cold stripe in a warm
+    // room - so the rail no longer borrows it for anything.
+    rowActive: "font-semibold text-[var(--rail-on)]",
+    badge: "bg-[var(--brand-soft)] text-[var(--brand)]",
     foot: "border-[var(--rail-line)]",
     footName: "text-[var(--rail-on)]",
     footRole: "text-[var(--rail-on)]",
-    footIcon: "text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
+    footIcon: "text-[var(--rail-on)] hover:bg-[var(--brand-soft)] hover:text-[var(--rail-on)]",
     close: "border-[var(--rail-line)] text-[var(--rail-on)]",
   },
 };
@@ -230,11 +233,24 @@ function NavRow({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-[30px] items-center gap-2.5 rounded-[3px] px-2 text-[12px] transition-colors ${
+      className={`relative isolate flex h-[32px] items-center gap-2.5 rounded-[8px] px-2.5 text-[12.5px] transition-colors ${
         active ? tone.rowActive : tone.row
       }`}
     >
-      <Icon size={15} strokeWidth={1.8} />
+      {/* The selected row is one shape on every screen: the same fill and the same bar at
+          the row's own edge, drawn inside the row so the words never shift when it is
+          chosen. Two screens that mark the current page differently read as two products. */}
+      {active ? (
+        <>
+          <span
+            aria-hidden
+            className="absolute inset-0 -z-10 rounded-[8px]"
+            style={{ backgroundColor: "color-mix(in srgb, var(--brand) 10%, transparent)" }}
+          />
+          <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-[var(--brand)]" />
+        </>
+      ) : null}
+      <Icon size={16} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 ? (
         <span className={`rounded-[4px] px-1 text-[12px] font-semibold leading-5 ${tone.badge}`}>{badge}</span>
@@ -509,7 +525,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           return (
             <section key={group.label} className={index === 0 ? "" : "mt-3.5"}>
               {index === 0 ? null : <div className={`mb-2 h-px w-full ${tone.sectionRule}`} />}
-              <p className={`mb-1.5 px-2 text-[12px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
+              {/* A section of one is a row that lost its heading, not a heading over a
+                  row: the label is drawn only when there is something to group. */}
+              {items.length < 2 ? null : (
+                <p className={`mb-1 px-2.5 text-[11px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
+              )}
               <div className="grid gap-px">
                 {items.map((item) => (
                   <NavRow
@@ -680,7 +700,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden h-8 w-[240px] items-center gap-2 rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--muted)] hover:border-[var(--brand)] sm:flex"
+              className="hidden h-8 w-[200px] items-center gap-2 rounded-[6px] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--muted)] hover:border-[var(--brand)] lg:w-[260px] sm:flex"
             >
               <Search size={14} className="shrink-0" />
               <span className="truncate">بحث…</span>
@@ -695,7 +715,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 <Bell size={17} />
                 {unread > 0 ? (
-                  <span className="absolute -end-1.5 -top-1 grid min-w-[18px] place-items-center rounded-full bg-[#b8462f] px-1 text-[12px] font-bold leading-[18px] text-white">
+                  <span className="absolute -end-2 -top-2 grid size-[18px] place-items-center rounded-full bg-[#b8462f] text-[11px] font-bold leading-none text-white">
                     {unread > 9 ? "9+" : unread}
                   </span>
                 ) : null}

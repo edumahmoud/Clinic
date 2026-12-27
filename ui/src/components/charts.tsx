@@ -94,10 +94,26 @@ export function RevenueAreaChart({
   );
 }
 
-export function WeekBars({ data, height = 190 }: { data: { day: string; appointments: number }[]; height?: number }) {
+export function WeekBars({
+  data,
+  height = 190,
+  barGap = 14,
+}: {
+  data: { day: string; appointments: number }[];
+  height?: number;
+  /** Space between bars: a narrow chart gives the bars more of it. */
+  barGap?: number;
+}) {
+  // The axis reads in equal steps: a chart whose ticks are 0, 2, 5 makes the reader
+  // measure the bars against a ruler with uneven marks.
+  const highest = Math.max(1, ...data.map((row) => row.appointments));
+  const step = Math.max(1, Math.ceil(highest / 4));
+  const top = step * Math.ceil(highest / step);
+  const ticks = Array.from({ length: top / step + 1 }, (_, index) => index * step);
+
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={14}>
+      <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={barGap}>
         <CartesianGrid stroke="var(--line-soft)" strokeDasharray="4 6" vertical={false} />
         <XAxis dataKey="day" tick={{ fill: "var(--muted)", fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
         <YAxis
@@ -105,8 +121,8 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
-          domain={[0, "dataMax"]}
-          tickCount={4}
+          domain={[0, top]}
+          ticks={ticks}
           width={34}
         />
         <Tooltip
