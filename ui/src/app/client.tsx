@@ -125,7 +125,7 @@ export default function LoginPage() {
     return (
       <main className="grid min-h-screen place-items-center bg-[var(--wash)]">
         <div className="flex flex-col items-center gap-3">
-          <BrandMark />
+          <BrandMark name={centreName} logo={logo} />
           <p className="text-[12px] text-[var(--muted)]">جارٍ التحقق من حالة النظام…</p>
         </div>
       </main>
@@ -141,20 +141,7 @@ export default function LoginPage() {
         {/* form — inline start in RTL */}
         <section className="flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-16 xl:px-24">
           <div className="mx-auto w-full max-w-[440px]">
-            <div className="mb-8 flex items-center gap-4">
-              <span className="relative grid size-12 shrink-0 place-items-center">
-                <span className="brand-ring absolute inset-0 rounded-[15px]" />
-                <span className="absolute inset-[2.5px] rounded-[13px] bg-[#1e2b24]" />
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="relative">
-                  <path d="M12 5v14M5 12h14" stroke="#a8c6b4" strokeWidth="2.4" strokeLinecap="round" />
-                  <circle cx="12" cy="12" r="8.4" stroke="#a8c6b4" strokeWidth="1.1" opacity=".4" />
-                </svg>
-              </span>
-              <div className="min-w-0">
-                <p className="text-[19px] font-bold leading-none text-[var(--ink)]">ClinicFlow</p>
-                <p className="mt-1 text-[12px] text-[var(--muted)]">منصة إدارة العيادات</p>
-              </div>
-            </div>
+            <BrandMark name={centreName} logo={logo} />
 
             <h1 className="text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">أهلًا بعودتك</h1>
             <p className="mt-2 text-[14px] leading-6 text-[var(--muted)]">

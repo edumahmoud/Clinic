@@ -104,10 +104,10 @@ class _ClinicFlowAppState extends State<ClinicFlowApp>
           memberships: widget.memberships,
           child: MaterialApp(
             navigatorKey: widget.navigatorKey,
-            // The centre's own name, from the platform.
-            title: Branding.current.name.trim().isEmpty
-                ? 'ClinicFlow'
-                : Branding.current.name,
+            // The centre's own name, from the platform. A build that has not
+            // been told which centre it belongs to has no name to print, and
+            // prints none: the platform's own name is not the app's name.
+            title: Branding.current.name.trim(),
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
             locale: widget.locale.locale,
@@ -171,7 +171,6 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
     final width = MediaQuery.sizeOf(context).width * 0.4;
     return Scaffold(
       body: Center(
@@ -180,16 +179,18 @@ class _Splash extends StatelessWidget {
           children: <Widget>[
             BrandMark(size: width.clamp(56.0, 96.0).toDouble()),
             const SizedBox(height: AppSpacing.md),
-            Text(
-              Branding.current.name.trim().isEmpty
-                  ? l10n.t('app.name')
-                  : Branding.current.name,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: AppColors.text,
+            // The centre's own name, and nothing when the platform has not
+            // said who this app is for: a name the build invented would be a
+            // name nobody typed.
+            if (Branding.current.name.trim().isNotEmpty)
+              Text(
+                Branding.current.name,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
               ),
-            ),
             const SizedBox(height: AppSpacing.xl),
             const SizedBox(
               width: 24,

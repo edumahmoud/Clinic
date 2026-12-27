@@ -32,7 +32,10 @@ final class NotificationMail extends Mailable
             }
         }
 
-        return $this->subject('ClinicFlow: '.$this->eventType)
+        // The subject is the event and nothing else: the platform's own name is
+        // not the centre's, and a patient reading the subject line is reading
+        // about their own clinic.
+        return $this->subject($this->eventType)
             ->html('<p>'.implode('<br>', array_map(
                 static fn (string $line): string => e($line),
                 $lines,

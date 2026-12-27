@@ -113,7 +113,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return response;
   }
 
-  // The web is the staff's surface. A patient signs in from the ClinicFlow app, and the
+  // The web is the staff's surface. A patient signs in from the patient app, and the
   // API keeps serving that app exactly as before; what this route refuses is handing a
   // patient's session to a browser. The test is the account's role, not the absence of a
   // membership: an administrator who has not made their centre yet is staff and must get
