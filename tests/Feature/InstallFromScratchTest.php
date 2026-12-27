@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -38,12 +39,17 @@ final class InstallFromScratchTest extends TestCase
         // morning in Cairo that day is not the UTC one the fixture wrote - so the visit
         // was created for one day and looked for in another. A fixed midday instant keeps
         // the two in agreement whatever hour the suite happens to run at.
+        // Both clocks: `now()` is the mutable one the fixtures write with, and the
+        // controller asks the immutable one for the day it is answering about. Pinning
+        // one and not the other leaves the visit on one day and the question on another.
         Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00', 'UTC'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-27 10:00:00', 'UTC'));
     }
 
     protected function tearDown(): void
     {
         Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
 
         parent::tearDown();
     }
