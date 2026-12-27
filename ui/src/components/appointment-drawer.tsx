@@ -7,7 +7,7 @@ import { CalendarClock, CalendarDays, Check, Clock3, MapPin, MessageCircle, Phon
 import { StatusBadge } from "@/components/ui";
 import { InitialsAvatar } from "@/components/initials-avatar";
 import { useSession } from "@/components/session";
-import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
+import { dayHeading, dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, type Visit } from "@/lib/visits";
 import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
@@ -90,13 +90,6 @@ const slotTime12 = (iso: string): string => {
   );
 };
 
-const dayHeading = (day: string): string =>
-  new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
-    timeZone: "Africa/Cairo",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(new Date(`${day}T12:00:00Z`));
 
 /** The width a time needs: four or five characters plus the chip's own padding. */
 const CHIP_MIN = 62;

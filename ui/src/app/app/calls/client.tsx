@@ -11,7 +11,7 @@ import { canTransition } from "@/lib/permissions";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
-import { dayLabel, money, time12 } from "@/lib/format";
+import { dayHeading, dayLabel, money, time12 } from "@/lib/format";
 import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
@@ -185,7 +185,14 @@ export default function CallsPage() {
       else held.push(visit);
     }
 
-    return [...byDay.entries()].sort((left, right) => left[0].localeCompare(right[0])).map(([date, visits]) => ({ date, visits }));
+    // The days run oldest first and the calls inside a day run by the clock: the desk
+    // works the list from the top, so the next person to ring is the next row down.
+    return [...byDay.entries()]
+      .sort((left, right) => left[0].localeCompare(right[0]))
+      .map(([date, visits]) => ({
+        date,
+        visits: [...visits].sort((left, right) => left.time.localeCompare(right.time)),
+      }));
   }, [rows]);
 
   const take = async (visit: Visit) => {
@@ -340,8 +347,14 @@ export default function CallsPage() {
         <div className="space-y-6">
           {dayGroups.map((group) => (
             <section key={group.date}>
-              <h3 className="mb-2 text-[14px] font-semibold text-[var(--ink)]">
-                {group.date === today ? "اليوم" : ""} {dayLabel(group.date)}
+              <h3 className="mb-2 flex items-baseline gap-2 text-[14px] font-semibold text-[var(--ink)]">
+                <span>
+                  {group.date === today ? "اليوم · " : ""}
+                  {dayHeading(group.date)}
+                </span>
+                <span className="text-[12px] font-normal text-[var(--muted)]">
+                  {group.visits.length === 1 ? "حجز واحد" : `${group.visits.length} حجوزات`}
+                </span>
               </h3>
               <DayGrid doctors={[]} visits={group.visits} timezone="Africa/Cairo" now={-1} onVisit={(visit) => setSelected(visit)} />
             </section>
@@ -359,99 +372,116 @@ export default function CallsPage() {
             <span className="w-[112px] shrink-0">المكالمة</span>
             <span className="w-[188px] shrink-0 text-end">إجراء</span>
           </div>
-          {rows.map((visit) => {
-            const heldByOther = visit.hasOwner && !visit.claimedByMe;
-            // The row's own answer, not the state: a booking the desk took cannot be
-            // confirmed over the phone, and the API says so per row.
-            const openCall = visit.confirmation === "booked" && visit.status !== "cancelled";
-            const canConfirm = typeof visit.can.confirm_booking === "boolean" ? visit.can.confirm_booking : openCall;
-            const canNotConfirmed = typeof visit.can.not_confirmed === "boolean" ? visit.can.not_confirmed : openCall;
-            // Two different questions: the flags say whether this person may ever decide
-            // this booking, the state says whether it is still waiting for a decision.
-            const open = openCall && (canConfirm || canNotConfirmed);
+          {dayGroups.map((group) => (
+            <section key={group.date}>
+              {/* The day is the section: every booking under its own heading, with how
+                  many calls it holds, so a reader knows where one day ends and the next
+                  begins without reading the dates off every row. A day with nothing in
+                  it is not drawn at all - the list is built from the rows. */}
+              <h3 className="mt-4 mb-1 flex items-baseline gap-2 border-b border-[var(--line)] pb-1 text-[14px] font-semibold text-[var(--ink)]">
+                <span>
+                  {group.date === today ? "اليوم · " : ""}
+                  {dayHeading(group.date)}
+                </span>
+                <span className="text-[12px] font-normal text-[var(--muted)]">
+                  {group.visits.length === 1 ? "حجز واحد" : `${group.visits.length} حجوزات`}
+                </span>
+              </h3>
+              {group.visits.map((visit) => {
+                    const heldByOther = visit.hasOwner && !visit.claimedByMe;
+                // The row's own answer, not the state: a booking the desk took cannot be
+                // confirmed over the phone, and the API says so per row.
+                const openCall = visit.confirmation === "booked" && visit.status !== "cancelled";
+                const canConfirm = typeof visit.can.confirm_booking === "boolean" ? visit.can.confirm_booking : openCall;
+                const canNotConfirmed = typeof visit.can.not_confirmed === "boolean" ? visit.can.not_confirmed : openCall;
+                // Two different questions: the flags say whether this person may ever decide
+                // this booking, the state says whether it is still waiting for a decision.
+                const open = openCall && (canConfirm || canNotConfirmed);
 
-            return (
-              <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
-                <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
-                  {time12(visit.time)}
-                  {/* A call owed for another day says which day: the worklist is not a
-                      day, and two rows reading «٠٩:٠٠» for today and tomorrow are the
-                      same row to a person reading quickly. */}
-                  {visit.date === today ? null : (
-                    <span className="block text-[11px] font-normal text-[var(--muted)]">{dayLabel(visit.date)}</span>
-                  )}
-                </span>
-                <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
-                  <span className="block truncate text-[14px] text-[var(--ink)]">{visit.patientName}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
-                    {visit.patientPhone} · {visit.serviceName} · {visit.doctorName}
-                  </span>
-                </button>
-                <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
-                  {CONFIRMATION_LABEL[visit.confirmation]}
-                </span>
-                {/* Who holds the call: the fact a shared queue lives or dies by. */}
-                <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
-                  {visit.claimedByMe ? "في قائمتك" : heldByOther ? visit.ownerName || "موظف آخر" : "متاحة"}
-                </span>
-                <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
-                  {!open ? (
-                    <span className="text-[12px] text-[var(--muted)]">—</span>
-                  ) : heldByOther ? (
-                    <span className="truncate text-[12px] text-[var(--muted)]">مع {visit.ownerName || "موظف آخر"}</span>
-                  ) : holder !== "mine" ? (
-                    // The queue's own answer is one button: استلام. The three decisions
-                    // belong to the employee holding the call, and he holds it in
-                    // «قائمتي» - a row that could be confirmed from «الكل» is a call
-                    // answered without ever being taken.
-                    !visit.hasOwner ? (
-                      <button
-                        type="button"
-                        onClick={() => void take(visit)}
-                        disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                      >
-                        استلام
-                      </button>
-                    ) : (
-                      <span className="text-[12px] text-[var(--muted)]">في قائمتك</span>
-                    )
-                  ) : (
-                    <>
-                      {canConfirm ? (
-                        <button
-                          type="button"
-                          onClick={() => void answer(visit, "confirmed")}
-                          disabled={busy === visit.id}
-                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                        >
-                          مؤكد
-                        </button>
-                      ) : null}
-                      {canNotConfirmed ? (
-                        <button
-                          type="button"
-                          onClick={() => void answer(visit, "not_confirmed")}
-                          disabled={busy === visit.id}
-                          className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                        >
-                          لم يرد
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => void answer(visit, "cancel")}
-                        disabled={busy === visit.id}
-                        className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-                      >
-                        إلغاء
-                      </button>
-                    </>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+                return (
+                  <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
+                    <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
+                      {time12(visit.time)}
+                      {/* A call owed for another day says which day: the worklist is not a
+                          day, and two rows reading «٠٩:٠٠» for today and tomorrow are the
+                          same row to a person reading quickly. */}
+                      {visit.date === today ? null : (
+                        <span className="block text-[11px] font-normal text-[var(--muted)]">{dayLabel(visit.date)}</span>
+                      )}
+                    </span>
+                    <button type="button" onClick={() => setSelected(visit)} className="min-w-0 flex-1 text-start">
+                      <span className="block truncate text-[14px] text-[var(--ink)]">{visit.patientName}</span>
+                      <span className="mt-0.5 block truncate text-[12px] text-[var(--muted)]">
+                        {visit.patientPhone} · {visit.serviceName} · {visit.doctorName}
+                      </span>
+                    </button>
+                    <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
+                      {CONFIRMATION_LABEL[visit.confirmation]}
+                    </span>
+                    {/* Who holds the call: the fact a shared queue lives or dies by. */}
+                    <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${visit.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
+                      {visit.claimedByMe ? "في قائمتك" : heldByOther ? visit.ownerName || "موظف آخر" : "متاحة"}
+                    </span>
+                    <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
+                      {!open ? (
+                        <span className="text-[12px] text-[var(--muted)]">—</span>
+                      ) : heldByOther ? (
+                        <span className="truncate text-[12px] text-[var(--muted)]">مع {visit.ownerName || "موظف آخر"}</span>
+                      ) : holder !== "mine" ? (
+                        // The queue's own answer is one button: استلام. The three decisions
+                        // belong to the employee holding the call, and he holds it in
+                        // «قائمتي» - a row that could be confirmed from «الكل» is a call
+                        // answered without ever being taken.
+                        !visit.hasOwner ? (
+                          <button
+                            type="button"
+                            onClick={() => void take(visit)}
+                            disabled={busy === visit.id}
+                            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                          >
+                            استلام
+                          </button>
+                        ) : (
+                          <span className="text-[12px] text-[var(--muted)]">في قائمتك</span>
+                        )
+                      ) : (
+                        <>
+                          {canConfirm ? (
+                            <button
+                              type="button"
+                              onClick={() => void answer(visit, "confirmed")}
+                              disabled={busy === visit.id}
+                              className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                            >
+                              مؤكد
+                            </button>
+                          ) : null}
+                          {canNotConfirmed ? (
+                            <button
+                              type="button"
+                              onClick={() => void answer(visit, "not_confirmed")}
+                              disabled={busy === visit.id}
+                              className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                            >
+                              لم يرد
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => void answer(visit, "cancel")}
+                            disabled={busy === visit.id}
+                            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+                          >
+                            إلغاء
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+          ))}
         </div>
       )}
 
