@@ -67,9 +67,11 @@ export default function CallsPage() {
   // same set, so the check is a membership test rather than a typed capability call.
   const mayAct = profile !== null && worksCalls(profile);
 
-  // Reception reads this screen and does not work it: one list, today's confirmed visits,
-  // with the unconfirmed ones marked beside their state. It never sees the shared queue,
-  // never sees an unclaimed visit, and has no button to press.
+  // Reception reads this screen and does not work it: no claim, no confirm, no buttons.
+  // What it reads is the same list as the phone line's, because a booking waiting for a
+  // call is waiting for it whoever is looking - narrowing the list by who opened the
+  // screen is how a manager came to see an empty «تأكيد الحجز» while his own bookings
+  // sat in it. Confirmed visits belong to «المواعيد المؤكدة», not here.
   const receptionView = !mayAct;
 
   const copy = callsCopy(receptionView);
@@ -94,9 +96,10 @@ export default function CallsPage() {
     // centre picks the branch from the header, and picks one before reading this.
     const inBranch = (visit: Visit): boolean => branchId === "" || visit.branchId === branchId;
 
-    return receptionView
-      ? visits.filter((visit) => inBranch(visit) && (visit.confirmation === "confirmed" || visit.confirmation === "not_confirmed"))
-      : visits.filter(inBranch);
+    // One list for everyone who may open the screen. The capability decides what a
+    // reader may do to a row, never which rows exist: a booking still waiting for its
+    // call is on this screen, and a confirmed one is on «المواعيد المؤكدة».
+    return visits.filter(inBranch);
   }, [visits, receptionView, branchId]);
 
   const queue = visible.filter((visit) => !visit.hasOwner);
