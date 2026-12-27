@@ -57,22 +57,37 @@ const backwards = (window: { from: string; to: string }): boolean => {
  * the order a person naturally uses.
  */
 /**
- * A week with every day described and none of them open.
+ * A week nobody has said anything about.
  *
- * The API answers `hours: null` for a centre that has never set any, which is a true
- * answer and a useless one to a form: an editor drawn from null has nothing to draw, so
- * the centre could never set its hours for the first time. This is the week the form
- * starts from - every day unset, not closed - and saving it unchanged writes nothing
- * the clinic did not choose.
+ * The API answers `hours: null` for a place that has never set any. Drawing that as seven
+ * open days with no hours is a table full of blanks that reads like a broken screen, and
+ * drawing it as seven closed days is a claim the clinic never made. Every day is left
+ * unset instead: «غير محدد», with the one action that starts the week - «حدّد ساعات».
  */
 export function blankWeek(): HoursWeek {
-  const week: HoursWeek = {};
+  return {};
+}
+
+/**
+ * A week to edit that starts from the centre's own.
+ *
+ * Taking over from the centre should not mean typing the whole week again, so the
+ * branch's first edit begins as a copy of the centre's days. Only the days the centre
+ * actually named are copied - a blank day there is a day it never decided about, and
+ * copying it would write a decision nobody made.
+ */
+export function seedWeek(week: HoursWeek | null): HoursWeek {
+  if (week === null) return blankWeek();
+
+  const seeded: HoursWeek = {};
 
   for (const entry of WEEK) {
-    week[entry.key] = { closed: false, windows: [] };
+    const day = week[entry.key];
+
+    if (day !== undefined && (day.closed || day.windows.length > 0)) seeded[entry.key] = day;
   }
 
-  return week;
+  return seeded;
 }
 
 /**
@@ -173,6 +188,46 @@ export function HoursRows({ week }: { week: HoursWeek | null }) {
             <span className={`text-[14px] ${day === undefined ? "text-[var(--muted)]" : "text-[var(--ink)]"}`}>
               <DayText day={day} />
             </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The week a branch inherits, read-only.
+ *
+ * A branch with no hours of its own keeps the centre's, so the form shows the centre's
+ * days - faint, because they are not this branch's to edit - next to the one action that
+ * starts a week of its own. «أضف فترة» on any day is that action: the branch takes over
+ * from a copy of the centre's week, and from then on it is its own.
+ */
+export function HoursInherited({
+  week,
+  onTakeOver,
+}: {
+  week: HoursWeek | null;
+  onTakeOver: (day: string) => void;
+}) {
+  return (
+    <div className="border-t border-[var(--line-soft)]">
+      {WEEK.map((entry) => {
+        const day = week?.[entry.key] ?? undefined;
+
+        return (
+          <div key={entry.key} className="flex min-h-9 items-center gap-2 border-b border-[var(--line-soft)] py-1.5">
+            <span className="w-[52px] shrink-0 text-[12px] text-[var(--muted)]">{entry.label}</span>
+            <span className="text-[13px] text-[var(--muted)] opacity-80">
+              <DayText day={day} />
+            </span>
+            <button
+              type="button"
+              onClick={() => onTakeOver(entry.key)}
+              className="ms-auto text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+            >
+              أضف فترة
+            </button>
           </div>
         );
       })}
@@ -296,6 +351,13 @@ export function HoursEditor({
 
                 {refused[entry.key] === true ? (
                   <span className="text-[12px] font-semibold text-[var(--alert)]">وقت النهاية يجب أن يكون بعد وقت البداية</span>
+                ) : null}
+
+                {/* A day that is open with no hours books nothing: it is the shape a week
+                    has before anybody fills it in, and it must say so instead of passing
+                    as a day the clinic works. */}
+                {day.windows.length === 0 ? (
+                  <span className="text-[12px] font-semibold text-[var(--alert)]">اليوم مفتوح من غير فترات — مش هيظهر مواعيد</span>
                 ) : null}
 
                 <span className="ms-auto flex items-center gap-3">

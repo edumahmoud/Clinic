@@ -6,7 +6,7 @@ import { Building2, MapPin, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Empty, Modal } from "@/components/ui";
 import { MapPin as MapPicker } from "@/components/map-pin";
-import { HoursEditor, blankWeek, type HoursWeek, weekIssue } from "@/components/hours";
+import { HoursEditor, HoursInherited, seedWeek, type HoursWeek, weekIssue } from "@/components/hours";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { normalisePhone } from "@/lib/phone";
@@ -84,6 +84,10 @@ export default function BranchesPage() {
   const [displayFor, setDisplayFor] = useState<BranchRow | null>(null);
 
   const branches = centre?.branches ?? [];
+
+  // The week a branch falls back to. It is the centre's own, and it is the only week a
+  // branch without hours can be shown honestly against.
+  const centreHours = centre?.hours ?? null;
   const mayWrite = profile === null ? false : canManageStaff(profile);
 
   const active = useMemo(() => branches.filter((branch) => branch.status === "active").length, [branches]);
@@ -312,34 +316,42 @@ export default function BranchesPage() {
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-[var(--muted)]">ساعات العمل</span>
                 <span className="text-[12px] text-[var(--muted)]">
-                  {draft.hours === null ? "يتبع ساعات المركز" : "ساعات خاصة بالفرع"}
+                  {draft.hours === null ? "الفرع بيستخدم ساعات المركز" : "ساعات خاصة بالفرع"}
                 </span>
               </div>
-              <HoursEditor
-                week={draft.hours ?? blankWeek()}
-                onChange={(week) => setDraft({ ...draft, hours: weekIssue(week) === null ? week : draft.hours })}
-              />
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDraft({ ...draft, hours: blankWeek() })}
-                  className="text-[12px] font-semibold text-[var(--brand)] hover:underline"
-                >
-                  حدّد ساعات الفرع
-                </button>
-                {draft.hours === null ? null : (
-                  <button
-                    type="button"
-                    onClick={() => setDraft({ ...draft, hours: null })}
-                    className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
-                  >
-                    ارجع لساعات المركز
-                  </button>
-                )}
-                {draft.hours === null || weekIssue(draft.hours) === null ? null : (
-                  <span className="text-[12px] text-[var(--alert)]">{weekIssue(draft.hours)}</span>
-                )}
-              </div>
+
+              {draft.hours === null ? (
+                <>
+                  <HoursInherited
+                    week={centreHours}
+                    onTakeOver={() => setDraft({ ...draft, hours: seedWeek(centreHours) })}
+                  />
+                  <p className="mt-2 text-[12px] leading-6 text-[var(--muted)]">
+                    {centreHours === null
+                      ? "المركز نفسه لسه محدّدش ساعاته، فالفرع من غير ساعات لحد ما تحددها. «أضف فترة» بتخلي للفرع ساعاته."
+                      : "دي ساعات المركز، مقروءة بس. «أضف فترة» بتخلي للفرع ساعاته هو، وتبدأ من نسخة من ساعات المركز."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <HoursEditor
+                    week={draft.hours}
+                    onChange={(week) => setDraft({ ...draft, hours: weekIssue(week) === null ? week : draft.hours })}
+                  />
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setDraft({ ...draft, hours: null })}
+                      className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+                    >
+                      ارجع لساعات المركز
+                    </button>
+                    {weekIssue(draft.hours) === null ? null : (
+                      <span className="text-[12px] text-[var(--alert)]">{weekIssue(draft.hours)}</span>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             <div>
