@@ -648,7 +648,7 @@ final class Availability
             ->get()
             // The same instant once per service it was generated for: a busy time is
             // busy, and the screen draws it once.
-            ->unique(static fn (object $row): string => (string) ((array) $row)->starts_at)
+            ->unique(static fn (object $row): string => (string) ((array) $row)['starts_at'])
             ->map(static function (object $row): array {
                 /** @var array<string, mixed> $slot */
                 $slot = (array) $row;
