@@ -423,19 +423,28 @@ export default function TeamPage() {
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((member) => (
             <li key={member.membershipId}>
-              <button
-                type="button"
-                onClick={() => openEdit(member)}
-                className="flex h-full w-full items-start gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 text-start transition-colors hover:border-[var(--ink)] focus-visible:border-[var(--ink)] focus-visible:outline-none"
-              >
-                {member.photoUrl === null ? (
-                  <InitialsAvatar name={member.name} photoUrl={null} size={40} />
-                ) : (
-                  <PhotoView name={member.name} photoUrl={member.photoUrl} size={40}>
-                    <InitialsAvatar name={member.name} photoUrl={member.photoUrl} size={40} />
-                  </PhotoView>
-                )}
-                <span className="min-w-0 flex-1">
+              {/* Two controls in one card, and neither inside the other: the row opens
+                  the member's panel and the face opens the picture. A button inside a
+                  button is not a card with two controls - the browser splits the markup
+                  and the face ends up drawn over the row that opened behind it. The row's
+                  own control is stretched over the card, and the face sits above it. */}
+              <div className="relative flex h-full w-full items-start gap-3 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 transition-colors hover:border-[var(--ink)] focus-within:border-[var(--ink)]">
+                <button
+                  type="button"
+                  onClick={() => openEdit(member)}
+                  className="absolute inset-0 rounded-[6px] focus-visible:outline-none"
+                  aria-label={`بيانات ${member.name}`}
+                />
+                <span className="relative z-[1]">
+                  {member.photoUrl === null ? (
+                    <InitialsAvatar name={member.name} photoUrl={null} size={40} />
+                  ) : (
+                    <PhotoView name={member.name} photoUrl={member.photoUrl} size={40}>
+                      <InitialsAvatar name={member.name} photoUrl={member.photoUrl} size={40} />
+                    </PhotoView>
+                  )}
+                </span>
+                <span className="pointer-events-none min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--ink)]">{member.name}</span>
                     {/* The row says which not-active it is: a member the centre hired and
@@ -455,7 +464,7 @@ export default function TeamPage() {
                     <span dir="ltr">{member.email}</span>
                   </span>
                 </span>
-              </button>
+              </div>
             </li>
           ))}
         </ul>
