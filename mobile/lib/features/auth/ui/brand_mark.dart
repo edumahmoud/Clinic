@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/branding.dart';
 import '../../../core/media.dart';
-import '../../../core/theme/app_theme.dart';
 
 /// The centre's mark, as the platform describes it.
 ///
