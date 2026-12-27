@@ -125,6 +125,44 @@ final class DoctorAvailabilityTest extends TestCase
     /**
      * @return array{provider: string, branch: string, service: string, doctor: string, offering: string, patient: string, member: string}
      */
+
+    public function test_a_time_is_offered_once_even_when_the_doctor_sells_two_services(): void
+    {
+        $context = $this->context();
+        // A second service the same doctor sells in the same branch: publishing writes
+        // his week for both, so the grid holds the same instant twice.
+        $second = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $this->makeService($context['provider']));
+
+        $this->authenticate($context['member']);
+
+        $day = CarbonImmutable::now('Africa/Cairo')->addDays(4);
+
+        $this->postJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/branches/{$context['branch']}/schedule", [
+            'timezone' => 'Africa/Cairo',
+            'rules' => [
+                ['weekday' => $day->dayOfWeek, 'local_start' => '09:00', 'local_end' => '11:00'],
+            ],
+        ])->assertCreated();
+
+        // Both services really do hold the same four cells.
+        $this->assertSame(8, DB::table('appointment_slots')
+            ->whereIn('offering_id', [$context['offering'], $second])
+            ->where('schedule_version', 1)
+            ->whereBetween('starts_at', [$day->setTime(0, 0)->utc()->toDateTimeString(), $day->setTime(23, 59)->utc()->toDateTimeString()])
+            ->count());
+
+        // A patient is offered the time, not each service's copy of it.
+        $times = app(\App\Scheduling\Availability::class)->timesFor(
+            $context['provider'],
+            $context['offering'],
+            $day->setTime(0, 0)->utc(),
+            $day->setTime(23, 59)->utc(),
+        );
+
+        $this->assertSame(4, $times->count());
+        $this->assertSame(4, $times->pluck('starts_at')->unique()->count());
+    }
+
     private function context(): array
     {
         $provider = $this->makeProvider();

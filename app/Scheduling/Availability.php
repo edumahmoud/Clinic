@@ -162,7 +162,7 @@ final class Availability
             ->where('status', '<>', 'cancelled')
             ->whereBetween('starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
             ->orderBy('starts_at')
-            ->get(['id', 'starts_at', 'ends_at', 'status']);
+            ->get(['id', 'starts_at', 'ends_at', 'status', 'offering_id']);
 
         if ($rows->isEmpty()) {
             return collect();
@@ -192,6 +192,15 @@ final class Availability
                 return collect();
             }
         }
+
+        // One grid covers every service: publishing writes the doctor's week for each
+        // service he sells here, so the same instant arrives once per service. A patient
+        // is offered a time, not a service's copy of it, so each instant is answered once
+        // - by the row that belongs to the service in hand when there is one.
+        $rows = $rows
+            ->sortBy(static fn (object $row): int => ((array) $row)['offering_id'] === $offeringId ? 0 : 1)
+            ->unique(static fn (object $row): string => (string) ((array) $row)['starts_at'])
+            ->values();
 
         /** @var array<int, string> $slotIds */
         $slotIds = $rows->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
@@ -637,6 +646,9 @@ final class Availability
             })
             ->orderBy('slots.starts_at')
             ->get()
+            // The same instant once per service it was generated for: a busy time is
+            // busy, and the screen draws it once.
+            ->unique(static fn (object $row): string => (string) ((array) $row)->starts_at)
             ->map(static function (object $row): array {
                 /** @var array<string, mixed> $slot */
                 $slot = (array) $row;
