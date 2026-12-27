@@ -22,7 +22,7 @@ type Answer = {
   token?: unknown;
   next?: unknown;
   reason?: unknown;
-  user?: { phone?: unknown; platform_admin?: unknown } | null;
+  user?: { phone?: unknown } | null;
 };
 
 const keep = (response: NextResponse, name: string, token: string): void => {
@@ -133,7 +133,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       .catch(() => ({ data: [] })),
   ]);
 
-  const staff = (memberships.data ?? []).length > 0 || payload.user?.platform_admin === true;
+  const staff = (memberships.data ?? []).length > 0;
 
   if (patientProfile && !staff) {
     return NextResponse.json({ ok: false, reason: 'patient_app_only' }, { status: 403 });

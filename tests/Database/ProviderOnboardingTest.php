@@ -27,7 +27,7 @@ final class ProviderOnboardingTest extends TestCase
         ]);
 
         $this->assertSame(1, DB::table('providers')->where('id', $providerId)->count());
-        $this->assertSame('pending', DB::table('providers')->where('id', $providerId)->value('status'));
+        $this->assertSame('active', DB::table('providers')->where('id', $providerId)->value('status'));
         $this->assertSame(1, DB::table('provider_memberships')->where('provider_id', $providerId)->where('user_id', $user)->count());
 
         $access = new ProviderAccess($user);

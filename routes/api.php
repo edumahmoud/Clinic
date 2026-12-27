@@ -37,8 +37,6 @@ use App\Http\Controllers\Api\PatientMedicalFileConsentController;
 use App\Http\Controllers\Api\PatientMedicalFileController;
 use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
-use App\Http\Controllers\Api\PlatformAdminController;
-use App\Http\Controllers\Api\PlatformAuditController;
 use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
@@ -277,18 +275,6 @@ Route::prefix('v1')->group(function (): void {
             ->name('auth.me.preferences.update');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::post('auth/password', [AuthController::class, 'changePassword'])->name('auth.password');
-
-        // Platform operations: an account-level grant, never a provider membership.
-        Route::middleware('platform.admin')->prefix('platform')->group(function (): void {
-            Route::get('providers', [PlatformAdminController::class, 'providers'])->name('platform.providers');
-            // The trail across every centre, and the launch gates this deployment has.
-            Route::get('audit-log', [PlatformAuditController::class, 'index'])->name('platform.audit-log');
-            Route::get('settings', [PlatformAuditController::class, 'settings'])->name('platform.settings');
-        });
-
-        Route::post('providers/{provider}/status', [PlatformAdminController::class, 'updateProviderStatus'])
-            ->middleware('platform.admin')
-            ->name('providers.status');
 
         // Self-service onboarding: any signed-in user may register a provider and
         // becomes its first supervisor in the same transaction.

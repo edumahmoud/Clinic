@@ -41,7 +41,7 @@ interface SessionValue {
   providerId: string | null;
   providerName: string | null;
   /** The signed-in account's own number, and whether it has proved itself. */
-  account: { name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean; photoUrl: string | null };
+  account: { name: string | null; phone: string | null; phoneVerified: boolean; photoUrl: string | null };
   reloadAccount: () => Promise<void>;
   /** The centre's own face: its name, its two colours and its logo. */
   branding: CentreBranding;
@@ -99,9 +99,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [answered, setAnswered] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [role, setRoleState] = useState<RoleId | null>(null);
-  const [account, setAccount] = useState<{ name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean; photoUrl: string | null }>({
+  const [account, setAccount] = useState<{ name: string | null; phone: string | null; phoneVerified: boolean; photoUrl: string | null }>({
     name: null,
-    platform: false,
     phone: null,
     phoneVerified: false,
     photoUrl: null,
@@ -185,17 +184,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       return [];
     }
 
-    // The account's own row: the name to greet it with, and whether it carries the
-    // platform grant - an account-level grant, not a membership in any centre.
+    // The account's own row: the name to greet it with, and the number it answers on.
     const meBody = (await me.json().catch(() => ({}))) as {
-      user?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean; photo_url?: string | null };
-      data?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean; photo_url?: string | null };
+      user?: { name?: string; phone?: string | null; phone_verified?: boolean; photo_url?: string | null };
+      data?: { name?: string; phone?: string | null; phone_verified?: boolean; photo_url?: string | null };
     };
     const accountName = meBody.user?.name ?? meBody.data?.name ?? null;
-    const platform = meBody.user?.platform_admin === true || meBody.data?.platform_admin === true;
     setAccount({
       name: accountName,
-      platform,
       phone: meBody.user?.phone ?? meBody.data?.phone ?? null,
       phoneVerified: (meBody.user?.phone_verified ?? meBody.data?.phone_verified) === true,
       photoUrl: (() => {
@@ -243,8 +239,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setRoleState((current) => {
       const active = rows.find((row) => row.roles.includes(current ?? "")) ?? rows[0];
 
-      // No centre and the platform grant: the platform console is this account's home.
-      if (active === undefined) return platform ? "platform_admin" : current;
+      // No centre: there is no role profile to draw, and the centre step is where the
+      // account belongs - the shell sends it there.
+      if (active === undefined) return current;
 
       return roleOf(active) ?? current;
     });

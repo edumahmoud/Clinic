@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Support\TenantFixtures;
@@ -106,30 +105,6 @@ final class PatientPasswordLoginApiTest extends TestCase
             'password' => Hash::make(self::PASSWORD),
         ]);
         $this->makeMembership($provider, $userId);
-
-        $this->signIn('01001234567')
-            ->assertStatus(403)
-            ->assertJsonPath('reason', 'staff_account');
-    }
-
-    public function test_a_platform_account_is_refused_at_this_door(): void
-    {
-        $userId = $this->makeUser();
-
-        DB::table('users')->where('id', $userId)->update([
-            'phone' => '+201001234567',
-            'password' => Hash::make(self::PASSWORD),
-        ]);
-
-        DB::table('platform_role_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $userId,
-            'role' => 'platform_admin',
-            'status' => 'active',
-            'starts_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $this->signIn('01001234567')
             ->assertStatus(403)

@@ -294,7 +294,7 @@ const clinicNow = (): string =>
   const catalogue = useCatalogue(providerId);
   const firstRun = useMemo(() => {
     if (centre.centre === null || catalogue.state !== "ready") return null;
-    if (profile.platform || profile.patient) return null;
+    if (profile.patient) return null;
 
     const steps = [
       {
@@ -352,7 +352,7 @@ const clinicNow = (): string =>
       done,
       steps: steps.map((step, index) => ({ ...step, current: index === current })),
     };
-  }, [centre.centre, catalogue.state, catalogue.data, profile.platform, profile.patient]);
+  }, [centre.centre, catalogue.state, catalogue.data, profile.patient]);
 
   return (
     <div className="page-enter">

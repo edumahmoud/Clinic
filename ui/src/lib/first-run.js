@@ -15,16 +15,14 @@
 /**
  * Where a signed-in account belongs when it is not in the wizard.
  *
- * @param {{membershipCount: number, platformAdmin: boolean}} state
+ * @param {{membershipCount: number}} state
  * @returns {string}
  */
 export function roleHome(state) {
   if (state.membershipCount > 0) return "/app";
 
-  // No centre and the platform grant: the platform console is this account's home.
-  if (state.platformAdmin === true) return "/platform";
-
-  // No centre and no platform grant: the centre step is where this account belongs.
+  // No centre: the centre step is where this account belongs. There is nothing above a
+  // centre in this product, so there is nowhere else to send it.
   return "/start";
 }
 
@@ -32,7 +30,7 @@ export function roleHome(state) {
  * The screen's answer: the path to replace the page with, or null to draw it.
  *
  * @param {"setup" | "start"} kind
- * @param {{needsSetup: boolean | null, signedIn: boolean, membershipCount: number, platformAdmin: boolean}} state
+ * @param {{needsSetup: boolean | null, signedIn: boolean, membershipCount: number}} state
  * @returns {string | null}
  */
 export function firstRunDestination(kind, state) {

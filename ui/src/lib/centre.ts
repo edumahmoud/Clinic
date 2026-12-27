@@ -725,56 +725,6 @@ export function useAuditLog(providerId: string | null): { entries: AuditEntry[];
   };
 }
 
-/* ── the platform console ──────────────────────────────────────────────────── */
-
-export interface PlatformProvider {
-  id: string;
-  displayName: string;
-  legalName: string;
-  type: string;
-  countryCode: string;
-  status: string;
-  createdAt: string;
-  members: number;
-  branches: number;
-}
-
-export function usePlatformProviders(): {
-  providers: PlatformProvider[];
-  state: LoadState;
-  reload: () => void;
-} {
-  const { data, state, reload } = useOne<{
-    data?: {
-      id: string;
-      display_name: string;
-      legal_name: string;
-      provider_type: string;
-      country_code: string;
-      status: string;
-      created_at: string;
-      members: number;
-      branches: number;
-    }[];
-  }>("platform/providers");
-
-  return {
-    providers: (data?.data ?? []).map((row) => ({
-      id: row.id,
-      displayName: row.display_name,
-      legalName: row.legal_name,
-      type: row.provider_type,
-      countryCode: row.country_code,
-      status: row.status,
-      createdAt: row.created_at,
-      members: row.members,
-      branches: row.branches,
-    })),
-    state,
-    reload,
-  };
-}
-
 /* ── what one visit still owes, and recording what was paid ────────────────── */
 
 export interface Obligation {
@@ -1159,60 +1109,6 @@ export const bookSlot = async (
 
   return body as { appointment_id?: string; booking_reference?: string; status?: string; reason?: string };
 };
-
-/* ── the platform console's two reads ──────────────────────────────────────── */
-
-export interface PlatformAuditEntry {
-  id: string;
-  providerId: string;
-  providerName: string | null;
-  action: string;
-  entityType: string;
-  actorRole: string;
-  occurredAt: string;
-}
-
-export function usePlatformAudit(): { entries: PlatformAuditEntry[]; total: number; state: LoadState } {
-  const { data, state } = useOne<{
-    data?: {
-      id: string;
-      provider_id: string;
-      provider_name: string | null;
-      action: string;
-      entity_type: string;
-      actor: { role: string };
-      occurred_at: string;
-    }[];
-    meta?: { total?: number };
-  }>("platform/audit-log?per_page=50");
-
-  return {
-    entries: (data?.data ?? []).map((row) => ({
-      id: row.id,
-      providerId: row.provider_id,
-      providerName: row.provider_name,
-      action: row.action,
-      entityType: row.entity_type,
-      actorRole: row.actor.role,
-      occurredAt: row.occurred_at,
-    })),
-    total: data?.meta?.total ?? 0,
-    state,
-  };
-}
-
-export interface PlatformGate {
-  id: string;
-  name: string;
-  enabled: boolean;
-  message: string;
-}
-
-export function usePlatformGates(): { gates: PlatformGate[]; editable: boolean; state: LoadState } {
-  const { data, state } = useOne<{ gates?: PlatformGate[]; editable?: boolean }>("platform/settings");
-
-  return { gates: data?.gates ?? [], editable: data?.editable === true, state };
-}
 
 /* ── the confirmation call ─────────────────────────────────────────────────── */
 

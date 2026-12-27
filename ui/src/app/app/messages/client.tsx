@@ -3,8 +3,9 @@
 import { Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui";
+import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { send, usePlatformProviders } from "@/lib/centre";
+import { send } from "@/lib/centre";
 
 /**
  * The composed message: written by the centre's own manager, shown against the audience it
@@ -58,7 +59,10 @@ const read = async <T,>(path: string): Promise<T> => {
 
 export default function Composer() {
   const { toast } = useToast();
-  const { providers, state } = usePlatformProviders();
+  // The centre in the path is the signed-in account's own: this screen belongs to one
+  // centre, and it read its id from the platform's list of every centre - which is a
+  // layer the product does not have.
+  const { providerId } = useSession();
 
   const [filter, setFilter] = useState("attended_12m");
   const [title, setTitle] = useState("");
@@ -73,7 +77,7 @@ export default function Composer() {
 
   // The centre is the account's own: the API answers with the centres this manager holds,
   // and the one he writes for is the one in the path. Nothing here can name another.
-  const activeProvider = providers[0]?.id ?? "";
+  const activeProvider = providerId ?? "";
 
   useEffect(() => {
     if (activeProvider === "") return;
@@ -146,7 +150,7 @@ export default function Composer() {
         title="رسالة يكتبها إنسان"
       />
 
-      {state === "error" ? (
+      {providerId === null ? (
         <p className="py-6 text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل المركز</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">

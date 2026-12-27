@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  *
  * The rule is about the person, not about a capability: clinical content — the note, the
  * diagnosis, the plan and its items, the investigations ordered — belongs to the patient
- * and to the doctors who treat them at the centre. A clinic admin, a platform admin, the
+ * and to the doctors who treat them at the centre. A clinic admin, the desk, the
  * desk or the call centre may hold every capability in the product and still be refused,
  * because no capability grants this.
  *

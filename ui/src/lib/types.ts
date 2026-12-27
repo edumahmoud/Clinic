@@ -3,7 +3,6 @@ export type RoleId =
   | "doctor"
   | "booking_employee"
   | "accountant"
-  | "platform_admin"
   | "patient";
 
 export type Capability =
@@ -197,6 +196,5 @@ export interface RoleProfile {
    */
   post?: string | null;
   readOnly: boolean;
-  platform: boolean;
   patient: boolean;
 }

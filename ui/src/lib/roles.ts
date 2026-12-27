@@ -13,7 +13,6 @@ interface RoleShape {
   description: string;
   capabilities: Capability[];
   readOnly: boolean;
-  platform: boolean;
   patient: boolean;
   accent: string;
 }
@@ -24,7 +23,6 @@ const SHAPES: Record<RoleId, RoleShape> = {
     description: "إشراف كامل على المركز والفروع والفريق والتقارير.",
     capabilities: ["finance", "collection", "clinical", "staff", "reports", "operations"],
     readOnly: false,
-    platform: false,
     patient: false,
     accent: "#2f6455",
   },
@@ -33,7 +31,6 @@ const SHAPES: Record<RoleId, RoleShape> = {
     description: "جدوله الخاص، مرضاه، والسجلات الطبية لزياراته.",
     capabilities: ["clinical"],
     readOnly: false,
-    platform: false,
     patient: false,
     accent: "#b0563c",
   },
@@ -42,7 +39,6 @@ const SHAPES: Record<RoleId, RoleShape> = {
     description: "مواعيد الفرع، تسجيل الحضور، والتحصيل النقدي.",
     capabilities: ["operations", "collection"],
     readOnly: false,
-    platform: false,
     patient: false,
     accent: "#35627f",
   },
@@ -51,25 +47,14 @@ const SHAPES: Record<RoleId, RoleShape> = {
     description: "قراءة المالية والتقارير والإيصالات - دون أي إجراءات.",
     capabilities: ["reports", "finance"],
     readOnly: true,
-    platform: false,
     patient: false,
     accent: "#5b4b7e",
-  },
-  platform_admin: {
-    title: "مشرف المنصة",
-    description: "إدارة مزودي الخدمة وحالاتهم على مستوى المنصة.",
-    capabilities: [],
-    readOnly: false,
-    platform: true,
-    patient: false,
-    accent: "#2b4a63",
   },
   patient: {
     title: "مريض",
     description: "مواعيده، سجله الطبي، ومدفوعاته.",
     capabilities: [],
     readOnly: false,
-    platform: false,
     patient: true,
     accent: "#8a6524",
   },
@@ -93,7 +78,6 @@ export function profileFor(role: RoleId): RoleProfile {
     roles: [role],
     capabilities: shape.capabilities,
     readOnly: shape.readOnly,
-    platform: shape.platform,
     patient: shape.patient,
   };
 }

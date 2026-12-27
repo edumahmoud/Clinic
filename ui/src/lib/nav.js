@@ -67,7 +67,7 @@ export function canCapability(profile, capability) {
 }
 
 export function canScreen(profile, screen) {
-  if (profile.patient || profile.platform) return false;
+  if (profile.patient) return false;
 
   const supervisor = profile.roles.includes("provider_supervisor");
   const has = (one) => canCapability(profile, one);
