@@ -1846,7 +1846,6 @@ final class ProviderStaff
                         ->update([
                             'status' => 'revoked',
                             'revoked_at' => $now,
-                            'ends_at' => $now,
                             'updated_at' => $now,
                         ]);
                 }

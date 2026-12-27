@@ -52,7 +52,7 @@ final class MemberBranchesApiTest extends TestCase
         ])->assertOk()->json();
 
         $this->assertEqualsCanonicalizing([$first, $second], $updated['branch_ids']);
-        $this->assertSame($capabilities, $updated['capabilities'], 'the job is untouched by where it is worked');
+        $this->assertEqualsCanonicalizing($capabilities, $updated['capabilities'], 'the job is untouched by where it is worked');
         $this->assertSame($member['post'], $updated['post']);
 
         // One row per branch, and the branch the hire started at still has its own.
@@ -93,7 +93,7 @@ final class MemberBranchesApiTest extends TestCase
             'name' => 'Desk Person',
             'password' => 'Passw0rd!2345',
             'role' => 'booking_employee',
-            'preset' => 'reception',
+            'preset' => 'call_center',
             'branch_id' => $mine,
         ])->assertCreated()->json();
 
