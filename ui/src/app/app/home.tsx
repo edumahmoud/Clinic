@@ -1,0 +1,22 @@
+"use client";
+
+import { useSession } from "@/components/session";
+import { isManager } from "@/lib/permissions";
+import ClientPage from "./client";
+import { ManagerHome } from "./manager-home";
+
+/**
+ * Which home this member gets.
+ *
+ * A home belongs to a role, so the choice is made once, here, from the session's own
+ * profile: the manager opens on the dashboard, and every other role keeps the day view
+ * until its own home is built. Nothing is decided inside either screen, so neither can
+ * show a block the other one's role was never given.
+ */
+export function Home() {
+  const { profile } = useSession();
+
+  if (profile !== null && isManager(profile)) return <ManagerHome />;
+
+  return <ClientPage />;
+}
