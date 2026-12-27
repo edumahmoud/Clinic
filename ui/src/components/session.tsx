@@ -121,6 +121,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     colour: null,
     logoUrl: null,
     logoTransparentUrl: null,
+    patternUrl: null,
     currency: null,
   });
 
@@ -133,6 +134,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         colour: null,
         logoUrl: null,
         logoTransparentUrl: null,
+        patternUrl: null,
         currency: null,
       });
 
@@ -152,6 +154,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         secondary_color?: string | null;
         logo_url?: string | null;
         logo_transparent_url?: string | null;
+        pattern_url?: string | null;
         currency?: string | null;
       };
     };
@@ -173,6 +176,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       logoTransparentUrl:
         typeof row.logo_transparent_url === "string" && row.logo_transparent_url !== ""
           ? proxied(row.logo_transparent_url)
+          : null,
+      // The texture the header and the rail repeat over their colour. Null keeps the
+      // flat colour, which is what every centre had before patterns existed.
+      patternUrl:
+        typeof row.pattern_url === "string" && row.pattern_url !== ""
+          ? proxied(row.pattern_url)
           : null,
       currency: typeof row.currency === "string" ? row.currency : null,
     });

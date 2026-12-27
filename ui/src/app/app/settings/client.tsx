@@ -1,7 +1,7 @@
 "use client";
 
 import { BranchLine } from "@/components/branch-line";
-import { ImagePlus, Plus, Save } from "lucide-react";
+import { ImagePlus, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -107,6 +107,11 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  // The texture behind the header and the rail. Its own route, like the logo, so a
+  // pattern the server refuses does not undo the rest of the form.
+  const [pattern, setPattern] = useState<File | null>(null);
+  const [patternPreview, setPatternPreview] = useState<string | null>(null);
+  const [patternBusy, setPatternBusy] = useState(false);
   const [draft, setDraft] = useState<BranchDraft | null>(null);
   const [branchBusy, setBranchBusy] = useState(false);
 
@@ -155,6 +160,21 @@ export default function SettingsPage() {
 
     return () => URL.revokeObjectURL(url);
   }, [logo]);
+
+  // The chosen texture is shown before it is sent, for the same reason the logo is: a
+  // file that is only a name in a box is a file nobody can judge.
+  useEffect(() => {
+    if (pattern === null) {
+      setPatternPreview(null);
+
+      return;
+    }
+
+    const url = URL.createObjectURL(pattern);
+    setPatternPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [pattern]);
 
   const save = async () => {
     if (providerId === null) return;
@@ -219,6 +239,21 @@ export default function SettingsPage() {
         }
       }
 
+      // The pattern is the same shape: its own route, its own file, and a refusal that
+      // leaves the rest of the save standing.
+      if (pattern !== null) {
+        const form = new FormData();
+        form.append("pattern", pattern);
+
+        const answer = await fetch(`/api/proxy/providers/${providerId}/pattern`, { method: "POST", body: form }).catch(() => null);
+
+        if (answer === null || !answer.ok) {
+          toast("حُفظت البيانات، ولم تُرفع صورة النقش", "تعذّر رفع الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت.", "warning");
+        } else {
+          setPattern(null);
+        }
+      }
+
       toast("تم الحفظ", "تم تحديث بيانات المركز.", "success");
       reloadCentre();
       // The shell writes the palette from the session's own copy of the centre, so the
@@ -229,6 +264,30 @@ export default function SettingsPage() {
       toast("لم يُحفظ", "تعذّر حفظ التعديل. تأكد أنك مدير المركز.", "warning");
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Removing the texture is its own action, not a side effect of saving: a centre that
+  // wants its flat colour back should not have to re-enter the rest of the form.
+  const removePattern = async () => {
+    if (providerId === null) return;
+
+    setPatternBusy(true);
+
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/pattern`, { method: "DELETE" }).catch(() => null);
+
+      if (answer === null || !answer.ok) {
+        toast("لم يُحذف النقش", "تعذّر حذف صورة النقش. تأكد أنك مدير المركز.", "warning");
+
+        return;
+      }
+
+      setPattern(null);
+      await reloadBranding();
+      toast("تم الحذف", "رجعت خلفية الهيدر والقائمة إلى اللون الثابت.", "success");
+    } finally {
+      setPatternBusy(false);
     }
   };
 
@@ -439,6 +498,55 @@ export default function SettingsPage() {
                     {logo === null ? "PNG · JPG · WebP" : logo.name}
                   </span>
                 </div>
+              </div>
+
+              {/* The texture behind the header and the rail. One picture, repeated over
+                  the centre's own colour on both surfaces; removing it puts the flat
+                  colour back without touching the rest of the form. */}
+              <div>
+                <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">نقش الهيدر والقائمة</span>
+                <div className="flex items-center gap-3">
+                  <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden border border-[var(--line)] bg-[var(--surface)]">
+                    {patternPreview === null && branding.patternUrl === null ? null : (
+                      <img
+                        src={(patternPreview ?? branding.patternUrl) as string}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    )}
+                  </span>
+                  <label
+                    htmlFor="centre-pattern"
+                    className="flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)] hover:underline"
+                  >
+                    <input
+                      id="centre-pattern"
+                      className="hidden"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(event) => setPattern(event.target.files?.[0] ?? null)}
+                    />
+                    <ImagePlus size={14} />
+                    <span>{pattern === null ? "اختر ملفًا" : "تغيير الملف"}</span>
+                  </label>
+                  {branding.patternUrl === null ? null : (
+                    <button
+                      type="button"
+                      onClick={removePattern}
+                      disabled={patternBusy}
+                      className="flex items-center gap-1 text-[12px] font-semibold text-[var(--alert)] hover:underline disabled:opacity-50"
+                    >
+                      <Trash2 size={14} />
+                      إزالة
+                    </button>
+                  )}
+                  <span className="truncate text-[12px] text-[var(--muted)]" dir="ltr">
+                    {pattern === null ? "PNG · JPG · WebP" : pattern.name}
+                  </span>
+                </div>
+                <p className="mt-1 text-[12px] text-[var(--muted)]">
+                  صورة صغيرة تتكرّر خلف الهيدر والقائمة فوق لون المركز. النص يفضل فوقها بلون المركز.
+                </p>
               </div>
 
               {/* The centre's week. Every branch that has not set its own follows this
