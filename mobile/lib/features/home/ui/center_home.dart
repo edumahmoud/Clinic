@@ -237,7 +237,14 @@ class _CenterHomeState extends State<CenterHome> {
     // Every specialty the centre named, including one no doctor is attached to
     // yet: the centre adds its specialties first and its doctors after, and a
     // row that stays hidden until somebody is affiliated reads as a lost row.
-    final specialties = _specialties;
+    // The number under each disc is the length of the list its tap opens, not
+    // the platform's affiliation count: a doctor whose offering is retired is
+    // not a doctor the patient can reach.
+    final specialties = specialtiesWithLiveCounts(
+      _specialties,
+      catalogue,
+      locale,
+    );
     // The categories the services themselves name, which is the last fallback
     // and often empty: a service with no category used to leave the row blank
     // under a title that promised one.

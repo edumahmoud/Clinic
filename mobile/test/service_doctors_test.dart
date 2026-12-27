@@ -1,5 +1,6 @@
 import 'package:clinicflow/features/departments/ui/departments_page.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
+import 'package:clinicflow/features/marketplace/data/provider_specialty.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +107,57 @@ void main() {
 
     expect(doctors.length, 1);
     expect(doctors.single.id, 'doc-gamiel');
+  });
+
+  test('a specialty counts the doctors its tap opens, not the doctors it names', () {
+    // Two doctors carry the specialty «علاج الجذور»; one of them has a live
+    // offering, the other's was retired and is not in the catalogue at all.
+    final catalogueWithOne = catalogue(<Offering>[
+      offer('svc-checkup', 'doc-karim'),
+    ]);
+
+    final counted = specialtiesWithLiveCounts(
+      const <ProviderSpecialty>[
+        ProviderSpecialty(id: 'sp-1', name: 'علاج الجذور', doctorsCount: 2),
+      ],
+      catalogueWithOne,
+      'ar',
+    );
+
+    expect(counted.single.doctorsCount, 1);
+    expect(
+      doctorsInCategory(catalogueWithOne, 'ar', 'علاج الجذور').length,
+      1,
+      reason: 'the number and the list are the same question',
+    );
+  });
+
+  test('a specialty whose two doctors both have an offering counts two', () {
+    final both = ClinicCatalogue(
+      providerId: 'p-1',
+      services: const <ProviderService>[
+        ProviderService(
+          id: 'svc-checkup',
+          nameAr: 'كشف',
+          nameEn: 'Check-up',
+          defaultDurationMinutes: 30,
+        ),
+      ],
+      offerings: <Offering>[
+        offer('svc-checkup', 'doc-karim'),
+        offer('svc-checkup', 'doc-tajriba'),
+      ],
+    );
+
+    final counted = specialtiesWithLiveCounts(
+      const <ProviderSpecialty>[
+        ProviderSpecialty(id: 'sp-1', name: 'علاج الجذور', doctorsCount: 2),
+      ],
+      both,
+      'ar',
+    );
+
+    expect(counted.single.doctorsCount, 2);
   });
 
   test('a service with no id answers with nobody rather than with everybody', () {
