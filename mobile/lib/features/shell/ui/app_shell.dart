@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/layout/insets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../appointments/ui/medical_record_tab.dart';
 import '../../appointments/ui/my_bookings_page.dart';
@@ -322,8 +323,9 @@ class _BottomBar extends StatelessWidget {
     // used to be a fixed 68 pixels with the inset subtracted inside it, so on a phone with
     // three navigation buttons the icons were clipped at the top edge and the labels sat
     // under the system buttons. The content keeps its full height and the inset is space
-    // below it.
-    final double inset = MediaQuery.paddingOf(context).bottom;
+    // below it - and its height comes from the phone, so three buttons and a gesture
+    // handle are each given their own room instead of one number standing for both.
+    final double inset = context.insets.bottom;
 
     return SizedBox(
       height: _height + inset,
