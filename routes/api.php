@@ -697,6 +697,9 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.members.store');
                 Route::patch('providers/{provider}/members/{membership}', [ProviderStaffController::class, 'update'])
                     ->name('providers.members.update');
+                // Where the member works: one branch, several, or the whole centre.
+                Route::put('providers/{provider}/members/{membership}/branches', [ProviderStaffController::class, 'branches'])
+                    ->name('providers.members.branches');
                 Route::post('providers/{provider}/members/{membership}/suspend', [ProviderStaffController::class, 'suspend'])
                     ->name('providers.members.suspend');
                 Route::post('providers/{provider}/members/{membership}/activate', [ProviderStaffController::class, 'activate'])
