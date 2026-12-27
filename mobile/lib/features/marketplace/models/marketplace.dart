@@ -619,6 +619,14 @@ class Availability {
     // here; the screen decides which of them it draws.
     slots: <Slot>[
       ..._list(json['slots']).map(Slot.fromJson),
+      // The times somebody already has: the API lists them apart from the free
+      // ones, and the screen draws them marked instead of dropping them.
+      ..._list(json['taken']).map(
+        (Map<String, dynamic> row) => Slot.fromJson(<String, dynamic>{
+          ...row,
+          'status': 'booked',
+        }),
+      ),
       ..._list(json['unavailable_slots']).map(
         (Map<String, dynamic> row) => Slot.fromJson(<String, dynamic>{
           ...row,

@@ -342,7 +342,7 @@ class _DoctorCard extends StatelessWidget {
                             }),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.primaryDark,

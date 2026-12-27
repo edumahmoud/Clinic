@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/category_placeholder.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
@@ -377,7 +378,6 @@ class _DepartmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final image = categoryImage(matchCategoryName(category));
 
     return Material(
       color: Colors.transparent,
@@ -402,18 +402,7 @@ class _DepartmentCard extends StatelessWidget {
                 // A round picture, and the name under it: the same shape as the
                 // strip on the home page, only bigger.
                 ClipOval(
-                  child: SizedBox(
-                    width: 96,
-                    height: 96,
-                    child: image == null
-                        ? const ColoredBox(color: AppColors.primary)
-                        : Image.asset(
-                            image,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const ColoredBox(color: AppColors.primary),
-                          ),
-                  ),
+                  child: const CategoryPlaceholder(size: 96, iconSize: 36),
                 ),
                 const SizedBox(height: 8),
                 FittedBox(

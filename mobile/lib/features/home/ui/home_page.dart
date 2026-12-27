@@ -471,7 +471,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
                     color: Colors.white,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.calendar_month_rounded,
                     size: 21,
                     color: AppColors.primary,

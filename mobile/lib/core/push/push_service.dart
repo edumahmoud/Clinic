@@ -206,6 +206,10 @@ class PushService {
 
   /// The same message the server sent, drawn by us because the app was in front.
   void _draw(RemoteMessage message) {
+    // Whatever the message carries, the inbox behind the screen is now one row
+    // longer: the list reloads even when there is nothing to draw.
+    notifications.signalChange();
+
     final RemoteNotification? note = message.notification;
 
     if (note == null) {
@@ -236,6 +240,7 @@ class PushService {
   }
 
   void _openFrom(RemoteMessage message) {
+    notifications.signalChange();
     final data = message.data;
     final raw = data['appointment_id'];
     final id = raw is String ? raw.trim() : '';

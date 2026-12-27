@@ -1019,11 +1019,7 @@ class _DoctorPageState extends State<DoctorPage> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          ServiceThumb(
-                            photoUrl:
-                                offering.servicePhotoUrl ?? service?.photoUrl,
-                            serviceName: serviceName,
-                          ),
+                          ServiceThumb(photoUrl: offering.servicePhotoUrl ?? service?.photoUrl),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
@@ -1045,7 +1041,7 @@ class _DoctorPageState extends State<DoctorPage> {
                                     offering.currency,
                                     locale,
                                   ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppColors.primary,

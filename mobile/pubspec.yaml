@@ -58,10 +58,9 @@ flutter:
   assets:
     # The centre's logo is dropped here by tools/build_center.sh; the file that
     # ships in the repo is the neutral mark, used only when nothing is passed.
+    # No picture of a specialty, a service or a doctor ships in the app: those
+    # come from the API, and a row without one gets a neutral plate.
     - assets/branding/
-    - assets/doctors/
-    - assets/categories/
-    - assets/icons/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

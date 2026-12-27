@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_scope.dart';
+import 'core/branding.dart';
 import 'core/i18n/l10n.dart';
 import 'core/theme/app_theme.dart';
 import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
+import 'features/auth/ui/brand_mark.dart';
 import 'features/auth/ui/password_sign_in_page.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
 import 'features/roles/data/membership_repository.dart';
@@ -58,7 +60,10 @@ class ClinicFlowApp extends StatelessWidget {
           memberships: memberships,
           child: MaterialApp(
             navigatorKey: navigatorKey,
-            title: 'إتقان',
+            // The centre's own name, from the platform.
+            title: Branding.current.name.trim().isEmpty
+                ? 'ClinicFlow'
+                : Branding.current.name,
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
             locale: locale.locale,
@@ -129,14 +134,12 @@ class _Splash extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Image.asset(
-              'assets/branding/itqan_logo.png',
-              width: width,
-              fit: BoxFit.contain,
-            ),
+            BrandMark(size: width.clamp(56.0, 96.0).toDouble()),
             const SizedBox(height: AppSpacing.md),
             Text(
-              l10n.t('app.name'),
+              Branding.current.name.trim().isEmpty
+                  ? l10n.t('app.name')
+                  : Branding.current.name,
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,

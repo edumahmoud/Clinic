@@ -80,7 +80,7 @@ class _QueueStripState extends State<QueueStrip> {
             child: Container(
               width: 7,
               height: 7,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.primary,
                 shape: BoxShape.circle,
               ),

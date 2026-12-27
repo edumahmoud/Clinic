@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/net/api_client.dart';
 
 /// One entry in the patient's inbox.
@@ -123,6 +125,14 @@ class NotificationsRepository {
   NotificationsRepository(this._api);
 
   final ApiClient _api;
+
+  /// Counts the moments the inbox changed behind the screen's back: a push that
+  /// arrived while the app was open, a visit the centre touched. The screen
+  /// watches it and reloads; without it a notification that reached the phone
+  /// stayed out of the list until the app was restarted.
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  void signalChange() => revision.value++;
 
   /// Tells the API which phone this account's notifications should reach.
   ///
