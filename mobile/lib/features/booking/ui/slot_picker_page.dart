@@ -152,23 +152,6 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     return '${value.year}-$month-$day';
   }
 
-  /// The branch-local days the API answered for, so the strip can show a day
-  /// that has nothing free on it instead of skipping to the next one.
-  List<String> _windowDays(Availability availability) {
-    final DateTime? from = DateTime.tryParse(availability.from ?? '');
-    final DateTime? to = DateTime.tryParse(availability.to ?? '');
-    if (from == null || to == null || to.isBefore(from)) {
-      return const <String>[];
-    }
-    final List<String> days = <String>[];
-    for (DateTime day = DateTime(from.year, from.month, from.day);
-        !day.isAfter(to);
-        day = day.add(const Duration(days: 1))) {
-      days.add(_dayKey(day));
-    }
-    return days;
-  }
-
   Map<String, List<Slot>> _groupByDay(List<Slot> slots) {
     final grouped = <String, List<Slot>>{};
     final now = DateTime.now();
@@ -288,12 +271,11 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     final grouped = _groupByDay(availability.availableSlots);
     // Only the days that actually have a free time: an empty day is a card
     // with nothing behind it, so it is not shown at all.
-    // Every day of the window the API answered for is a card, with or without a
-    // free time on it: a day that is full reads as full instead of vanishing
-    // from the strip, which is what made a chosen day look like it moved.
+    // Only the days with a free time, plus the day the patient picked: a full
+    // day stays off the strip (the centre asked for that), but the day he chose
+    // is never silently swapped for another.
     final Set<String> daySet = <String>{
       ...grouped.keys,
-      ..._windowDays(availability),
       if (_selectedDay != null) _selectedDay!,
     };
     final days = daySet.toList()..sort();
