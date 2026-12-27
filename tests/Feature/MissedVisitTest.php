@@ -113,7 +113,9 @@ final class MissedVisitTest extends TestCase
         // The day is the visit's own, not "today": the server answers a day from the
         // branch's clock, and between midnight and one in the morning a visit half an hour
         // old belongs to yesterday - the test would then be asking about the wrong day.
-        $startedAt = now()->subMinutes(30);
+        // The start of the branch's current hour: always in the past, always the branch's
+        // own day, whatever hour the suite runs at.
+        $startedAt = now()->setTimezone('Africa/Cairo')->startOfHour();
         $appointment = $this->makeAppointment(
             $provider,
             $branch,
@@ -133,7 +135,8 @@ final class MissedVisitTest extends TestCase
             'patient' => $patient,
             'appointment' => $appointment,
             // The day the centre lives in, which is the day the API answers about.
-            'day' => $startedAt->copy()->setTimezone('Africa/Cairo')->format('Y-m-d'),
+            // The list answers a UTC day, and the visit is stored in UTC.
+            'day' => $startedAt->copy()->setTimezone('UTC')->format('Y-m-d'),
             'member' => $this->makeUser(),
         ];
     }
