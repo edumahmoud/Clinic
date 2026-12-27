@@ -707,8 +707,13 @@ export interface AuditEntry {
   occurredAt: string;
 }
 
-export function useAuditLog(providerId: string | null): { entries: AuditEntry[]; state: LoadState; forbidden: boolean } {
-  const { data, state, forbidden } = useOne<{
+export function useAuditLog(providerId: string | null): {
+  entries: AuditEntry[];
+  state: LoadState;
+  forbidden: boolean;
+  reload: () => void;
+} {
+  const { data, state, forbidden, reload } = useOne<{
     data?: { id: string; action: string; entity_type: string; actor_role: string; occurred_at: string }[];
   }>(providerId === null ? null : `providers/${providerId}/audit-log?per_page=12`);
 
@@ -722,6 +727,7 @@ export function useAuditLog(providerId: string | null): { entries: AuditEntry[];
     })),
     state,
     forbidden,
+    reload,
   };
 }
 

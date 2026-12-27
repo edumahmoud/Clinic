@@ -100,7 +100,7 @@ export function ManagerHomeV2() {
         <Kpi label="وصلوا" value={loaded ? number(arrived) : "—"} unit={loaded && visits.length > 0 ? `${number(arrivedShare)}% من اليوم` : "لم يبدأ اليوم"} />
         <Kpi
           label="إيراد اليوم"
-          value={revenue.state === "loading" ? "—" : money(revenue.net, currency)}
+          value={revenue.state === "loading" || revenue.state === "error" ? "—" : money(revenue.net, currency)}
           unit="صافي المحصّل"
         />
         <Kpi label="لم يحضروا" value={loaded ? number(missed) : "—"} unit="غياب مسجّل" />
@@ -176,7 +176,9 @@ export function ManagerHomeV2() {
 
       <DashCard name="activity" className="col-span-12 lg:col-span-5">
         <CardHead title="آخر ما حدث" hint="من سجل المركز" />
-        {audit.entries.length === 0 ? (
+        {audit.state === "error" ? (
+          <LoadFailed onRetry={audit.reload} />
+        ) : audit.entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
             <History size={18} className="text-[var(--muted)]" />
             <p className="text-[12px] text-[var(--muted)]">{audit.state === "loading" ? "جارٍ التحميل…" : "لا نشاط مسجّل بعد."}</p>
