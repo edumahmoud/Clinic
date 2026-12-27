@@ -74,7 +74,13 @@ final class MissedVisitTest extends TestCase
 
         $day = 'from='.$context['day'].'&to='.$context['day'];
         $before = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?'.$day)->assertOk();
-        $this->assertNotNull(collect($before->json('data'))->firstWhere('id', $context['appointment']));
+        throw new \RuntimeException(json_encode([
+            'DIAG appointment' => DB::table('appointments')->where('id', $context['appointment'])->first(),
+            'DIAG day' => $context['day'],
+            'DIAG branch' => DB::table('branches')->where('id', $context['branch'])->first(),
+            'DIAG ids in list' => array_column($before->json('data'), 'id'),
+            'DIAG starts in list' => array_column($before->json('data'), 'starts_at'),
+        ], JSON_UNESCAPED_UNICODE));
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/no-show', ['reason' => 'did not arrive'])
             ->assertOk();
