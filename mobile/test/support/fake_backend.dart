@@ -395,6 +395,11 @@ class FakeBackend {
   /// alone, with no picture of its own.
   bool skinCentre = false;
 
+  /// Two rows the server wrote after the inbox was drawn: an approval and a
+  /// cancellation, carrying the facts and no sentence. A push arriving while
+  /// the app is open is exactly this.
+  bool lateNotices = false;
+
   /// The plan the doctor set: three items, one partly paid, one finished and
   /// settled, one not started.
   Map<String, dynamic> treatmentPlan() => <String, dynamic>{
@@ -1340,6 +1345,34 @@ class FakeBackend {
       final page =
           int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
       final first = <Map<String, dynamic>>[
+        if (lateNotices) ...<Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'n-late-1',
+            'event_type': 'appointment.approved',
+            'payload': <String, dynamic>{
+              'status': 'confirmed',
+              'appointment_id': 'appt1',
+              'booking_reference': 'BK-1001',
+              'starts_at': '2026-12-28 08:00:00.000000',
+              'doctor_name': 'د. هالة منصور',
+            },
+            'read_at': null,
+            'created_at': '2026-12-27T09:22:08+00:00',
+          },
+          <String, dynamic>{
+            'id': 'n-late-2',
+            'event_type': 'appointment.cancelled',
+            'payload': <String, dynamic>{
+              'status': 'cancelled_by_provider',
+              'appointment_id': 'appt1',
+              'booking_reference': 'BK-1001',
+              'starts_at': '2026-12-28 08:00:00.000000',
+              'doctor_name': 'د. هالة منصور',
+            },
+            'read_at': null,
+            'created_at': '2026-12-27T09:25:58+00:00',
+          },
+        ],
         if (manualNotice)
           <String, dynamic>{
             'id': 'n7',

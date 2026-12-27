@@ -21,8 +21,11 @@ class NotificationsPage extends StatefulWidget {
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
-class _NotificationsPageState extends State<NotificationsPage> {
+class _NotificationsPageState extends State<NotificationsPage>
+    with WidgetsBindingObserver {
   bool _started = false;
+  bool _watching = false;
+  ValueNotifier<int>? _revision;
   bool _loading = true;
   bool _more = false;
   Object? _error;
@@ -31,12 +34,48 @@ class _NotificationsPageState extends State<NotificationsPage> {
   List<AppNotification> _items = const <AppNotification>[];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_watching) {
+      _watching = true;
+      _revision = AppScope.of(context).notifications.revision;
+      _revision!.addListener(_onInboxChanged);
+    }
     if (!_started) {
       _started = true;
       _load();
     }
+  }
+
+  /// A push that arrived while the app was open, or a visit the centre touched:
+  /// the list reloads itself instead of waiting for a pull.
+  void _onInboxChanged() {
+    if (!mounted || _loading) {
+      return;
+    }
+    _load(keepList: true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back to the app is the other moment the list can be stale: the
+    // phone was in a pocket while the centre changed the visit.
+    if (state == AppLifecycleState.resumed && _started && mounted) {
+      _load(keepList: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _revision?.removeListener(_onInboxChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   /// Emptying the inbox asks first: it is one press that removes everything.
