@@ -345,6 +345,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const tone = TONES[railTone];
 
+  // The centre's texture, repeated over whichever colour the surface carries.
+  //
+  // One picture, two surfaces: the header over the centre's colour and the rail over its
+  // own. `soft-light` keeps the colour underneath in charge, so a busy texture lightens
+  // and darkens the surface instead of replacing it, and the words on top keep the
+  // contrast the palette proved. A centre with no pattern gets no style at all, and the
+  // surfaces stay exactly the flat colour they were.
+  const patternStyle =
+    branding.patternUrl === null
+      ? undefined
+      : {
+          backgroundImage: `url(${branding.patternUrl})`,
+          backgroundRepeat: "repeat" as const,
+          backgroundSize: "140px 140px",
+          backgroundBlendMode: "soft-light" as const,
+        };
+
   // A menu closes when the person looks away from it: a click or a tap anywhere else, or
   // Escape. A menu that stays open until its own button is pressed again sits on top of
   // the page underneath it.
@@ -574,6 +591,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* desktop sidebar */}
       <aside
         className={`fixed inset-y-0 right-0 z-40 hidden w-[224px] flex-col overflow-y-auto px-2.5 py-3.5 lg:flex ${tone.aside}`}
+        style={patternStyle}
       >
         {railHead(tone)}
         <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{navBody(tone)}</nav>
@@ -591,6 +609,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           className={`absolute inset-y-0 right-0 flex w-[244px] flex-col overflow-y-auto px-2.5 py-3.5 transition-transform duration-200 ${tone.aside} ${
             mobileOpen ? "translate-x-0" : "translate-x-full"
           }`}
+          style={patternStyle}
         >
           <div className={`mb-3 border-b pb-2.5 ${tone.head}`}>
             <div className="flex items-center justify-between gap-2">
@@ -620,7 +639,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* The centre's colour as it chose it. White on #ce5840 reads at 4.12:1, which is
           under the rule - and the owner chose the colour over the rule, which is his call
           to make: a clinic's own red is worth more to it than a tenth of a point. */}
-      <header className="sticky top-0 z-30 border-b border-[var(--brand-dark)] bg-[var(--brand)] text-[var(--brand-on)]">
+      <header
+        className="sticky top-0 z-30 border-b border-[var(--brand-dark)] bg-[var(--brand)] text-[var(--brand-on)]"
+        style={patternStyle}
+      >
           <div className="flex h-[52px] items-center gap-3 px-4 lg:px-6">
             <button
               type="button"

@@ -52,6 +52,7 @@ use App\Http\Controllers\Api\ProviderMessagingController;
 use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
+use App\Http\Controllers\Api\ProviderPatternController;
 use App\Http\Controllers\Api\ProviderRescheduleRequestController;
 use App\Http\Controllers\Api\ProviderServicePhotoController;
 use App\Http\Controllers\Api\ProviderSpecialtyPhotoController;
@@ -197,6 +198,11 @@ Route::prefix('v1')->group(function (): void {
     Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
         ->name('providers.logo.show');
 
+    // The centre's pattern: the texture its header and rail repeat over their colour.
+    // Public for the same reason the logo is - an image widget loads a URL, not a token.
+    Route::get('providers/{provider}/pattern', [ProviderPatternController::class, 'show'])
+        ->name('providers.pattern.show');
+
     // A doctor's face, for the patient choosing them: public and versioned by the bytes,
     // the same shape as the centre's logo, because the marketplace draws it before a
     // patient signs in.
@@ -327,6 +333,16 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.logo.store');
+
+            // The pattern behind the header and the rail. Supervisor only, audited, and
+            // one row per centre: uploading again replaces the texture, removing it puts
+            // the flat colour back.
+            Route::post('providers/{provider}/pattern', [ProviderPatternController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.pattern.store');
+            Route::delete('providers/{provider}/pattern', [ProviderPatternController::class, 'destroy'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.pattern.destroy');
 
             // The centre's price offers: the same rules the clinic's own screen applies, said once
             // more for the web. Supervisor only, and every write is audited.

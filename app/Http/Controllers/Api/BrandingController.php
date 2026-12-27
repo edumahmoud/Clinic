@@ -59,6 +59,7 @@ final class BrandingController extends Controller
                 'color' => null,
                 'logo_url' => null,
                 'logo_transparent_url' => null,
+                'pattern_url' => null,
                 'slogan' => null,
             ]);
         }
@@ -81,6 +82,8 @@ final class BrandingController extends Controller
             // The copy a coloured surface draws; null when the upload was already
             // transparent and there was nothing to strip.
             'logo_transparent_url' => Branding::logoTransparentUrl($id),
+            // The texture the header and the rail repeat over the centre's own colour.
+            'pattern_url' => Branding::patternUrl($id),
         ]);
     }
 }
