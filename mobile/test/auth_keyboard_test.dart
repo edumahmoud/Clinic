@@ -84,13 +84,8 @@ void main() {
     ]) {
       await tester.pumpWidget(harness.screen(screen));
       await _settle(tester);
-      final Finder mark = find.byType(BrandMark);
-      expect(mark, findsOneWidget);
-      expect(
-        find.descendant(of: mark, matching: find.byType(Image)),
-        findsNothing,
-        reason: 'a centre with no logo draws no picture at all',
-      );
+      // A centre with no logo draws no mark at all: the band carries its name.
+      expect(find.byType(BrandMark), findsNothing);
       expect(
         find.descendant(
           of: find.byType(CoralWaveHeader),
@@ -144,7 +139,6 @@ void main() {
         await _settle(tester);
         final Rect after = tester.getRect(find.byType(CoralWaveHeader));
         expect(after, band, reason: 'the coral scrolled away with the form');
-        expect(find.byType(BrandMark), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

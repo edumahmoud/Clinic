@@ -41,7 +41,9 @@ jobs:
 
       - name: Redraw the goldens
         working-directory: mobile
-        run: flutter test --update-goldens test/golden_screens_test.dart
+        # Every test that keeps a reference picture, not just the screens file:
+        # a change to the palette moves the pictures in the smaller suites too.
+        run: flutter test --update-goldens
 
       - name: Publish the pictures
         uses: actions/upload-artifact@v4
