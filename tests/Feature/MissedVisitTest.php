@@ -104,6 +104,11 @@ final class MissedVisitTest extends TestCase
         // A visit today, at an hour that has passed: a no-show cannot be recorded before
         // the visit starts, and a visit from an earlier day is no longer on any list to
         // leave - it is already in the archive.
+        // The centre's own day, at the hour the centre is in: the list reads a day on the
+        // branch's clock, so a visit written on the UTC date is yesterday's visit for a
+        // Cairo centre once UTC passes ten in the evening.
+        $startedAt = now()->setTimezone('Africa/Cairo')->startOfHour()->setTimezone('UTC');
+
         $appointment = $this->makeAppointment(
             $provider,
             $branch,
@@ -111,8 +116,8 @@ final class MissedVisitTest extends TestCase
             $doctor,
             $patient,
             null,
-            now()->format('Y-m-d').' 09:00:00',
-            now()->format('Y-m-d').' 09:30:00',
+            $startedAt->format('Y-m-d H:i:s'),
+            $startedAt->copy()->addMinutes(30)->format('Y-m-d H:i:s'),
         );
 
         return [
