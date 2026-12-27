@@ -23,6 +23,10 @@ jobs:
     name: Redraw the golden screens
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    # The same clock the tests compare against: the CI job runs in Cairo's time,
+    # and a picture drawn in UTC puts a different hour on every card that has one.
+    env:
+      TZ: Africa/Cairo
 
     steps:
       - name: Checkout
