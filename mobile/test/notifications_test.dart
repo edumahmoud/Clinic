@@ -40,6 +40,38 @@ Future<void> _loadFonts() async {
 void main() {
   setUpAll(_loadFonts);
 
+  testWidgets('a notification that arrives while the inbox is open shows up in it',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تمت الموافقة على حجزك'), findsNothing);
+
+    // The centre approved one visit and cancelled another after the screen was
+    // drawn. The rows carry facts and no sentence, and the phone got a push:
+    // the list reloads itself instead of waiting for a pull.
+    backend.lateNotices = true;
+    harness.notifications.signalChange();
+    await tester.pumpAndSettle();
+
+    expect(find.text('تمت الموافقة على حجزك'), findsOneWidget);
+    expect(
+      find.text('اعتذر الطبيب عن هذا اليوم'),
+      findsOneWidget,
+      reason: 'the centre cancelled it, so the row reads as an apology',
+    );
+    // The event code never reaches the screen.
+    expect(find.textContaining('appointment.'), findsNothing);
+  });
+
   testWidgets('golden: the inbox, with the number waiting', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;

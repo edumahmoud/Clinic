@@ -10,6 +10,7 @@ use App\Scheduling\DoctorWeekScope;
 use App\Scheduling\SlotGenerator;
 use App\Scheduling\WeekOverlapException;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -581,6 +582,34 @@ final class ProviderCatalogue
                 DB::table('doctor_schedules')
                     ->whereIn('id', $retiredIds)
                     ->update(['status' => 'retired', 'updated_at' => $now]);
+
+                // A week this publish withdrew says so on its own record, with the
+                // service it belonged to. Without it a service's calendar empties and
+                // nothing anywhere says who emptied it or when.
+                foreach ($retired as $week) {
+                    DB::table('provider_audit_log')->insert([
+                        'id' => (string) Str::uuid(),
+                        'provider_id' => $providerId,
+                        'actor_user_id' => $actorId,
+                        'actor_role' => 'provider_supervisor',
+                        'action' => 'schedule.retired',
+                        'entity_type' => 'doctor_schedule',
+                        'entity_id' => (string) $week->id,
+                        'branch_id' => $branchId === '' ? null : $branchId,
+                        'before_state' => json_encode([
+                            'status' => 'published',
+                            'schedule_version' => (int) $week->schedule_version,
+                            'offering_id' => $week->offering_id,
+                        ]),
+                        'after_state' => json_encode([
+                            'status' => 'retired',
+                            'reason' => 'republished',
+                            'offering_id' => $week->offering_id,
+                            'replaced_by_schedule_id' => $scheduleId,
+                        ]),
+                        'occurred_at' => $now,
+                    ]);
+                }
                 // Their future slots go with them. A slot is a promise about a time the doctor
                 // works; the times changed, so those promises are withdrawn rather than left
                 // bookable in a schedule nobody works any more. Slots that already have a
@@ -642,8 +671,49 @@ final class ProviderCatalogue
                     ->update(['status' => 'cancelled', 'updated_at' => $now]);
             }
 
+            // Every service he sells here is sold inside the week he just published:
+            // publishing used to withdraw the other services' slots and generate
+            // nothing for them, so the centre saw a published week while the patient
+            // saw an empty calendar.
+            $this->generateForEveryOffering($providerId, $doctorProfileId, $branchId, $now);
+
             return ['schedule_id' => $scheduleId, 'version' => $version];
         });
+    }
+
+    /**
+     * Materialises the doctor's published week for every service he sells in the
+     * branch, so a week published through one service does not leave the others
+     * without times.
+     */
+    private function generateForEveryOffering(
+        string $providerId,
+        string $doctorProfileId,
+        string $branchId,
+        CarbonInterface $now,
+    ): void {
+        $offerings = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->when(
+                $branchId === '',
+                static fn ($rows) => $rows->whereNull('branch_id'),
+                static fn ($rows) => $rows->where('branch_id', $branchId),
+            )
+            ->pluck('id');
+
+        $from = $now->copy()->startOfDay()->toDateString();
+        $to = $now->copy()->startOfDay()->addWeeks(8)->toDateString();
+
+        foreach ($offerings as $offering) {
+            try {
+                $this->generateSlots($providerId, (string) $offering, $from, $to);
+            } catch (InvalidArgumentException) {
+                // A service that cannot be generated is not a reason to lose the week
+                // that was just published; the console still offers its own generate.
+                continue;
+            }
+        }
     }
 
     /**

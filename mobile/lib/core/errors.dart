@@ -180,7 +180,9 @@ String? _reason(L10n l10n, String reason) {
     // The race the other way: the slot went to another patient between the
     // patient picking it and confirming. That one keeps the generic sentence.
     case 'slot_already_reserved':
-      return l10n.t('errors.conflict');
+      // Someone else is holding this time at this moment. That is not the same
+      // as a visit that already exists, and it must not read as one.
+      return l10n.t('errors.slotReserved');
   }
   return null;
 }

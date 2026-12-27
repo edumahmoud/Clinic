@@ -30,9 +30,15 @@ class AppColors {
   // The centre's coral carries the app again: primary actions, the active
   // state, the brand. The teal stays as the accent it was before, used in a few
   // places only.
-  static const Color primary = Color(0xFFC9452F);
-  static const Color primaryDark = Color(0xFFA83824);
-  static const Color primarySoft = Color(0xFFE6F6F3);
+  static const Color _defaultPrimary = Color(0xFFC9452F);
+  static const Color _defaultPrimaryDark = Color(0xFFA83824);
+  static const Color _defaultPrimarySoft = Color(0xFFE6F6F3);
+
+  /// The accent in use. It starts as the app's own coral and moves onto the
+  /// centre's colour when the platform names one at launch.
+  static Color primary = _defaultPrimary;
+  static Color primaryDark = _defaultPrimaryDark;
+  static Color primarySoft = _defaultPrimarySoft;
   static const Color coral = Color(0xFFE25845);
   static const Color coralLight = Color(0xFFF18357);
   static const Color peach = Color(0xFFFAC372);
@@ -55,6 +61,28 @@ class AppColors {
   static const Color dangerSoft = Color(0xFFFEF3F2);
   static const Color star = Color(0xFFF59E0B);
 
+  /// Moves the palette onto the centre's own colour, as `GET /branding` sends
+  /// it. The darker step and the soft tint are derived here so a centre that
+  /// picks any colour still gets readable ink on its accent and a plate that
+  /// reads as a tint of it, not a second colour from a list.
+  static void applyBrand(Color? colour) {
+    if (colour == null) {
+      primary = _defaultPrimary;
+      primaryDark = _defaultPrimaryDark;
+      primarySoft = _defaultPrimarySoft;
+      return;
+    }
+    final HSLColor hsl = HSLColor.fromColor(colour);
+    primary = colour;
+    primaryDark = hsl
+        .withLightness((hsl.lightness - 0.12).clamp(0.0, 1.0))
+        .toColor();
+    primarySoft = Color.alphaBlend(
+      colour.withValues(alpha: 0.12),
+      const Color(0xFFFFFFFF),
+    );
+  }
+
   /// A state that needs the patient's attention but is not a failure: the phone
   /// is not confirmed yet, so a booking waits. Peach, not red: nothing is
   /// broken, something is missing.
@@ -75,39 +103,6 @@ class AppColors {
   static const Color secondary = teal;
   static const Color onSecondary = text;
 }
-
-/// One accent and the secondary colour that goes with it.
-class AccentPair {
-  const AccentPair({
-    required this.name,
-    required this.accent,
-    required this.secondary,
-  });
-
-  final String name;
-  final Color accent;
-  final Color secondary;
-}
-
-/// Every accent the product offers, each with its own secondary.
-const List<AccentPair> kAccentPairs = <AccentPair>[
-  AccentPair(
-    name: 'coral',
-    accent: AppColors.primary,
-    secondary: AppColors.secondary,
-  ),
-  AccentPair(
-    name: 'teal',
-    accent: AppColors.tealDark,
-    secondary: AppColors.coral,
-  ),
-  AccentPair(name: 'lime', accent: AppColors.lime, secondary: AppColors.secondary),
-  AccentPair(
-    name: 'peach',
-    accent: AppColors.peach,
-    secondary: AppColors.secondary,
-  ),
-];
 
 /// Spacing scale: everything in the app is a multiple of four.
 class AppSpacing {
@@ -141,7 +136,7 @@ const String kFontFamily = 'IBMPlexSansArabic';
 const List<String> kFontFallback = <String>['IBMPlexSans'];
 
 ThemeData buildAppTheme() {
-  const scheme = ColorScheme.light(
+  final scheme = ColorScheme.light(
     primary: AppColors.primary,
     onPrimary: Colors.white,
     secondary: AppColors.primaryDark,

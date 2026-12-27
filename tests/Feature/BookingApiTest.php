@@ -279,6 +279,37 @@ final class BookingApiTest extends TestCase
         $this->assertContains($conflict->json('reason'), ['slot_not_open', 'slot_already_reserved']);
     }
 
+    public function test_a_patients_own_hold_is_their_booking_not_someone_elses(): void
+    {
+        $context = $this->context();
+        $this->actingAsPatient($context);
+
+        $first = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'key-own-hold-1']);
+
+        $first->assertCreated();
+
+        // The same patient presses confirm again with a fresh key: the slot carries
+        // their own hold, and the answer is the visit it already made, not a refusal
+        // that reads as somebody else having taken the time.
+        $again = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'key-own-hold-2']);
+
+        $again->assertOk();
+        $this->assertSame($first->json('appointment_id'), $again->json('appointment_id'));
+        $this->assertSame($first->json('booking_reference'), $again->json('booking_reference'));
+
+        $this->assertSame(
+            1,
+            DB::table('appointments')->where('slot_id', $context['slot'])->count(),
+            'a second press must not write a second visit'
+        );
+    }
+
     public function test_a_patient_can_cancel_their_own_appointment(): void
     {
         $context = $this->context();

@@ -26,7 +26,7 @@ Slot _slot() => Slot.fromJson(<String, dynamic>{
 /// separately (`already_booked_that_day` and `slot_already_reserved`) and the
 /// confirm screen shows each its own.
 const String kDayRule = 'لديك بالفعل موعداً في هذا اليوم - اختر موعداً آخر';
-const String kSlotTaken = 'هذا محجوز بالفعل. اختر غيره.';
+const String kSlotTaken = 'يحجز شخص آخر هذا الموعد الآن. اختر موعداً آخر.';
 
 Future<void> _loadFonts() async {
   final FontLoader loader = FontLoader('IBMPlexSansArabic');

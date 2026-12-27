@@ -435,7 +435,7 @@ class AuthField extends StatelessWidget {
               enabledBorder: const UnderlineInputBorder(
                 borderSide: BorderSide(color: AppColors.border),
               ),
-              focusedBorder: const UnderlineInputBorder(
+              focusedBorder: UnderlineInputBorder(
                 borderSide: BorderSide(color: AppColors.primary, width: 1.6),
               ),
               errorBorder: const UnderlineInputBorder(

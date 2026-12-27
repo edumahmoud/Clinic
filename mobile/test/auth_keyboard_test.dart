@@ -1,4 +1,4 @@
-import 'package:clinicflow/core/config.dart';
+import 'package:clinicflow/core/branding.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
 import 'package:clinicflow/features/auth/ui/auth_frame.dart';
 import 'package:clinicflow/features/auth/ui/brand_mark.dart';
@@ -65,16 +65,17 @@ void main() {
         ),
   };
 
-  testWidgets('a centre build still shows the brand lockup on its auth screens',
+  testWidgets('the auth screens carry the centre the platform names',
       (tester) async {
-    // The APK is built with the centre's square app icon. That icon belongs on
-    // the launcher, not on the sign-in and create-account screens: those carry
-    // the brand's own lockup, unmodified.
-    AppConfig.overrideCenter(
-      id: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
-      icon: 'assets/branding/center_icon.png',
+    // Nothing about a centre is baked in: with no logo from the platform the
+    // mark is the centre's own initials on its own colour, the way the console
+    // draws it, and never a picture the build shipped for one clinic.
+    Branding.current = const Branding(
+      providerId: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
+      name: 'مركز النور',
+      color: Color(0xFF2D9189),
     );
-    addTearDown(AppConfig.overrideCenter);
+    addTearDown(() => Branding.current = const Branding());
 
     final harness = await _harness(tester, 'ar');
     for (final Widget screen in <Widget>[
@@ -85,20 +86,22 @@ void main() {
       await _settle(tester);
       final Finder mark = find.byType(BrandMark);
       expect(mark, findsOneWidget);
-      final Image image = tester.widget<Image>(
+      expect(
         find.descendant(of: mark, matching: find.byType(Image)),
+        findsNothing,
+        reason: 'a centre with no logo draws its initials, not a shipped logo',
       );
       expect(
-        (image.image as AssetImage).assetName,
-        'assets/branding/itqan_logo.png',
-        reason: 'the auth screens must carry the lockup, not the app icon',
+        find.descendant(of: mark, matching: find.text('مر')),
+        findsWidgets,
+        reason: 'the first two letters of the centre name stand in for a logo',
       );
     }
   });
 
   for (final String locale in <String>['ar', 'en']) {
     for (final MapEntry<String, Widget Function()> screen in screens.entries) {
-      testWidgets('${screen.key}: the lockup stays whole inside the band ($locale)',
+      testWidgets('${screen.key}: the mark stays whole inside the band ($locale)',
           (tester) async {
         final harness = await _harness(tester, locale);
         await tester.pumpWidget(harness.screen(screen.value()));
@@ -114,8 +117,10 @@ void main() {
         expect(mark.bottom, lessThan(band.bottom - 4));
         expect(mark.left, greaterThan(band.left + 4));
         expect(mark.right, lessThan(band.right - 4));
-        expect(mark.height / mark.width, closeTo(683 / 758, 0.02),
-            reason: 'the lockup keeps its own proportions');
+        // The mark is the centre's own: its square plate, or the logo it
+        // uploaded. The lockup the build used to ship for one clinic is gone.
+        expect(mark.height / mark.width, closeTo(1, 0.02),
+            reason: 'the centre mark is square');
 
         // Scrolling the page never turns the band into a slice of red: the
         // coral stays where it is while the form moves under it.

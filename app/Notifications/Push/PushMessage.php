@@ -202,7 +202,7 @@ final class PushMessage
         }
 
         try {
-            $old = CarbonImmutable::parse($previous)->locale('ar');
+            $old = self::at($payload, $previous);
         } catch (\Throwable) {
             return '';
         }
@@ -212,7 +212,7 @@ final class PushMessage
 
         if ($now !== '') {
             try {
-                $sameDay = CarbonImmutable::parse($now)->locale('ar')->isSameDay($old);
+                $sameDay = self::at($payload, $now)->isSameDay($old);
             } catch (\Throwable) {
                 $sameDay = false;
             }
@@ -238,6 +238,25 @@ final class PushMessage
     }
 
     /**
+     * A visit's clock in the branch's own timezone.
+     *
+     * The payload carries `starts_at` as the stored column, which is UTC. Formatting it
+     * where it stands put a 16:30 Cairo visit on a lock screen as 2:30 PM - two hours
+     * early - while the console and the in-app notice both said 16:30. Every clock in a
+     * notification is the time the patient is expected, so it is read in the branch's
+     * timezone, exactly as the in-app sentence does.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function at(array $payload, string $value): CarbonImmutable
+    {
+        $at = CarbonImmutable::parse($value, 'UTC')->locale('ar');
+        $zone = $payload['branch_timezone'] ?? null;
+
+        return is_string($zone) && $zone !== '' ? $at->setTimezone($zone) : $at;
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     private static function when(array $payload, string $lead): string
@@ -255,7 +274,7 @@ final class PushMessage
         }
 
         try {
-            $start = CarbonImmutable::parse($startsAt)->locale('ar');
+            $start = self::at($payload, $startsAt);
         } catch (\Throwable) {
             return $line;
         }

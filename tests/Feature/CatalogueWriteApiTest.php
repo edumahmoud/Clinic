@@ -312,11 +312,20 @@ final class CatalogueWriteApiTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^[A-Z]-\\d{4,}$/', $reference);
 
+        // Another patient pressing on the same time is still refused: the slot is
+        // spoken for. (The first patient pressing again gets their own visit back,
+        // which BookingApiTest covers.)
+        $otherUser = $this->makeUser();
+        $other = $this->makePatient($otherUser);
+        $this->authenticate($otherUser);
+
         $this->postJson('/api/v1/appointments', [
-            'slot_id' => $slot, 'patient_id' => $patient,
+            'slot_id' => $slot, 'patient_id' => $other,
         ], ['Idempotency-Key' => 'reference-2'])
             ->assertStatus(409)
             ->assertJsonPath('reason', 'slot_already_reserved');
+
+        $this->authenticate($patientUser);
 
         $this->getJson('/api/v1/me/appointments')
             ->assertOk()

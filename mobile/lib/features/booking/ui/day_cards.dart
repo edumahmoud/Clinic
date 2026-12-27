@@ -148,7 +148,12 @@ class DayCards extends StatelessWidget {
   Widget _card(BuildContext context, String key, double scale) {
     final List<Slot> slots = grouped[key] ?? const <Slot>[];
     final bool selected = key == selectedDay;
-    final DateTime date = slots.first.startsAt;
+    // A day the patient picked can be on the strip with nothing left on it: it
+    // is still his day, and the card must draw without a time to read the date
+    // from.
+    final DateTime date = slots.isEmpty
+        ? (DateTime.tryParse(key) ?? DateTime.now())
+        : slots.first.startsAt;
     // The chosen day wears the same light teal as the chosen time below it:
     // the brand red is kept for the button that finishes the booking. The teal
     // is light, so the card's words are the app's ink, not white.

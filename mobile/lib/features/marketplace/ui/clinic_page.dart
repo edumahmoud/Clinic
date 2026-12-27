@@ -127,12 +127,7 @@ class _ClinicPageState extends State<ClinicPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      ServiceThumb(
-                        photoUrl:
-                            offering.servicePhotoUrl ?? service?.photoUrl,
-                        serviceName:
-                            service?.name(locale) ?? l10n.t('clinics.offering'),
-                      ),
+                      ServiceThumb(photoUrl: offering.servicePhotoUrl ?? service?.photoUrl),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
