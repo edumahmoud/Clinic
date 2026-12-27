@@ -493,6 +493,20 @@ final class MarketplaceController extends Controller
         // draws them darkened, so a day that is full reads as full instead of empty.
         $taken = $availability->takenFor($providerId, $offering, $from, $to)->values()->all();
 
+        // One instant, one answer. The doctor's grid holds a row per service, so the
+        // time a visit took is «booked» through the service it was booked from and
+        // «busy» through the others; a patient reading the day must not meet the same
+        // hour twice, once as booked and once as unavailable.
+        $takenInstants = [];
+        foreach ($taken as $busy) {
+            $takenInstants[(string) $busy['starts_at']] = true;
+        }
+
+        $unavailable = array_values(array_filter(
+            $unavailable,
+            static fn (array $slot): bool => ! isset($takenInstants[(string) $slot['starts_at']]),
+        ));
+
         return response()->json([
             'offering_id' => $offering,
             'doctor_name' => $doctorName === null ? null : (string) $doctorName,
