@@ -122,6 +122,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     logoUrl: null,
     logoTransparentUrl: null,
     patternUrl: null,
+    patternSupported: false,
     currency: null,
   });
 
@@ -135,6 +136,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         logoUrl: null,
         logoTransparentUrl: null,
         patternUrl: null,
+        patternSupported: false,
         currency: null,
       });
 
@@ -183,6 +185,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         typeof row.pattern_url === "string" && row.pattern_url !== ""
           ? proxied(row.pattern_url)
           : null,
+      // Absent on a server built before the feature: the settings screen disables the
+      // field instead of offering an upload no route can take.
+      patternSupported: "pattern_url" in row,
       currency: typeof row.currency === "string" ? row.currency : null,
     });
   }, []);
