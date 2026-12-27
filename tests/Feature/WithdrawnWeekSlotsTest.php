@@ -46,7 +46,7 @@ final class WithdrawnWeekSlotsTest extends TestCase
         $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, $held, $future->copy()->addHours(2)->format('Y-m-d H:i:s'));
         $this->makeReservation($provider, $appointment, $held, $patient, 'confirmed');
 
-        $result = (new WithdrawnWeekSlots())->close();
+        $result = new WithdrawnWeekSlots()->close();
 
         $this->assertSame(1, $result['closed']);
         $this->assertSame('cancelled', DB::table('appointment_slots')->where('id', $stale)->value('status'));
@@ -55,6 +55,6 @@ final class WithdrawnWeekSlotsTest extends TestCase
         $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'slots.withdrawn')->count());
 
         // Safe to run again: nothing left to close.
-        $this->assertSame(0, (new WithdrawnWeekSlots())->close()['closed']);
+        $this->assertSame(0, new WithdrawnWeekSlots()->close()['closed']);
     }
 }
