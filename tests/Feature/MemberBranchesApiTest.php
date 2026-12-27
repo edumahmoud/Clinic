@@ -88,23 +88,14 @@ final class MemberBranchesApiTest extends TestCase
 
         $this->authenticate($this->supervisorFor($provider));
 
-        $desk = $this->postJson("/api/v1/providers/{$provider}/members", [
-            'email' => 'desk@example.test',
-            'name' => 'Desk Person',
-            'password' => 'Passw0rd!2345',
-            'role' => 'booking_employee',
-            'preset' => 'call_center',
-            'branch_id' => $mine,
-        ])->assertCreated()->json();
-
-        $deskUser = (string) $desk['user']['id'];
-
         $patient = (string) $this->postJson("/api/v1/providers/{$provider}/patients", [
             'display_name' => 'مريض',
             'phone' => '+201000000999',
         ])->assertCreated()->json('patient.id');
 
-        $this->authenticate($deskUser);
+        // The desk at one branch, with the booking grant written where the hire writes
+        // it: on that branch.
+        $this->authenticate($this->deskAt($provider, $mine));
 
         // The branch the member was hired into takes a booking.
         $booked = $this->postJson("/api/v1/providers/{$provider}/appointments", [
@@ -301,5 +292,41 @@ final class MemberBranchesApiTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken((string) $user->createToken('member-branches-test')->plainTextToken);
+    }
+
+    /** A member of the centre who takes bookings, granted on one branch only. */
+    private function deskAt(string $providerId, string $branchId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'booking_employee',
+            'branch_id' => $branchId,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach (['booking', 'calls'] as $capability) {
+            DB::table('provider_capability_assignments')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'membership_id' => $membershipId,
+                'capability' => $capability,
+                'source' => 'role_default',
+                'branch_id' => $branchId,
+                'status' => 'active',
+                'starts_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $userId;
     }
 }
