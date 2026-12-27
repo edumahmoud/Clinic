@@ -478,8 +478,22 @@ class _CenterHomeState extends State<CenterHome> {
                       _ServiceDiscsRow(
                         services: services,
                         locale: locale,
-                        onOpen: (ProviderService service) =>
-                            widget.onOpenDoctors?.call(),
+                        // A service opens the doctors who give it, never the whole
+                        // centre: the catalogue names the service on every offering,
+                        // so the answer is already on this screen.
+                        onOpen: (ProviderService service) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OfferingDoctorsPage(
+                                providerId: provider.id,
+                                serviceId: service.id,
+                                serviceName: service.name(locale),
+                                providerName: provider.displayName,
+                                catalogue: catalogue,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                     if (branches.isNotEmpty) ...<Widget>[
