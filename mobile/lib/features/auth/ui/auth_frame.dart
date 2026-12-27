@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/branding.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/layout/insets.dart';
 import '../../../core/theme/app_theme.dart';
 import 'brand_mark.dart';
 
@@ -48,30 +49,38 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double screenHeight = MediaQuery.sizeOf(context).height;
-    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final bool typing = keyboard > 0;
-    // The coral takes its share of the screen. While the keyboard is up the
-    // page below it is short, so the block gives height back to the form: it
-    // keeps its shape and the mark stays whole, but the fields are not left
-    // with a strip to work in.
-    final double visible = typing ? screenHeight - keyboard : screenHeight;
+    final Size screen = MediaQuery.sizeOf(context);
+    final AppInsets insets = context.insets;
+    final bool typing = insets.isTyping;
+    // The page gets what the phone leaves it: the status bar and the cut-out at
+    // the top, the navigation bar or the gesture handle at the bottom, and the
+    // keyboard while it is open belong to the device, not to the form. They are
+    // read here and nowhere else, so a phone with three buttons and a phone with
+    // a gesture handle each lay the same form out in their own room.
+    final double usable = insets.usableHeight(screen);
+    // The coral takes its share of that room. While the keyboard is up the page
+    // below it is short, so the block gives height back to the form: it keeps
+    // its shape and the mark stays whole, but the fields are not left with a
+    // strip to work in.
+    //
     // While typing, the band is pinned (below), so it has to give the form
     // enough of the short screen to reach the primary button without hunting.
-    final double headerHeight = typing
-        ? math.min(visible * headerRatio, visible * 0.32).clamp(96.0, 210.0)
-        : (visible * headerRatio).clamp(200.0, 400.0);
+    final double band = typing
+        ? math.min(usable * headerRatio, usable * 0.32).clamp(96.0, 210.0)
+        : (usable * headerRatio).clamp(200.0, 400.0);
+    // The coral is drawn from the very top of the screen - the status bar sits
+    // on it - so its height carries the cut-out's room as well, and its mark is
+    // centred in what is left below it rather than under the camera.
+    final double headerHeight = band + insets.top;
     // The coral is pinned above the page rather than riding inside it: a header
     // that scrolls leaves a slice of red with no mark in it, which reads as a
-    // broken screen instead of a compact one.
-    final double whiteHeight = (visible - headerHeight).clamp(
-      0.0,
-      double.infinity,
-    );
+    // broken screen instead of a compact one. What the coral leaves of the
+    // usable room is the white page, and that page ends above the bottom bar.
+    final double whiteHeight = (usable - band).clamp(0.0, double.infinity);
     // The mark is sized from the coral it sits in, not from the screen: the
     // block's height less the same air above and below, so a shorter coral
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
-    final double markSize = headerHeight * 0.50;
+    final double markSize = band * 0.50;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -87,7 +96,11 @@ class AuthScaffold extends StatelessWidget {
                   builder: (BuildContext context, BoxConstraints constraints) {
                     const double side = AppSpacing.xl;
                     const double top = AppSpacing.lg;
-                    const double bottom = AppSpacing.xxl;
+                    // The page's own air at the end, plus the room the phone
+                    // keeps under it: the last line of the form is on the page
+                    // instead of under the navigation bar or the gesture handle,
+                    // whatever height the phone gives that bar.
+                    final double bottom = AppSpacing.xxl + insets.bottom;
                     // The form never runs wider than a comfortable line.
                     final double gutter =
                         side + math.max(0.0, (constraints.maxWidth - 420) / 2);
@@ -236,18 +249,23 @@ class CoralWaveHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    // The status bar and the camera cut-out are on the coral, not on the page,
+    // so the mark is centred in the part of the block below them: on a phone
+    // with a notch the centre's mark is never the thing the camera sits on.
+    final double topInset = MediaQuery.paddingOf(context).top;
+    final double band = math.max(0.0, height - topInset);
     // No plate around it: the mark is the anchor of the coral, not a tile
     // sitting on it. Its height leaves equal air above and below inside the
     // block, and it also has to fit the width, so a short band scales the whole
     // lockup down rather than cropping it.
-    final double pad = height * 0.20;
-    final double byHeight = height - pad * 2;
+    final double pad = band * 0.20;
+    final double byHeight = band - pad * 2;
     final double byWidth =
         (MediaQuery.sizeOf(context).width - AppSpacing.xxxl * 2) * 683 / 758;
     final double fitted = markSize == null
         ? math.min(byHeight, byWidth)
         : math.min(markSize!, math.min(byHeight, byWidth));
-    final bool showMark = height >= minMarkHeight && fitted >= 30;
+    final bool showMark = band >= minMarkHeight && fitted >= 30;
 
     return SizedBox(
       height: height,
@@ -256,41 +274,44 @@ class CoralWaveHeader extends StatelessWidget {
         painter: _WavePainter(mirror: rtl),
         // The centre's logo, or its name when it uploaded none: the band is the
         // centre's, and a band with a stand-in mark in it belongs to nobody.
-        child: showMark
-            ? Align(
-                alignment: Alignment.center,
-                // The centre's logo, or its name when it uploaded none: the band
-                // is the centre's, and a band with a stand-in mark in it belongs
-                // to nobody. On this coral the logo is the cut-out the platform
-                // made, so a logo with its own white background is not a white
-                // square here.
-                child: Branding.current.logoUrl == null
-                    ? (Branding.current.name.trim().isEmpty
-                        ? const SizedBox.expand()
-                        : Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                            ),
-                            child: Text(
-                              Branding.current.name,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: fitted.clamp(20.0, 34.0),
-                                fontWeight: FontWeight.w700,
+        child: Padding(
+          padding: EdgeInsets.only(top: topInset),
+          child: showMark
+              ? Align(
+                  alignment: Alignment.center,
+                  // The centre's logo, or its name when it uploaded none: the band
+                  // is the centre's, and a band with a stand-in mark in it belongs
+                  // to nobody. On this coral the logo is the cut-out the platform
+                  // made, so a logo with its own white background is not a white
+                  // square here.
+                  child: Branding.current.logoUrl == null
+                      ? (Branding.current.name.trim().isEmpty
+                          ? const SizedBox.expand()
+                          : Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
                               ),
-                            ),
-                          ))
-                    : SizedBox(
-                        height: fitted,
-                        child: BrandMark(
-                          size: fitted,
-                          bare: true,
-                          onColour: true,
+                              child: Text(
+                                Branding.current.name,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: fitted.clamp(20.0, 34.0),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ))
+                      : SizedBox(
+                          height: fitted,
+                          child: BrandMark(
+                            size: fitted,
+                            bare: true,
+                            onColour: true,
+                          ),
                         ),
-                      ),
-              )
-            : const SizedBox.expand(),
+                )
+              : const SizedBox.expand(),
+        ),
       ),
     );
   }
