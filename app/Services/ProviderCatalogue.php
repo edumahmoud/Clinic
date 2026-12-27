@@ -590,7 +590,7 @@ final class ProviderCatalogue
                     DB::table('provider_audit_log')->insert([
                         'id' => (string) Str::uuid(),
                         'provider_id' => $providerId,
-                        'actor_user_id' => $request->user()?->id,
+                        'actor_user_id' => $actorId,
                         'actor_role' => 'provider_supervisor',
                         'action' => 'schedule.retired',
                         'entity_type' => 'doctor_schedule',
