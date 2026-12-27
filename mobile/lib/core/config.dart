@@ -28,6 +28,8 @@ class AppConfig {
   //
   //   CENTER_PROVIDER_ID  the centre's provider id; empty means the marketplace app
   //   CENTER_ICON         an asset path the script copies the centre's logo into
+  //
+  // The script itself is tools/build_center.sh.
   //   APP_PACKAGE_ID      the Android application id, so two centres coexist
   //
   // The icon comes from the build because a provider can only be read by a
@@ -48,9 +50,24 @@ class AppConfig {
 
   static bool get isSingleProvider => centerProviderId.trim().isNotEmpty;
 
-  /// The app's own name. A centre's name is data from the API; it is never
-  /// taken from the build, so a build can never print a name nobody typed.
-  static String get brandName => 'إتقان';
+  /// The name the app prints when a screen has no centre to name yet: the
+  /// centre's own name, from `GET /branding`, and a plain word before that
+  /// answer arrives. A centre's name is data from the API; it is never taken
+  /// from the build, so a build can never print a name nobody typed - and a
+  /// build for one centre can never print another centre's name.
+  static String get brandName {
+    final String live = _brandName;
+
+    return live.isEmpty ? 'عيادة' : live;
+  }
+
+  /// The name the platform answered with, kept here so a screen that only has
+  /// [AppConfig] can print the centre it is talking to.
+  static void adoptBrandName(String name) {
+    _brandName = name.trim();
+  }
+
+  static String _brandName = '';
 
   static String? _centerIdOverride;
   static String? _centerIconOverride;

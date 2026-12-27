@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'config.dart';
 import 'net/api_client.dart';
 import 'net/api_exception.dart';
 import 'theme/app_theme.dart';
@@ -82,6 +83,7 @@ class Branding {
   static void apply(Branding branding) {
     current = branding;
     AppColors.applyBrand(branding.color);
+    AppConfig.adoptBrandName(branding.name);
   }
 
   static String _text(Object? value) {

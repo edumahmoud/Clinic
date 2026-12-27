@@ -692,9 +692,12 @@ final class ProviderCatalogue
         string $branchId,
         CarbonInterface $now,
     ): void {
+        // Only what he actually sells here: a service the centre retired is not on
+        // sale, and a week generated for it would leave rows nobody can book.
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('doctor_profile_id', $doctorProfileId)
+            ->where('status', 'active')
             ->when(
                 $branchId === '',
                 static fn ($rows) => $rows->whereNull('branch_id'),
