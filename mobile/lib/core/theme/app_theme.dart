@@ -69,6 +69,22 @@ class AppColors {
   /// it. The darker step and the soft tint are derived here so a centre that
   /// picks any colour still gets readable ink on its accent and a plate that
   /// reads as a tint of it, not a second colour from a list.
+  /// What the app paints when the platform told it nothing about the centre: a
+  /// neutral ink that is deliberately not the app's own coral and not any
+  /// centre's colour. A failed `GET /branding` has to look like a failure - an
+  /// app that quietly keeps a plausible colour hides the one problem the screen
+  /// could show.
+  static const Color unbrandedPrimary = Color(0xFF1F7A6B);
+  static const Color unbrandedPrimaryDark = Color(0xFF155A4E);
+  static const Color unbrandedPrimarySoft = Color(0xFFE4F1EE);
+
+  /// The palette of an app that could not read who it is for.
+  static void useUnbrandedPalette() {
+    primary = unbrandedPrimary;
+    primaryDark = unbrandedPrimaryDark;
+    primarySoft = unbrandedPrimarySoft;
+  }
+
   static void applyBrand(Color? colour) {
     if (colour == null) {
       primary = _defaultPrimary;

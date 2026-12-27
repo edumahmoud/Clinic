@@ -34,6 +34,15 @@ class Branding {
   /// first frame. A test that never loads it keeps the app's neutral defaults.
   static Branding current = const Branding();
 
+  /// Bumped whenever [current] changes, so the app repaints the palette and the
+  /// titles it draws from it. A centre can change its colour and its logo while
+  /// the phone is in a pocket; the app reads them again when it comes back.
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  /// When the platform was last asked who this app is for, so a phone that comes
+  /// back to the foreground twenty times in a minute asks once.
+  static DateTime? _lastAsked;
+
   /// The centre's colour, or the app's own accent when the platform has none.
   Color get accent => color ?? AppColors.primary;
 
@@ -69,14 +78,58 @@ class Branding {
 
   /// Reads the centre's branding. A platform that cannot answer leaves the
   /// app on its neutral defaults: no name, no colour, no logo, never a guess.
+  ///
+  /// A build belongs to one centre, so it names it: the answer is that centre's
+  /// face even on a deployment that serves several. A build that names no centre
+  /// asks without one and takes the answer the platform gives.
   static Future<Branding?> load(ApiClient api) async {
+    final String centre = AppConfig.centerProviderId.trim();
+
     try {
-      final Map<String, dynamic> json = await api.get('/branding');
+      final Map<String, dynamic> json = await api.get(
+        '/branding',
+        query: centre.isEmpty ? null : <String, String>{'provider': centre},
+      );
       return Branding.fromJson(json);
     } on ApiException {
       return null;
+    } finally {
+      _lastAsked = DateTime.now();
     }
   }
+
+  /// Reads the branding again, at most once every [minGap] unless [force].
+  ///
+  /// The first read happens before the first frame and can fail - a phone that
+  /// opens the app in a lift, or a server that answers slowly - and a single
+  /// failure used to leave the app on its fallback for the rest of the session.
+  /// This is the retry: called when the app comes back to the foreground, and
+  /// right after a launch that could not read the centre.
+  static Future<bool> refresh(
+    ApiClient api, {
+    bool force = false,
+    Duration minGap = const Duration(minutes: 1),
+  }) async {
+    final DateTime? asked = _lastAsked;
+
+    if (!force &&
+        asked != null &&
+        DateTime.now().difference(asked) < minGap) {
+      return false;
+    }
+
+    final Branding? branding = await load(api);
+
+    if (branding == null) {
+      return false;
+    }
+
+    apply(branding);
+    return true;
+  }
+
+  /// Whether the platform has told this app who it is for.
+  static bool get isKnown => current.providerId.trim().isNotEmpty;
 
   /// Makes [branding] the app's own: the colour moves the palette, and the
   /// name and logo reach every screen through [current].
@@ -84,6 +137,7 @@ class Branding {
     current = branding;
     AppColors.applyBrand(branding.color);
     AppConfig.adoptBrandName(branding.name);
+    revision.value++;
   }
 
   static String _text(Object? value) {

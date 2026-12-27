@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -20,7 +22,7 @@ import 'features/roles/ui/role_gate.dart';
 final RouteObserver<ModalRoute<void>> appRouteObserver =
     RouteObserver<ModalRoute<void>>();
 
-class ClinicFlowApp extends StatelessWidget {
+class ClinicFlowApp extends StatefulWidget {
   const ClinicFlowApp({
     required this.session,
     required this.locale,
@@ -30,6 +32,7 @@ class ClinicFlowApp extends StatelessWidget {
     required this.notifications,
     required this.memberships,
     this.navigatorKey,
+    this.onResumed,
     super.key,
   });
 
@@ -45,35 +48,76 @@ class ClinicFlowApp extends StatelessWidget {
   /// is on top can still open the visit it is about.
   final GlobalKey<NavigatorState>? navigatorKey;
 
+  /// Called when the app comes back to the foreground. The centre's name, colour
+  /// and logo can change while the app was away, so this is where they are read
+  /// again rather than only at launch.
+  final Future<void> Function()? onResumed;
+
+  @override
+  State<ClinicFlowApp> createState() => _ClinicFlowAppState();
+}
+
+class _ClinicFlowAppState extends State<ClinicFlowApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      return;
+    }
+
+    final Future<void> Function()? onResumed = widget.onResumed;
+
+    if (onResumed != null) {
+      unawaited(onResumed());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: locale,
+      // The language, and who the app is for: a fresh branding answer repaints
+      // the palette and the titles without restarting the app.
+      listenable: Listenable.merge(<Listenable>[
+        widget.locale,
+        Branding.revision,
+      ]),
       builder: (BuildContext context, Widget? _) {
         return AppScope(
-          session: session,
-          locale: locale,
-          auth: auth,
-          marketplace: marketplace,
-          appointments: appointments,
-          notifications: notifications,
-          memberships: memberships,
+          session: widget.session,
+          locale: widget.locale,
+          auth: widget.auth,
+          marketplace: widget.marketplace,
+          appointments: widget.appointments,
+          notifications: widget.notifications,
+          memberships: widget.memberships,
           child: MaterialApp(
-            navigatorKey: navigatorKey,
+            navigatorKey: widget.navigatorKey,
             // The centre's own name, from the platform.
             title: Branding.current.name.trim().isEmpty
                 ? 'ClinicFlow'
                 : Branding.current.name,
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
-            locale: locale.locale,
+            locale: widget.locale.locale,
             supportedLocales: L10n.supportedLocales,
             // The chosen language is exactly what the patient picked, and the
             // app never rounds it to the phone's own: Arabic is فصحى.
             localeResolutionCallback: (
               Locale? device,
               Iterable<Locale> supported,
-            ) => locale.locale,
+            ) => widget.locale.locale,
             localizationsDelegates: const <LocalizationsDelegate<Object>>[
               L10n.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -81,9 +125,9 @@ class ClinicFlowApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             builder: (BuildContext context, Widget? child) => L10nScope(
-              tag: locale.tag,
+              tag: widget.locale.tag,
               child: Directionality(
-                textDirection: locale.isArabic
+                textDirection: widget.locale.isArabic
                     ? TextDirection.rtl
                     : TextDirection.ltr,
                 child: child ?? const SizedBox.shrink(),

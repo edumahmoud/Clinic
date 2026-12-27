@@ -26,14 +26,20 @@ class BrandMark extends StatelessWidget {
     final String? logo = mediaUrl(brand.logoUrl);
 
     if (logo != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(bare ? 0 : size * 0.28),
-        child: Image.network(
-          logo,
-          width: bare ? null : size,
-          height: size,
-          fit: bare ? BoxFit.contain : BoxFit.cover,
-          errorBuilder: (_, __, ___) => _initials(brand),
+      // The centre's own picture, drawn at its own proportions. A logo is not
+      // always a square, and cropping one to a square cut the middle out of the
+      // picture the centre uploaded: the box the caller asked for is the most it
+      // may take in either direction, and the picture keeps its shape inside it.
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: size, maxHeight: size),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(bare ? 0 : size * 0.28),
+          child: Image.network(
+            logo,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => _initials(brand),
+          ),
         ),
       );
     }

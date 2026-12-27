@@ -34,6 +34,15 @@ on:
         description: 'The centre this build belongs to, as its provider id. Required: a build without it is the multi-centre app, not the centre app.'
         required: true
         type: string
+      # The centre's own mark, as a file in this repository. It becomes the launcher
+      # icon - the one thing about a centre that cannot come from the API, because the
+      # phone draws it before the app runs - and the picture the splash falls back to.
+      # Empty keeps the mark the repository ships.
+      centre_icon:
+        description: 'Path in the repository to the centre logo used for the launcher icon (empty keeps the bundled mark)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -128,6 +137,7 @@ jobs:
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
           CENTRE_PROVIDER_ID: ${{ inputs.centre_provider_id }}
+          CENTRE_ICON: ${{ inputs.centre_icon }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -143,6 +153,21 @@ jobs:
           # look like the app he had.
           defines=(--dart-define=CENTER_PROVIDER_ID="${CENTRE_PROVIDER_ID}"
                    --dart-define=APP_PACKAGE_ID="com.clinicflow.itqan")
+
+          # The centre's own mark, when the build was given one: it is copied over the
+          # asset the app draws when the API sends no logo, rendered into the launcher
+          # icons, and named in the build so the splash draws the same picture.
+          ICON_ASSET="assets/branding/center_icon.png"
+          if [ -n "${CENTRE_ICON}" ]; then
+            cp "../${CENTRE_ICON}" "${ICON_ASSET}"
+            # Written with printf rather than a heredoc: a heredoc's terminator has to
+            # start at column zero, and a line at column zero would end the YAML block
+            # this script lives in.
+            printf 'flutter_launcher_icons:\n  image_path: "%s"\n  android: true\n  ios: false\n  adaptive_icon_background: "#FFFFFF"\n  adaptive_icon_foreground: "%s"\n' \
+              "${ICON_ASSET}" "${ICON_ASSET}" > flutter_launcher_icons-centre.yaml
+            dart run flutter_launcher_icons -f flutter_launcher_icons-centre.yaml
+            defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
+          fi
           if [ -n "${API_BASE_URL}" ]; then
             flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
           else
