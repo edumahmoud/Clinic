@@ -1,0 +1,51 @@
+name: goldens
+
+# Regenerates the screens' reference pictures in the same environment the tests
+# run in.
+#
+# A golden is only worth keeping if it was drawn by the SDK and the fonts the CI
+# job uses: a picture regenerated on a developer's machine differs in antialiasing
+# and fails for ever after. So this runs here, publishes the pictures, and a
+# person commits the ones that changed.
+#
+# Dispatch it on the branch whose screens changed, download the artifact, and
+# commit `mobile/test/goldens`. The CI job then compares against pictures drawn
+# by the same renderer.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Redraw the golden screens
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          pub-cache-key: clinic-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Redraw the goldens
+        working-directory: mobile
+        run: flutter test --update-goldens test/golden_screens_test.dart
+
+      - name: Publish the pictures
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldens
+          path: mobile/test/goldens/*.png
+          if-no-files-found: error
