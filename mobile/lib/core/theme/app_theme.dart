@@ -56,6 +56,10 @@ class AppColors {
   static const Color border = Color(0xFFB9E4DD);
   static const Color text = Color(0xFF1F2A33);
   static const Color muted = Color(0xFF6B7280);
+
+  /// A grey dark enough to read on a pale tile in daylight: a booked time is
+  /// information a patient needs in the street, not a decoration.
+  static const Color mutedStrong = Color(0xFF4B5563);
   static const Color subtle = Color(0xFF9CA3AF);
   static const Color danger = Color(0xFFB42318);
   static const Color dangerSoft = Color(0xFFFEF3F2);

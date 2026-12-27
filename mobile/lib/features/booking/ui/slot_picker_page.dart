@@ -612,7 +612,7 @@ class _TimeGrid extends StatelessWidget {
                     color: held
                         ? AppColors.caution
                         : booked
-                        ? AppColors.muted
+                        ? AppColors.mutedStrong
                         : selected
                         ? AppColors.onSecondary
                         : AppColors.text,
@@ -642,12 +642,12 @@ class _TimeGrid extends StatelessWidget {
                           : held
                           ? Icons.hourglass_empty_rounded
                           : Icons.lock_outline_rounded,
-                      size: 12,
+                      size: 14,
                       color: selected
                           ? AppColors.onSecondary
                           : held
                           ? AppColors.caution
-                          : AppColors.muted,
+                          : AppColors.mutedStrong,
                     ),
                   ),
                 ),
