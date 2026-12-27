@@ -143,12 +143,12 @@ export function DeskHome() {
         {week.state === "loading" ? <div className="h-[150px]" /> : <WeekBars data={weekSeries(week.byDay)} height={150} barGap={6} />}
       </DashCard>
 
-      <DashCard name="calendar" className="col-span-12 lg:col-span-4">
+      <DashCard name="calendar" className="col-span-12 lg:col-span-7">
         <CardHead title="الشهر" hint="نقطة تحت كل يوم فيه مواعيد" />
         <MiniCalendar anchor={now} counts={week.byDay} />
       </DashCard>
 
-      <DashCard name="today" className="col-span-12 lg:col-span-8">
+      <DashCard name="today" className="col-span-12 lg:col-span-5">
         <CardHead title="يوم المركز" hint="أقرب المواعيد" action={<Link href="/app/desk">مكتب الاستقبال</Link>} />
         <ul className="divide-y divide-[var(--line-soft)]">
           {visits

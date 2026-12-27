@@ -165,12 +165,12 @@ export function ManagerHomeV2() {
         )}
       </DashCard>
 
-      <DashCard name="calendar" className="col-span-12 lg:col-span-4">
+      <DashCard name="calendar" className="col-span-12 lg:col-span-7">
         <CardHead title="الشهر" hint="نقطة تحت كل يوم فيه مواعيد" />
         <MiniCalendar anchor={now} counts={week.byDay} />
       </DashCard>
 
-      <DashCard name="activity" className="col-span-12 lg:col-span-8">
+      <DashCard name="activity" className="col-span-12 lg:col-span-5">
         <CardHead title="آخر ما حدث" hint="من سجل المركز" />
         {audit.entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-6 text-center">
