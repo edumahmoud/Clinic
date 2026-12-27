@@ -155,8 +155,8 @@ class FakeBackend {
     'services': <Map<String, dynamic>>[
       <String, dynamic>{
         'id': 'svc1',
-        'name_ar': 'كشف أسنان',
-        'name_en': 'Dental checkup',
+        'name_ar': skinCentre ? 'استشارة جلدية' : 'كشف أسنان',
+        'name_en': skinCentre ? 'Skin consultation' : 'Dental checkup',
         'default_duration_minutes': 30,
         // The clinic's own picture for the service, as the live API sends
         // it: a path the app resolves against the host.
@@ -176,8 +176,8 @@ class FakeBackend {
         'collection_policy': 'at_clinic',
         'doctor_name': 'د. هالة منصور',
         'doctor_gender': 'female',
-        'doctor_specialty': 'تقويم أسنان',
-        'category': 'كشف',
+        'doctor_specialty': skinCentre ? 'جلدية' : 'تقويم أسنان',
+        'category': skinCentre ? 'جلدية' : 'كشف',
         'photo_url': 'https://example.test/hala.jpg',
         if (!servicesWithoutPhoto)
           'service_photo_url': 'services/svc1/photo?v=abc123',
@@ -389,6 +389,11 @@ class FakeBackend {
 
   /// The clinic has not given its services a picture.
   bool servicesWithoutPhoto = false;
+
+  /// A centre whose catalogue has nothing to do with teeth: one specialty, one
+  /// service, both named by the centre. The app must draw them from the API
+  /// alone, with no picture of its own.
+  bool skinCentre = false;
 
   /// The plan the doctor set: three items, one partly paid, one finished and
   /// settled, one not started.
@@ -842,6 +847,18 @@ class FakeBackend {
       }
       if (emptyCentre) {
         return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
+      }
+      if (skinCentre) {
+        return _json(<String, dynamic>{
+          'data': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'spec-skin',
+              'name': 'جلدية',
+              'sort_order': 1,
+              'doctors_count': 1,
+            },
+          ],
+        });
       }
       // The shape the live API answers with: the centre's own specialty names,
       // their order, and how many doctors are reachable in each. «تقويم» has

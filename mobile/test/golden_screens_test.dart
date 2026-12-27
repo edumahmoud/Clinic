@@ -9,6 +9,7 @@ import 'package:clinicflow/features/appointments/ui/medical_record_page.dart';
 import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
 import 'package:clinicflow/features/appointments/data/appointment_view.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
+import 'package:clinicflow/features/auth/ui/brand_mark.dart';
 import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
 import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
@@ -80,40 +81,6 @@ Future<void> _loadFonts() async {
       await loader.load();
     }
   }
-}
-
-/// The category pictures are big photographs, so their first frame arrives a
-/// few frames late. A golden waits for them instead of photographing an empty
-/// circle.
-Future<void> _precacheCategories(WidgetTester tester) async {
-  const List<String> names = <String>[
-    'checkup',
-    'filling',
-    'surgery',
-    'ortho',
-    'cosmetic',
-    'kids',
-    'gum',
-  ];
-  await tester.runAsync(() async {
-    final BuildContext context = tester.element(find.byType(MaterialApp));
-    for (final String name in names) {
-      await precacheImage(
-        AssetImage('assets/categories/img-$name.png'),
-        context,
-      );
-    }
-    // The doctor illustrations decode the same way; without this the second
-    // card in a list photographs an empty circle.
-    for (final String who in <String>['female', 'male']) {
-      for (int variant = 1; variant <= 3; variant++) {
-        await precacheImage(
-          AssetImage('assets/doctors/doc-$who-$variant-cut.png'),
-          context,
-        );
-      }
-    }
-  });
 }
 
 Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
@@ -996,7 +963,6 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
     final Finder vertical = find.byWidgetPredicate(
       (Widget widget) =>
@@ -1036,7 +1002,6 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
     final Finder vertical = find.byWidgetPredicate(
       (Widget widget) =>
@@ -1097,7 +1062,6 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
     tester
         .state<ScrollableState>(
@@ -1232,7 +1196,6 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
     // The page's own list, not the tab pager behind it: the first Scrollable
     // on this screen is the one that turns the tabs.
@@ -1271,7 +1234,6 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
 
     final Finder row = find.byWidgetPredicate(
@@ -1309,7 +1271,6 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
@@ -1344,7 +1305,6 @@ void main() {
         ),
       ),
     );
-    await _precacheCategories(tester);
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
@@ -1385,7 +1345,6 @@ void main() {
         ),
       ),
     );
-    await _precacheCategories(tester);
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
@@ -1413,7 +1372,6 @@ void main() {
     await harness.locale.setLocale(const Locale('en'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
-    await _precacheCategories(tester);
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
@@ -1452,13 +1410,7 @@ void main() {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                SizedBox(
-                  width: 156,
-                  child: Image(
-                    image: AssetImage('assets/branding/itqan_logo.png'),
-                    fit: BoxFit.contain,
-                  ),
-                ),
+                BrandMark(size: 96),
                 SizedBox(height: 16),
                 Text('إتقان', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               ],
@@ -1467,12 +1419,6 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(() async {
-      await precacheImage(
-        const AssetImage('assets/branding/itqan_logo.png'),
-        tester.element(find.byType(MaterialApp)),
-      );
-    });
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
@@ -1533,7 +1479,7 @@ void main() {
   // the repeat, and the days strip shows only days that have a free time.
   testWidgets('golden: doctor page, Arabic', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+        (await rootBundle.load('assets/branding/center_icon.png'))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1566,7 +1512,7 @@ void main() {
 
   testWidgets('golden: doctor page, English', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+        (await rootBundle.load('assets/branding/center_icon.png'))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1600,7 +1546,7 @@ void main() {
   // shot that proves the collapse, which a still-at-rest golden cannot.
   testWidgets('golden: doctor page scrolled, Arabic', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+        (await rootBundle.load('assets/branding/center_icon.png'))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1633,7 +1579,7 @@ void main() {
 
   testWidgets('golden: doctor page scrolled, English', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+        (await rootBundle.load('assets/branding/center_icon.png'))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1722,7 +1668,7 @@ void main() {
     // A real photo, served by the test's own HTTP client: the same code path
     // the phone takes, so the golden shows the picture and not a placeholder.
     final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+        (await rootBundle.load('assets/branding/center_icon.png'))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1764,7 +1710,7 @@ void main() {
   // server answers with, not the letters.
   testWidgets('golden: the profile with a photo, Arabic', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+        (await rootBundle.load('assets/branding/center_icon.png'))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);

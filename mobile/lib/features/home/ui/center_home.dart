@@ -10,6 +10,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
 import '../../../core/media.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/category_placeholder.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
@@ -941,7 +942,7 @@ class _BranchCard extends StatelessWidget {
                     color: Color(0x66FAC372),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.place_outlined,
                     size: 20,
                     color: AppColors.primary,
@@ -1131,10 +1132,7 @@ class _SpecialtyRow extends StatelessWidget {
                         child: SizedBox(
                           width: _size,
                           height: _size,
-                          child: _specialtyArt(
-                            specialties[i].name,
-                            specialties[i].photoUrl,
-                          ),
+                          child: _specialtyArt(specialties[i].photoUrl),
                         ),
                       ),
                     ),
@@ -1179,40 +1177,27 @@ class _SpecialtyRow extends StatelessWidget {
   ///
   /// The centre's picture is what its manager chose on the console, so it comes
   /// first: the bundled art is a default, not a decision.
-  Widget _specialtyArt(String name, String? photoUrl) {
+  /// The centre's own picture for the specialty when it set one, and the
+  /// neutral plate when it set none: the app keeps no picture of a specialty,
+  /// because it cannot know which specialties a centre has.
+  Widget _specialtyArt(String? photoUrl) {
     // The API answers a path; the app draws an absolute address.
     final String? remote = mediaUrl(photoUrl);
-    if (remote != null && remote.trim().isNotEmpty) {
-      return Image.network(
-        remote,
-        fit: BoxFit.cover,
-        errorBuilder:
-            (BuildContext context, Object error, StackTrace? stack) =>
-                _specialtyArtDefault(name),
-      );
+    if (remote == null || remote.trim().isEmpty) {
+      return _fallback();
     }
-
-    return _specialtyArtDefault(name);
+    return Image.network(
+      remote,
+      fit: BoxFit.cover,
+      errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
+          _fallback(),
+      loadingBuilder:
+          (BuildContext context, Widget child, ImageChunkEvent? progress) =>
+              progress == null ? child : _fallback(),
+    );
   }
 
-  Widget _specialtyArtDefault(String name) {
-    final String? image = categoryImage(matchCategoryName(name));
-    if (image != null) {
-      return Image.asset(
-        image,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _fallback(name),
-      );
-    }
-    return _fallback(name);
-  }
-
-  Widget _fallback(String name) => ColoredBox(
-    color: AppColors.primarySoft,
-    child: Center(
-      child: Icon(categoryIconFor(name), size: 28, color: AppColors.primary),
-    ),
-  );
+  Widget _fallback() => const CategoryPlaceholder(size: 76, iconSize: 28);
 }
 
 /// The centre's services, as the same discs the specialties row draws.
@@ -1315,32 +1300,27 @@ class _ServiceDisc extends StatelessWidget {
     );
   }
 
-  /// The service's own picture, and the icon of the work it is when there is none
+  /// The service's own picture, and the neutral plate when the centre set none
   /// or the picture does not arrive.
   Widget _art(String name) {
     final String? url = mediaUrl(service.photoUrl);
     if (url == null) {
-      return _fallback(name);
+      return _fallback();
     }
     return Image.network(
       url,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => _fallback(name),
+      errorBuilder: (_, __, ___) => _fallback(),
       loadingBuilder:
           (
             BuildContext context,
             Widget child,
             ImageChunkEvent? progress,
-          ) => progress == null ? child : _fallback(name),
+          ) => progress == null ? child : _fallback(),
     );
   }
 
-  Widget _fallback(String name) => ColoredBox(
-    color: AppColors.primarySoft,
-    child: Center(
-      child: Icon(categoryIconFor(name), size: 28, color: AppColors.primary),
-    ),
-  );
+  Widget _fallback() => const CategoryPlaceholder(size: 76, iconSize: 28);
 }
 
 class _DepartmentRow extends StatelessWidget {
@@ -1360,27 +1340,10 @@ class _DepartmentRow extends StatelessWidget {
   /// The department's picture: the app's own photograph for the category its
   /// name falls in, and a fixed icon when the name is one the app cannot place
   /// or the picture is missing. The API sends no image of its own.
-  Widget _disc(ServiceCategory department) {
-    final Widget icon = Container(
-      color: AppColors.primarySoft,
-      child: Icon(
-        categoryIconFor(department.name),
-        size: 30,
-        color: AppColors.primaryDark,
-      ),
-    );
-    final String? category = matchCategoryName(department.name);
-    final String? image = category == null ? null : categoryImage(category);
-    return ClipOval(
-      child: image == null
-          ? icon
-          : Image.asset(
-              image,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => icon,
-            ),
-    );
-  }
+  /// The neutral plate: a service department carries no picture of its own in
+  /// the API, and the app draws none from a list of its own.
+  Widget _disc(ServiceCategory department) =>
+      const CategoryPlaceholder(size: 76, iconSize: 30);
 
   @override
   Widget build(BuildContext context) {
@@ -1489,23 +1452,8 @@ class _CategoryChips extends StatelessWidget {
 
   /// A category's own picture, and a plain green disc for anything the API
   /// sends that is not one of the centre's seven.
-  Widget _disc(String? category) {
-    final image = categoryImage(matchCategoryName(category ?? ''));
-    return ClipOval(
-      child: SizedBox(
-        width: _size,
-        height: _size,
-        child: image == null
-            ? const ColoredBox(color: AppColors.primary)
-            : Image.asset(
-                image,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
-                    const ColoredBox(color: AppColors.primary),
-              ),
-      ),
-    );
-  }
+  Widget _disc(String? category) =>
+      const CategoryPlaceholder(size: _size, iconSize: 30);
 
   @override
   Widget build(BuildContext context) {

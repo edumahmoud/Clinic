@@ -65,7 +65,7 @@ class AuthLanguageSwitch extends StatelessWidget {
                   style: const TextStyle(fontSize: 14, color: AppColors.text),
                 ),
                 trailing: controller.tag == option.key
-                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                    ? Icon(Icons.check_rounded, color: AppColors.primary)
                     : null,
                 onTap: () {
                   controller.setTag(option.key);
