@@ -6,6 +6,7 @@ import { DataNotice } from "@/components/data-notice";
 import { Empty, PageHeader } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { shiftDay, todayInBranch } from "@/lib/days";
+import { dateTimeLabel } from "@/lib/archive-time.js";
 import { dayLabel, time12 } from "@/lib/format";
 import { useArchive, type ArchivedVisit } from "@/lib/visits";
 
@@ -80,9 +81,9 @@ export default function ArchivePage() {
             <span className="w-[140px] shrink-0">الطبيب</span>
             <span className="w-[150px] shrink-0">كانت متحددة</span>
             <span className="w-[110px] shrink-0">اتحجزت في</span>
-            <span className="w-[150px] shrink-0">المكالمة</span>
+            <span className="w-[190px] shrink-0">المكالمة</span>
             <span className="w-[110px] shrink-0">النتيجة</span>
-            <span className="w-[170px] shrink-0">اتسجلت لم يحضر</span>
+            <span className="w-[200px] shrink-0">اتسجلت لم يحضر</span>
           </div>
 
           {visits.map((visit) => (
@@ -104,8 +105,10 @@ export default function ArchivePage() {
               <span className="w-[110px] shrink-0 whitespace-nowrap text-[12px] text-[var(--muted)]">
                 {visit.bookedOn === null ? "—" : dayLabel(visit.bookedOn)}
               </span>
-              <span className="w-[150px] shrink-0 truncate text-[12px] text-[var(--muted)]">
-                {visit.called ? `اتصل${visit.calledBy === null ? "" : ` · ${visit.calledBy}`}` : "ماحدش اتصل"}
+              <span className="w-[190px] shrink-0 truncate text-[12px] text-[var(--muted)]">
+                {visit.called
+                  ? `اتصل · ${dateTimeLabel(visit.calledAt)}${visit.calledBy === null ? "" : ` · ${visit.calledBy}`}`
+                  : "ماحدش اتصل"}
               </span>
               <span
                 className={
@@ -116,10 +119,10 @@ export default function ArchivePage() {
               >
                 {outcome(visit)}
               </span>
-              <span className="w-[170px] shrink-0 truncate text-[12px] text-[var(--muted)]">
+              <span className="w-[200px] shrink-0 truncate text-[12px] text-[var(--muted)]">
                 {visit.closedAt === null
                   ? "—"
-                  : `${dayLabel(visit.closedAt.slice(0, 10))}${visit.closedBy === null ? "" : ` · ${visit.closedBy}`}`}
+                  : `${dateTimeLabel(visit.closedAt)}${visit.closedBy === null ? "" : ` · ${visit.closedBy}`}`}
               </span>
             </div>
           ))}
