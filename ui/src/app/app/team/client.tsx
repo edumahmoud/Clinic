@@ -418,8 +418,13 @@ export default function TeamPage() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--ink)]">{member.name}</span>
+                    {/* The row says which not-active it is: a member the centre hired and
+                        has not activated yet is not a suspended one, and the manager acts
+                        differently on each. */}
                     {member.status === "active" ? null : (
-                      <span className="shrink-0 text-[12px] font-semibold text-[var(--alert)]">موقوف</span>
+                      <span className="shrink-0 text-[12px] font-semibold text-[var(--alert)]">
+                        {member.status === "invited" ? "بانتظار التفعيل" : member.status === "revoked" ? "ملغي" : "موقوف"}
+                      </span>
                     )}
                   </span>
                   <span className="mt-0.5 block truncate text-[12px] text-[var(--muted-strong)]">{postLabel(member)}</span>
