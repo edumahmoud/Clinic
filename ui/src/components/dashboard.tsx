@@ -140,6 +140,30 @@ export function WelcomeBanner({
  * starts on a Tuesday leaves two empty cells at the start of its first row, which is the
  * right-hand side of the row.
  */
+/**
+ * A card whose read failed says so.
+ *
+ * A failure drawn as zero is worse than an empty screen: the reader believes the
+ * number. Every home uses this, so a refused or broken call looks the same everywhere.
+ */
+export function LoadFailed({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
+      <p className="text-[12px] font-semibold text-[var(--ink)]">تعذّر تحميل البيانات</p>
+      <p className="text-[11px] text-[var(--muted)]">النداء فشل، والأرقام مش معروضة عشان ما تتقراش غلط.</p>
+      {onRetry === undefined ? null : (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-[8px] border border-[var(--line-strong)] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+        >
+          إعادة المحاولة
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function MiniCalendar({ anchor, counts }: { anchor: Date | null; counts: Record<string, number> }) {
   if (anchor === null) return <div className="h-[196px]" />;
 

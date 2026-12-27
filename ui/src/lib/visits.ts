@@ -649,9 +649,15 @@ export function useTodayRevenue(providerId: string | null): { net: number; state
 }
 
 /** The last seven days, as the provider's own report counts them. */
-export function useWeekCounts(providerId: string | null): { byDay: Record<string, number>; state: LoadState } {
+export function useWeekCounts(providerId: string | null): {
+  byDay: Record<string, number>;
+  state: LoadState;
+  reload: () => void;
+} {
   const [byDay, setByDay] = useState<Record<string, number>>({});
   const [state, setState] = useState<LoadState>("idle");
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
 
   useEffect(() => {
     if (providerId === null || providerId === "") {
@@ -684,9 +690,9 @@ export function useWeekCounts(providerId: string | null): { byDay: Record<string
     return () => {
       live = false;
     };
-  }, [providerId]);
+  }, [providerId, tick]);
 
-  return { byDay, state };
+  return { byDay, state, reload };
 }
 
 /** The last seven days of money, from the ledger the finance screens read. */
