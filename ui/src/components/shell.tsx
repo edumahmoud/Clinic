@@ -194,8 +194,7 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     row: "font-normal text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
     // The selected row is where the second colour earns its place: a fill behind the row
     // and a bar in the shade of it that can be read, never a coloured surface.
-    rowActive:
-      "border-s-[3px] border-[var(--rail-bar)] bg-[var(--rail-active)] ps-[7px] font-semibold text-[var(--rail-on)]",
+    rowActive: "bg-[var(--rail-active)] font-semibold text-[var(--rail-on)]",
     badge: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
     foot: "border-[var(--rail-line)]",
     footName: "text-[var(--rail-on)]",
@@ -230,11 +229,17 @@ function NavRow({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-[30px] items-center gap-2.5 rounded-[3px] px-2 text-[12px] transition-colors ${
+      className={`relative flex h-[32px] items-center gap-2.5 rounded-[8px] px-2.5 text-[12.5px] transition-colors ${
         active ? tone.rowActive : tone.row
       }`}
     >
-      <Icon size={15} strokeWidth={1.8} />
+      {/* The selected row is one shape on every screen: the same fill and the same bar at
+          the row's own edge, drawn inside the row so the words never shift when it is
+          chosen. Two screens that mark the current page differently read as two products. */}
+      {active ? (
+        <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-[var(--rail-bar)]" />
+      ) : null}
+      <Icon size={16} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 ? (
         <span className={`rounded-[4px] px-1 text-[12px] font-semibold leading-5 ${tone.badge}`}>{badge}</span>
@@ -509,7 +514,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           return (
             <section key={group.label} className={index === 0 ? "" : "mt-3.5"}>
               {index === 0 ? null : <div className={`mb-2 h-px w-full ${tone.sectionRule}`} />}
-              <p className={`mb-1.5 px-2 text-[12px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
+              {/* A section of one is a row that lost its heading, not a heading over a
+                  row: the label is drawn only when there is something to group. */}
+              {items.length < 2 ? null : (
+                <p className={`mb-1 px-2.5 text-[11px] font-semibold ${tone.sectionLabel}`}>{group.label}</p>
+              )}
               <div className="grid gap-px">
                 {items.map((item) => (
                   <NavRow

@@ -217,3 +217,50 @@ export function ProfileCard({
     </DashCard>
   );
 }
+
+/** One figure in a strip: the number is the loud thing, the label sits under it. */
+export function Kpi({
+  label,
+  value,
+  unit,
+  first = false,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  first?: boolean;
+}) {
+  return (
+    <div className={`py-3 ${first ? "" : "border-s border-[var(--line-soft)] ps-3"} pe-3`}>
+      <p className="text-[11px] font-semibold text-[var(--muted)]">{label}</p>
+      <p className="mt-0.5 text-[22px] font-bold leading-none text-[var(--ink)]">{value}</p>
+      <p className="mt-1 truncate text-[11px] text-[var(--muted)]">{unit}</p>
+    </div>
+  );
+}
+
+/** How much of the day has arrived, as a ring: the number beside it is the count itself. */
+export function Ring({ share, label }: { share: number; label: string }) {
+  const radius = 15;
+  const circumference = 2 * Math.PI * radius;
+
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden>
+        <circle cx="19" cy="19" r={radius} fill="none" stroke="var(--wash)" strokeWidth="4" />
+        <circle
+          cx="19"
+          cy="19"
+          r={radius}
+          fill="none"
+          stroke="var(--brand)"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={`${(circumference * share) / 100} ${circumference}`}
+          transform="rotate(-90 19 19)"
+        />
+      </svg>
+      <span className="text-[11px] font-semibold text-[var(--muted)]">{label}</span>
+    </div>
+  );
+}

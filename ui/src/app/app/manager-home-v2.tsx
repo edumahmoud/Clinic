@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, MessagesSquare, Settings, Wallet } from "lucide-react";
 import { WeekBars } from "@/components/charts";
-import { CardHead, DashCard, MiniCalendar, StatCard } from "@/components/dashboard";
+import { CardHead, DashCard, Kpi, MiniCalendar, Ring } from "@/components/dashboard";
 import { useSession, branchName } from "@/components/session";
 import { StatusBadge } from "@/components/ui";
 import { useAuditLog } from "@/lib/centre";
@@ -67,13 +67,13 @@ export function ManagerHomeV2() {
           under it is numbers rather than a second row of buttons. */}
       <section
         data-card="banner"
-        className="col-span-12 grid grid-cols-12 items-center gap-3 rounded-[12px] bg-[linear-gradient(120deg,var(--brand)_0%,var(--brand-dark)_100%)] px-4 py-3 text-[var(--brand-on)] lg:col-span-9"
+        className="col-span-12 grid grid-cols-12 items-center gap-3 rounded-[12px] bg-[linear-gradient(120deg,var(--brand)_0%,var(--brand-dark)_100%)] px-4 py-3 text-[var(--brand-on)]"
       >
-        <div className="col-span-12 min-w-0 lg:col-span-5">
+        <div className="col-span-12 min-w-0 lg:col-span-6">
           <p className="text-[11px] opacity-85">{dateLine}</p>
           <p className="truncate text-[16px] font-bold leading-tight">أهلًا، {name}</p>
         </div>
-        <div className="col-span-12 flex flex-wrap items-center gap-1.5 lg:col-span-7 lg:justify-end">
+        <div className="col-span-12 flex flex-wrap items-center gap-1.5 lg:col-span-6 lg:justify-end">
           <Link href="/app/appointments" className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-on)]/14 px-2.5 py-1 text-[11px] font-semibold">
             <CalendarDays size={12} /> مواعيد اليوم
           </Link>
@@ -89,20 +89,10 @@ export function ManagerHomeV2() {
         </div>
       </section>
 
-      {/* The person, in the space the banner used to leave empty. */}
-      <DashCard name="profile" className="col-span-12 flex items-center gap-2.5 lg:col-span-3">
-        {account.photoUrl === null ? (
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-[13px] font-bold text-[var(--brand)]">
-            {name.trim().charAt(0)}
-          </span>
-        ) : (
-          <img src={account.photoUrl} alt="" className="size-9 shrink-0 rounded-full object-cover" />
-        )}
-        <div className="min-w-0">
-          <p className="truncate text-[12px] font-bold text-[var(--ink)]">{name}</p>
-          <p className="truncate text-[11px] text-[var(--muted)]">مدير المركز · {branchName(branchId)}</p>
-        </div>
-      </DashCard>
+      {/* The centre, in the space the banner used to leave empty. The person is already
+          named once, in the banner: a card that says it again is a card that says nothing
+          new. A branch is named here only when one is chosen, because "every branch" is
+          the rail's own word for the same thing. */}
 
       {/* Four numbers in one strip: a card each would be four boxes around four words. */}
       <DashCard name="kpis" className="col-span-12 grid grid-cols-2 gap-0 py-0 sm:grid-cols-4">
@@ -120,9 +110,7 @@ export function ManagerHomeV2() {
         <div className="mb-2 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-[13px] font-bold text-[var(--ink)]">اليوم بالساعات</h2>
-            <p className="mt-0.5 text-[11px] text-[var(--muted)]">
-              {loaded ? `${number(visits.length)} موعد في يوم المركز` : "جارٍ التحميل…"}
-            </p>
+            <p className="mt-0.5 text-[11px] text-[var(--muted)]">مرتّبة بالساعة</p>
           </div>
           <Ring share={arrivedShare} label={`${number(arrived)} من ${number(visits.length)}`} />
         </div>
@@ -182,7 +170,7 @@ export function ManagerHomeV2() {
       </DashCard>
 
       <DashCard name="activity" className="col-span-12 lg:col-span-8">
-        <CardHead title="آخر ما حدث" hint="من سجل المركز" action={<Link href="/app/reports">التقارير</Link>} />
+        <CardHead title="آخر ما حدث" hint="من سجل المركز" />
         {audit.entries.length === 0 ? (
           <p className="py-2 text-[12px] text-[var(--muted)]">{audit.state === "loading" ? "جارٍ التحميل…" : "لا نشاط مسجّل بعد."}</p>
         ) : (
@@ -198,53 +186,6 @@ export function ManagerHomeV2() {
           </ul>
         )}
       </DashCard>
-    </div>
-  );
-}
-
-/** One figure in the strip: the number is the loud thing, the label sits under it. */
-function Kpi({
-  label,
-  value,
-  unit,
-  first = false,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  first?: boolean;
-}) {
-  return (
-    <div className={`py-3 ${first ? "" : "border-s border-[var(--line-soft)] ps-3"} pe-3`}>
-      <p className="text-[11px] font-semibold text-[var(--muted)]">{label}</p>
-      <p className="mt-0.5 text-[22px] font-bold leading-none text-[var(--ink)]">{value}</p>
-      <p className="mt-1 truncate text-[11px] text-[var(--muted)]">{unit}</p>
-    </div>
-  );
-}
-
-/** How much of the day has arrived, as a ring: the number inside is the count itself. */
-function Ring({ share, label }: { share: number; label: string }) {
-  const radius = 15;
-  const circumference = 2 * Math.PI * radius;
-
-  return (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden>
-        <circle cx="19" cy="19" r={radius} fill="none" stroke="var(--wash)" strokeWidth="4" />
-        <circle
-          cx="19"
-          cy="19"
-          r={radius}
-          fill="none"
-          stroke="var(--brand)"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${(circumference * share) / 100} ${circumference}`}
-          transform="rotate(-90 19 19)"
-        />
-      </svg>
-      <span className="text-[11px] font-semibold text-[var(--muted)]">{label}</span>
     </div>
   );
 }

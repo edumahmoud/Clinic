@@ -3,6 +3,8 @@
 import { useSession } from "@/components/session";
 import { isManager } from "@/lib/permissions";
 import ClientPage from "./client";
+import { DeskHome } from "./desk-home";
+import { DoctorHome } from "./doctor-home";
 import { ManagerHomeV2 } from "./manager-home-v2";
 
 /**
@@ -16,7 +18,10 @@ import { ManagerHomeV2 } from "./manager-home-v2";
 export function Home() {
   const { profile } = useSession();
 
-  if (profile !== null && isManager(profile)) return <ManagerHomeV2 />;
+  if (profile === null) return <ClientPage />;
+  if (isManager(profile)) return <ManagerHomeV2 />;
+  if (profile.roles.includes("doctor")) return <DoctorHome />;
+  if (profile.roles.includes("booking_employee")) return <DeskHome />;
 
   return <ClientPage />;
 }
