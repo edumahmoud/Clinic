@@ -30,7 +30,7 @@ const ROUTES: Record<string, ScreenKey> = {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, mounted, signedIn, memberships } = useSession();
+  const { profile, mounted, signedIn, memberships, pending, answered } = useSession();
 
   // No session, no dashboard: the API would refuse every call the screens make, so the
   // person is sent to the door instead of being shown a shell full of refusals.
@@ -43,9 +43,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // A staff account with no centre has one step left, and it is not this screen.
-    if (memberships.length === 0) router.replace("/start");
-  }, [mounted, signedIn, memberships.length, router]);
+    // A staff account with no centre has one step left, and it is not this screen. A member
+    // the centre has hired but not activated is not that account: their membership exists
+    // and says so, and the shell answers them with a screen of their own. And nothing is
+    // decided before the answer is in.
+    if (answered && !pending && memberships.length === 0) router.replace("/start");
+  }, [mounted, signedIn, answered, pending, memberships.length, router]);
 
   // The root is a role's own front door, not a dashboard every role must be able to read:
   // the phone line works the calls page, so `/app` sends it there rather than refusing it.
