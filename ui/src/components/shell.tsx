@@ -188,18 +188,22 @@ const TONES: Record<"rail" | "paper", RailTone> = {
     headName: "text-[var(--rail-on)]",
     headBranch: "text-[var(--rail-on)]",
     headSelect: "border-[var(--rail-line)] text-[var(--rail-on)]",
-    logo: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
+    logo: "bg-[var(--brand-soft)] text-[var(--brand)]",
     sectionRule: "bg-[var(--rail-line)]",
     sectionLabel: "text-[var(--rail-on)]",
-    row: "font-normal text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
+    row: "font-normal text-[var(--rail-on)] hover:bg-[var(--brand-soft)] hover:text-[var(--rail-on)]",
     // The selected row is where the second colour earns its place: a fill behind the row
     // and a bar in the shade of it that can be read, never a coloured surface.
-    rowActive: "bg-[var(--rail-active)] font-semibold text-[var(--rail-on)]",
-    badge: "bg-[var(--rail-active)] text-[var(--rail-accent-ink)]",
+    // The current page is marked in the centre's own colour: the row is a tenth of it
+    // over the rail's paper and the bar is the colour itself. The second colour is a
+    // cool wash that has no place inside a warm surface - it was a cold stripe in a warm
+    // room - so the rail no longer borrows it for anything.
+    rowActive: "font-semibold text-[var(--rail-on)]",
+    badge: "bg-[var(--brand-soft)] text-[var(--brand)]",
     foot: "border-[var(--rail-line)]",
     footName: "text-[var(--rail-on)]",
     footRole: "text-[var(--rail-on)]",
-    footIcon: "text-[var(--rail-on)] hover:bg-[var(--rail-active)] hover:text-[var(--rail-on)]",
+    footIcon: "text-[var(--rail-on)] hover:bg-[var(--brand-soft)] hover:text-[var(--rail-on)]",
     close: "border-[var(--rail-line)] text-[var(--rail-on)]",
   },
 };
@@ -229,7 +233,7 @@ function NavRow({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-[32px] items-center gap-2.5 rounded-[8px] px-2.5 text-[12.5px] transition-colors ${
+      className={`relative isolate flex h-[32px] items-center gap-2.5 rounded-[8px] px-2.5 text-[12.5px] transition-colors ${
         active ? tone.rowActive : tone.row
       }`}
     >
@@ -237,7 +241,14 @@ function NavRow({
           the row's own edge, drawn inside the row so the words never shift when it is
           chosen. Two screens that mark the current page differently read as two products. */}
       {active ? (
-        <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-[var(--rail-bar)]" />
+        <>
+          <span
+            aria-hidden
+            className="absolute inset-0 -z-10 rounded-[8px]"
+            style={{ backgroundColor: "color-mix(in srgb, var(--brand) 10%, transparent)" }}
+          />
+          <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-[var(--brand)]" />
+        </>
       ) : null}
       <Icon size={16} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate">{label}</span>

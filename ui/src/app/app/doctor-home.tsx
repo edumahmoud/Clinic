@@ -130,7 +130,7 @@ export function DoctorHome() {
         )}
       </DashCard>
 
-      <DashCard name="chart" className="col-span-12 lg:col-span-6">
+      <DashCard name="chart" className="col-span-12 lg:col-span-5">
         <CardHead title="مواعيدي هذا الأسبوع" hint="آخر سبعة أيام" />
         {week.state === "loading" ? <div className="h-[150px]" /> : <WeekBars data={weekSeries(week.byDay)} height={150} barGap={6} />}
       </DashCard>
