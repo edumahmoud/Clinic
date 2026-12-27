@@ -84,12 +84,14 @@ class AppointmentsRepository {
     return BookingOutcome.fromJson(json);
   }
 
-  Future<BookingOutcome> reschedule(String appointmentId, String slotId) async {
-    final json = await _api.post(
+  /// A move the patient asks for is a request, not a move: the centre answers it, and
+  /// the visit keeps its time until somebody there agrees. The API answers 202 with the
+  /// request and the visit unchanged, so there is no booking outcome to read here.
+  Future<void> reschedule(String appointmentId, String slotId) async {
+    await _api.post(
       '/appointments/$appointmentId/reschedule',
       body: <String, String>{'slot_id': slotId},
     );
-    return BookingOutcome.fromJson(json);
   }
 
   /// The note of one visit, or null when the doctor has not written it yet (the

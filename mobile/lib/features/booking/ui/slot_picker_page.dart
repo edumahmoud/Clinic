@@ -451,7 +451,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.t('appointments.rescheduled'))),
+        SnackBar(content: Text(l10n.t('appointments.rescheduleRequested'))),
       );
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {

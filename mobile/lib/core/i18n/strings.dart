@@ -310,6 +310,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "appointments.noShowTitle": "Cancelled because you did not arrive",
     "appointments.noShowBody": "The booking was dropped after it was moved and nobody arrived within {minutes} minutes.",
     "appointments.rescheduled": "Booking moved",
+    "appointments.rescheduleRequested":
+        "Your request is with the centre - your new time is confirmed once they agree.",
     "appointments.status": "Status",
     "appointments.duration": "Duration",
     "appointments.price": "Price",
@@ -817,6 +819,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "appointments.noShowTitle": "أُلغي لعدم الحضور",
     "appointments.noShowBody": "أُلغي الحجز بعد تأجيله لأن أحدًا لم يحضر خلال {minutes} دقيقة.",
     "appointments.rescheduled": "تم تغيير الموعد",
+    "appointments.rescheduleRequested":
+        "طلبك وصل المركز — الموعد الجديد بيتأكد أول ما يوافقوا عليه.",
     "appointments.status": "الحالة",
     "appointments.duration": "المدة",
     "appointments.price": "السعر",
