@@ -176,6 +176,26 @@ export default function SettingsPage() {
     return () => URL.revokeObjectURL(url);
   }, [pattern]);
 
+  // What a failed upload actually says.
+  //
+  // A 422 is the server judging the file: wrong type, too big. Anything else - a route
+  // the deployed API does not have yet, a service that is down, a network that dropped -
+  // is not the person's picture, and telling them their file is wrong sends them to fix
+  // the one thing that is fine. The bytes stay chosen either way, so a retry needs no
+  // re-picking.
+  const uploadFailure = (answer: Response | null, what: string): [string, string] => {
+    const status = answer?.status ?? 0;
+
+    if (status === 422) {
+      return [`حُفظت البيانات، ولم يُرفع ${what}`, "تعذّر رفع الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت."];
+    }
+
+    return [
+      `حُفظت البيانات، ولم يُرفع ${what}`,
+      "خدمة الصور مش متاحة دلوقتي. بياناتك اتحفظت، وجرّب ترفع الملف تاني بعد شوية.",
+    ];
+  };
+
   const save = async () => {
     if (providerId === null) return;
 
@@ -233,7 +253,7 @@ export default function SettingsPage() {
         const answer = await fetch(`/api/proxy/providers/${providerId}/logo`, { method: "POST", body: form }).catch(() => null);
 
         if (answer === null || !answer.ok) {
-          toast("حُفظت البيانات، ولم يُرفع الشعار", "تعذّر رفع الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت.", "warning");
+          toast(...uploadFailure(answer, "الشعار"), "warning");
         } else {
           setLogo(null);
         }
@@ -248,7 +268,7 @@ export default function SettingsPage() {
         const answer = await fetch(`/api/proxy/providers/${providerId}/pattern`, { method: "POST", body: form }).catch(() => null);
 
         if (answer === null || !answer.ok) {
-          toast("حُفظت البيانات، ولم تُرفع صورة النقش", "تعذّر رفع الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت.", "warning");
+          toast(...uploadFailure(answer, "صورة النقش"), "warning");
         } else {
           setPattern(null);
         }
@@ -517,13 +537,21 @@ export default function SettingsPage() {
                   </span>
                   <label
                     htmlFor="centre-pattern"
-                    className="flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)] hover:underline"
+                    className={`flex items-center gap-1.5 text-[12px] font-semibold ${
+                      branding.patternSupported
+                        ? "cursor-pointer text-[var(--ink)] hover:underline"
+                        : "cursor-not-allowed text-[var(--muted)]"
+                    }`}
                   >
                     <input
                       id="centre-pattern"
                       className="hidden"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
+                      // A server that was built before this field existed has no route to
+                      // take the file: offering the picker there makes the person believe
+                      // their picture is the problem.
+                      disabled={!branding.patternSupported}
                       onChange={(event) => setPattern(event.target.files?.[0] ?? null)}
                     />
                     <ImagePlus size={14} />
@@ -544,9 +572,15 @@ export default function SettingsPage() {
                     {pattern === null ? "PNG · JPG · WebP" : pattern.name}
                   </span>
                 </div>
-                <p className="mt-1 text-[12px] text-[var(--muted)]">
-                  صورة صغيرة تتكرّر خلف الهيدر والقائمة فوق لون المركز. النص يفضل فوقها بلون المركز.
-                </p>
+                {branding.patternSupported ? (
+                  <p className="mt-1 text-[12px] text-[var(--muted)]">
+                    صورة صغيرة تتكرّر خلف الهيدر والقائمة فوق لون المركز. النص يفضل فوقها بلون المركز.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[12px] text-[var(--alert)]">
+                    الرفع مش متاح على الخدمة الحالية، وملفك سليم. هيتفعّل بعد تحديث الخدمة.
+                  </p>
+                )}
               </div>
 
               {/* The centre's week. Every branch that has not set its own follows this

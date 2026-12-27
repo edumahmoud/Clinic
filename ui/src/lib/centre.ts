@@ -1320,6 +1320,14 @@ export interface CentreBranding {
    * flat colour: a pattern is a choice, never something the screens invent.
    */
   patternUrl: string | null;
+  /**
+   * Whether the API this console is talking to knows about patterns at all.
+   *
+   * The field is absent on a server that was built before the feature, and a screen that
+   * offered an upload there would blame the person's picture for a server that has no
+   * route to take it. Absent means "not deployed yet", not "no pattern".
+   */
+  patternSupported: boolean;
   /** The centre's own currency, as every amount on its screens is said in it. */
   currency: string | null;
 }
@@ -1428,6 +1436,9 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
         typeof row?.pattern_url === "string" && row.pattern_url !== ""
           ? proxied(row.pattern_url)
           : null,
+      // A server built before patterns answers without the key at all; one that has the
+      // feature answers with the key, null included.
+      patternSupported: row !== undefined && "pattern_url" in row,
       currency: typeof row?.currency === "string" ? row.currency : null,
     },
     state,
