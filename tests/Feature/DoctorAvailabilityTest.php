@@ -123,10 +123,6 @@ final class DoctorAvailabilityTest extends TestCase
         ])->assertStatus(422);
     }
 
-    /**
-     * @return array{provider: string, branch: string, service: string, doctor: string, offering: string, patient: string, member: string}
-     */
-
     public function test_a_time_is_offered_once_even_when_the_doctor_sells_two_services(): void
     {
         $context = $this->context();
@@ -163,6 +159,10 @@ final class DoctorAvailabilityTest extends TestCase
         $this->assertSame(4, $times->count());
         $this->assertSame(4, $times->pluck('starts_at')->unique()->count());
     }
+
+    /**
+     * @return array{provider: string, branch: string, service: string, doctor: string, offering: string, patient: string, member: string}
+     */
 
     private function context(): array
     {
