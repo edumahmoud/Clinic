@@ -126,7 +126,8 @@ final class MissedVisitTest extends TestCase
             'offering' => $offering,
             'patient' => $patient,
             'appointment' => $appointment,
-            'day' => $startedAt->format('Y-m-d'),
+            // The day the centre lives in, which is the day the API answers about.
+            'day' => $startedAt->copy()->setTimezone('Africa/Cairo')->format('Y-m-d'),
             'member' => $this->makeUser(),
         ];
     }
