@@ -180,11 +180,16 @@ export function ManagerHomeV2() {
         ) : (
           <ul className="divide-y divide-[var(--line-soft)]">
             {audit.entries.slice(0, 4).map((entry) => (
-              <li key={entry.id} className="grid grid-cols-[64px_1fr] items-center gap-2 py-2 text-[12px]">
-                <span className="text-[11px] font-semibold text-[var(--muted)]" dir="ltr">
-                  {clock(entry.occurredAt)}
+              <li
+                key={entry.id}
+                dir="rtl"
+                style={{ display: "flex", flexDirection: "row" }}
+                className="items-center gap-2 py-2 text-[12px]"
+              >
+                <span style={{ width: 64, flexShrink: 0 }} className="text-[11px] font-semibold text-[var(--muted)]">
+                  <span dir="ltr">{clock(entry.occurredAt)}</span>
                 </span>
-                <span className="min-w-0 truncate text-[var(--ink)]">{actionLabel(entry.action)}</span>
+                <span className="min-w-0 flex-1 truncate text-[var(--ink)]">{actionLabel(entry.action)}</span>
               </li>
             ))}
           </ul>

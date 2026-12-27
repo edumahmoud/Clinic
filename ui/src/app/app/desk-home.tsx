@@ -156,11 +156,16 @@ export function DeskHome() {
             .sort((left, right) => left.time.localeCompare(right.time))
             .slice(0, 4)
             .map((visit) => (
-              <li key={visit.id} className="grid grid-cols-[64px_1fr] items-center gap-2 py-2 text-[12px]">
-                <span className="text-[11px] font-semibold text-[var(--muted)]" dir="ltr">
-                  {time12(visit.time)}
+              <li
+                key={visit.id}
+                dir="rtl"
+                style={{ display: "flex", flexDirection: "row" }}
+                className="items-center gap-2 py-2 text-[12px]"
+              >
+                <span style={{ width: 64, flexShrink: 0 }} className="text-[11px] font-semibold text-[var(--muted)]">
+                  <span dir="ltr">{time12(visit.time)}</span>
                 </span>
-                <span className="min-w-0 truncate text-[var(--ink)]">
+                <span className="min-w-0 flex-1 truncate text-[var(--ink)]">
                   {visit.patientName} · {visit.doctorName}
                 </span>
               </li>
