@@ -92,8 +92,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       _error = null;
     });
     try {
+      // The window starts at the day the patient picked on the doctor's page, so
+      // that day is in the answer even when it sits past the default two weeks.
       final availability = await AppScope.of(context).marketplace
-          .availability(widget.offering.id);
+          .availability(widget.offering.id, from: _chosenDay());
       final Set<String> booked = await _daysAlreadyBooked();
       if (!mounted) {
         return;
@@ -105,8 +107,11 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       _hiddenDays = allDays.length - days.length;
       setState(() {
         _availability = availability;
+        // The day the patient picked on the doctor's page is the day on screen,
+        // even when it has no free time left: swapping it for another day in
+        // silence is how a booking landed on a date nobody chose.
         _selectedDay =
-            widget.initialDay != null && days.contains(widget.initialDay)
+            widget.initialDay != null && widget.initialDay!.isNotEmpty
             ? widget.initialDay
             : (days.isEmpty ? null : days.first);
         _selected = null;
@@ -126,6 +131,20 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
   /// How many days the rule took off the row, so the screen can say why.
   int _hiddenDays = 0;
+
+  /// The day the patient picked on the doctor's page, as a date, or null when
+  /// the page opened without one.
+  DateTime? _chosenDay() {
+    final String? day = widget.initialDay;
+    if (day == null || day.isEmpty) {
+      return null;
+    }
+    final DateTime? parsed = DateTime.tryParse(day);
+    if (parsed == null) {
+      return null;
+    }
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
 
   String _dayKey(DateTime value) {
     final month = value.month.toString().padLeft(2, '0');
@@ -165,7 +184,29 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       ),
       body: SafeArea(
         child: _loading
-            ? const LoadingView()
+            // The times take a moment: the screen says so with a spinner and a
+            // line. Four pale cards on white read as an empty page, which is
+            // what a patient sees for the seconds the request takes.
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      l10n.t('common.loading'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              )
             : _error != null
             ? (_phoneBlocked
                   ? _phoneBlockedView(l10n)
@@ -230,7 +271,13 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     final grouped = _groupByDay(availability.availableSlots);
     // Only the days that actually have a free time: an empty day is a card
     // with nothing behind it, so it is not shown at all.
-    final days = grouped.keys.toList()..sort();
+    // The day the patient picked is always a card, even when its free times
+    // are gone: the strip must not quietly drop the day he chose.
+    final Set<String> daySet = <String>{
+      ...grouped.keys,
+      if (_selectedDay != null) _selectedDay!,
+    };
+    final days = daySet.toList()..sort();
     // The day's own times, taken and blocked ones included: the API gives each
     // of them a state, and the screen says which is which.
     // The times the API lists for the day, and only those it lists: a slot it
@@ -329,12 +376,39 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                 // The day's own schedule: the times the doctor is free in the
                 // app's colour, the times between them grey and out of reach.
                 // Tapping a day up there redraws this.
-                _TimeGrid(
-                  cells: timeline,
-                  locale: locale,
-                  selectedId: _selected?.id,
-                  onPick: (Slot slot) => setState(() => _selected = slot),
-                ),
+                if (timeline.isEmpty)
+                  // A day with nothing free says so, instead of leaving the
+                  // space under the cards blank.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xl,
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.event_busy_outlined,
+                          size: 28,
+                          color: AppColors.muted,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          l10n.t('booking.noFreeTime'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  _TimeGrid(
+                    cells: timeline,
+                    locale: locale,
+                    selectedId: _selected?.id,
+                    onPick: (Slot slot) => setState(() => _selected = slot),
+                  ),
               ],
             ),
           ),
