@@ -52,6 +52,7 @@ use App\Http\Controllers\Api\ProviderMessagingController;
 use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
+use App\Http\Controllers\Api\ProviderRescheduleRequestController;
 use App\Http\Controllers\Api\ProviderServicePhotoController;
 use App\Http\Controllers\Api\ProviderSpecialtyPhotoController;
 use App\Http\Controllers\Api\ProviderStaffController;
@@ -467,6 +468,18 @@ Route::prefix('v1')->group(function (): void {
             // Moving a visit is the desk's act, and this is the desk's door: the grant
             // is the one on the visit's own branch, and the move lands مؤكد because a
             // person on the phone already agreed the new time.
+            // The patients waiting to hear whether their new time is agreed. Asking is the
+            // app's; answering is this queue, and the answer is what moves the visit.
+            Route::get('providers/{provider}/reschedule-requests', [ProviderRescheduleRequestController::class, 'index'])
+                ->middleware('provider.capability:calls')
+                ->name('providers.reschedule-requests.index');
+            Route::post('providers/{provider}/reschedule-requests/{reschedule}/approve', [ProviderRescheduleRequestController::class, 'approve'])
+                ->middleware(['provider.capability:calls', 'throttle:bookings'])
+                ->name('providers.reschedule-requests.approve');
+            Route::post('providers/{provider}/reschedule-requests/{reschedule}/reject', [ProviderRescheduleRequestController::class, 'reject'])
+                ->middleware(['provider.capability:calls', 'throttle:30,1'])
+                ->name('providers.reschedule-requests.reject');
+
             Route::post('providers/{provider}/appointments/{appointment}/reschedule', [AppointmentController::class, 'rescheduleForProvider'])
                 ->middleware('throttle:bookings')
                 ->name('providers.appointments.reschedule');

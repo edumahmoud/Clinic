@@ -70,6 +70,13 @@ final class PushMessage
                 'body' => 'الموعد الجديد '.self::when($payload, 'مع ').self::was($payload),
                 'data' => $data,
             ],
+            // The centre could not give the patient the time they asked for. The visit
+            // never moved, so the message is about the time they already hold.
+            'appointment.reschedule_declined' => [
+                'title' => 'ميعادك زي ما هو',
+                'body' => 'الوقت اللي طلبته مش متاح، وموعدك الأصلي زي ما هو.',
+                'data' => $data,
+            ],
             'appointment.cancelled' => [
                 'title' => 'تم إلغاء الموعد',
                 'body' => self::when($payload, 'الموعد مع ').' اتلغى. تقدر تحجز موعد تاني من التطبيق.',
