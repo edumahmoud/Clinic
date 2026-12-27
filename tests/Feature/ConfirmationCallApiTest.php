@@ -19,8 +19,9 @@ use Tests\TestCase;
  * The confirmation call: booked, confirmed, not confirmed, cancelled.
  *
  * The rule the product settled: a booking keeps its slot closed until the call centre
- * decides, and only a cancellation frees it. Confirming and not-confirming record the
- * call and change nothing about the slot.
+ * decides, and the decision frees it. The yes keeps the time for the patient; «لم يرد»
+ * ends the booking and puts the time back in the pool (owner, 2026-12-27), because nobody
+ * is coming to a visit nobody answered for.
  */
 final class ConfirmationCallApiTest extends TestCase
 {
@@ -125,20 +126,29 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertContains($supervisor, $recipients, 'the desk is told, so it can ring the patient back');
     }
 
-    public function test_not_confirmed_keeps_the_slot_closed_too(): void
+    public function test_not_confirmed_ends_the_booking_and_frees_the_slot(): void
     {
         $context = $this->context();
         $this->actingAsCallCenter($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/not-confirmed')
             ->assertOk()
-            ->assertJsonPath('confirmation_state', 'not_confirmed');
+            ->assertJsonPath('confirmation_state', 'cancelled');
 
-        // The visit is still on the books and the time is still the patient's.
-        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+        // Nobody answered, so nobody is coming: the time goes back to the pool for
+        // somebody else, and the visit leaves the lists.
+        $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
         $this->assertSame(
-            'confirmed',
+            'cancelled_by_provider',
             (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'),
+        );
+        $this->assertSame(
+            'released',
+            (string) DB::table('appointment_reservations')->where('appointment_id', $context['appointment'])->value('state'),
+        );
+        $this->assertNotNull(
+            DB::table('appointment_status_history')->where('appointment_id', $context['appointment'])->where('reason', 'no_answer')->first(),
+            'the reason it ended is on the record',
         );
     }
 

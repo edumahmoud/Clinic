@@ -1,33 +1,6 @@
 "use client";
 
-import {
-  Bell,
-  BadgeCheck,
-  CalendarCheck,
-  CalendarDays,
-  CalendarPlus,
-  ChartNoAxesCombined,
-  ChevronDown,
-  ClipboardList,
-  Megaphone,
-  FileHeart,
-  Hospital,
-  LayoutDashboard,
-  LogOut,
-  MapPin,
-  Menu,
-  PhoneCall,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
-  UserRound,
-  Users,
-  UsersRound,
-  Wallet,
-  X,
-} from "lucide-react";
+import { Archive, BadgeCheck, Bell, CalendarCheck, CalendarDays, CalendarPlus, ChartNoAxesCombined, ChevronDown, ClipboardList, FileHeart, Hospital, LayoutDashboard, LogOut, MapPin, Megaphone, Menu, PhoneCall, Search, Settings, ShieldCheck, Sparkles, Stethoscope, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +20,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   calls: PhoneCall,
   desk: CalendarCheck,
   appointments: CalendarDays,
+  archive: Archive,
   patients: Users,
   records: FileHeart,
   doctors: Stethoscope,

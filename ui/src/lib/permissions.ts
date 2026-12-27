@@ -51,6 +51,7 @@ export type ScreenKey =
   | "calls"
   | "desk"
   | "appointments"
+  | "archive"
   | "patients"
   | "records"
   | "doctors"

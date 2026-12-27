@@ -10,6 +10,7 @@ use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingChannels;
 use App\Booking\BookingResult;
+use App\Booking\BookingService;
 use App\Booking\VisitActions;
 use App\Booking\VisitOutcome;
 use App\Http\Controllers\Controller;
@@ -22,6 +23,7 @@ use App\Scheduling\OpeningHours;
 use App\Support\PatientPhoto;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,25 +53,9 @@ final class ProviderAppointmentController extends Controller
         // schedule grid. The range is inclusive and both ends may be sent, but it is
         // bounded - a list is a day's work, and asking for a year would be asking to
         // read the whole history in one page.
+        $this->guardRange($request);
         $from = $request->query('from');
         $to = $request->query('to');
-
-        if (is_string($from) && is_string($to) && $from !== '' && $to !== '') {
-            $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
-            $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
-
-            if ($start === false || $end === false) {
-                abort(response()->json(['reason' => 'range_invalid'], 422));
-            }
-
-            if ($end < $start) {
-                abort(response()->json(['reason' => 'range_out_of_order'], 422));
-            }
-
-            if ($start->diff($end)->days > 31) {
-                abort(response()->json(['reason' => 'range_too_wide'], 422));
-            }
-        }
 
         // The day list and its revision read exactly the same rows: a fingerprint taken
         // over a wider set would tell a screen to refresh for a change it will never show.
@@ -721,16 +707,36 @@ final class ProviderAppointmentController extends Controller
                 $branchId,
             );
 
-            // Only the yes is a message. «لم يرد» is a note for the desk, not something to
-            // push at somebody who did not answer the phone.
+            // Only the yes is a message. «لم يرد» is not something to push at somebody who
+            // did not answer the phone; what it does is end the booking, below.
             if ($to === 'confirmed') {
                 Outbox::recordConfirmation($provider, $appointment);
             }
         });
 
+        // The owner's decision (2026-12-27): a call nobody answered ends the booking.
+        // The visit is off the books, the slot goes back to the pool so somebody else can
+        // take it, and the visit is read in the archive with the reason it ended - not
+        // left holding a time nobody is coming to. The cancellation is the product's own
+        // path, so capacity, the ledger and the patient's notice follow the same rules as
+        // every other cancellation.
+        $state = $to;
+
+        if ($to === 'not_confirmed') {
+            app(BookingService::class)->cancel(
+                $provider,
+                $appointment,
+                (string) $user->id,
+                'provider',
+                'no_answer',
+            );
+
+            $state = (string) DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->value('confirmation_state');
+        }
+
         return response()->json([
             'appointment_id' => $appointment,
-            'confirmation_state' => $to,
+            'confirmation_state' => $state,
             'previous' => $from,
             'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
         ]);
@@ -786,13 +792,82 @@ final class ProviderAppointmentController extends Controller
     private const HISTORY_ONLY = ['rescheduled', 'expired', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform', 'no_show'];
 
     /**
+     * `from`/`to` are days, both ends optional, and a list is bounded: a screen asks for
+     * a day or a week, never for the whole history in one page.
+     */
+    private function guardRange(Request $request): void
+    {
+        $from = $request->query('from');
+        $to = $request->query('to');
+
+        if (! is_string($from) || ! is_string($to) || $from === '' || $to === '') {
+            return;
+        }
+
+        $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+        $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+
+        if ($start === false || $end === false) {
+            abort(response()->json(['reason' => 'range_invalid'], 422));
+        }
+
+        if ($end < $start) {
+            abort(response()->json(['reason' => 'range_out_of_order'], 422));
+        }
+
+        if ($start->diff($end)->days > 31) {
+            abort(response()->json(['reason' => 'range_too_wide'], 422));
+        }
+    }
+
+    /**
+     * The instant the centre's own today began, in UTC.
+     *
+     * A visit belongs to the day it happens on where the centre stands, not where the
+     * server is. A branch further east begins its day first, so the earliest of them is
+     * taken: a visit stays in the day it belongs to until every branch has left that day.
+     */
+    private function startOfTodayUtc(string $provider): string
+    {
+        $zones = DB::table('branches')
+            ->where('provider_id', $provider)
+            ->distinct()
+            ->pluck('timezone')
+            ->map(static fn ($zone): string => trim((string) $zone) === '' ? 'Africa/Cairo' : (string) $zone)
+            ->unique();
+
+        if ($zones->isEmpty()) {
+            $zones = collect(['Africa/Cairo']);
+        }
+
+        $earliest = null;
+
+        foreach ($zones as $zone) {
+            $start = (new DateTimeImmutable('today', new DateTimeZone($zone)))
+                ->setTimezone(new DateTimeZone('UTC'));
+
+            if ($earliest === null || $start < $earliest) {
+                $earliest = $start;
+            }
+        }
+
+        return $earliest->format('Y-m-d H:i:s');
+    }
+
+    /**
      * The rows this member may read, with the filters the request asked for.
      *
      * One place, because the day list and its revision must answer about exactly the
      * same rows.
      */
-    private function readableQuery(Request $request, string $provider): Builder
+    private function readableQuery(Request $request, string $provider, ?bool $archive = null): Builder
     {
+        // The archive is what is over: a visit whose day has ended, and one the centre
+        // closed as a no-show. Everything a person works reads the same query with the
+        // archive off, which is why hiding it here hides it on every screen at once.
+        $archive ??= $request->boolean('archive');
+        $startOfToday = $this->startOfTodayUtc($provider);
+
         $statuses = $this->statusFilter($request);
         $doctor = $request->query('doctor');
         $from = $request->query('from');
@@ -895,7 +970,27 @@ final class ProviderAppointmentController extends Controller
             ->when(
                 $statuses !== [],
                 static fn (Builder $query): Builder => $query->whereIn('a.status', $statuses),
-                static fn (Builder $query): Builder => $query->whereNotIn('a.status', self::HISTORY_ONLY),
+                // The archive reads the closed states by definition, so it is the one
+                // list that does not drop them.
+                static fn (Builder $query): Builder => $archive
+                    ? $query
+                    : $query->whereNotIn('a.status', self::HISTORY_ONLY),
+            )
+            ->when(
+                $archive,
+                static fn (Builder $query): Builder => $query->where(static function (Builder $inner) use ($startOfToday): void {
+                    $inner->where('a.status', 'no_show')
+                        ->orWhere('a.starts_at', '<', $startOfToday)
+                        // A booking the phone line could not reach is cancelled, not held:
+                        // it belongs in the archive the day it ends, whatever day it was for.
+                        ->orWhereExists(static function ($exists): void {
+                            $exists->select(DB::raw('1'))
+                                ->from('appointment_status_history as hh')
+                                ->whereColumn('hh.appointment_id', 'a.id')
+                                ->where('hh.reason', 'no_answer');
+                        });
+                }),
+                static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $startOfToday),
             )
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
@@ -948,6 +1043,109 @@ final class ProviderAppointmentController extends Controller
             });
 
         return $query;
+    }
+
+    /**
+     * The archive: the visits that are over.
+     *
+     * A visit whose day has ended, and one the centre closed as a no-show, leave every
+     * list a person works - the day, the call queue, the confirmed list, the app - and
+     * are read here instead, by the manager and the phone line. The row answers the five
+     * questions the owner asked for: when it was booked, when it was meant to happen,
+     * whether anyone rang, and who closed it, when, and why.
+     */
+    public function archive(Request $request, string $provider): JsonResponse
+    {
+        $perPage = min(100, max(1, (int) $request->query('per_page', '25')));
+        $this->guardRange($request);
+
+        // The archive belongs to the manager and the phone line: a record of visits that
+        // are over is not a working list, and the doctor's screens and the desk do not
+        // open it.
+        $access = new ProviderAccess((string) $this->user($request)->id);
+
+        abort_unless(
+            $access->hasRole($provider, 'provider_supervisor') || $access->hasCapabilityOnAnyBranch($provider, 'calls'),
+            response()->json(['reason' => 'archive_forbidden'], 403),
+        );
+
+        $page = $this->readableQuery($request, $provider, true)
+            ->orderByDesc('a.starts_at')
+            ->paginate($perPage);
+
+        $ids = array_map(static fn (object $row): string => (string) $row->id, $page->items());
+
+        // Who closed it, when, and why: the last no-show the centre recorded for the visit.
+        $closures = $ids === [] ? collect() : DB::table('appointment_status_history as h')
+            ->leftJoin('users as u', 'u.id', '=', 'h.actor_user_id')
+            ->where('h.provider_id', $provider)
+            ->whereIn('h.appointment_id', $ids)
+            ->where(static function ($inner): void {
+                $inner->where('h.to_status', 'no_show')->orWhere('h.reason', 'no_answer');
+            })
+            ->orderBy('h.occurred_at')
+            ->get(['h.appointment_id', 'h.occurred_at', 'h.reason', 'h.actor_role', 'h.to_status', 'u.name as actor_name'])
+            ->keyBy('appointment_id');
+
+        // Who made the confirmation call, in one query for the page.
+        $callerIds = collect($page->items())
+            ->map(static fn (object $row): string => (string) (((array) $row)['confirmation_updated_by_user_id'] ?? ''))
+            ->filter(static fn (string $id): bool => $id !== '')
+            ->unique()
+            ->values();
+
+        $callerNames = $callerIds->isEmpty()
+            ? collect()
+            : DB::table('users')->whereIn('id', $callerIds->all())->pluck('name', 'id');
+
+        $rows = array_map(static function (object $row) use ($closures, $callerNames): array {
+            $visit = (array) $row;
+            $closure = $closures->get((string) $visit['id']);
+            $callerId = (string) ($visit['confirmation_updated_by_user_id'] ?? '');
+            $state = (string) ($visit['confirmation_state'] ?? 'booked');
+            $noAnswer = $closure !== null && $closure->reason === 'no_answer';
+            $closed = $visit['status'] === 'no_show';
+
+            return [
+                'id' => (string) $visit['id'],
+                'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
+                'patient' => [
+                    'id' => $visit['patient_id'] === null ? null : (string) $visit['patient_id'],
+                    'name' => $visit['patient_name'] === null ? null : (string) $visit['patient_name'],
+                    'phone' => $visit['patient_phone'] === null ? null : (string) $visit['patient_phone'],
+                ],
+                'doctor' => [
+                    'id' => $visit['doctor_profile_id'] === null ? null : (string) $visit['doctor_profile_id'],
+                    'name' => $visit['doctor_name'] === null ? null : (string) $visit['doctor_name'],
+                ],
+                'branch' => [
+                    'id' => $visit['branch_id'] === null ? null : (string) $visit['branch_id'],
+                    'name' => $visit['branch_name'] === null ? null : (string) $visit['branch_name'],
+                ],
+                'starts_at' => (string) $visit['starts_at'],
+                'ends_at' => $visit['ends_at'] === null ? null : (string) $visit['ends_at'],
+                'booked_at' => $visit['created_at'] === null ? null : (string) $visit['created_at'],
+                'outcome' => $noAnswer ? 'no_answer' : ($closed ? 'no_show' : 'passed'),
+                'status' => (string) $visit['status'],
+                'confirmation_state' => $state,
+                'called' => $state !== 'booked',
+                'called_at' => $visit['confirmation_updated_at'] === null ? null : (string) $visit['confirmation_updated_at'],
+                'called_by' => $callerId === '' ? null : ($callerNames[$callerId] ?? null),
+                'closed_at' => $closure === null ? null : (string) $closure->occurred_at,
+                'closed_by' => $closure === null ? null : $closure->actor_name,
+                'closed_role' => $closure === null ? null : $closure->actor_role,
+                'closed_reason' => $closure === null ? null : $closure->reason,
+            ];
+        }, $page->items());
+
+        return response()->json([
+            'data' => $rows,
+            'meta' => [
+                'total' => $page->total(),
+                'page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+            ],
+        ]);
     }
 
     /**
