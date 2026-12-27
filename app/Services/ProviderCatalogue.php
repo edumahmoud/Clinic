@@ -10,6 +10,7 @@ use App\Scheduling\DoctorWeekScope;
 use App\Scheduling\SlotGenerator;
 use App\Scheduling\WeekOverlapException;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -589,7 +590,7 @@ final class ProviderCatalogue
                     DB::table('provider_audit_log')->insert([
                         'id' => (string) Str::uuid(),
                         'provider_id' => $providerId,
-                        'actor_user_id' => $user->id ?? null,
+                        'actor_user_id' => $request->user()?->id,
                         'actor_role' => 'provider_supervisor',
                         'action' => 'schedule.retired',
                         'entity_type' => 'doctor_schedule',
@@ -689,7 +690,7 @@ final class ProviderCatalogue
         string $providerId,
         string $doctorProfileId,
         string $branchId,
-        CarbonImmutable $now,
+        CarbonInterface $now,
     ): void {
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
@@ -701,8 +702,8 @@ final class ProviderCatalogue
             )
             ->pluck('id');
 
-        $from = $now->startOfDay()->toDateString();
-        $to = $now->startOfDay()->addWeeks(8)->toDateString();
+        $from = $now->copy()->startOfDay()->toDateString();
+        $to = $now->copy()->startOfDay()->addWeeks(8)->toDateString();
 
         foreach ($offerings as $offering) {
             try {
