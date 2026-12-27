@@ -57,7 +57,7 @@ final class RescheduleRequestApiTest extends TestCase
 
         // Nothing about the visit moved: same slot, same time, same status.
         $visit = (array) DB::table('appointments')->where('id', $fixture['visit'])->first(['slot_id', 'starts_at', 'status']);
-        $this->assertSame('2027-04-05 09:00:00', (string) $visit['starts_at']);
+        $this->assertSame('2027-04-05 09:00:00.000000', (string) $visit['starts_at']);
         $this->assertSame('confirmed', (string) $visit['status']);
         $this->assertNotSame($fixture['slot'], (string) $visit['slot_id']);
 
@@ -98,7 +98,7 @@ final class RescheduleRequestApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('state', 'approved');
 
-        $this->assertSame('2027-04-07 11:00:00', (string) DB::table('appointments')->where('id', $fixture['visit'])->value('starts_at'));
+        $this->assertSame('2027-04-07 11:00:00.000000', (string) DB::table('appointments')->where('id', $fixture['visit'])->value('starts_at'));
         $this->assertSame('booked', (string) DB::table('appointment_slots')->where('id', $fixture['slot'])->value('status'));
 
         // The move is on the record like any other move.
@@ -126,7 +126,7 @@ final class RescheduleRequestApiTest extends TestCase
             ->assertJsonPath('state', 'rejected');
 
         // The visit is exactly where it was, and the slot the patient wanted is still free.
-        $this->assertSame('2027-04-05 09:00:00', (string) DB::table('appointments')->where('id', $fixture['visit'])->value('starts_at'));
+        $this->assertSame('2027-04-05 09:00:00.000000', (string) DB::table('appointments')->where('id', $fixture['visit'])->value('starts_at'));
         $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $fixture['slot'])->value('status'));
 
         // The patient is told, without having to open the app to find out.
