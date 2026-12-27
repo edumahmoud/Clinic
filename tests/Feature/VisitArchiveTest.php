@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -81,6 +82,46 @@ final class VisitArchiveTest extends TestCase
         $this->assertSame('did not arrive', $row['closed_reason']);
         $this->assertNotNull($row['closed_at']);
         $this->assertNotNull($row['closed_by'], 'the person who recorded it is named');
+    }
+
+    public function test_an_unanswered_call_ends_the_booking_and_keeps_it_in_the_archive(): void
+    {
+        $context = $this->context();
+
+        $this->actAs($context, ['operations', 'booking', 'calls']);
+
+        // The call is claimed before it is decided: the button and the route agree.
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/claim')->assertOk();
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/not-confirmed')
+            ->assertOk();
+
+        $row = DB::table('appointments')
+            ->where('id', $context['appointment'])
+            ->first(['status', 'confirmation_state', 'booking_reference']);
+
+        $this->assertNotNull($row);
+        // The owner's decision (2026-12-27): «لم يرد» ends the booking rather than holding
+        // a time nobody is coming to.
+        $this->assertSame('cancelled_by_provider', (string) $row->status, 'the booking is off the books');
+        $this->assertSame('cancelled', (string) $row->confirmation_state, 'the call is closed with it');
+        $this->assertNotNull($row->booking_reference, 'the number stays with the visit');
+
+        $history = DB::table('appointment_status_history')
+            ->where('appointment_id', $context['appointment'])
+            ->where('reason', 'no_answer')
+            ->first();
+
+        $this->assertNotNull($history, 'the reason it ended is on the record');
+
+        $archive = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/archive')->assertOk();
+        $visit = collect($archive->json('data'))->firstWhere('id', $context['appointment']);
+
+        $this->assertNotNull($visit, 'it is read in the archive the day it ends');
+        $this->assertSame('no_answer', $visit['outcome']);
+        $this->assertSame('no_answer', $visit['closed_reason']);
+        $this->assertSame($row->booking_reference, $visit['booking_reference']);
+        $this->assertTrue($visit['called'], 'somebody did ring it');
     }
 
     public function test_the_archive_is_not_open_to_every_member(): void

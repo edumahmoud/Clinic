@@ -1099,7 +1099,7 @@ export interface ArchivedVisit {
   date: string;
   time: string;
   bookedOn: string | null;
-  outcome: "no_show" | "passed";
+  outcome: "no_show" | "passed" | "no_answer";
   called: boolean;
   calledAt: string | null;
   calledBy: string | null;
@@ -1116,7 +1116,7 @@ interface ApiArchived {
   branch: { name: string | null };
   starts_at: string;
   booked_at: string | null;
-  outcome: "no_show" | "passed";
+  outcome: "no_show" | "passed" | "no_answer";
   called: boolean;
   called_at: string | null;
   called_by: string | null;

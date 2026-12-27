@@ -10,6 +10,7 @@ use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingChannels;
 use App\Booking\BookingResult;
+use App\Booking\BookingService;
 use App\Booking\VisitActions;
 use App\Booking\VisitOutcome;
 use App\Http\Controllers\Controller;
@@ -706,16 +707,36 @@ final class ProviderAppointmentController extends Controller
                 $branchId,
             );
 
-            // Only the yes is a message. «لم يرد» is a note for the desk, not something to
-            // push at somebody who did not answer the phone.
+            // Only the yes is a message. «لم يرد» is not something to push at somebody who
+            // did not answer the phone; what it does is end the booking, below.
             if ($to === 'confirmed') {
                 Outbox::recordConfirmation($provider, $appointment);
             }
         });
 
+        // The owner's decision (2026-12-27): a call nobody answered ends the booking.
+        // The visit is off the books, the slot goes back to the pool so somebody else can
+        // take it, and the visit is read in the archive with the reason it ended - not
+        // left holding a time nobody is coming to. The cancellation is the product's own
+        // path, so capacity, the ledger and the patient's notice follow the same rules as
+        // every other cancellation.
+        $state = $to;
+
+        if ($to === 'not_confirmed') {
+            app(BookingService::class)->cancel(
+                $provider,
+                $appointment,
+                (string) $user->id,
+                'provider',
+                'no_answer',
+            );
+
+            $state = (string) DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->value('confirmation_state');
+        }
+
         return response()->json([
             'appointment_id' => $appointment,
-            'confirmation_state' => $to,
+            'confirmation_state' => $state,
             'previous' => $from,
             'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
         ]);
@@ -959,7 +980,15 @@ final class ProviderAppointmentController extends Controller
                 $archive,
                 static fn (Builder $query): Builder => $query->where(static function (Builder $inner) use ($startOfToday): void {
                     $inner->where('a.status', 'no_show')
-                        ->orWhere('a.starts_at', '<', $startOfToday);
+                        ->orWhere('a.starts_at', '<', $startOfToday)
+                        // A booking the phone line could not reach is cancelled, not held:
+                        // it belongs in the archive the day it ends, whatever day it was for.
+                        ->orWhereExists(static function ($exists): void {
+                            $exists->select(DB::raw('1'))
+                                ->from('appointment_status_history as hh')
+                                ->whereColumn('hh.appointment_id', 'a.id')
+                                ->where('hh.reason', 'no_answer');
+                        });
                 }),
                 static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $startOfToday),
             )
@@ -1051,9 +1080,11 @@ final class ProviderAppointmentController extends Controller
             ->leftJoin('users as u', 'u.id', '=', 'h.actor_user_id')
             ->where('h.provider_id', $provider)
             ->whereIn('h.appointment_id', $ids)
-            ->where('h.to_status', 'no_show')
+            ->where(static function ($inner): void {
+                $inner->where('h.to_status', 'no_show')->orWhere('h.reason', 'no_answer');
+            })
             ->orderBy('h.occurred_at')
-            ->get(['h.appointment_id', 'h.occurred_at', 'h.reason', 'h.actor_role', 'u.name as actor_name'])
+            ->get(['h.appointment_id', 'h.occurred_at', 'h.reason', 'h.actor_role', 'h.to_status', 'u.name as actor_name'])
             ->keyBy('appointment_id');
 
         // Who made the confirmation call, in one query for the page.
@@ -1072,6 +1103,7 @@ final class ProviderAppointmentController extends Controller
             $closure = $closures->get((string) $visit['id']);
             $callerId = (string) ($visit['confirmation_updated_by_user_id'] ?? '');
             $state = (string) ($visit['confirmation_state'] ?? 'booked');
+            $noAnswer = $closure !== null && $closure->reason === 'no_answer';
             $closed = $visit['status'] === 'no_show';
 
             return [
@@ -1093,7 +1125,7 @@ final class ProviderAppointmentController extends Controller
                 'starts_at' => (string) $visit['starts_at'],
                 'ends_at' => $visit['ends_at'] === null ? null : (string) $visit['ends_at'],
                 'booked_at' => $visit['created_at'] === null ? null : (string) $visit['created_at'],
-                'outcome' => $closed ? 'no_show' : 'passed',
+                'outcome' => $noAnswer ? 'no_answer' : ($closed ? 'no_show' : 'passed'),
                 'status' => (string) $visit['status'],
                 'confirmation_state' => $state,
                 'called' => $state !== 'booked',

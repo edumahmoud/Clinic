@@ -33,7 +33,8 @@ export default function ArchivePage() {
 
   const { visits, state, error, more, loadMore } = useArchive(providerId, from, to);
 
-  const outcome = (visit: ArchivedVisit): string => (visit.outcome === "no_show" ? "لم يحضر" : "فاتت");
+  const outcome = (visit: ArchivedVisit): string =>
+    visit.outcome === "no_show" ? "لم يحضر" : visit.outcome === "no_answer" ? "ملغي — لم يرد" : "فاتت";
 
   return (
     <div className="page-enter">
@@ -108,7 +109,7 @@ export default function ArchivePage() {
               </span>
               <span
                 className={
-                  visit.outcome === "no_show"
+                  visit.outcome !== "passed"
                     ? "w-[110px] shrink-0 text-[12px] font-semibold text-[var(--alert)]"
                     : "w-[110px] shrink-0 text-[12px] text-[var(--muted)]"
                 }
