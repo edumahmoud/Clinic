@@ -27,6 +27,8 @@ use Tests\TestCase;
  */
 final class InstallFromScratchTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -45,7 +47,6 @@ final class InstallFromScratchTest extends TestCase
 
         parent::tearDown();
     }
-    use RefreshDatabase;
 
     private string $token = '';
 

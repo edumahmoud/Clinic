@@ -22,9 +22,9 @@ use Tests\TestCase;
  */
 final class PatientServerFixesTest extends TestCase
 {
+
     use RefreshDatabase;
     use TenantFixtures;
-
     protected function setUp(): void
     {
         parent::setUp();

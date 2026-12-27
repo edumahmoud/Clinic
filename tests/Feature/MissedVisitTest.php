@@ -25,6 +25,9 @@ use Tests\TestCase;
  */
 final class MissedVisitTest extends TestCase
 {
+    use RefreshDatabase;
+    use TenantFixtures;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -43,8 +46,6 @@ final class MissedVisitTest extends TestCase
 
         parent::tearDown();
     }
-    use RefreshDatabase;
-    use TenantFixtures;
 
     public function test_the_patient_is_told_the_visit_was_missed_and_the_desk_is_not(): void
     {

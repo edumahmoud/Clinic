@@ -22,6 +22,9 @@ use Tests\TestCase;
  */
 final class VisitArchiveTest extends TestCase
 {
+    use RefreshDatabase;
+    use TenantFixtures;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,8 +43,6 @@ final class VisitArchiveTest extends TestCase
 
         parent::tearDown();
     }
-    use RefreshDatabase;
-    use TenantFixtures;
 
     public function test_a_day_that_is_over_draws_nothing_on_the_lists(): void
     {
