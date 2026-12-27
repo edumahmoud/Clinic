@@ -28,7 +28,7 @@ final class NotificationApiTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_booking_the_patient_made_themselves_tells_nobody(): void
+    public function test_a_booking_the_patient_made_themselves_is_their_own_record(): void
     {
         $context = $this->context();
         $this->authenticate($context['patient_user']);
@@ -40,14 +40,20 @@ final class NotificationApiTest extends TestCase
 
         $booking->assertCreated();
 
-        // The patient booked from the app: they are looking at the «تم الحجز» screen, and
-        // the person who did it does not need telling. No event is raised, so there is
-        // nothing for the dispatcher to deliver to them or to the desk.
-        $this->assertSame(0, DB::table('outbox_events')->count());
+        // The patient booked from the app: no push at them - they are looking at the
+        // «تم الحجز» screen - but the visit is their record, so the message is written
+        // and waits for them in their list, with the reference and the time.
+        $event = DB::table('outbox_events')->where('event_type', 'appointment.booked')->first();
+        $this->assertNotNull($event);
+
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode((string) $event->payload, true);
+        $this->assertSame([$context['patient_user']], $payload['push_excluded'] ?? null);
+        $this->assertSame([$context['patient_user']], json_decode((string) $event->recipients, true));
 
         $this->artisan('outbox:dispatch')->assertSuccessful();
 
-        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_a_rolled_back_booking_leaves_no_event(): void

@@ -124,15 +124,24 @@ final class PushChannelTest extends TestCase
         $patient = $this->makePatient($this->makeUser());
         $visit = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-04-01 09:00:00');
 
-        // The patient books from the app: they are looking at the «تم الحجز» screen, and
-        // the desk's worklist already holds the call it owes. Nobody is told.
+        // The patient books from the app: the message is written for their list, and the
+        // push is the one channel that stays quiet - a buzz about your own tap is noise.
         Outbox::recordTransition($provider, $visit, null, 'confirmed', AppointmentHistory::PATIENT);
-        $this->assertSame(0, DB::table('outbox_events')->count());
+        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
+
+        /** @var array<string, mixed> $own */
+        $own = json_decode((string) DB::table('outbox_events')->where('event_type', 'appointment.booked')->value('payload'), true);
+        $this->assertArrayHasKey('push_excluded', $own);
 
         // The same booking made by the centre is the one the patient has to hear about:
-        // nothing on their phone moved when the desk pressed the button.
+        // nothing on their phone moved when the desk pressed the button, so its message
+        // is not withheld from the push.
         Outbox::recordTransition($provider, $visit, null, 'confirmed', AppointmentHistory::PROVIDER);
-        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
+        $this->assertSame(2, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
+
+        /** @var array<string, mixed> $desk */
+        $desk = json_decode((string) DB::table('outbox_events')->where('event_type', 'appointment.booked')->orderByDesc('occurred_at')->value('payload'), true);
+        $this->assertArrayNotHasKey('push_excluded', $desk);
     }
 
     public function test_a_move_the_centre_made_reaches_the_desk_too(): void

@@ -205,9 +205,9 @@ final class BookingConfirmationTest extends TestCase
             $context['patient'],
             $context['patient_user'],
             'confirmation-key',
-            // The phone line takes the booking with the patient on the call: that is the
-            // booking a confirmation is written for. One the patient makes alone in the
-            // app raises no event at all, so there would be nothing here to read.
+            // The phone line takes the booking with the patient on the call. A booking the
+            // patient makes alone in the app raises the same event - it is their record
+            // and their confirmation - and the push is what is withheld, not the event.
             BookingChannels::CALL_CENTER,
             AppointmentHistory::PROVIDER,
         );

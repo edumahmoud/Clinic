@@ -54,8 +54,14 @@ final class PatientAppointmentController extends Controller
             // both draw the face, so the name and the picture come with the visit.
             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'appointments.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            // Where the patient is going: a card that names the doctor and the service
+            // but not the centre leaves them to remember which branch they booked.
+            ->leftJoin('branches as b', 'b.id', '=', 'appointments.branch_id')
             ->select(
                 'appointments.*',
+                'b.name as branch_name',
+                'b.address as branch_address',
+                'b.city as branch_city',
                 'dp.photo_url as doctor_photo_url',
                 'dp.specialty as doctor_specialty',
                 // The speciality the centre gave this doctor, from its own list; the
@@ -144,10 +150,14 @@ final class PatientAppointmentController extends Controller
             ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'appointments.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'appointments.branch_id')
             ->where('appointments.id', $appointment)
             ->where('patients.user_id', (string) $user->id)
             ->first([
                 'appointments.*',
+                'b.name as branch_name',
+                'b.address as branch_address',
+                'b.city as branch_city',
                 'dp.photo_url as doctor_photo_url',
                 'dp.specialty as doctor_specialty',
                 // The speciality the centre gave this doctor, from its own list; the
@@ -379,6 +389,11 @@ final class PatientAppointmentController extends Controller
             'id' => (string) $row['id'],
             'provider_id' => (string) $row['provider_id'],
             'branch_id' => (string) $row['branch_id'],
+            // The branch as a place, not an id: the details screen has to say where to
+            // go, and the address is the only field a patient can act on.
+            'branch_name' => isset($row['branch_name']) ? (string) $row['branch_name'] : null,
+            'branch_address' => isset($row['branch_address']) ? (string) $row['branch_address'] : null,
+            'branch_city' => isset($row['branch_city']) ? (string) $row['branch_city'] : null,
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],
             'status' => (string) $row['status'],

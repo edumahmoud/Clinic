@@ -297,14 +297,11 @@ final class Outbox
             return;
         }
 
-        // A booking the patient made in the app tells nobody: they are looking at the
-        // «تم الحجز» screen, and they are the one who did it. A booking the centre made
-        // for them is the one they have to hear about, because nothing on their phone
-        // moved when the desk pressed the button.
-        if ($eventType === self::BOOKED && $actorRole === AppointmentHistory::PATIENT) {
-            return;
-        }
-
+        // A booking the patient made in the app is not pushed at them - they are looking
+        // at the «تم الحجز» screen, and a buzz about your own tap is noise - but it is
+        // still their record: the row in their list they can come back to, with its
+        // reference, its time and its branch, and the confirmation that goes with it.
+        // The push is what is withheld below, not the message.
         $recipients = [Recipients::patientUser((string) $row['patient_id'])];
 
         // The desk hears about what the patient did, and about a no-show it has to act
