@@ -78,8 +78,8 @@ final class RescheduleRequestApiTest extends TestCase
         $queue = $this->getJson('/api/v1/providers/'.$fixture['provider'].'/reschedule-requests')->assertOk();
         $queue->assertJsonCount(1, 'data');
         $queue->assertJsonPath('data.0.appointment_id', $fixture['visit']);
-        $queue->assertJsonPath('data.0.requested_starts_at', '2027-04-07 11:00:00');
-        $queue->assertJsonPath('data.0.current_starts_at', '2027-04-05 09:00:00');
+        $queue->assertJsonPath('data.0.requested_starts_at', '2027-04-07 11:00:00.000000');
+        $queue->assertJsonPath('data.0.current_starts_at', '2027-04-05 09:00:00.000000');
     }
 
     public function test_approving_moves_the_visit_and_clears_the_request(): void
