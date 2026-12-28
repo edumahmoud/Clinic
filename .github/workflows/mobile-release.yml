@@ -338,10 +338,17 @@ jobs:
           dart run flutter_native_splash:create
           defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
 
+          # Every release carries a versionCode that goes up with the build, so
+          # Android sees an update rather than the same app twice. The pubspec
+          # version was frozen at 1.0.50+51, which made every APK the same
+          # version and left the phone refusing the install.
+          VERSION_NAME="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}"
+          echo "version: ${VERSION_NAME}+${BUILD_NUMBER}"
           if [ -n "${API_BASE_URL}" ]; then
-            flutter build apk --release --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
+            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
           else
-            flutter build apk --release "${defines[@]}" "${signing[@]}"
+            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${defines[@]}" "${signing[@]}"
           fi
 
       # The build passing only proves the plugin found an entry. What makes push work is
