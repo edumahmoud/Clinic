@@ -108,6 +108,25 @@ def main() -> int:
         fitted(art, round(STORE_SIZE * 0.80)),
     ).save(store, "PNG")
 
+    # Anything left over from an older mark goes: the round icon (the manifest
+    # names no roundIcon, so its xml and pngs are dead weight), the drawable
+    # copies of the foreground/background the round icon alone pointed at, and
+    # the night splash, whose android12splash.png was the old art still painted
+    # by a phone in dark mode. With no night copy, dark mode falls back to the
+    # splash written above.
+    for stale in list(res.glob("mipmap-*/ic_launcher_round.png")) + list(
+        res.glob("drawable*/ic_launcher_foreground.png")
+    ) + list(res.glob("drawable*/ic_launcher_background.png")) + list(
+        res.glob("drawable-night-*/android12splash.png")
+    ):
+        stale.unlink()
+    round_xml = res / "mipmap-anydpi-v26" / "ic_launcher_round.xml"
+    if round_xml.is_file():
+        round_xml.unlink()
+    for empty in res.glob("drawable-night-*"):
+        if empty.is_dir() and not any(empty.iterdir()):
+            empty.rmdir()
+
     colours = res / "values" / "colors.xml"
     colours.parent.mkdir(parents=True, exist_ok=True)
     colours.write_text(
