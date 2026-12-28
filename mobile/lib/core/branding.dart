@@ -73,17 +73,23 @@ class Branding {
   static const String _payloadKey = 'branding.payload';
   static const String _logoKey = 'branding.logo';
 
-  static Uint8List? _logoBytes;
-  static String? _logoBytesAddress;
+  // Both pictures the app draws: the ordinary logo (the header and the launch
+  // panel's fallback) and the cut-out one the auth band wears. They are two
+  // addresses, so they are two entries - a cache that covered only one of them
+  // left the other downloading its bytes on every open.
+  static final Map<String, Uint8List> _logoBytes = <String, Uint8List>{};
 
   /// The logo's bytes, when this phone already has the picture at [address].
   static Uint8List? logoBytesFor(String? address) {
     final String key = (address ?? '').trim();
-    if (key.isEmpty || _logoBytesAddress != key) {
+    if (key.isEmpty) {
       return null;
     }
-    return _logoBytes;
+    return _logoBytes[key];
   }
+
+  /// The addresses this phone holds a picture for.
+  static List<String> get cachedLogoAddresses => _logoBytes.keys.toList(growable: false);
 
   /// What this phone kept from the last launch, or null on a first run.
   static Future<Branding?> readCache(CacheStore cache) async {
@@ -100,11 +106,14 @@ class Branding {
       final CacheEntry? logo = await cache.read(_logoKey);
       final Object? logoData = logo?.data;
       if (logoData is Map<String, dynamic>) {
-        final String address = '${logoData['address'] ?? ''}'.trim();
-        final String encoded = '${logoData['base64'] ?? ''}'.trim();
-        if (address.isNotEmpty && encoded.isNotEmpty) {
-          _logoBytes = base64Decode(encoded);
-          _logoBytesAddress = address;
+        final Object? pictures = logoData['pictures'];
+        if (pictures is Map<String, dynamic>) {
+          pictures.forEach((String address, Object? encoded) {
+            final String text = '${encoded ?? ''}'.trim();
+            if (address.trim().isNotEmpty && text.isNotEmpty) {
+              _logoBytes[address] = base64Decode(text);
+            }
+          });
         }
       }
       return branding;
@@ -120,20 +129,30 @@ class Branding {
     }
     try {
       await cache.put(_payloadKey, branding.toJson());
-      final String address = mediaUrl(branding.logoFor(onColour: true)) ?? '';
-      if (address.isEmpty) {
-        return;
+      // Every address this branding names: the ordinary logo and the cut-out.
+      final Set<String> addresses = <String>{
+        for (final bool onColour in <bool>[false, true])
+          if ((mediaUrl(branding.logoFor(onColour: onColour)) ?? '').isNotEmpty)
+            mediaUrl(branding.logoFor(onColour: onColour))!,
+      };
+      final Map<String, Object?> pictures = <String, Object?>{};
+      for (final String address in addresses) {
+        Uint8List? bytes = _logoBytes[address];
+        if (bytes == null || bytes.isEmpty) {
+          bytes = await _download(address);
+        }
+        if (bytes == null || bytes.isEmpty) {
+          continue;
+        }
+        _logoBytes[address] = bytes;
+        pictures[address] = base64Encode(bytes);
       }
-      final Uint8List? bytes = await _download(address);
-      if (bytes == null || bytes.isEmpty) {
-        return;
+      // A logo the centre replaced leaves the phone: the addresses it no longer
+      // names are dropped, so the old picture cannot come back from disk.
+      _logoBytes.removeWhere((String address, _) => !addresses.contains(address));
+      if (pictures.isNotEmpty) {
+        await cache.put(_logoKey, <String, Object?>{'pictures': pictures});
       }
-      _logoBytes = bytes;
-      _logoBytesAddress = address;
-      await cache.put(_logoKey, <String, Object?>{
-        'address': address,
-        'base64': base64Encode(bytes),
-      });
     } catch (_) {
       // A phone that cannot keep it still runs: the next launch asks again.
     }
