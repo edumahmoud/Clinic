@@ -28,6 +28,23 @@ Future<void> _loadFonts() async {
   await loader.load();
 }
 
+Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+  // A picture decodes off the frame, so a golden taken too early catches an
+  // empty box where the logo should be.
+  await tester.runAsync(() async {
+    for (final Element element in find.byType(Image).evaluate()) {
+      final Image image = element.widget as Image;
+      await precacheImage(image.image, element);
+    }
+  });
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
 void main() {
   setUpAll(_loadFonts);
 
@@ -91,7 +108,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
 
       await expectLater(
         find.byType(MaterialApp),
