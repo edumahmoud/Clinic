@@ -325,6 +325,7 @@ class MedicalRecordAttachment {
     required this.byteSize,
     this.createdAt,
     this.downloadUrl,
+    this.kind = 'other',
   });
 
   final String id;
@@ -333,6 +334,18 @@ class MedicalRecordAttachment {
   final int byteSize;
   final DateTime? createdAt;
   final String? downloadUrl;
+
+  /// What the file is: imaging, lab, report or other. An API older than the
+  /// column sends nothing, and every file then reads as "other".
+  final String kind;
+
+  /// The word the patient reads above the file.
+  String get kindKey => switch (kind) {
+    'imaging' => 'record.attachmentKind.imaging',
+    'lab' => 'record.attachmentKind.lab',
+    'report' => 'record.attachmentKind.report',
+    _ => 'record.attachmentKind.other',
+  };
 
   bool get isImage => mimeType.startsWith('image/');
   bool get isPdf => mimeType == 'application/pdf';
@@ -349,6 +362,7 @@ class MedicalRecordAttachment {
         downloadUrl: json['download_url'] == null
             ? null
             : '${json['download_url']}',
+        kind: json['kind'] is String ? json['kind'] as String : 'other',
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -358,6 +372,7 @@ class MedicalRecordAttachment {
     'byte_size': byteSize,
     'created_at': createdAt?.toIso8601String(),
     'download_url': downloadUrl,
+    'kind': kind,
   };
 }
 

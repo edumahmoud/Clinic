@@ -386,11 +386,24 @@ class _AttachmentRow extends StatelessWidget {
               Icon(icon, size: 18, color: AppColors.primary),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text(
-                  attachment.filename,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13.5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      attachment.filename,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5),
+                    ),
+                    // What the file is, in the patient's words, under its name.
+                    Text(
+                      l10n.t(attachment.kindKey),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.subtle,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),

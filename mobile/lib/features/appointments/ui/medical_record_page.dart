@@ -146,6 +146,16 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
     }
   }
 
+  /// The files in the order a visit produces them, so an X-ray is not buried
+  /// under a lab result that happened to be uploaded first.
+  List<List<MedicalRecordAttachment>> _byKind() {
+    const order = <String>['imaging', 'lab', 'report', 'other'];
+    return <List<MedicalRecordAttachment>>[
+      for (final kind in order)
+        _attachments.where((a) => a.kind == kind).toList(growable: false),
+    ].where((group) => group.isNotEmpty).toList(growable: false);
+  }
+
   Future<void> _open(MedicalRecordAttachment attachment) async {
     final l10n = L10n.of(context);
     final url = attachment.downloadUrl;
@@ -258,12 +268,23 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    for (final attachment in _attachments)
-                      _AttachmentTile(
-                        attachment: attachment,
-                        locale: Localizations.localeOf(context).toString(),
-                        onTap: () => _open(attachment),
+                    for (final group in _byKind()) ...<Widget>[
+                      Text(
+                        l10n.t(group.first.kindKey),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.muted,
+                        ),
                       ),
+                      const SizedBox(height: AppSpacing.xs),
+                      for (final attachment in group)
+                        _AttachmentTile(
+                          attachment: attachment,
+                          locale: Localizations.localeOf(context).toString(),
+                          onTap: () => _open(attachment),
+                        ),
+                    ],
                   ],
                 ],
               ),
