@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\DayBounds;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
@@ -222,7 +223,9 @@ final class InstallSmoke extends Command
         // 13. the reports
         $date = substr((string) DB::table('appointments')->where('id', $appVisit)->value('starts_at'), 0, 10);
         $day = $this->call_($kernel, 'GET', "/api/v1/providers/{$provider}/appointments?from={$date}&to={$date}");
-        $paidOn = now()->toDateString();
+        // The report reads a day on the centre's clock, not UTC's, so the day comes from
+        // the same place the list takes it: the branch's own timezone.
+        $paidOn = now(DayBounds::zones($provider)[0])->format('Y-m-d');
         $revenue = $this->call_($kernel, 'GET', "/api/v1/providers/{$provider}/reports/revenue?from={$paidOn}&to={$paidOn}");
 
         // A plain walk over the rows: the answer is one id, and a collection here tells

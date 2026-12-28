@@ -241,7 +241,9 @@ final class InstallFromScratchTest extends TestCase
 
         // The money was taken today, whatever day the visit is for: the report counts
         // ledger entries in the range it is asked about.
-        $paidOn = now()->toDateString();
+        // The centre's own day: the report reads a day on the branch's clock, and the cash
+        // taken at eleven at night is on the next day's date in Cairo, not this one's.
+        $paidOn = now()->setTimezone('Africa/Cairo')->format('Y-m-d');
         $revenue = $this->getJson("/api/v1/providers/{$provider}/reports/revenue?from={$paidOn}&to={$paidOn}")->assertOk();
         $totals = (array) $revenue->json('totals');
 
