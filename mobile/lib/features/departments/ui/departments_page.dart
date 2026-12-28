@@ -5,6 +5,7 @@ import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/category_placeholder.dart';
+import '../../../core/widgets/specialty_art.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
@@ -291,7 +292,12 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     final List<_Department> departments = specialties.isNotEmpty
         ? <_Department>[
             for (final ProviderSpecialty row in specialties)
-              _Department(name: row.name, doctors: row.doctorsCount, services: 0),
+              _Department(
+                name: row.name,
+                doctors: row.doctorsCount,
+                services: 0,
+                photoUrl: row.photoUrl,
+              ),
           ]
         : _departments.isNotEmpty
         ? <_Department>[
@@ -384,6 +390,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                             category: department.name,
                             doctors: department.doctors,
                             services: department.services,
+                            photoUrl: department.photoUrl,
                             // A failed catalogue read no longer empties the tab, so
                             // the card opens only when there is a catalogue to open.
                             onTap: () {
@@ -411,11 +418,16 @@ class _Department {
     required this.name,
     required this.doctors,
     required this.services,
+    this.photoUrl,
   });
 
   final String name;
   final int doctors;
   final int services;
+
+  /// The picture the centre set for this department, when the row is one of its
+  /// own specialties: null for a department the catalogue names by itself.
+  final String? photoUrl;
 }
 
 class _DepartmentCard extends StatelessWidget {
@@ -424,11 +436,13 @@ class _DepartmentCard extends StatelessWidget {
     required this.doctors,
     required this.services,
     required this.onTap,
+    this.photoUrl,
   });
 
   final String category;
   final int doctors;
   final int services;
+  final String? photoUrl;
   final VoidCallback onTap;
 
   @override
@@ -458,7 +472,11 @@ class _DepartmentCard extends StatelessWidget {
                 // A round picture, and the name under it: the same shape as the
                 // strip on the home page, only bigger.
                 ClipOval(
-                  child: const CategoryPlaceholder(size: 96, iconSize: 36),
+                  child: SpecialtyArt(
+                    photoUrl: photoUrl,
+                    size: 96,
+                    iconSize: 36,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 FittedBox(

@@ -875,6 +875,8 @@ class FakeBackend {
             'name': 'تقويم أسنان',
             'sort_order': 1,
             'doctors_count': 1,
+            // The manager set a picture for this one on the console.
+            'photo_url': 'specialties/spec-ortho-doc/photo?v=abc123',
           },
           <String, dynamic>{
             'id': 'spec-ortho',

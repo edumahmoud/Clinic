@@ -80,7 +80,10 @@ class AuthScaffold extends StatelessWidget {
     // The mark is sized from the coral it sits in, not from the screen: the
     // block's height less the same air above and below, so a shorter coral
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
-    final double markSize = band * 0.50;
+    // The size he chose when he saw it: two thirds of the coral, which is the
+    // mark's own proportion on the centre's artwork rather than a stamp in the
+    // middle of a wide band.
+    final double markSize = band * 0.65;
 
     return Scaffold(
       backgroundColor: Colors.white,
