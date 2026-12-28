@@ -161,7 +161,14 @@ jobs:
           # a mark the centre never chose.
           ICON_ASSET="assets/branding/center_icon.png"
           if [ -n "${CENTRE_ICON}" ]; then
-            cp "../${CENTRE_ICON}" "${ICON_ASSET}"
+            # The natural input is the path in the repository, and that path is the
+            # file itself once the working directory is mobile/: copying it onto
+            # itself is a cp error, not a build step. Copy only when they differ.
+            source="$(realpath -m "../${CENTRE_ICON}")"
+            target="$(realpath -m "${ICON_ASSET}")"
+            if [ "${source}" != "${target}" ]; then
+              cp "${source}" "${target}"
+            fi
           else
             API="${API_BASE_URL:-https://clinic-azure-eta.vercel.app/api/v1}"
             answer="$(curl -fsS "${API}/branding?provider=${CENTRE_PROVIDER_ID}" || true)"
