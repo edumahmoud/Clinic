@@ -15,6 +15,10 @@ class FakeBackend {
 
   bool offline = false;
 
+  /// Rows the specialties route answers with, when a test wants its own list
+  /// (pictures included) instead of the shared fixture.
+  List<Map<String, dynamic>>? specialtyRows;
+
   /// Offerings that answer with an empty calendar, for the screens that have to
   /// say "no free time" or look further than the cheapest service.
   final Set<String> emptyOfferings = <String>{};
