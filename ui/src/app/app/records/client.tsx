@@ -11,12 +11,14 @@ import {
   useMedicalRecord,
   useCentre,
   useCatalogue,
+  send,
   usePrescriptions,
   writeMedicalRecord,
   writePrescription,
   type Prescription,
   type PrescriptionBody,
 } from "@/lib/centre";
+import { Check, Plus } from "lucide-react";
 import { time12 } from "@/lib/format";
 import { RecordAttachments } from "@/components/record-attachments";
 import { useRecordAttachments } from "@/lib/attachments";
@@ -84,6 +86,7 @@ export default function RecordsPage() {
   // console keys off the visit's doctor being the signed-in one, and shows the server's
   // own sentence when it refuses. There is no gate switch to pre-check here.
   const [form, setForm] = useState<"new" | "correct" | null>(null);
+  const [ending, setEnding] = useState(false);
   const [diagnosis, setDiagnosis] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -91,6 +94,25 @@ export default function RecordsPage() {
   const { orders } = useMedicalOrders(providerId, current);
   const visit = mine.find((row) => row.id === current);
   const ownVisit = writesThisVisit(visit, doctorProfileId);
+
+  // The end of the visit is the doctor's own act, on the doctor's own route: the API
+  // refuses anyone else, and refuses a visit that has not started.
+  const endVisit = async (): Promise<void> => {
+    if (providerId === null || current === null) return;
+
+    setEnding(true);
+    setFailure(null);
+
+    try {
+      await send(`me/doctor/appointments/${encodeURIComponent(current)}/confirm`, "POST", { action: "complete" });
+      reload();
+      reloadRecord();
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : "تعذر إنهاء الزيارة");
+    } finally {
+      setEnding(false);
+    }
+  };
 
   const save = async (): Promise<void> => {
     if (providerId === null || current === null) return;
@@ -185,6 +207,20 @@ export default function RecordsPage() {
                 </p>
                 <p className="text-[12px] tabular-nums text-[var(--muted)]">{visit.ref}</p>
                 <span className="text-[12px] text-[var(--muted)]">{visitState(visit.status).label}</span>
+                {/* The visit ends where the note ends: the doctor finishes the note and
+                    closes the visit on the same screen, instead of hunting for the row in
+                    the day list. The API decides - the visit's own doctor, and a visit
+                    that is in the clinic. */}
+                {ownVisit && visit.status === "in_progress" ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm ms-auto"
+                    disabled={ending}
+                    onClick={() => void endVisit()}
+                  >
+                    <Check size={14} /> إنهاء الزيارة
+                  </button>
+                ) : null}
               </div>
 
               {recordState === "loading" ? (
@@ -542,6 +578,16 @@ function PrescriptionBlock({
         {chain.length > 1 ? <span className="text-[12px] text-[var(--muted)]">عُدّلت {chain.length - 1} مرة</span> : null}
       </div>
 
+      {current !== null && ownVisit && mode === null ? (
+        // The add is on the screen the doctor reads, not behind the word «تصحيح»: a
+        // script that already has one drug is exactly where a second one is added.
+        <div className="mb-2">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => open("correct")}>
+            <Plus size={14} /> أضف صنفًا
+          </button>
+        </div>
+      ) : null}
+
       {current === null && mode === null ? (
         <p className="py-3 text-[12px] text-[var(--muted)]">لا روشتة على هذه الزيارة.</p>
       ) : null}
@@ -607,8 +653,8 @@ function PrescriptionBlock({
               </button>
             </div>
           ))}
-          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
-            أضف سطرًا
+          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="btn btn-ghost btn-sm">
+            <Plus size={14} /> أضف صنفًا
           </button>
           <label className="mt-2 block">
             <span className="mb-0.5 block text-[12px] text-[var(--muted)]">تعليمات الروشتة</span>
