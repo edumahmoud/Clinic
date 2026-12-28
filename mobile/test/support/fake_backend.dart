@@ -1217,6 +1217,7 @@ class FakeBackend {
             'id': 'att1',
             'filename': 'أشعة بانوراما.pdf',
             'mime_type': 'application/pdf',
+            'kind': 'imaging',
             'byte_size': 248000,
             'checksum_sha256': 'abc',
             'uploaded_by_user_id': 'u2',
@@ -1227,11 +1228,25 @@ class FakeBackend {
             'id': 'att2',
             'filename': 'الضرس-بعد-الحشو.jpg',
             'mime_type': 'image/jpeg',
+            'kind': 'other',
             'byte_size': 1342177,
             'checksum_sha256': 'def',
             'uploaded_by_user_id': 'u2',
             'created_at': '2026-12-11T10:36:00+00:00',
             'download_url': 'https://files.example.test/att2?signature=xyz',
+          },
+          // Sent last but shown before the photo: a lab result belongs above the
+          // files that are just files, whatever order they were uploaded in.
+          <String, dynamic>{
+            'id': 'att3',
+            'filename': 'تحليل دم.pdf',
+            'mime_type': 'application/pdf',
+            'kind': 'lab',
+            'byte_size': 96000,
+            'checksum_sha256': 'ghi',
+            'uploaded_by_user_id': 'u2',
+            'created_at': '2026-12-11T10:37:00+00:00',
+            'download_url': 'https://files.example.test/att3?signature=xyz',
           },
         ],
       });
