@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show HttpClient;
+import 'dart:io' show HttpClient, HttpClientRequest, HttpClientResponse;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
