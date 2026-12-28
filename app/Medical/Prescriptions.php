@@ -71,6 +71,48 @@ final class Prescriptions
         return $this->one($providerId, $id, $actorId);
     }
 
+    /**
+     * The doctor signs the script he wrote.
+     *
+     * Approval is the visit's own doctor's act, the same author rule as writing it: a
+     * colleague reads the script, he does not sign it. Approving again is allowed and
+     * moves the signature to the newest words, which is how a corrected script is signed
+     * after it replaced the one before it.
+     *
+     * @return array<string, mixed>
+     */
+    public function approve(string $providerId, string $prescriptionId, string $actorId): array
+    {
+        $script = DB::table('prescriptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $prescriptionId)
+            ->first();
+
+        if ($script === null) {
+            throw new MedicalRefused('prescription_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $script;
+
+        $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
+
+        $this->assertAuthor($providerId, $appointment, $actorId);
+
+        $now = now();
+
+        DB::table('prescriptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $prescriptionId)
+            ->update([
+                'approved_at' => $now,
+                'approved_by_user_id' => $actorId,
+                'updated_at' => $now,
+            ]);
+
+        return $this->one($providerId, $prescriptionId, $actorId);
+    }
+
     /** @return array<string, mixed> */
     public function chain(string $providerId, string $appointmentId, string $actorId): array
     {
