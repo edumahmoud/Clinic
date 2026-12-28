@@ -200,7 +200,9 @@ final class PatientRegistration
                     'id' => $patientId,
                     'user_id' => (string) $user->id,
                     'display_name' => (string) $row['name'],
-                    'birthdate' => $row['birthdate'] === null ? null : (string) $row['birthdate'],
+                    // The one column the product reads. The registration intent carries
+                    // the date; the account stores it where the profile and the desk look.
+                    'date_of_birth' => $row['birthdate'] === null ? null : (string) $row['birthdate'],
                     'phone' => $normalized,
                     'locale' => 'ar',
                     'status' => 'active',
