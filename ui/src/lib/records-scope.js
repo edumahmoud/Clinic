@@ -34,3 +34,25 @@ export function writesThisVisit(visit, doctorProfileId) {
 
   return visit.doctorId === doctorProfileId;
 }
+
+/**
+ * The visit a screen opens when it was sent to one.
+ *
+ * Starting a visit is the doctor saying "this one, now": the note, the files and the
+ * prescription are written on that visit and not on whichever row happened to be first.
+ * A visit that is not in the list this member may see is not opened at all - the screen
+ * falls back to its own first row rather than opening somebody else's visit.
+ *
+ * @param {Array<{id: string}>} visits the visits this member's screen may show
+ * @param {string|null|undefined} wantedId the visit the caller asked for
+ * @returns {string|null} the id to open, or null to let the screen choose
+ */
+export function recordTarget(visits, wantedId) {
+  if (!Array.isArray(visits) || wantedId === null || wantedId === undefined || wantedId === '') {
+    return null;
+  }
+
+  const match = visits.find((row) => row !== null && row !== undefined && row.id === wantedId);
+
+  return match === undefined ? null : match.id;
+}
