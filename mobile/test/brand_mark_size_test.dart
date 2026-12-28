@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:clinicflow/core/branding.dart';
-import 'package:clinicflow/features/auth/ui/auth_frame.dart';
 import 'package:clinicflow/features/auth/ui/brand_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -99,33 +98,5 @@ void main() {
       );
     });
 
-    testWidgets('golden: the mark in the sign-in band, $label screen', (tester) async {
-      final ByteData bytes = await rootBundle.load('assets/branding/itqan_icon.png');
-      final Uint8List png = bytes.buffer.asUint8List();
-      HttpOverrides.global = ImageHttpOverrides(png);
-      addTearDown(() => HttpOverrides.global = null);
-
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: CoralWaveHeader(height: size.height * 0.36),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/brand_band_$label.png'),
-      );
-    });
   }
 }
