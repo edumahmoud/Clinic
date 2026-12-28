@@ -52,7 +52,11 @@ class WebOnlyScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Center(child: BrandMark(size: 48)),
+                  Center(
+                    child: BrandMark(
+                      size: BrandMark.pageSize(MediaQuery.sizeOf(context)),
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.xl),
                   Text(
                     l10n.t('webOnly.title'),

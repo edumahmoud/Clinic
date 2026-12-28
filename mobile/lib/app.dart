@@ -171,13 +171,15 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width * 0.4;
+    // The mark is the first thing on the screen and the only thing on it: it
+    // takes a real share of the phone, and grows on a bigger one.
+    final double mark = BrandMark.splashSize(MediaQuery.sizeOf(context));
     return Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            BrandMark(size: width.clamp(56.0, 96.0).toDouble()),
+            BrandMark(size: mark),
             const SizedBox(height: AppSpacing.md),
             // The centre's own name, and nothing when the platform has not
             // said who this app is for: a name the build invented would be a
