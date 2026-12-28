@@ -61,6 +61,29 @@ on:
         required: false
         default: '#FFFFFF'
         type: string
+      # The splash is drawn by the system before any Flutter code runs, so its picture
+      # and its colour are build inputs too. Light and dark are separate on purpose:
+      # a mark that reads on white does not read on a near-black phone.
+      centre_splash_light:
+        description: 'Path in the repository to the splash mark for light mode (empty uses centre_icon)'
+        required: false
+        default: ''
+        type: string
+      centre_splash_dark:
+        description: 'Path in the repository to the splash mark for dark mode (empty uses the light mark)'
+        required: false
+        default: ''
+        type: string
+      centre_splash_colour:
+        description: 'Splash background in light mode, as #rrggbb'
+        required: false
+        default: '#FFFFFF'
+        type: string
+      centre_splash_colour_dark:
+        description: 'Splash background in dark mode, as #rrggbb'
+        required: false
+        default: '#121212'
+        type: string
 
 permissions:
   contents: write
@@ -159,6 +182,10 @@ jobs:
           CENTRE_ICON_FOREGROUND: ${{ inputs.centre_icon_foreground }}
           CENTRE_ICON_MONOCHROME: ${{ inputs.centre_icon_monochrome }}
           CENTRE_COLOUR: ${{ inputs.centre_colour }}
+          CENTRE_SPLASH_LIGHT: ${{ inputs.centre_splash_light }}
+          CENTRE_SPLASH_DARK: ${{ inputs.centre_splash_dark }}
+          CENTRE_SPLASH_COLOUR: ${{ inputs.centre_splash_colour }}
+          CENTRE_SPLASH_COLOUR_DARK: ${{ inputs.centre_splash_colour_dark }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -257,9 +284,30 @@ jobs:
 
           # The splash is the same artwork on the same colour, drawn before Flutter
           # starts and in dark mode too, so no older mark survives on the phone.
+          check_colour() { # $1 value, $2 name
+            case "$1" in
+              "#"[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+              *) echo "::error::$2 must be a #rrggbb colour, got '$1'."; exit 1 ;;
+            esac
+          }
+          SPLASH_COLOUR="${CENTRE_SPLASH_COLOUR:-#FFFFFF}"
+          SPLASH_COLOUR_DARK="${CENTRE_SPLASH_COLOUR_DARK:-#121212}"
+          check_colour "${SPLASH_COLOUR}" centre_splash_colour
+          check_colour "${SPLASH_COLOUR_DARK}" centre_splash_colour_dark
+          SPLASH_IMAGE="${ICON_ASSET}"
+          if [ -n "${CENTRE_SPLASH_LIGHT}" ]; then
+            SPLASH_IMAGE="assets/branding/splash_mark_light.png"
+            copy_in "${CENTRE_SPLASH_LIGHT}" splash_mark_light.png
+          fi
+          SPLASH_IMAGE_DARK="${SPLASH_IMAGE}"
+          if [ -n "${CENTRE_SPLASH_DARK}" ]; then
+            SPLASH_IMAGE_DARK="assets/branding/splash_mark_dark.png"
+            copy_in "${CENTRE_SPLASH_DARK}" splash_mark_dark.png
+          fi
           {
-            printf 'flutter_native_splash:\n  color: "%s"\n  image: "%s"\n  android_12:\n    image: "%s"\n    color: "%s"\n    icon_background_color: "%s"\n' \
-              "${ICON_COLOUR}" "${ICON_ASSET}" "${ICON_ASSET}" "${ICON_COLOUR}" "${ICON_COLOUR}"
+            printf 'flutter_native_splash:\n  color: "%s"\n  color_dark: "%s"\n  image: "%s"\n  image_dark: "%s"\n  android_12:\n    image: "%s"\n    image_dark: "%s"\n    color: "%s"\n    color_dark: "%s"\n    icon_background_color: "%s"\n' \
+              "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}" "${SPLASH_IMAGE}" "${SPLASH_IMAGE_DARK}" \
+              "${SPLASH_IMAGE}" "${SPLASH_IMAGE_DARK}" "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}" "${SPLASH_COLOUR}"
           } > splash-centre.yaml
           cat splash-centre.yaml
           dart run flutter_native_splash:create -f splash-centre.yaml
