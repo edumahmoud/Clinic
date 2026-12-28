@@ -205,6 +205,19 @@ class AppointmentsRepository {
   /// themselves, and it is the same answer the provider's copy of the file is
   /// built from - so the account screen and the medical file cannot disagree.
   /// Null when the API has nothing recorded for them yet.
+  /// The patient writes their own health profile. The API owns the rules; the
+  /// answer is its profile, so the screen draws what was actually stored.
+  Future<Map<String, dynamic>?> saveMedicalFileProfile(
+    Map<String, dynamic> body,
+  ) async {
+    final json = await _api.put('/me/medical-file/profile', body: body);
+    final profile = json['profile'];
+    if (profile is! Map<String, dynamic>) {
+      return null;
+    }
+    return profile;
+  }
+
   Future<Map<String, dynamic>?> medicalFileProfile() async {
     final json = await _api.get('/me/medical-file');
     final profile = json['profile'];

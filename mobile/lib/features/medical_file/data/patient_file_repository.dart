@@ -16,12 +16,16 @@ class PatientProfile {
     this.allergies = const <String>[],
     this.medications = const <String>[],
     this.chronicConditions = const <String>[],
+    this.emergencyContactName,
+    this.emergencyContactPhone,
   });
 
   final String? bloodType;
   final List<String> allergies;
   final List<String> medications;
   final List<String> chronicConditions;
+  final String? emergencyContactName;
+  final String? emergencyContactPhone;
 
   /// Whether there is anything to draw. A profile the API answered with nothing
   /// is the same as no profile at all.
@@ -132,11 +136,73 @@ class PatientFileRepository {
     }
 
     final String? blood = (json['blood_group'] as String?)?.trim();
+    String? contact(Object? value) {
+      final text = '${value ?? ''}'.trim();
+      return text.isEmpty ? null : text;
+    }
+
     return PatientProfile(
       bloodType: (blood ?? '').isEmpty ? null : blood,
       allergies: words(json['allergies']),
       medications: words(json['current_medications']),
       chronicConditions: words(json['chronic_conditions']),
+      emergencyContactName: contact(json['emergency_contact_name']),
+      emergencyContactPhone: contact(json['emergency_contact_phone']),
+    );
+  }
+
+  /// Saves the patient's own answers and returns the profile the API stored.
+  ///
+  /// The API owns the rules, so what comes back is what the screen draws: the
+  /// patient sees their own words, not the ones they typed a moment ago.
+  Future<PatientProfile?> saveProfile({
+    String? bloodGroup,
+    List<String> allergies = const <String>[],
+    List<String> chronicConditions = const <String>[],
+    List<String> currentMedications = const <String>[],
+    String? emergencyContactName,
+    String? emergencyContactPhone,
+  }) async {
+    final json = await _appointments.saveMedicalFileProfile(<String, dynamic>{
+      'blood_group': (bloodGroup ?? '').trim().isEmpty ? null : bloodGroup,
+      'allergies': allergies,
+      'chronic_conditions': chronicConditions,
+      'current_medications': currentMedications,
+      'emergency_contact_name':
+          (emergencyContactName ?? '').trim().isEmpty ? null : emergencyContactName,
+      'emergency_contact_phone':
+          (emergencyContactPhone ?? '').trim().isEmpty
+          ? null
+          : emergencyContactPhone,
+    });
+    if (json == null) {
+      return null;
+    }
+
+    List<String> words(Object? value) {
+      if (value is! List) {
+        return const <String>[];
+      }
+      return value
+          .map((Object? item) => '${item ?? ''}'.trim())
+          .where((String item) => item.isNotEmpty)
+          .toList(growable: false);
+    }
+
+    String? contact(Object? value) {
+      final text = '${value ?? ''}'.trim();
+      return text.isEmpty ? null : text;
+    }
+
+    final String? blood = (json['blood_group'] as String?)?.trim();
+
+    return PatientProfile(
+      bloodType: (blood ?? '').isEmpty ? null : blood,
+      allergies: words(json['allergies']),
+      medications: words(json['current_medications']),
+      chronicConditions: words(json['chronic_conditions']),
+      emergencyContactName: contact(json['emergency_contact_name']),
+      emergencyContactPhone: contact(json['emergency_contact_phone']),
     );
   }
 }
