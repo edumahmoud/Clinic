@@ -42,7 +42,14 @@ interface SessionValue {
   providerName: string | null;
   /** The signed-in account's own number, and whether it has proved itself. */
   account: { name: string | null; phone: string | null; phoneVerified: boolean; photoUrl: string | null };
-  reloadAccount: () => Promise<void>;
+  /**
+   * Re-reads the account and the centres it belongs to, and answers with the centres.
+   *
+   * The caller that has just changed what the server knows - a verified number, an
+   * accepted invitation - has to route on the new answer, not on the one it held
+   * before the read. Returning it is what makes that possible without a page reload.
+   */
+  reloadAccount: () => Promise<Membership[]>;
   /** The centre's own face: its name, its two colours and its logo. */
   branding: CentreBranding;
   reloadBranding: () => Promise<void>;
@@ -403,7 +410,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       answered,
       reloadAccount: async () => {
         setError(null);
-        await load();
+
+        return await load();
       },
       branding,
       reloadBranding: async () => {
