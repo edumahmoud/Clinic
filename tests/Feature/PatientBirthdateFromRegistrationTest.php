@@ -32,7 +32,8 @@ final class PatientBirthdateFromRegistrationTest extends TestCase
 
     public function test_the_birthdate_given_at_sign_up_is_the_one_the_profile_reads(): void
     {
-        $phone = '0100 987 6543';
+        // A number the demo door answers with its code, so the second step can be taken.
+        $phone = '0100 123 4567';
 
         $started = $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'سلمى عادل',
