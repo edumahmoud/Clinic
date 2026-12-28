@@ -7,6 +7,15 @@ name: mobile-release
 # the file has a plain link that needs no sign-in to download and no artifact
 # retention to expire after a fortnight.
 #
+# This branch publishes the centre's own phone builds. They carry the package id
+# `com.clinicflow.itqan.b`, because that is the id the phone in the clinic accepts:
+# it refused every build under `com.clinicflow.itqan` (builds 60 and 61, with the
+# same code, key and manifest as build 55, which installed), and took the same build
+# the moment the id changed. Every build handed to that phone must therefore come
+# from here. The real id stays on `main` for every other device and for production,
+# and a build under `com.clinicflow.itqan` must never be sent to that phone again.
+# Nothing here is merged into main.
+#
 # Signing: the release build type in `mobile/android/app/build.gradle.kts` is signed
 # with the Android debug keystore, and this workflow keeps that keystore in a cache
 # so every build here is signed by the same key. Install it on a phone that has an
@@ -189,13 +198,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          # DIAGNOSTIC BUILD ONLY. This branch exists to answer one question: does
-          # the phone refuse this app because of the com.clinicflow.itqan package
-          # name, or because of the code? Same commit, same key, same everything -
-          # only the application id differs, so it installs beside the real app.
+          # The id this branch exists to publish. It is the only thing that differs
+          # from a main-branch build: same source, same assets, same key, same label.
           # `appPackageId` is the property build_center.sh already uses to give a
           # centre its own id; ORG_GRADLE_PROJECT_ hands it to Gradle, and the
           # dart-define keeps the app's own idea of its id in step with the package.
+          # The Google Services plugin needs a client for this id in
+          # android/app/google-services.json, which is why the file carries one.
           APP_PACKAGE_ID: com.clinicflow.itqan.b
           ORG_GRADLE_PROJECT_appPackageId: com.clinicflow.itqan.b
         run: |
@@ -352,9 +361,10 @@ jobs:
           # version was frozen at 1.0.50+51, which made every APK the same
           # version and left the phone refusing the install.
           VERSION_NAME="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
-          # Diagnostic build: versionCode 1, so it can never collide with anything
-          # already on the phone, whatever the release run number happens to be.
-          BUILD_NUMBER="1"
+          # The version has to keep climbing exactly like the real app's: a phone
+          # refuses a versionCode that is not greater than the one it already has.
+          # GITHUB_RUN_NUMBER only ever grows, so it is the number to use.
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}"
           echo "version: ${VERSION_NAME}+${BUILD_NUMBER}"
           if [ -n "${API_BASE_URL}" ]; then
             flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
@@ -389,7 +399,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          target="clinicflow-${version}-diagB-${GITHUB_RUN_NUMBER}.apk"
+          target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}.apk"
           cp mobile/build/app/outputs/flutter-apk/app-release.apk "dist-${target}"
           mv "dist-${target}" "${target}"
           bytes=$(stat -c %s "${target}")
@@ -405,17 +415,15 @@ jobs:
           VERSION: ${{ steps.apk.outputs.version }}
         run: |
           set -euo pipefail
-          tag="diagnostic-b-${GITHUB_RUN_NUMBER}"
+          tag="itqan-b-${GITHUB_RUN_NUMBER}"
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${APK}"
           {
-            echo "بناء تشخيصي — مش نسخة للتوزيع."
+            echo "نسخة تطبيق المركز — قابلة للتثبيت على الهاتف مباشرة."
             echo
             echo "- الملف: ${APK} (${BYTES} بايت)"
-            echo "- معرّف الحزمة: com.clinicflow.itqan.b (مختلف عن التطبيق الأساسي، فبيركب جنبه مش مكانه)"
-            echo "- الاسم على الهاتف: «إتقان» — نفس اسم التطبيق الأساسي بالظبط"
-            echo "- versionCode: 1 (عشان ميتعارضش مع أي حاجة متثبتة)"
-            echo "- نفس الكود ونفس المفتاح ونفس كل حاجة في البناء 61، والفرق الوحيد هو معرّف الحزمة."
-            echo "- الغرض: لو ركب على الهاتف اللي بيرفض 61، يبقى الرفض متعلق باسم الحزمة com.clinicflow.itqan على الجهاز، مش بالكود."
+            echo "- معرّف الحزمة: com.clinicflow.itqan.b — المعرّف اللي بيقبله هاتف المركز."
+            echo "- الاسم على الهاتف: «إتقان»."
+            echo "- موقّعة بنفس مفتاح إتقان المستخدم في كل نسخة من هذا المسار."
             echo "- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1"
             echo "- البناء من: ${GITHUB_SHA}"
           } > notes.md
