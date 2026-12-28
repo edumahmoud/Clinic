@@ -1503,7 +1503,7 @@ void main() {
   // the repeat, and the days strip shows only days that have a free time.
   testWidgets('golden: doctor page, Arabic', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/branding/center_icon.png'))
+        (ByteData.sublistView(File('assets/branding/center_icon.png').readAsBytesSync()))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1536,7 +1536,7 @@ void main() {
 
   testWidgets('golden: doctor page, English', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/branding/center_icon.png'))
+        (ByteData.sublistView(File('assets/branding/center_icon.png').readAsBytesSync()))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1570,7 +1570,7 @@ void main() {
   // shot that proves the collapse, which a still-at-rest golden cannot.
   testWidgets('golden: doctor page scrolled, Arabic', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/branding/center_icon.png'))
+        (ByteData.sublistView(File('assets/branding/center_icon.png').readAsBytesSync()))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1603,7 +1603,7 @@ void main() {
 
   testWidgets('golden: doctor page scrolled, English', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/branding/center_icon.png'))
+        (ByteData.sublistView(File('assets/branding/center_icon.png').readAsBytesSync()))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1692,7 +1692,7 @@ void main() {
     // A real photo, served by the test's own HTTP client: the same code path
     // the phone takes, so the golden shows the picture and not a placeholder.
     final Uint8List face =
-        (await rootBundle.load('assets/branding/center_icon.png'))
+        (ByteData.sublistView(File('assets/branding/center_icon.png').readAsBytesSync()))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
@@ -1734,7 +1734,7 @@ void main() {
   // server answers with, not the letters.
   testWidgets('golden: the profile with a photo, Arabic', (tester) async {
     final Uint8List face =
-        (await rootBundle.load('assets/branding/center_icon.png'))
+        (ByteData.sublistView(File('assets/branding/center_icon.png').readAsBytesSync()))
             .buffer
             .asUint8List();
     HttpOverrides.global = ImageHttpOverrides(face);
