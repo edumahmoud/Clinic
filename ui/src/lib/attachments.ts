@@ -20,6 +20,8 @@ export interface Attachment {
   id: string;
   filename: string;
   mime_type: string;
+  /** What the file is. A deployment older than the field sends nothing. */
+  kind?: AttachmentKind;
   byte_size: number;
   uploaded_by_user_id: string;
   created_at: string;
@@ -87,6 +89,9 @@ const reasonOf = (body: unknown): string | null => {
 
 export type UploadAnswer = { ok: true; attachment: Attachment } | { ok: false; message: string };
 
+/** The four kinds a file can be. A file that names none is «other». */
+export type AttachmentKind = "imaging" | "lab" | "report" | "other";
+
 /** What the API signed: where to put the bytes, and how. */
 interface SignedUpload {
   path: string;
@@ -117,6 +122,8 @@ export async function uploadAttachment(
   recordId: string,
   file: File,
   onProgress: (percent: number) => void,
+  /** What the file is: an X-ray, a lab result, a report, or something else. */
+  kind: AttachmentKind = "other",
 ): Promise<UploadAnswer> {
   const base = `/api/proxy/providers/${encodeURIComponent(providerId)}/medical-records/${encodeURIComponent(recordId)}/attachments`;
 
@@ -128,7 +135,7 @@ export async function uploadAttachment(
   // carry: the function refuses a body over 4.5 MB, so anything above 4 MB still goes
   // straight to the bucket.
   if (file.size <= LEGACY_MAX_BYTES) {
-    const throughApi = await uploadThroughApi(base, file, onProgress);
+    const throughApi = await uploadThroughApi(base, file, onProgress, kind);
 
     if (throughApi.ok || signedRouteMissing) return throughApi;
 
@@ -137,13 +144,13 @@ export async function uploadAttachment(
     // less than a second refusal in the desk's face.
     if (throughApi.message.includes("«")) return throughApi;
 
-    const signed = await askToSign(`${base}/sign`, file);
-    if (signed !== "not_signed_yet" && signed.ok) return putAndRecord(base, signed.upload, file, onProgress);
+    const signed = await askToSign(`${base}/sign`, file, kind);
+    if (signed !== "not_signed_yet" && signed.ok) return putAndRecord(base, signed.upload, file, onProgress, kind);
 
     return throughApi;
   }
 
-  const signed = await askToSign(`${base}/sign`, file);
+  const signed = await askToSign(`${base}/sign`, file, kind);
 
   // A deployment that has not got the signed route yet cannot take a file this size at
   // all, and saying so is better than telling the desk the upload is broken.
@@ -156,7 +163,7 @@ export async function uploadAttachment(
 
   if (signed.ok === false) return signed;
 
-  return putAndRecord(base, signed.upload, file, onProgress);
+  return putAndRecord(base, signed.upload, file, onProgress, kind);
 }
 
 /** The signed path: the bytes to the bucket, then the API records what arrived. */
@@ -165,25 +172,27 @@ async function putAndRecord(
   upload: SignedUpload,
   file: File,
   onProgress: (percent: number) => void,
+  kind: AttachmentKind,
 ): Promise<UploadAnswer> {
   onProgress(5);
   const put = await putBytes(upload, file, (percent) => onProgress(5 + Math.round(percent * 0.9)));
   if (put !== null) return { ok: false, message: put };
 
   onProgress(95);
-  return record(base, upload, file, () => onProgress(100));
+  return record(base, upload, file, () => onProgress(100), kind);
 }
 
 /** Step one: what the API will accept, and where it wants the bytes. */
 async function askToSign(
   path: string,
   file: File,
+  kind: AttachmentKind,
 ): Promise<{ ok: true; upload: SignedUpload } | { ok: false; message: string } | "not_signed_yet"> {
   const answer = await fetch(path, {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ filename: file.name, mime_type: file.type, byte_size: file.size }),
+    body: JSON.stringify({ filename: file.name, mime_type: file.type, byte_size: file.size, kind }),
   }).catch(() => null);
 
   // The signed route is newer than this console: a 404 or 405 means this server does not
@@ -246,12 +255,13 @@ async function record(
   upload: SignedUpload,
   file: File,
   done: () => void,
+  kind: AttachmentKind,
 ): Promise<UploadAnswer> {
   const answer = await fetch(`${base}/record`, {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path: upload.path, filename: file.name, mime_type: file.type, byte_size: file.size }),
+    body: JSON.stringify({ path: upload.path, filename: file.name, mime_type: file.type, byte_size: file.size, kind }),
   }).catch(() => null);
 
   if (answer === null) return { ok: false, message: `رُفع «${file.name}» لكن لم يُسجَّل على الملاحظة. أعد المحاولة.` };
@@ -274,10 +284,11 @@ async function record(
 }
 
 /** The older route: one multipart body through the API, for a server without signing. */
-function uploadThroughApi(base: string, file: File, onProgress: (percent: number) => void): Promise<UploadAnswer> {
+function uploadThroughApi(base: string, file: File, onProgress: (percent: number) => void, kind: AttachmentKind): Promise<UploadAnswer> {
   return new Promise((resolve) => {
     const body = new FormData();
     body.append("file", file);
+    body.append("kind", kind);
 
     const request = new XMLHttpRequest();
     request.open("POST", base);

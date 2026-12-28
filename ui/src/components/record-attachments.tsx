@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+
+import type { AttachmentKind } from "@/lib/attachments";
 import { AlertCircle, Download, FileImage, FileText, Loader2, Paperclip, Trash2 } from "lucide-react";
 import {
   ATTACHMENT_ACCEPT,
@@ -24,6 +26,14 @@ import {
  * file's name in the sentence, because "the upload failed" over four files tells nobody
  * which one to try again.
  */
+/** The four kinds, in the order a visit produces them, and the words the doctor reads. */
+const ATTACHMENT_KINDS: { key: AttachmentKind; label: string }[] = [
+  { key: "imaging", label: "أشعة" },
+  { key: "lab", label: "تحاليل" },
+  { key: "report", label: "تقارير" },
+  { key: "other", label: "ملفات أخرى" },
+];
+
 export function RecordAttachments({
   providerId,
   recordId,
@@ -42,6 +52,9 @@ export function RecordAttachments({
   const [percent, setPercent] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  // What the next file is. An X-ray and a lab result are read for different reasons, and
+  // a single list of files made the doctor open them to find out which was which.
+  const [kind, setKind] = useState<AttachmentKind>("other");
 
   const add = async (file: File): Promise<void> => {
     const problem = attachmentProblem(file);
@@ -55,7 +68,7 @@ export function RecordAttachments({
     setBusy(file.name);
     setPercent(0);
 
-    const answer = await uploadAttachment(providerId, recordId, file, setPercent);
+    const answer = await uploadAttachment(providerId, recordId, file, setPercent, kind);
 
     setBusy(null);
     setPercent(0);
@@ -93,6 +106,21 @@ export function RecordAttachments({
         </p>
         {canAdd ? (
           <>
+            {/* What the file is, chosen before it is attached: the doctor knows it is an
+                X-ray, and the patient reads by that word rather than by the file name. */}
+            <select
+              value={kind}
+              disabled={busy !== null}
+              onChange={(event) => setKind(event.target.value as AttachmentKind)}
+              className="me-2 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[12px] text-[var(--ink)] disabled:opacity-40"
+              aria-label="نوع الملف"
+            >
+              {ATTACHMENT_KINDS.map((one) => (
+                <option key={one.key} value={one.key}>
+                  {one.label}
+                </option>
+              ))}
+            </select>
             <input
               ref={input}
               type="file"
@@ -139,8 +167,12 @@ export function RecordAttachments({
       ) : null}
 
       {attachments.length === 0 ? null : (
-        <ul className="divide-y divide-[var(--line-soft)]">
-          {attachments.map((attachment) => (
+        <div className="space-y-3">
+          {ATTACHMENT_KINDS.filter((one) => attachments.some((file) => (file.kind ?? "other") === one.key)).map((one) => (
+            <div key={one.key}>
+              <p className="mb-1 text-[11px] font-semibold text-[var(--muted)]">{one.label}</p>
+              <ul className="divide-y divide-[var(--line-soft)]">
+          {attachments.filter((file) => (file.kind ?? "other") === one.key).map((attachment) => (
             <li key={attachment.id} className="flex items-center gap-2 py-1.5">
               {attachment.mime_type.startsWith("image/") ? (
                 <FileImage size={14} className="shrink-0 text-[var(--muted)]" />
@@ -179,7 +211,10 @@ export function RecordAttachments({
               ) : null}
             </li>
           ))}
-        </ul>
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
 
       {canAdd ? (
