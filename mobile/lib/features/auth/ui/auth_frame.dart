@@ -271,7 +271,11 @@ class CoralWaveHeader extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: CustomPaint(
-        painter: _WavePainter(mirror: rtl),
+        painter: _WavePainter(
+          mirror: rtl,
+          from: AppColors.inkSafe(AppColors.primary),
+          to: AppColors.inkSafe(Branding.current.secondaryAccent),
+        ),
         // The centre's logo, or its name when it uploaded none: the band is the
         // centre's, and a band with a stand-in mark in it belongs to nobody.
         child: Padding(
@@ -319,9 +323,14 @@ class CoralWaveHeader extends StatelessWidget {
 
 /// The coral area, filled from the top down to a curve that flows into the page.
 class _WavePainter extends CustomPainter {
-  const _WavePainter({required this.mirror});
+  const _WavePainter({required this.mirror, required this.from, required this.to});
 
   final bool mirror;
+
+  /// The centre's two colours. Every word on this block is white, so both ends
+  /// of the fill are its own deep enough step: a pale brand still carries white.
+  final Color from;
+  final Color to;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -340,13 +349,20 @@ class _WavePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppColors.coral
+        ..shader = LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[from, to],
+        ).createShader(Offset.zero & size)
         ..isAntiAlias = true,
     );
   }
 
   @override
-  bool shouldRepaint(_WavePainter oldDelegate) => oldDelegate.mirror != mirror;
+  bool shouldRepaint(_WavePainter oldDelegate) =>
+      oldDelegate.mirror != mirror ||
+      oldDelegate.from != from ||
+      oldDelegate.to != to;
 }
 
 /// The heading, and the hairline that separates it from the fields.
