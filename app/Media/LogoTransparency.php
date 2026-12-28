@@ -9,36 +9,36 @@ namespace App\Media;
  *
  * A clinic's logo usually arrives as a JPEG, or as a PNG drawn on a white card: put either
  * of them on the console's coloured header and the logo is a white square with a picture
- * in it. This takes the white away - the near-white background and the soft edge around
- * the artwork - and leaves the drawing itself, so the same logo sits on the header, on the
- * sign-in screen and on a pale page without a card behind it.
+ * in it. This takes the white away and leaves the drawing itself, so the same logo sits on
+ * the header, on the sign-in screen and on a pale page without a card behind it.
  *
- * Nothing is invented: a pixel the artwork actually paints stays as it is, the background
- * becomes transparent, and the edge keeps a share of its alpha so the outline does not turn
- * into a staircase. A picture with no white background at all (a photograph of a façade, a
- * logo on a dark plate) comes back unchanged, and the caller keeps the original.
+ * Each pixel is the artwork seen through however much white is in front of it, so its
+ * alpha is how far it is from white and its colour is the artwork with that white divided
+ * back out. Dividing the white out is what keeps the ink its own colour: a stroke stays
+ * the colour the designer picked instead of turning pale, and the soft edge where it meets
+ * the card is the same ink at a lower share, not a rim of white.
  *
- * The edge is where a cut-out goes wrong. A pixel on the outline is the artwork seen over
- * white, so its own colour is mostly white: keep that colour and the outline reads as a
- * pale halo on every dark surface. Each edge pixel is therefore measured against the ink
- * it fades out of and its white share is divided back out, and the outermost sliver of the
- * fade is dropped. What is left blends into whatever colour sits behind it.
+ * The distance is measured against the ink the pixel belongs to, not against a fixed 255:
+ * a saturated ink reaches its own floor long before white, and measuring it against pure
+ * white would leave the middle of every stroke slightly transparent - the same dulling,
+ * only harder to see. A picture with no white background at all (a photograph of a façade,
+ * a logo on a dark plate) comes back unchanged, and the caller keeps the original.
  */
 final class LogoTransparency
 {
     /** At or above this, a pixel is the white card. */
     private const WHITE = 248;
 
-    /** Below this, a pixel is the artwork itself, not an edge fading into white. */
-    private const INK = 170;
+    /** Below this, a pixel is ink: the colour the artwork is drawn in. */
+    private const INK = 140;
 
-    /** The fade is never divided by less than this: a pale logo is still a logo. */
-    private const FLOOR = 90.0;
+    /** A window with less ink than this has no answer to give, and its pixels are card. */
+    private const INK_SHARE = 0.02;
 
-    /** The outermost sliver of the soft edge goes, which is where the pale rim lived. */
-    private const ERODE = 0.35;
+    /** The white distance is never divided by less than this, so a pale logo stays a logo. */
+    private const FLOOR = 30.0;
 
-    /** How far, in pixels, to look for the ink an edge fades out of. */
+    /** How far, in pixels, to look for the ink a pixel belongs to. */
     private const NEAR = 4;
 
     /**
@@ -93,37 +93,34 @@ final class LogoTransparency
                 $blue = $rgba & 0xFF;
                 $lightest = min($red, $green, $blue);
 
-                if ($lightest >= self::WHITE) {
+                $inkHere = self::inkAt($ink, $x, $y);
+
+                if ($lightest >= self::WHITE || $inkHere >= self::WHITE) {
                     imagesetpixel($image, $x, $y, imagecolorallocatealpha($image, 0, 0, 0, 127));
                     $removed++;
 
                     continue;
                 }
 
-                // How much of this pixel is ink: the white card takes no share of it, and
-                // the colour it fades out of says how far from white a full pixel is.
-                $denominator = max(255.0 - self::inkAt($ink, $x, $y), self::FLOOR);
-                $coverage = min(1.0, max(0.0, (255.0 - $lightest) / $denominator));
+                // How far this pixel is from white, measured against how far its own ink
+                // is: a full stroke comes out at 1, the card at 0, the edge in between.
+                $alpha = min(1.0, max(0.0, (255.0 - $lightest) / max(255.0 - $inkHere, self::FLOOR)));
 
-                if ($coverage < 1.0) {
-                    $coverage = max(0.0, ($coverage - self::ERODE) / (1.0 - self::ERODE));
-                }
-
-                if ($coverage <= 0.0) {
+                if ($alpha <= 0.0) {
                     imagesetpixel($image, $x, $y, imagecolorallocatealpha($image, 0, 0, 0, 127));
 
                     continue;
                 }
 
-                // The pixel is the artwork seen over white: take the white back out, so
-                // what is left is the artwork at its own share of alpha and no pale rim.
-                $white = (1.0 - $coverage) * 255.0;
+                // The pixel is the artwork seen over white: divide that white back out, so
+                // the ink keeps its own colour and the edge is ink at a lower share.
+                $white = (1.0 - $alpha) * 255.0;
                 imagesetpixel($image, $x, $y, imagecolorallocatealpha(
                     $image,
-                    self::channel(($red - $white) / $coverage),
-                    self::channel(($green - $white) / $coverage),
-                    self::channel(($blue - $white) / $coverage),
-                    (int) round(127 * (1.0 - $coverage)),
+                    self::channel(($red - $white) / $alpha),
+                    self::channel(($green - $white) / $alpha),
+                    self::channel(($blue - $white) / $alpha),
+                    (int) round(127 * (1.0 - $alpha)),
                 ));
             }
         }
@@ -147,13 +144,13 @@ final class LogoTransparency
     }
 
     /**
-     * The darkest ink within a few pixels of each point, on a quarter-size copy.
+     * The ink each part of the picture is drawn in, as an average on a quarter-size copy.
      *
-     * A soft edge is measured against the colour it fades out of. Reading that from the
-     * full picture for every pixel is the expensive part of this, and the answer does not
-     * change much over four pixels, so it is read once per four-pixel square.
+     * A logo is a handful of inks over one card, and the ink does not change from pixel to
+     * pixel, so the answer is read once per four-pixel square and shared. Reading it per
+     * pixel would be the expensive half of this for the same numbers.
      *
-     * @return array<int, array<int, float>> the ink colour's lightest channel, per cell
+     * @return array<int, array<int, float>>
      */
     private static function inkAround(\GdImage $image, int $width, int $height): array
     {
@@ -170,41 +167,40 @@ final class LogoTransparency
         imagecopyresampled($small, $image, 0, 0, 0, 0, $smallWidth, $smallHeight, $width, $height);
 
         $ink = [];
+        $isInk = [];
 
         for ($y = 0; $y < $smallHeight; $y++) {
-            $row = [];
-
             for ($x = 0; $x < $smallWidth; $x++) {
                 $rgba = imagecolorat($small, $x, $y);
                 $lightest = min(($rgba >> 16) & 0xFF, ($rgba >> 8) & 0xFF, $rgba & 0xFF);
-                // A cell with no ink in it offers no answer, so it steps out of the way.
-                $row[$x] = $lightest < self::INK ? (float) $lightest : 255.0;
-            }
 
-            $ink[$y] = $row;
+                if ($lightest <= self::INK) {
+                    $ink[$y][$x] = (float) $lightest;
+                    $isInk[$y][$x] = 1.0;
+
+                    continue;
+                }
+
+                $ink[$y][$x] = 0.0;
+                $isInk[$y][$x] = 0.0;
+            }
         }
 
         imagedestroy($small);
 
-        // Across, then down: a 3x3 window on the small copy is the four-pixel reach the
-        // full picture asked for, at a cost that does not grow with the picture.
-        foreach ($ink as $y => $row) {
-            $width2 = count($row);
+        // Two running sums over the ink cells, so the window costs the same wherever it is.
+        $sum = self::boxSum($ink, $smallWidth, $smallHeight);
+        $count = self::boxSum($isInk, $smallWidth, $smallHeight);
+        $cells = (2 * self::NEAR + 1) ** 2;
 
-            foreach ($row as $x => $value) {
-                $ink[$y][$x] = min($value, $row[max(0, $x - 1)], $row[min($width2 - 1, $x + 1)]);
-            }
-        }
+        for ($y = 0; $y < $smallHeight; $y++) {
+            for ($x = 0; $x < $smallWidth; $x++) {
+                $share = $count[$y][$x] / $cells;
 
-        $rows = count($ink);
-
-        foreach ($ink as $y => $row) {
-            foreach ($row as $x => $value) {
-                $ink[$y][$x] = min(
-                    $value,
-                    $ink[max(0, $y - 1)][$x],
-                    $ink[min($rows - 1, $y + 1)][$x],
-                );
+                // No ink in reach: this is card, and nothing here has a colour to keep.
+                $ink[$y][$x] = $share < self::INK_SHARE || $count[$y][$x] <= 0.0
+                    ? 255.0
+                    : $sum[$y][$x] / $count[$y][$x];
             }
         }
 
@@ -212,10 +208,53 @@ final class LogoTransparency
     }
 
     /**
-     * The ink around one pixel of the full picture.
+     * The sum over a square window around every cell of a map.
      *
-     * The map is read smoothly rather than in four-pixel squares: a square answer jumps at
-     * every boundary, and a jump in the coverage is a seam across the artwork.
+     * @param  array<int, array<int, float>>  $map
+     * @return array<int, array<int, float>>
+     */
+    private static function boxSum(array $map, int $width, int $height): array
+    {
+        $radius = self::NEAR;
+        $rows = [];
+
+        // Across first, into a padded row, then down over those rows.
+        for ($y = 0; $y < $height; $y++) {
+            $prefix = [0.0];
+
+            for ($x = 0; $x < $width; $x++) {
+                $prefix[$x + 1] = $prefix[$x] + $map[$y][$x];
+            }
+
+            for ($x = 0; $x < $width; $x++) {
+                $from = max(0, $x - $radius);
+                $to = min($width - 1, $x + $radius);
+                $rows[$y][$x] = $prefix[$to + 1] - $prefix[$from];
+            }
+        }
+
+        $sums = [];
+
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $total = 0.0;
+
+                for ($dy = max(0, $y - $radius); $dy <= min($height - 1, $y + $radius); $dy++) {
+                    $total += $rows[$dy][$x];
+                }
+
+                $sums[$y][$x] = $total;
+            }
+        }
+
+        return $sums;
+    }
+
+    /**
+     * The ink around one pixel of the full picture, read smoothly between cells.
+     *
+     * A cell-sized answer jumps at every boundary, and a jump in the alpha is a seam
+     * across the artwork.
      *
      * @param  array<int, array<int, float>>  $ink
      */

@@ -165,6 +165,13 @@ final class LogoTransparencyTest extends TestCase
         imagedestroy($image);
 
         $this->assertGreaterThan(0, $edge, 'the edge of the artwork is a soft edge');
+        // And the ink itself keeps the colour it was drawn in: the middle of a stroke is
+        // not made see-through by having its white divided out.
+        $core = imagecolorat($image, 20, 20);
+        $this->assertSame(0, ($core >> 24) & 0x7F, 'the middle of the artwork is opaque');
+        $this->assertSame(206, ($core >> 16) & 0xFF, 'the artwork keeps its red');
+        $this->assertSame(88, ($core >> 8) & 0xFF, 'the artwork keeps its green');
+        $this->assertSame(64, $core & 0xFF, 'the artwork keeps its blue');
         // The artwork here is red (about 84 luminance). An edge that kept its white would
         // sit near 255; anything under 200 is the artwork's own colour, not a rim.
         $this->assertLessThan(200, $luminance / $edge, 'the soft edge carries the artwork colour, not white');
