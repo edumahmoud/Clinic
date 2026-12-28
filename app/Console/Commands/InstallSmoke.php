@@ -140,7 +140,9 @@ final class InstallSmoke extends Command
         ]);
         $patientId = (string) ($patient['body']['patient']['id'] ?? '');
 
-        $slot = (string) (DB::table('appointment_slots')->where('offering_id', $offeringId)->where('status', 'open')->orderBy('starts_at')->value('id') ?? '');
+        // A slot that has not started: the API refuses a booking on one in the past, and the
+        // published week can open before the walk runs.
+        $slot = (string) (DB::table('appointment_slots')->where('offering_id', $offeringId)->where('status', 'open')->where('starts_at', '>', now())->orderBy('starts_at')->value('id') ?? '');
 
         $desk = $this->call_($kernel, 'POST', "/api/v1/providers/{$provider}/appointments", [
             'slot_id' => $slot, 'patient_id' => $patientId,
@@ -155,7 +157,8 @@ final class InstallSmoke extends Command
 
         // 8. a booking from the app
         $appSlot = (string) (DB::table('appointment_slots')->where('offering_id', $offeringId)
-            ->where('status', 'open')->where('id', '!=', $slot)->orderBy('starts_at')->value('id') ?? '');
+            ->where('status', 'open')->where('starts_at', '>', now())
+            ->where('id', '!=', $slot)->orderBy('starts_at')->value('id') ?? '');
 
         // A second person books from their own phone: the app's booking is the patient's
         // own account taking a slot. The phone code that makes it is the app's own door;
