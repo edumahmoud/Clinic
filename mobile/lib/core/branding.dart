@@ -1,6 +1,12 @@
+import 'dart:convert';
+import 'dart:io' show HttpClient;
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'config.dart';
+import 'media.dart';
+import 'storage/cache_store.dart';
 import 'net/api_client.dart';
 import 'net/api_exception.dart';
 import 'theme/app_theme.dart';
@@ -59,6 +65,120 @@ class Branding {
   /// first frame. A test that never loads it keeps the app's neutral defaults.
   static Branding current = const Branding();
 
+  // ---------------------------------------------------------------- the copy
+  // The phone keeps the last answer, so a launch paints the centre's name,
+  // colour and mark on the first frame instead of a blank band that fills in a
+  // second later. The network still answers every launch; this is what the
+  // screen shows while it does.
+  static const String _payloadKey = 'branding.payload';
+  static const String _logoKey = 'branding.logo';
+
+  static Uint8List? _logoBytes;
+  static String? _logoBytesAddress;
+
+  /// The logo's bytes, when this phone already has the picture at [address].
+  static Uint8List? logoBytesFor(String? address) {
+    final String key = (address ?? '').trim();
+    if (key.isEmpty || _logoBytesAddress != key) {
+      return null;
+    }
+    return _logoBytes;
+  }
+
+  /// What this phone kept from the last launch, or null on a first run.
+  static Future<Branding?> readCache(CacheStore cache) async {
+    try {
+      final CacheEntry? entry = await cache.read(_payloadKey);
+      final Object? data = entry?.data;
+      if (data is! Map<String, dynamic>) {
+        return null;
+      }
+      final Branding branding = Branding.fromJson(data);
+      if (branding.providerId.trim().isEmpty) {
+        return null;
+      }
+      final CacheEntry? logo = await cache.read(_logoKey);
+      final Object? logoData = logo?.data;
+      if (logoData is Map<String, dynamic>) {
+        final String address = '${logoData['address'] ?? ''}'.trim();
+        final String encoded = '${logoData['base64'] ?? ''}'.trim();
+        if (address.isNotEmpty && encoded.isNotEmpty) {
+          _logoBytes = base64Decode(encoded);
+          _logoBytesAddress = address;
+        }
+      }
+      return branding;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Keeps this answer, and the logo it names, for the next launch.
+  static Future<void> keep(CacheStore? cache, Branding branding) async {
+    if (cache == null) {
+      return;
+    }
+    try {
+      await cache.put(_payloadKey, branding.toJson());
+      final String address = mediaUrl(branding.logoFor(onColour: true)) ?? '';
+      if (address.isEmpty) {
+        return;
+      }
+      final Uint8List? bytes = await _download(address);
+      if (bytes == null || bytes.isEmpty) {
+        return;
+      }
+      _logoBytes = bytes;
+      _logoBytesAddress = address;
+      await cache.put(_logoKey, <String, Object?>{
+        'address': address,
+        'base64': base64Encode(bytes),
+      });
+    } catch (_) {
+      // A phone that cannot keep it still runs: the next launch asks again.
+    }
+  }
+
+  static Future<Uint8List?> _download(String address) async {
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final HttpClientRequest request = await client.getUrl(Uri.parse(address));
+      final HttpClientResponse response = await request.close();
+      if (response.statusCode != 200) {
+        return null;
+      }
+      final List<int> bytes = <int>[];
+      await for (final List<int> chunk in response) {
+        bytes.addAll(chunk);
+      }
+      return Uint8List.fromList(bytes);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// The fields as the API named them, so the copy on the phone is the same
+  /// shape as the answer it came from.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'provider_id': providerId,
+    'name_ar': name,
+    'name_en': name,
+    'display_name': name,
+    'slogan': slogan,
+    'color': color == null ? null : _hex(color!),
+    'secondary_color': secondaryColor == null ? null : _hex(secondaryColor!),
+    'logo_url': logoUrl,
+    'logo_transparent_url': logoTransparentUrl,
+  };
+
+  static String _hex(Color colour) {
+    final int value = colour.toARGB32() & 0xFFFFFF;
+    return '#${value.toRadixString(16).padLeft(6, '0')}';
+  }
+
   /// Bumped whenever [current] changes, so the app repaints the palette and the
   /// titles it draws from it. A centre can change its colour and its logo while
   /// the phone is in a pocket; the app reads them again when it comes back.
@@ -114,7 +234,7 @@ class Branding {
   /// A build belongs to one centre, so it names it: the answer is that centre's
   /// face even on a deployment that serves several. A build that names no centre
   /// asks without one and takes the answer the platform gives.
-  static Future<Branding?> load(ApiClient api) async {
+  static Future<Branding?> load(ApiClient api, {CacheStore? cache}) async {
     final String centre = AppConfig.centerProviderId.trim();
 
     try {
@@ -122,7 +242,9 @@ class Branding {
         '/branding',
         query: centre.isEmpty ? null : <String, String>{'provider': centre},
       );
-      return Branding.fromJson(json);
+      final Branding branding = Branding.fromJson(json);
+      await keep(cache, branding);
+      return branding;
     } on ApiException {
       return null;
     } finally {
@@ -141,6 +263,7 @@ class Branding {
     ApiClient api, {
     bool force = false,
     Duration minGap = const Duration(minutes: 1),
+    CacheStore? cache,
   }) async {
     final DateTime? asked = _lastAsked;
 
@@ -150,7 +273,7 @@ class Branding {
       return false;
     }
 
-    final Branding? branding = await load(api);
+    final Branding? branding = await load(api, cache: cache);
 
     if (branding == null) {
       return false;
