@@ -136,7 +136,9 @@ final class InstallFromScratchTest extends TestCase
 
         $this->assertNotSame('', $patient, 'the desk registered the patient');
 
-        $firstSlot = (string) DB::table('appointment_slots')->where('offering_id', $offering)->where('status', 'open')->orderBy('starts_at')->value('id');
+        // The first slot that has not started: the API refuses a booking on a slot in the
+        // past, and the published week can open before the suite runs.
+        $firstSlot = (string) DB::table('appointment_slots')->where('offering_id', $offering)->where('status', 'open')->where('starts_at', '>', now())->orderBy('starts_at')->value('id');
 
         $deskBooking = $this->postJson("/api/v1/providers/{$provider}/appointments", [
             'slot_id' => $firstSlot,
