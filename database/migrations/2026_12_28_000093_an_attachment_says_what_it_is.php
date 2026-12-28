@@ -27,7 +27,7 @@ return new class extends Migration
         });
 
         DB::statement(
-            "ALTER TABLE `medical_record_attachments` ADD CONSTRAINT `medical_record_attachments_kind_chk` "
+            'ALTER TABLE `medical_record_attachments` ADD CONSTRAINT `medical_record_attachments_kind_chk` '
             ."CHECK (`kind` is null or `kind` in ('imaging','lab','report','other'))"
         );
     }
