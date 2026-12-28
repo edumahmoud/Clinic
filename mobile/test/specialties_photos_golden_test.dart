@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:clinicflow/core/media.dart';
 import 'package:clinicflow/features/departments/ui/departments_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,7 +40,9 @@ Map<String, Uint8List> _pictures() {
   for (int i = 0; i < 5; i++) {
     final File file = File('test/goldens/specialty/spec_$i.webp');
     if (file.existsSync()) {
-      map['https://api.test/api/v1/specialties/spec-$i/photo'] =
+      // The address the app itself builds from the path the API answers, so the
+      // map keys are the URLs the screen will ask for.
+      map[mediaUrl('/api/v1/specialties/spec-$i/photo')!] =
           file.readAsBytesSync();
     }
   }
