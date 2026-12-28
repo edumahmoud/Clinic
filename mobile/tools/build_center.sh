@@ -83,7 +83,7 @@ fi
 
 # The launcher icon is the brand's own lockup on the coral band's colour, not
 # the centre's square upload: that square is the in-app mark only.
-python3 tools/make_launcher_icon.py assets/branding/itqan_logo.png
+python3 tools/make_launcher_icon.py assets/branding/center_icon.png "${CENTRE_COLOUR:-#FFFFFF}"
 
 SYMBOLS="${SYMBOLS_DIR:-$ROOT/build/symbols/$(echo "$PACKAGE" | tr '.' '-')}"
 mkdir -p "$SYMBOLS"

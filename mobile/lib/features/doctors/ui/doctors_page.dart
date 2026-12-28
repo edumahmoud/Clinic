@@ -544,34 +544,15 @@ class _DoctorCardState extends State<DoctorCard> {
   }
 }
 
-/// The line under the name: the work the doctor gives, and the speciality only
-/// when there is no work to name. A centre's every doctor is a dentist, so the
-/// word "أسنان" on each card says nothing the page has not said already.
-String _specialtyLine(CenterDoctor doctor) {
-  // One word, the doctor's own general specialty: the services they give are
-  // on their page, where there is room to read them.
-  final String specialty = (doctor.specialty ?? '').trim();
-  // Every doctor in a centre is a dentist: the word on its own is not work, so
-  // it never takes the line under the name.
-  const Set<String> generic = <String>{
-    'أسنان',
-    'اسنان',
-    'الأسنان',
-    'طب أسنان',
-    'أسنان عام',
-    'dentist',
-    'dentistry',
-    'dental',
-  };
-  if (specialty.isEmpty || generic.contains(specialty.toLowerCase())) {
-    // No specialty on the doctor's record, or nothing but the word every
-    // dentist shares: the line stays empty rather than borrowing the name of
-    // an offering. «ابتسامة» and «كشف» are things the centre sells, not what
-    // the doctor is.
-    return '';
-  }
-  return specialty;
-}
+/// The line under the name: the speciality the centre wrote on the doctor's
+/// record, printed as it was written.
+///
+/// A fixed list of words used to be hidden here - «أسنان», «طب أسنان» and the
+/// English spellings - on the theory that every doctor in a centre is a dentist.
+/// That is the centre's own description of its own doctor, and a dentist who is
+/// described as «أسنان» had a blank line under his name for it. The word is
+/// shown; a doctor with no speciality on record has an empty line.
+String _specialtyLine(CenterDoctor doctor) => (doctor.specialty ?? '').trim();
 
 /// The doctor cards in two columns, so a card keeps the shape of a tile
 /// instead of stretching into a full-width band.
