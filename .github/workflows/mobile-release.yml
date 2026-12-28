@@ -192,9 +192,20 @@ jobs:
             draw magick || draw convert
           fi
 
+          # The file name is load-bearing: flutter_launcher_icons reads a name of the
+          # form flutter_launcher_icons-<flavor>.yaml as a per-flavour config and writes
+          # android/app/src/<flavor>/res, which Gradle never packs - this project has no
+          # flavours, so build 52 drew the right icon into a directory no APK contains.
+          # A plain name keeps it in src/main/res, the one the build uses.
+          sha256sum "${ICON_ASSET}" | tee icon-source-before.txt
           printf 'flutter_launcher_icons:\n  image_path: "%s"\n  android: true\n  ios: false\n  adaptive_icon_background: "#FFFFFF"\n  adaptive_icon_foreground: "%s"\n' \
-              "${ICON_ASSET}" "${ICON_ASSET}" > flutter_launcher_icons-centre.yaml
-          dart run flutter_launcher_icons -f flutter_launcher_icons-centre.yaml
+              "${ICON_ASSET}" "${ICON_ASSET}" > icons-centre.yaml
+          dart run flutter_launcher_icons -f icons-centre.yaml
+          sha256sum "${ICON_ASSET}" | tee icon-source-after.txt
+          # The splash is the same picture: flutter_native_splash reads mobile/pubspec.yaml,
+          # whose image and android_12.image are this file, so the system paints the
+          # centre's mark before Flutter starts, in light and in dark.
+          dart run flutter_native_splash:create
           defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
 
           if [ -n "${API_BASE_URL}" ]; then
