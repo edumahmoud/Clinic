@@ -1220,3 +1220,117 @@ export function useArchive(providerId: string | null, from: string, to: string):
     loadMore: () => setPage((held) => held + 1),
   };
 }
+
+/**
+ * One row of `GET /me/doctor/appointments`: the doctor's own day.
+ *
+ * The API decides what this doctor may do to each visit and sends it as `can`, so the
+ * screen offers only what the server would accept. The rows are the doctor's own: the
+ * endpoint filters on their profile, which is the whole reason it exists.
+ */
+export interface DoctorRow {
+  id: string;
+  ref: string;
+  date: string;
+  time: string;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  patientName: string;
+  serviceName: string;
+  paymentState: string | null;
+  canStart: boolean;
+  canComplete: boolean;
+}
+
+interface DoctorApiRow {
+  id: string;
+  booking_reference?: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  patient_name?: string | null;
+  service_name?: string | null;
+  payment_state?: string | null;
+  can?: Record<string, boolean>;
+}
+
+const mapDoctorRow = (row: DoctorApiRow): DoctorRow => {
+  const start = new Date(row.starts_at.replace(" ", "T") + "Z");
+  const end = new Date(row.ends_at.replace(" ", "T") + "Z");
+  const minutes = Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())
+    ? 0
+    : Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
+
+  return {
+    id: row.id,
+    ref: row.booking_reference ?? "",
+    date: visitDay(row.starts_at, FALLBACK_TIMEZONE),
+    time: clockIn(row.starts_at, FALLBACK_TIMEZONE),
+    durationMinutes: minutes,
+    status: statusOf(row.status),
+    patientName: row.patient_name ?? "",
+    serviceName: row.service_name ?? "",
+    paymentState: row.payment_state ?? null,
+    canStart: row.can?.start === true,
+    canComplete: row.can?.complete === true,
+  };
+};
+
+/** The doctor's own day, read from the doctor's own endpoint. */
+export function useDoctorDay(day: string, poll = false): {
+  rows: DoctorRow[];
+  state: LoadState;
+  error: string | null;
+  reload: () => void;
+} {
+  const [rows, setRows] = useState<DoctorRow[]>([]);
+  const [state, setState] = useState<LoadState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+
+    const read = async (): Promise<void> => {
+      setState((current) => (current === "ready" ? current : "loading"));
+
+      try {
+        const body = await get<{ data?: DoctorApiRow[] }>(
+          `me/doctor/appointments?from=${day}&to=${day}`,
+          true,
+        );
+
+        if (!live) return;
+
+        setRows((body.data ?? []).map(mapDoctorRow));
+        setState("ready");
+        setError(null);
+      } catch (failure) {
+        if (!live) return;
+
+        setState("error");
+        setError(failure instanceof Error ? failure.message : "تعذر تحميل مواعيد اليوم");
+      }
+    };
+
+    void read();
+
+    return () => {
+      live = false;
+    };
+  }, [day, tick]);
+
+  useEffect(() => {
+    if (!poll) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") setTick((one) => one + 1);
+    }, 60000);
+
+    return () => window.clearInterval(timer);
+  }, [poll]);
+
+  const reload = useCallback(() => setTick((one) => one + 1), []);
+
+  return { rows, state, error, reload };
+}

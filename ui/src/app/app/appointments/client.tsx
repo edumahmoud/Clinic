@@ -21,6 +21,7 @@ import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from 
 import { useSession } from "@/components/session";
 import { useCatalogue } from "@/lib/centre";
 import { DayGrid } from "@/components/day-grid";
+import DoctorDay from "./doctor-day";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 
 import { canTransition } from "@/lib/permissions";
@@ -71,7 +72,7 @@ const nowMinutes = (): number => {
   return hour * 60 + minute;
 };
 
-export default function AppointmentsPage() {
+function CentreAppointments() {
   const { profile, branchId, providerId } = useSession();
   const catalogue = useCatalogue(providerId);
   const router = useRouter();
@@ -313,3 +314,17 @@ export default function AppointmentsPage() {
 }
 
 /** What the call centre recorded, said in the desk's own words. */
+
+/**
+ * The screen the role actually works from.
+ *
+ * A doctor reads their own day through the doctor's own endpoint; everyone else reads
+ * the centre's day exactly as before. The two are separate components so neither one's
+ * reads run for the other: a hook cannot be skipped, and a doctor's screen that still
+ * fetched the centre's list would be the bug this replaced.
+ */
+export default function AppointmentsPage() {
+  const { profile } = useSession();
+
+  return profile?.id === "doctor" ? <DoctorDay /> : <CentreAppointments />;
+}
