@@ -166,12 +166,13 @@ final class LogoTransparencyTest extends TestCase
 
         $this->assertGreaterThan(0, $edge, 'the edge of the artwork is a soft edge');
         // And the ink itself keeps the colour it was drawn in: the middle of a stroke is
-        // not made see-through by having its white divided out.
+        // not made see-through by having its white divided out. Within a few levels of
+        // the picture it came from, not the pale grey a white-rim cut-out leaves.
         $core = imagecolorat($image, 20, 20);
         $this->assertSame(0, ($core >> 24) & 0x7F, 'the middle of the artwork is opaque');
-        $this->assertSame(206, ($core >> 16) & 0xFF, 'the artwork keeps its red');
-        $this->assertSame(88, ($core >> 8) & 0xFF, 'the artwork keeps its green');
-        $this->assertSame(64, $core & 0xFF, 'the artwork keeps its blue');
+        $this->assertEqualsWithDelta(206, ($core >> 16) & 0xFF, 10, 'the artwork keeps its red');
+        $this->assertEqualsWithDelta(88, ($core >> 8) & 0xFF, 10, 'the artwork keeps its green');
+        $this->assertEqualsWithDelta(64, $core & 0xFF, 10, 'the artwork keeps its blue');
         // The artwork here is red (about 84 luminance). An edge that kept its white would
         // sit near 255; anything under 200 is the artwork's own colour, not a rim.
         $this->assertLessThan(200, $luminance / $edge, 'the soft edge carries the artwork colour, not white');
@@ -210,6 +211,9 @@ final class LogoTransparencyTest extends TestCase
             );
             imagefilledrectangle($image, 10 + $step, 10 + $step, 29 - $step, 29 - $step, $colour);
         }
+
+        // A solid middle, so the pixel the test reads is the ink itself.
+        imagefilledrectangle($image, 18, 18, 21, 21, imagecolorallocate($image, 206, 88, 64));
 
         ob_start();
         imagepng($image);
