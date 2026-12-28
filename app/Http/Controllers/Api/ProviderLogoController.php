@@ -48,13 +48,7 @@ final class ProviderLogoController extends Controller
             'supervisor_required',
         );
 
-        $request->validate([
-            'logo' => ['required', 'image', 'max:2048'],
-            // Whether to keep a second copy with the background taken out. The manager
-            // decides at upload time, and the answer is yes unless they say otherwise: a
-            // logo on a white card is the shape most logos arrive in.
-            'transparent' => ['sometimes', 'boolean'],
-        ]);
+        $request->validate(['logo' => ['required', 'image', 'max:2048']]);
 
         $file = $request->file('logo');
 
@@ -70,10 +64,9 @@ final class ProviderLogoController extends Controller
         $bytes = $image['bytes'];
 
         // A logo drawn on white becomes a white square the moment it is put on a coloured
-        // header, so the upload keeps a second copy with that background taken out - when
-        // the manager asked for one. A PNG that was already transparent has nothing to
-        // remove and gets no second copy either.
-        $stripped = $request->boolean('transparent', true) ? LogoTransparency::strip($bytes) : null;
+        // header, so the upload keeps a second copy with that background taken out. A PNG
+        // that was already transparent has nothing to remove and gets no second copy.
+        $stripped = LogoTransparency::strip($bytes);
 
         $now = now();
 
