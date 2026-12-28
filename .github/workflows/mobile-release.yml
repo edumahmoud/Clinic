@@ -294,15 +294,31 @@ jobs:
           SPLASH_COLOUR_DARK="${CENTRE_SPLASH_COLOUR_DARK:-#121212}"
           check_colour "${SPLASH_COLOUR}" centre_splash_colour
           check_colour "${SPLASH_COLOUR_DARK}" centre_splash_colour_dark
+          # The splash picture is square, with the mark at two thirds of it.
+          #
+          # Android draws the launch icon in a square box and masks it to a circle
+          # inside that box: a wide picture is scaled to the box's width and its
+          # sides are cut off, which is what a 1320x763 mark did on a phone. The
+          # artwork is padded to a square, transparent, with the mark centred in
+          # the inner two thirds, so the whole mark survives the mask.
+          square_mark() { # $1 path under assets/branding
+            local file="$1" longest side
+            longest="$(identify -format '%[fx:max(w,h)]' "${file}")"
+            side="$(python3 -c "print(int(round(${longest} * 1.5)))")"
+            convert "${file}" -background none -gravity center -extent "${side}x${side}" "${file}"
+            identify -format "%f %wx%h\n" "${file}"
+          }
           SPLASH_IMAGE="${ICON_ASSET}"
           if [ -n "${CENTRE_SPLASH_LIGHT}" ]; then
             SPLASH_IMAGE="assets/branding/splash_mark_light.png"
             copy_in "${CENTRE_SPLASH_LIGHT}" splash_mark_light.png
+            square_mark "${SPLASH_IMAGE}"
           fi
           SPLASH_IMAGE_DARK="${SPLASH_IMAGE}"
           if [ -n "${CENTRE_SPLASH_DARK}" ]; then
             SPLASH_IMAGE_DARK="assets/branding/splash_mark_dark.png"
             copy_in "${CENTRE_SPLASH_DARK}" splash_mark_dark.png
+            square_mark "${SPLASH_IMAGE_DARK}"
           fi
           # flutter_native_splash takes a flavour NAME after -f and reads
           # flutter_native_splash-<name>.yaml, writing android/app/src/<name>/res -
