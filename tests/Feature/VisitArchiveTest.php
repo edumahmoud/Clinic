@@ -38,7 +38,7 @@ final class VisitArchiveTest extends TestCase
             'a visit from a day that is over is not a row to work from',
         );
 
-        $today = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from='.now()->format('Y-m-d').'&to='.now()->format('Y-m-d'))->assertOk();
+        $today = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from='.now()->setTimezone('Africa/Cairo')->format('Y-m-d').'&to='.now()->setTimezone('Africa/Cairo')->format('Y-m-d'))->assertOk();
 
         $this->assertNotNull(
             collect($today->json('data'))->firstWhere('id', $context['appointment']),
@@ -168,6 +168,11 @@ final class VisitArchiveTest extends TestCase
 
         // Today, at an hour that has passed: still a day to work, and late enough to be
         // recorded as a no-show.
+        // The centre's own day, at the hour the centre is in: the list reads a day on the
+        // branch's clock, so a visit written on the UTC date is yesterday's visit for a
+        // Cairo centre once UTC passes ten in the evening.
+        $startedAt = now()->setTimezone('Africa/Cairo')->startOfHour()->setTimezone('UTC');
+
         $appointment = $this->makeAppointment(
             $provider,
             $branch,
@@ -175,8 +180,8 @@ final class VisitArchiveTest extends TestCase
             $doctor,
             $patient,
             null,
-            now()->format('Y-m-d').' 09:00:00',
-            now()->format('Y-m-d').' 09:30:00',
+            $startedAt->format('Y-m-d H:i:s'),
+            $startedAt->copy()->addMinutes(30)->format('Y-m-d H:i:s'),
         );
 
         return [

@@ -8,6 +8,7 @@ use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\DayBounds;
 use App\Support\FeatureGate;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -40,6 +41,12 @@ final class DoctorAppointmentController extends Controller
         $from = $request->query('from');
         $to = $request->query('to');
         $status = $request->query('status');
+        // The centre this doctor works in, so their day is read on the centre's clock:
+        // a profile carries no provider of its own, the offering it works under does.
+        $providerId = (string) DB::table('doctor_service_branches')
+            ->where('doctor_profile_id', $profileId)
+            ->value('provider_id');
+        $bounds = DayBounds::range($providerId, is_string($from) ? $from : null, is_string($to) ? $to : null);
 
         $rows = DB::table('appointments as a')
             ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
@@ -49,8 +56,8 @@ final class DoctorAppointmentController extends Controller
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->where('a.doctor_profile_id', $profileId)
-            ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
-            ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
+            ->when($bounds !== null, static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $bounds[0]))
+            ->when($bounds !== null && $to !== null, static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $bounds[1]))
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
             ->orderBy('a.starts_at')
             ->get([

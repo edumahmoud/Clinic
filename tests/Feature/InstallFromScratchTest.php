@@ -136,7 +136,9 @@ final class InstallFromScratchTest extends TestCase
 
         $this->assertNotSame('', $patient, 'the desk registered the patient');
 
-        $firstSlot = (string) DB::table('appointment_slots')->where('offering_id', $offering)->where('status', 'open')->orderBy('starts_at')->value('id');
+        // The first slot that has not started: the API refuses a booking on a slot in the
+        // past, and the published week can open before the suite runs.
+        $firstSlot = (string) DB::table('appointment_slots')->where('offering_id', $offering)->where('status', 'open')->where('starts_at', '>', now())->orderBy('starts_at')->value('id');
 
         $deskBooking = $this->postJson("/api/v1/providers/{$provider}/appointments", [
             'slot_id' => $firstSlot,
@@ -153,6 +155,7 @@ final class InstallFromScratchTest extends TestCase
         $appSlot = (string) DB::table('appointment_slots')
             ->where('offering_id', $offering)
             ->where('status', 'open')
+            ->where('starts_at', '>', now())
             ->where('id', '!=', $firstSlot)
             ->orderBy('starts_at')
             ->value('id');
@@ -241,7 +244,9 @@ final class InstallFromScratchTest extends TestCase
 
         // The money was taken today, whatever day the visit is for: the report counts
         // ledger entries in the range it is asked about.
-        $paidOn = now()->toDateString();
+        // The centre's own day: the report reads a day on the branch's clock, and the cash
+        // taken at eleven at night is on the next day's date in Cairo, not this one's.
+        $paidOn = now()->setTimezone('Africa/Cairo')->format('Y-m-d');
         $revenue = $this->getJson("/api/v1/providers/{$provider}/reports/revenue?from={$paidOn}&to={$paidOn}")->assertOk();
         $totals = (array) $revenue->json('totals');
 
