@@ -304,13 +304,24 @@ jobs:
             SPLASH_IMAGE_DARK="assets/branding/splash_mark_dark.png"
             copy_in "${CENTRE_SPLASH_DARK}" splash_mark_dark.png
           fi
+          # flutter_native_splash takes a flavour NAME after -f and reads
+          # flutter_native_splash-<name>.yaml, writing android/app/src/<name>/res -
+          # the same trap the launcher icon fell into. Without -f it reads
+          # mobile/pubspec.yaml and writes src/main/res, so this build writes its
+          # splash values into pubspec.yaml before generating.
           {
-            printf 'flutter_native_splash:\n  color: "%s"\n  color_dark: "%s"\n  image: "%s"\n  image_dark: "%s"\n  android_12:\n    image: "%s"\n    image_dark: "%s"\n    color: "%s"\n    color_dark: "%s"\n    icon_background_color: "%s"\n' \
-              "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}" "${SPLASH_IMAGE}" "${SPLASH_IMAGE_DARK}" \
-              "${SPLASH_IMAGE}" "${SPLASH_IMAGE_DARK}" "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}" "${SPLASH_COLOUR}"
-          } > splash-centre.yaml
-          cat splash-centre.yaml
-          dart run flutter_native_splash:create -f splash-centre.yaml
+            printf 'flutter_native_splash:\n'
+            printf '  color: "%s"\n  color_dark: "%s"\n' "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}"
+            printf '  image: "%s"\n  image_dark: "%s"\n' "${SPLASH_IMAGE}" "${SPLASH_IMAGE_DARK}"
+            printf '  android_12:\n'
+            printf '    image: "%s"\n    image_dark: "%s"\n' "${SPLASH_IMAGE}" "${SPLASH_IMAGE_DARK}"
+            printf '    color: "%s"\n    color_dark: "%s"\n    icon_background_color: "%s"\n' \
+              "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}" "${SPLASH_COLOUR}"
+          } > splash-block.txt
+          cat splash-block.txt
+          python3 -c "import pathlib; p=pathlib.Path('pubspec.yaml'); t=p.read_text(); b=pathlib.Path('splash-block.txt').read_text(); s=t.index('flutter_native_splash:'); e=t.index(chr(10)+'flutter:', s); p.write_text(t[:s]+b+t[e:])"
+          sed -n '/^flutter_native_splash:/,/^flutter:/p' pubspec.yaml
+          dart run flutter_native_splash:create
           defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
 
           if [ -n "${API_BASE_URL}" ]; then
