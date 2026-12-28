@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, BadgeCheck, Bell, CalendarCheck, CalendarDays, CalendarPlus, ChartNoAxesCombined, ChevronDown, ClipboardList, FileHeart, Hospital, LayoutDashboard, LogOut, MapPin, Megaphone, Menu, PhoneCall, Search, Settings, ShieldCheck, Sparkles, Stethoscope, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
+import { Archive, BadgeCheck, Bell, CalendarCheck, CalendarDays, CalendarPlus, ChartNoAxesCombined, ChevronDown, ClipboardList, FileHeart, Hourglass, Hospital, LayoutDashboard, LogOut, MapPin, Megaphone, Menu, PhoneCall, Search, Settings, ShieldCheck, Sparkles, Stethoscope, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,6 +20,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   calls: PhoneCall,
   desk: CalendarCheck,
   appointments: CalendarDays,
+  waiting: Hourglass,
   archive: Archive,
   patients: Users,
   records: FileHeart,
@@ -63,7 +64,7 @@ const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   // Taking a booking, making the calls those bookings still owe, and reading the diary
   // they produced are one job with three screens, so they are one section: a person who
   // books a visit needs the queue that calls it and the day it lands in.
-  { label: "الحجز والمواعيد", keys: ["book", "calls", "appointments"] },
+  { label: "الحجز والمواعيد", keys: ["book", "calls", "appointments", "waiting"] },
   { label: "المرضى والسجلات", keys: ["patients", "records"] },
   { label: "العيادة", keys: ["doctors", "schedule", "services", "specialties", "branches"] },
   { label: "الإدارة", keys: ["finance", "reports", "team", "messages", "settings"] },

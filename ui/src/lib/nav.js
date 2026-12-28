@@ -13,6 +13,9 @@ export const NAV_ITEMS = [
   { key: "book", label: "حجز موعد", href: "/app/book", group: "booking" },
   { key: "calls", label: "تأكيد الحجز", href: "/app/calls", group: "booking" },
   { key: "appointments", label: "المواعيد المؤكدة", href: "/app/appointments", group: "booking" },
+  // The patients in the clinic now, on their own entry: a visit is started from here,
+  // so it is the doctor's second screen rather than a row inside the day list.
+  { key: "waiting", label: "في الانتظار", href: "/app/appointments/waiting", group: "booking" },
   { key: "archive", label: "أرشيف المواعيد", href: "/app/archive", group: "booking" },
   { key: "desk", label: "مكتب الاستقبال", href: "/app/desk", group: "main" },
   { key: "patients", label: "المرضى", href: "/app/patients", group: "main" },
@@ -101,6 +104,9 @@ export function canScreen(profile, screen) {
     case "appointments":
     case "patients":
       return supervisor || has("booking") || has("operations") || has("clinical");
+    // Who is in the clinic now, and the start of their visit: the clinical grant, and
+    // the owner. Narrower than the day list on purpose - the desk reads the day, it does
+    // not start a visit - and the API narrows it again to the doctor's own visits.
     // The clinical note itself is decided per visit by the API, never by this id; the
     // section is offered to the grant that names the medical file and shows only what
     // the API hands back.
@@ -108,6 +114,7 @@ export function canScreen(profile, screen) {
     // the manager's word, and the API refuses everyone else on the same rule.
     case "messages":
       return supervisor;
+    case "waiting":
     case "records":
       return supervisor || has("clinical");
     // The catalogue and the doctor's week are the `staff` surface, all of it.

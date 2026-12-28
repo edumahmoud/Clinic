@@ -25,11 +25,6 @@ export default function DoctorDay() {
   const [anchor, setAnchor] = useState(() => todayInBranch());
   const isToday = anchor === todayInBranch();
   const { rows, state, error, reload } = useDoctorDay(anchor, isToday);
-  // Two lists on one screen: the day's appointments, and the patients waiting in the
-  // clinic. A visit is started from the waiting list, because that is where the person
-  // is; the confirmed appointments stay exactly the list they were.
-  const waiting = rows.filter((row) => row.status === "checked_in");
-  const rest = rows.filter((row) => row.status !== "checked_in");
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -93,63 +88,6 @@ export default function DoctorDay() {
       {state === "error" ? null : rows.length === 0 ? (
         <p className="px-3 py-6 text-center text-[12px] text-[var(--muted)]">لا مواعيد لك في هذا اليوم.</p>
       ) : (
-        <div className="space-y-7">
-          {/* The day, as it was: the appointments the desk booked, in time order. */}
-          <DayTable
-            title="المواعيد المؤكدة"
-            rows={rest}
-            busy={busy}
-            onStart={start}
-            empty="لا مواعيد مؤكدة في هذا اليوم."
-          />
-          {/* Who is in the clinic now, on their own list: the doctor starts a visit from
-              here, so the patients waiting are one glance rather than a row found among
-              the day's appointments. */}
-          <DayTable
-            title="في الانتظار"
-            rows={waiting}
-            busy={busy}
-            onStart={start}
-            empty="لا أحد في الانتظار الآن."
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * One list of the doctor's day.
- *
- * Both sections are the same table, because they are the same visits at different
- * moments: an appointment is read the same way whether it is still ahead or the patient
- * is already in the clinic. The start action is offered only where the server says it
- * would accept it (`canStart`), so a row the doctor cannot start shows a dash.
- */
-function DayTable({
-  title,
-  rows,
-  busy,
-  onStart,
-  empty,
-}: {
-  title: string;
-  rows: DoctorRow[];
-  busy: string | null;
-  onStart: (row: DoctorRow) => void;
-  empty: string;
-}) {
-  return (
-    <section>
-      <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-[var(--ink)]">
-        {title}
-        <span className="text-[12px] font-normal text-[var(--muted)]">{rows.length}</span>
-      </h2>
-      {rows.length === 0 ? (
-        <p className="border-y border-[var(--line)] px-3 py-5 text-center text-[12px] text-[var(--muted)]">
-          {empty}
-        </p>
-      ) : (
         <div className="overflow-x-auto border-y border-[var(--line)]">
           <table className="w-full text-start text-[13px]">
             <thead>
@@ -181,7 +119,7 @@ function DayTable({
                         type="button"
                         className="btn btn-primary btn-sm"
                         disabled={busy === row.id}
-                        onClick={() => onStart(row)}
+                        onClick={() => void start(row)}
                       >
                         <Play size={14} /> بدء الزيارة
                       </button>
@@ -195,6 +133,6 @@ function DayTable({
           </table>
         </div>
       )}
-    </section>
+    </div>
   );
 }

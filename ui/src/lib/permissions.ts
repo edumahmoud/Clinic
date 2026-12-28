@@ -50,6 +50,7 @@ export type ScreenKey =
   | "calls"
   | "desk"
   | "appointments"
+  | "waiting"
   | "archive"
   | "patients"
   | "records"
