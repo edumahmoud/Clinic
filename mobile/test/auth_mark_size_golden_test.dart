@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:clinicflow/core/branding.dart';
 import 'package:clinicflow/features/auth/ui/auth_frame.dart';

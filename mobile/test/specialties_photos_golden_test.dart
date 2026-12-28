@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:clinicflow/core/media.dart';
 import 'package:clinicflow/features/departments/ui/departments_page.dart';
