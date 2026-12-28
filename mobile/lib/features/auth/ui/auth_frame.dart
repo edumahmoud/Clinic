@@ -273,8 +273,7 @@ class CoralWaveHeader extends StatelessWidget {
       child: CustomPaint(
         painter: _WavePainter(
           mirror: rtl,
-          from: AppColors.inkSafe(AppColors.primary),
-          to: AppColors.inkSafe(Branding.current.secondaryAccent),
+          colour: AppColors.inkSafe(AppColors.primary),
         ),
         // The centre's logo, or its name when it uploaded none: the band is the
         // centre's, and a band with a stand-in mark in it belongs to nobody.
@@ -323,14 +322,13 @@ class CoralWaveHeader extends StatelessWidget {
 
 /// The coral area, filled from the top down to a curve that flows into the page.
 class _WavePainter extends CustomPainter {
-  const _WavePainter({required this.mirror, required this.from, required this.to});
+  const _WavePainter({required this.mirror, required this.colour});
 
   final bool mirror;
 
-  /// The centre's two colours. Every word on this block is white, so both ends
-  /// of the fill are its own deep enough step: a pale brand still carries white.
-  final Color from;
-  final Color to;
+  /// The centre's own colour, flat. Every word on this block is white, so a pale
+  /// brand is drawn in its own deep enough step instead of washing the words out.
+  final Color colour;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -349,22 +347,14 @@ class _WavePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        // A shader has no reading direction of its own, so the two ends are plain
-        // corners and the wave's own mirror carries the direction.
-        ..shader = LinearGradient(
-          begin: mirror ? Alignment.topRight : Alignment.topLeft,
-          end: mirror ? Alignment.bottomLeft : Alignment.bottomRight,
-          colors: <Color>[from, to],
-        ).createShader(Offset.zero & size)
+        ..color = colour
         ..isAntiAlias = true,
     );
   }
 
   @override
   bool shouldRepaint(_WavePainter oldDelegate) =>
-      oldDelegate.mirror != mirror ||
-      oldDelegate.from != from ||
-      oldDelegate.to != to;
+      oldDelegate.mirror != mirror || oldDelegate.colour != colour;
 }
 
 /// The heading, and the hairline that separates it from the fields.
