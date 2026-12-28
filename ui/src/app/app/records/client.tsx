@@ -1,6 +1,7 @@
 "use client";
 
 import { VISIT_COUNT, counted, visitState } from "@/lib/format";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
@@ -201,7 +202,15 @@ export default function RecordsPage() {
           ) : (
             <>
               <div className="flex max-w-[680px] flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line)] pb-3">
-                <p className="text-[15px] font-semibold text-[var(--ink)]">{visit.patientName}</p>
+                {/* The patient's name is the way to the rest of them: a visit is one
+                    page of a file, and the doctor reading it is the one who needs the
+                    other pages. */}
+                <Link
+                  href={`/app/patients/${encodeURIComponent(visit.patientId)}/medical-file`}
+                  className="text-[15px] font-semibold text-[var(--brand)] underline decoration-[var(--brand)]/40 underline-offset-2 hover:decoration-[var(--brand)]"
+                >
+                  {visit.patientName}
+                </Link>
                 <p className="text-[12px] text-[var(--muted)]">
                   {visit.doctorName} · {visit.serviceName} · {time12(visit.time)}
                 </p>
