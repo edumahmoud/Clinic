@@ -25,6 +25,7 @@ class AuthScaffold extends StatelessWidget {
     this.topAction,
     this.showBack = true,
     this.headerRatio = 0.44,
+    this.markScale = 0.65,
     super.key,
   });
 
@@ -46,6 +47,11 @@ class AuthScaffold extends StatelessWidget {
   final Widget? topAction;
   final bool showBack;
   final double headerRatio;
+
+  /// The mark's share of the coral band. The default is the size he picked when
+  /// he saw it; a test renders the older share beside it so the difference is a
+  /// number and not a memory.
+  final double markScale;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +89,7 @@ class AuthScaffold extends StatelessWidget {
     // The size he chose when he saw it: two thirds of the coral, which is the
     // mark's own proportion on the centre's artwork rather than a stamp in the
     // middle of a wide band.
-    final double markSize = band * 0.65;
+    final double markSize = band * markScale;
 
     return Scaffold(
       backgroundColor: Colors.white,
