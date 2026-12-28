@@ -294,17 +294,17 @@ jobs:
           SPLASH_COLOUR_DARK="${CENTRE_SPLASH_COLOUR_DARK:-#121212}"
           check_colour "${SPLASH_COLOUR}" centre_splash_colour
           check_colour "${SPLASH_COLOUR_DARK}" centre_splash_colour_dark
-          # The splash picture is square, with the mark at two thirds of it.
+          # The splash picture is square, with the mark inside the inner 59%.
           #
           # Android draws the launch icon in a square box and masks it to a circle
           # inside that box: a wide picture is scaled to the box's width and its
           # sides are cut off, which is what a 1320x763 mark did on a phone. The
-          # artwork is padded to a square, transparent, with the mark centred in
-          # the inner two thirds, so the whole mark survives the mask.
+          # artwork is padded to a square, transparent, with the mark centred well
+          # inside the mask's 66% circle, so the whole mark survives it.
           square_mark() { # $1 path under assets/branding
             local file="$1" longest side
             longest="$(identify -format '%[fx:max(w,h)]' "${file}")"
-            side="$(python3 -c "print(int(round(${longest} * 1.5)))")"
+            side="$(python3 -c "print(int(round(${longest} * 1.7)))")"
             convert "${file}" -background none -gravity center -extent "${side}x${side}" "${file}"
             identify -format "%f %wx%h\n" "${file}"
           }
