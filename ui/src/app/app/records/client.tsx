@@ -20,7 +20,8 @@ import {
 import { time12 } from "@/lib/format";
 import { RecordAttachments } from "@/components/record-attachments";
 import { useRecordAttachments } from "@/lib/attachments";
-import { useProviderPatient, useTodayVisits } from "@/lib/visits";
+import { useProviderPatient, useTodayVisits, type Visit } from "@/lib/visits";
+import { recordsScope, writesThisVisit } from "@/lib/records-scope";
 
 const ORDER_LABEL: Record<string, string> = {
   lab: "تحليل",
@@ -47,7 +48,14 @@ export default function RecordsPage() {
   const { visits, state, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [selected, setSelected] = useState<string | null>(null);
 
-  const current = selected ?? visits.find((visit) => visit.status === "completed")?.id ?? visits[0]?.id ?? null;
+  // A doctor's screen is their own visits, and nothing else: the note is the visit's own
+  // doctor's to write, the server refuses anyone else, and a list that opens on somebody
+  // else's visit shows a read-only screen to the one person who could have written it.
+  const doctorProfileId = profile?.doctorProfileId ?? null;
+  // The rule lives in `lib/records-scope.js` so a test can hold it to account.
+  const mine = recordsScope(visits, doctorProfileId) as Visit[];
+
+  const current = selected ?? mine.find((visit) => visit.status === "completed")?.id ?? mine[0]?.id ?? null;
   const { record, history, state: recordState, reload: reloadRecord } = useMedicalRecord(providerId, current);
   // The attachments belong to the note, so they are read for the note that is open.
   const { attachments, reload: reloadAttachments } = useRecordAttachments(providerId, record?.id ?? null);
@@ -60,8 +68,8 @@ export default function RecordsPage() {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { orders } = useMedicalOrders(providerId, current);
-  const visit = visits.find((row) => row.id === current);
-  const ownVisit = visit !== undefined && profile?.doctorProfileId !== null && profile?.doctorProfileId !== undefined && visit.doctorId === profile.doctorProfileId;
+  const visit = mine.find((row) => row.id === current);
+  const ownVisit = writesThisVisit(visit, doctorProfileId);
 
   const save = async (): Promise<void> => {
     if (providerId === null || current === null) return;
@@ -101,7 +109,7 @@ export default function RecordsPage() {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[20px] font-semibold text-[var(--ink)]">السجلات الطبية</h1>
           <span className="text-[12px] tabular-nums text-[var(--muted)]">
-            {state === "loading" ? "جارٍ التحميل" : counted(visits.length, VISIT_COUNT)}
+            {state === "loading" ? "جارٍ التحميل" : counted(mine.length, VISIT_COUNT)}
           </span>
         </div>
       </header>
@@ -113,11 +121,11 @@ export default function RecordsPage() {
             opened note on the other. A clinical note is a document and a day can hold ten
             visits, so the page itself does not grow past the fold. */}
         <section className="xl:col-span-4 xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
-          {visits.length === 0 ? (
+          {mine.length === 0 ? (
             <p className="border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">لا زيارات في هذا اليوم.</p>
           ) : (
             <ul>
-              {visits.map((row) => (
+              {mine.map((row) => (
                 <li key={row.id}>
                   <button
                     type="button"
