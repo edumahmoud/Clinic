@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:clinicflow/core/branding.dart';
 import 'package:clinicflow/features/auth/ui/auth_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +33,23 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// The centre as the platform describes it, so the band draws its real logo.
+void _centre() {
+  Branding.apply(
+    Branding.fromJson(<String, dynamic>{
+      'provider_id': 'provider-centre',
+      'name_ar': 'إتقان',
+      'name_en': 'Itqan',
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'color': '#ce5840',
+      'logo_url': 'https://api.test/logo.png',
+      'logo_transparent_url': 'https://api.test/logo-transparent.png',
+    }),
+  );
+}
+
 Future<void> _shoot(WidgetTester tester, double scale, String file) async {
+  _centre();
   final Harness harness = Harness(backend: FakeBackend());
   await harness.signIn();
   await tester.pumpWidget(
