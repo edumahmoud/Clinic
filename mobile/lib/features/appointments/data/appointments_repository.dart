@@ -5,6 +5,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
 import '../../marketplace/data/marketplace_repository.dart' show Cached;
 import '../models/appointment.dart';
+import '../models/prescription.dart';
 import '../models/queue_place.dart';
 
 /// The patient's own appointments and the clinical notes that come with them.
@@ -198,13 +199,6 @@ class AppointmentsRepository {
         .toList(growable: false);
   }
 
-  /// The profile the patient's own medical file carries: blood group,
-  /// allergies, the medication they are on, and any long-standing condition.
-  ///
-  /// `GET /me/medical-file` is the one route that answers this for the patient
-  /// themselves, and it is the same answer the provider's copy of the file is
-  /// built from - so the account screen and the medical file cannot disagree.
-  /// Null when the API has nothing recorded for them yet.
   /// The patient writes their own health profile. The API owns the rules; the
   /// answer is its profile, so the screen draws what was actually stored.
   Future<Map<String, dynamic>?> saveMedicalFileProfile(
@@ -218,6 +212,37 @@ class AppointmentsRepository {
     return profile;
   }
 
+  /// The prescription this visit produced, as the patient reads it.
+  ///
+  /// The API answers a chain - the original and every amendment - and `current` is the
+  /// one to take: a corrected prescription is the same script, written again, not a
+  /// second prescription. No prescription is not an error: it is null.
+  Future<Prescription?> prescription(String appointmentId) async {
+    try {
+      final json = await _api.get(
+        '/me/appointments/$appointmentId/prescriptions',
+      );
+      final current = json['current'];
+      if (current is! Map<String, dynamic>) {
+        return null;
+      }
+
+      return Prescription.fromJson(current);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// The profile the patient's own medical file carries: blood group,
+  /// allergies, the medication they are on, and any long-standing condition.
+  ///
+  /// `GET /me/medical-file` is the one route that answers this for the patient
+  /// themselves, and it is the same answer the provider's copy of the file is
+  /// built from - so the account screen and the medical file cannot disagree.
+  /// Null when the API has nothing recorded for them yet.
   Future<Map<String, dynamic>?> medicalFileProfile() async {
     final json = await _api.get('/me/medical-file');
     final profile = json['profile'];

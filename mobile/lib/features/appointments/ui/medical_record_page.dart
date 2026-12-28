@@ -9,6 +9,7 @@ import '../../../core/widgets/state_views.dart';
 import '../data/appointment_view.dart';
 import '../models/appointment.dart';
 import 'medical_orders_list.dart';
+import '../models/prescription.dart';
 
 /// One visit's clinical note, on a page of its own.
 ///
@@ -44,6 +45,7 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
   List<MedicalRecordAttachment> _attachments =
       const <MedicalRecordAttachment>[];
   List<MedicalOrder> _orders = const <MedicalOrder>[];
+  Prescription? _prescription;
 
   @override
   void didChangeDependencies() {
@@ -84,6 +86,9 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
       final orders = await scope.appointments.orders(
         widget.view.appointment.id,
       );
+      final prescription = await scope.appointments.prescription(
+        widget.view.appointment.id,
+      );
       if (!mounted) {
         return;
       }
@@ -91,6 +96,7 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
         _record = record;
         _attachments = attachments;
         _orders = orders;
+        _prescription = prescription;
         _loading = false;
       });
     } catch (error) {
@@ -117,12 +123,16 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
       final orders = await scope.appointments.orders(
         widget.view.appointment.id,
       );
+      final prescription = await scope.appointments.prescription(
+        widget.view.appointment.id,
+      );
       if (!mounted) {
         return;
       }
       setState(() {
         _attachments = attachments;
         _orders = orders;
+        _prescription = prescription;
         _loading = false;
       });
     } catch (error) {
@@ -212,6 +222,19 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
                         color: AppColors.muted,
                       ),
                     ),
+                  ],
+                  if (_prescription != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      l10n.t('record.prescription'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    _PrescriptionCard(prescription: _prescription!),
                   ],
                   const SizedBox(height: AppSpacing.xl),
                   Text(
@@ -366,5 +389,85 @@ class _AttachmentTile extends StatelessWidget {
     return l10n.t(key, <String, Object?>{
       'value': formatSize(attachment.byteSize, locale),
     });
+  }
+}
+
+/// The prescription as the patient reads it: one card per drug, with the dose and the
+/// instructions beside it, because a drug name alone is not a prescription.
+class _PrescriptionCard extends StatelessWidget {
+  const _PrescriptionCard({required this.prescription});
+
+  final Prescription prescription;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (prescription.doctorName != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Text(
+                prescription.doctorName!,
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ),
+          for (final line in prescription.lines) ...<Widget>[
+            Text(
+              line.drugName,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            if (<String?>[
+              line.dose,
+              line.frequency,
+              line.duration,
+              line.quantity,
+            ].any((one) => one != null))
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
+                child: Text(
+                  <String?>[
+                    line.dose,
+                    line.frequency,
+                    line.duration,
+                    line.quantity,
+                  ].whereType<String>().join(' · '),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ),
+            if (line.instructions != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  line.instructions!,
+                  style: const TextStyle(fontSize: 12, height: 1.4),
+                ),
+              ),
+          ],
+          if (prescription.instructions != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                prescription.instructions!,
+                style: const TextStyle(fontSize: 12, height: 1.4),
+              ),
+            ),
+          if (prescription.lines.isEmpty)
+            Text(
+              l10n.t('record.prescriptionEmpty'),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+        ],
+      ),
+    );
   }
 }
