@@ -851,6 +851,9 @@ class FakeBackend {
     }
     if (path.startsWith('/marketplace/providers/') &&
         path.endsWith('/specialties')) {
+      if (specialtyRows != null) {
+        return _json(<String, dynamic>{'data': specialtyRows});
+      }
       if (failSpecialties) {
         return _json(<String, dynamic>{'message': 'Server Error'}, 500);
       }
