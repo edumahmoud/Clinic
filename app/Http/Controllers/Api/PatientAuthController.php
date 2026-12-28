@@ -315,8 +315,8 @@ final class PatientAuthController extends Controller
             'patient' => $patient === null ? null : [
                 'id' => (string) $patient->id,
                 'display_name' => (string) $patient->display_name,
-                'birthdate' => $this->birthdate(((array) $patient)['birthdate'] ?? null),
-                'age' => $this->age(((array) $patient)['birthdate'] ?? null),
+                'birthdate' => $this->birthdate(((array) $patient)['date_of_birth'] ?? null),
+                'age' => $this->age(((array) $patient)['date_of_birth'] ?? null),
                 // The account picture, so a signed-in app draws the face it already has
                 // instead of asking the profile for it again.
                 // Drawn now, from the row that holds the bytes, so a link is never

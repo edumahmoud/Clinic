@@ -38,8 +38,8 @@ final class ProfileController extends Controller
             'patient' => [
                 'id' => (string) $row['id'],
                 'display_name' => (string) $row['display_name'],
-                'birthdate' => $this->birthdate($row['birthdate'] ?? null),
-                'age' => $this->age($row['birthdate'] ?? null),
+                'birthdate' => $this->birthdate($row['date_of_birth'] ?? null),
+                'age' => $this->age($row['date_of_birth'] ?? null),
                 'phone' => $row['phone'],
                 'locale' => (string) $row['locale'],
                 'status' => (string) $row['status'],
@@ -102,7 +102,7 @@ final class ProfileController extends Controller
                 // The patient's own spelling wins over what the desk typed, and the
                 // date of birth the desk took is kept when they give none.
                 'display_name' => (string) $data['display_name'],
-                'birthdate' => $claimed['birthdate'] ?? ($data['birthdate'] ?? null),
+                'date_of_birth' => $claimed['date_of_birth'] ?? ($data['birthdate'] ?? null),
                 'locale' => (string) ($data['locale'] ?? ($claimed['locale'] ?? 'ar')),
                 'updated_at' => now(),
             ]);
