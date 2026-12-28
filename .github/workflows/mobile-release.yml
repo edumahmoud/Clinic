@@ -352,7 +352,9 @@ jobs:
           # version was frozen at 1.0.50+51, which made every APK the same
           # version and left the phone refusing the install.
           VERSION_NAME="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
-          BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}"
+          # Diagnostic build: versionCode 1, so it can never collide with anything
+          # already on the phone, whatever the release run number happens to be.
+          BUILD_NUMBER="1"
           echo "version: ${VERSION_NAME}+${BUILD_NUMBER}"
           if [ -n "${API_BASE_URL}" ]; then
             flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
@@ -410,6 +412,8 @@ jobs:
             echo
             echo "- الملف: ${APK} (${BYTES} بايت)"
             echo "- معرّف الحزمة: com.clinicflow.itqan.b (مختلف عن التطبيق الأساسي، فبيركب جنبه مش مكانه)"
+            echo "- الاسم على الهاتف: «إتقان B» — عشان يفرّق بينه وبين التطبيق الأساسي"
+            echo "- versionCode: 1 (عشان ميتعارضش مع أي حاجة متثبتة)"
             echo "- نفس الكود ونفس المفتاح ونفس كل حاجة في البناء 61، والفرق الوحيد هو معرّف الحزمة."
             echo "- الغرض: لو ركب على الهاتف اللي بيرفض 61، يبقى الرفض متعلق باسم الحزمة com.clinicflow.itqan على الجهاز، مش بالكود."
             echo "- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1"
