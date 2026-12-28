@@ -61,7 +61,7 @@ final class MedicalRecordAttachments
     /**
      * @return array<string, mixed>
      */
-    public function store(string $providerId, string $recordId, string $actorId, UploadedFile $file): array
+    public function store(string $providerId, string $recordId, string $actorId, UploadedFile $file, ?string $kind = null): array
     {
         $this->assertDurableStorage();
 
@@ -103,6 +103,9 @@ final class MedicalRecordAttachments
             'appointment_id' => (string) $record['appointment_id'],
             'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
             'mime_type' => $mime,
+            // What the file is, as the person uploading it said. A client that does not
+            // say leaves the column's own default: a file is still a file.
+            'kind' => $this->kind($kind),
             'byte_size' => $size,
             'disk' => $this->disk(),
             'path' => $path,
@@ -177,6 +180,7 @@ final class MedicalRecordAttachments
         string $filename,
         string $mimeType,
         int $byteSize,
+        ?string $kind = null,
     ): array {
         $this->assertDurableStorage();
         $record = $this->assertAuthor($providerId, $recordId, $actorId);
@@ -228,6 +232,7 @@ final class MedicalRecordAttachments
             'appointment_id' => (string) $record['appointment_id'],
             'filename' => mb_substr($filename, 0, 255),
             'mime_type' => $mimeType,
+            'kind' => $this->kind($kind),
             'byte_size' => $byteSize,
             'disk' => $this->disk(),
             'path' => $path,
@@ -353,6 +358,14 @@ final class MedicalRecordAttachments
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
+    /** The four kinds a file can be, and the default when the client names none. */
+    private function kind(?string $kind): string
+    {
+        $wanted = is_string($kind) ? trim($kind) : '';
+
+        return in_array($wanted, ['imaging', 'lab', 'report', 'other'], true) ? $wanted : 'other';
+    }
+
     private function present(
         string $providerId,
         string $recordId,
@@ -365,6 +378,7 @@ final class MedicalRecordAttachments
             'id' => (string) $row['id'],
             'filename' => (string) $row['filename'],
             'mime_type' => (string) $row['mime_type'],
+            'kind' => (string) ($row['kind'] ?? 'other'),
             'byte_size' => (int) $row['byte_size'],
             'checksum_sha256' => (string) $row['checksum_sha256'],
             'uploaded_by_user_id' => (string) $row['uploaded_by_user_id'],

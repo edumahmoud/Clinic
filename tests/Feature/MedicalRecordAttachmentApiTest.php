@@ -56,6 +56,34 @@ final class MedicalRecordAttachmentApiTest extends TestCase
         $download->assertOk();
     }
 
+    public function test_a_file_says_what_it_is_and_says_other_when_it_does_not(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        // The doctor names the kind: an X-ray is an image, a blood test is a lab result.
+        $imaging = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('xray.png', 80, 'image/png'),
+            'kind' => 'imaging',
+        ])->assertCreated();
+
+        $imaging->assertJsonPath('attachment.kind', 'imaging');
+
+        // A client that has not learned the field yet still uploads, and the file reads
+        // as «other» rather than as nothing.
+        $plain = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('note.pdf', 60, 'application/pdf'),
+        ])->assertCreated();
+
+        $plain->assertJsonPath('attachment.kind', 'other');
+
+        // A kind the product does not have is refused rather than stored as something else.
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('odd.pdf', 60, 'application/pdf'),
+            'kind' => 'invoice',
+        ])->assertStatus(422);
+    }
+
     public function test_patient_consent_allows_external_doctor_to_read_batched_visit_attachments(): void
     {
         config(['gates.G-03.enabled' => true]);
