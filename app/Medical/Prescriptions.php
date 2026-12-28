@@ -257,6 +257,12 @@ final class Prescriptions
         if (! app(ClinicalAccess::class)->mayWrite($providerId, (string) $appointment['id'], $actorId)) {
             throw new MedicalRefused('not_the_appointment_doctor', 403);
         }
+        // A visit that is over is a record, not a draft: nobody writes into a previous
+        // visit, his own or a colleague's. A change to it is a correction that points at
+        // what it corrects, and the old words stay exactly as they were.
+        if (! in_array((string) ($appointment['status'] ?? ''), ['checked_in', 'in_progress'], true)) {
+            throw new MedicalRefused('visit_closed', 403);
+        }
     }
 
     /**

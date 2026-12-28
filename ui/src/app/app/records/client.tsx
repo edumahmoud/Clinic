@@ -96,6 +96,11 @@ export default function RecordsPage() {
   const { orders } = useMedicalOrders(providerId, current);
   const visit = mine.find((row) => row.id === current);
   const ownVisit = writesThisVisit(visit, doctorProfileId);
+  // A visit that is over is a record, not a draft. Its doctor reads it and writes nothing:
+  // not his own earlier visit, and not a colleague's. A change to it is a correction, made
+  // from the visit being worked on, and the old words stay as they were.
+  const visitOpen = visit !== undefined && (visit.status === "checked_in" || visit.status === "in_progress");
+  const mayWrite = ownVisit && visitOpen;
 
   // The end of the visit is the doctor's own act, on the doctor's own route: the API
   // refuses anyone else, and refuses a visit that has not started.
@@ -238,7 +243,7 @@ export default function RecordsPage() {
               ) : record === null && form !== "new" ? (
                 <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-6">
                   <p className="text-[14px] text-[var(--muted)]">لا ملاحظة مسجّلة لهذه الزيارة.</p>
-                  {ownVisit ? (
+                  {mayWrite ? (
                     <button type="button" onClick={() => setForm("new")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
                       اكتب ملاحظة الزيارة
                     </button>
@@ -278,7 +283,7 @@ export default function RecordsPage() {
                     providerId={providerId ?? ""}
                     recordId={record.id}
                     attachments={attachments}
-                    canAdd={ownVisit}
+                    canAdd={mayWrite}
                     onChanged={reloadAttachments}
                   />
                   {history.length > 1 ? (
@@ -286,7 +291,7 @@ export default function RecordsPage() {
                       عُدّلت {history.length - 1} مرة. الأصل محفوظ كما كُتب، وكل تصحيح يضاف بعده.
                     </p>
                   ) : null}
-                  {ownVisit && form !== "correct" ? (
+                  {mayWrite && form !== "correct" ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -323,7 +328,7 @@ export default function RecordsPage() {
               <PrescriptionBlock
                 providerId={providerId}
                 appointmentId={visit.id}
-                ownVisit={ownVisit}
+                ownVisit={mayWrite}
                 patientId={visit.patientId}
                 patientName={visit.patientName}
                 doctorId={visit.doctorId}
