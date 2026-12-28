@@ -13,6 +13,7 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../auth/ui/phone_verify.dart';
 import '../../appointments/ui/my_plan_page.dart';
+import '../../medical_file/ui/patient_file_edit_page.dart';
 import '../../medical_file/ui/patient_file_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
@@ -223,9 +224,11 @@ class _AccountPageState extends State<AccountPage> {
                     _ActionRow(
                       icon: Icons.monitor_heart_outlined,
                       label: l10n.t('health.title'),
+                      // The patient's own answers, editable - not the file the
+                      // centre keeps. The row below this one is the file.
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const PatientFilePage(),
+                          builder: (_) => const PatientFileEditPage(),
                         ),
                       ),
                     ),
