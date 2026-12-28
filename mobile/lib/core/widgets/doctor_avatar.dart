@@ -7,10 +7,10 @@ import 'initials_avatar.dart';
 
 /// The doctor's face on every card that shows one.
 ///
-/// In order: the photo the API sends, one of the six illustrations when the
-/// gender is known, and a circle of initials until then. The illustration is
-/// picked from the doctor's id, so the same doctor always gets the same face
-/// and two doctors of the same gender do not look alike.
+/// In order: the photo the API sends, then a circle of initials in the
+/// doctor's own tint. There are no bundled illustrations: the app carries no
+/// picture of a person it invented, and a doctor without a photo is read by
+/// name rather than by a stand-in face.
 class DoctorAvatar extends StatelessWidget {
   const DoctorAvatar({
     required this.name,

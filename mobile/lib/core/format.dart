@@ -2,20 +2,14 @@ import 'package:intl/intl.dart';
 
 import 'clock.dart';
 
-/// What the patient sees on a service card. The catalogue calls a visit a
-/// "كشف"; the app says what the visit is for and drops the word.
-String cleanServiceName(String name) {
-  var text = name.trim();
-  for (final String prefix in <String>['كشف وفحص', 'كشف', 'فحص']) {
-    if (text == prefix) {
-      continue;
-    }
-    if (text.startsWith('$prefix ')) {
-      text = text.substring(prefix.length).trim();
-    }
-  }
-  return text;
-}
+/// What the patient sees on a service card: the name the centre wrote.
+///
+/// The app used to strip «كشف», «فحص» and «كشف وفحص» from the front of every
+/// service name, on the theory that the word said nothing. It is the centre's
+/// own word for its own service, and a service really called «كشف وفحص» came
+/// out of the card as nothing at all. The name is printed as the manager typed
+/// it, trimmed of the spaces around it and nothing else.
+String cleanServiceName(String name) => name.trim();
 
 const String _arabicIndic = '٠١٢٣٤٥٦٧٨٩';
 const String _persian = '۰۱۲۳۴۵۶۷۸۹';

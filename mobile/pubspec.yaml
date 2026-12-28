@@ -34,33 +34,35 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.6
 
-# The app's own mark: an adaptive icon for Android's launchers and the splash
-# the system paints before Flutter starts. A centre's build overrides the
-# launcher icon through tools/build_center.sh.
+# The launcher icon and the splash the system paints before Flutter starts.
+#
+# Both come from the centre's mark, never from art of our own: a centre's build
+# writes its logo to assets/branding/center_icon.png through tools/build_center.sh,
+# and the file that ships here is the neutral mark - a plain medical cross - used
+# when a centre has no logo. The app carries no picture that names a brand other
+# than the centre's.
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: assets/branding/itqan_icon.png
-  adaptive_icon_background: assets/branding/itqan_background.png
-  adaptive_icon_foreground: assets/branding/itqan_foreground.png
+  image_path: assets/branding/center_icon.png
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/branding/center_icon.png
   min_sdk_android: 21
 
 flutter_native_splash:
   color: "#FFFFFF"
-  image: assets/branding/itqan_splash.png
+  image: assets/branding/center_icon.png
   android_12:
-    image: assets/branding/itqan_splash.png
+    image: assets/branding/center_icon.png
     color: "#FFFFFF"
     icon_background_color: "#FFFFFF"
 
 flutter:
   uses-material-design: true
-  assets:
-    # The centre's logo is dropped here by tools/build_center.sh; the file that
-    # ships in the repo is the neutral mark, used only when nothing is passed.
-    # No picture of a specialty, a service or a doctor ships in the app: those
-    # come from the API, and a row without one gets a neutral plate.
-    - assets/branding/
+  # No picture ships in the app: the centre's mark, the doctors' photos and the
+  # services' plates all come from the API at run time. assets/branding/ holds the
+  # artwork the launcher icon and the splash are generated from at build time, so
+  # it is not a bundle asset.
   fonts:
     - family: IBMPlexSansArabic
       fonts:

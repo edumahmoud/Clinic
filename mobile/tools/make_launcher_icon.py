@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Build the launcher icon from the brand lockup.
+"""Build the launcher icon from the centre's mark.
 
-    python3 tools/make_launcher_icon.py [assets/branding/itqan_logo.png]
+    python3 tools/make_launcher_icon.py [assets/branding/center_icon.png] [bg]
 
-The lockup is used exactly as shipped: its own colours, both words, no plate,
+The mark is used exactly as shipped: its own colours, its own words, no plate,
 no recolouring, no substitute mark. Only its size is ours. It sits on the
-palette's coral, which is the colour of the auth band.
+background given as the second argument - the centre's own colour for a centre
+build, white for the neutral mark the repository ships - and the app carries no
+picture of its own: nothing here names or depicts a brand other than the
+centre's.
 
 The adaptive icon is a 108dp canvas with a 72dp safe zone; the lockup is scaled
 so that its furthest ink from the centre lands just inside the safe circle, so
@@ -71,12 +74,14 @@ def centred(canvas: Image.Image, art: Image.Image) -> Image.Image:
 
 
 def main() -> int:
-    source = Path(sys.argv[1] if len(sys.argv) > 1 else "assets/branding/itqan_logo.png")
+    source = Path(sys.argv[1] if len(sys.argv) > 1 else "assets/branding/center_icon.png")
     if not source.is_file():
         print(f"lockup not found: {source}")
         return 2
     root = Path(__file__).resolve().parent.parent
     art = ink_box(Image.open(source).convert("RGBA"))
+    background = sys.argv[2] if len(sys.argv) > 2 else "#FFFFFF"
+    plate = tuple(int(background.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)) + (255,)
 
     # Scale that keeps every ink pixel inside the safe circle.
     fraction = ink_radius_fraction(art)
@@ -91,7 +96,7 @@ def main() -> int:
             centred(canvas, fitted(art, width)).save(target, "PNG")
 
     for folder, size in LEGACY_SIZES.items():
-        canvas = Image.new("RGBA", (size, size), CORAL)
+        canvas = Image.new("RGBA", (size, size), plate)
         target = res / folder / "ic_launcher.png"
         if target.parent.is_dir():
             centred(canvas, fitted(art, round(size * 0.86))).save(target, "PNG")
@@ -99,7 +104,7 @@ def main() -> int:
     store = root / "assets" / "branding" / "launcher_512.png"
     store.parent.mkdir(parents=True, exist_ok=True)
     centred(
-        Image.new("RGBA", (STORE_SIZE, STORE_SIZE), CORAL),
+        Image.new("RGBA", (STORE_SIZE, STORE_SIZE), plate),
         fitted(art, round(STORE_SIZE * 0.80)),
     ).save(store, "PNG")
 
@@ -108,7 +113,7 @@ def main() -> int:
     colours.write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         "<resources>\n"
-        '    <color name="ic_launcher_background">#E25845</color>\n'
+        f'    <color name="ic_launcher_background">{background}</color>\n'
         "</resources>\n",
         encoding="utf-8",
     )

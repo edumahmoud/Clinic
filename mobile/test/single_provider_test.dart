@@ -107,7 +107,9 @@ void main() {
     await settle(tester);
 
     expect(find.byType(DoctorPage), findsOneWidget);
-    expect(find.text('أسنان'), findsWidgets);
+    // The centre's own name for its own service, printed whole. The card used
+    // to drop the word «كشف» from the front and show «أسنان» instead.
+    expect(find.text('كشف أسنان'), findsWidgets);
     expect(find.text('حجز موعد'), findsWidgets);
   });
 

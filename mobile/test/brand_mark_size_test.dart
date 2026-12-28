@@ -66,7 +66,11 @@ void main() {
     final Size size = screen[1] as Size;
 
     testWidgets('golden: the mark on the way in, $label screen', (tester) async {
-      final ByteData bytes = await rootBundle.load('assets/branding/itqan_icon.png');
+      // The artwork is a build-time source, not a bundle asset: the app carries no
+      // picture, so the test reads the file the icon is generated from.
+      final ByteData bytes = ByteData.sublistView(
+        File('assets/branding/center_icon.png').readAsBytesSync(),
+      );
       final Uint8List png = bytes.buffer.asUint8List();
       HttpOverrides.global = ImageHttpOverrides(png);
       addTearDown(() => HttpOverrides.global = null);
