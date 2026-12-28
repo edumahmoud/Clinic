@@ -13,6 +13,7 @@ import {
   useCentre,
   useCatalogue,
   send,
+  approvePrescription,
   usePrescriptions,
   writeMedicalRecord,
   writePrescription,
@@ -511,7 +512,26 @@ function PrescriptionBlock({
   const [lines, setLines] = useState<ReturnType<typeof emptyLine>[]>([emptyLine()]);
   const [instructions, setInstructions] = useState("");
   const [saving, setSaving] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+
+  // Signing is its own act, not a side effect of saving: the doctor reads the script back
+  // and signs it, and a correction after that is signed again.
+  const approve = async (): Promise<void> => {
+    if (providerId === null || current === null) return;
+
+    setApproving(true);
+    setFailure(null);
+
+    try {
+      await approvePrescription(providerId, current.id);
+      reload();
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : "تعذر اعتماد الروشتة");
+    } finally {
+      setApproving(false);
+    }
+  };
 
   const open = (which: "new" | "correct"): void => {
     setMode(which);
@@ -583,6 +603,16 @@ function PrescriptionBlock({
           <button type="button" onClick={() => open("correct")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
             تصحيح الروشتة
           </button>
+        ) : null}
+        {current !== null && current.approvedAt === null && ownVisit && mode === null ? (
+          <button type="button" className="btn btn-primary btn-sm" disabled={approving} onClick={() => void approve()}>
+            <Check size={14} /> اعتماد الروشتة
+          </button>
+        ) : null}
+        {current !== null && current.approvedAt !== null ? (
+          <span className="text-[12px] font-semibold text-[var(--brand)]">
+            معتمدة · {time12(current.approvedAt.slice(11, 16))}
+          </span>
         ) : null}
         {chain.length > 1 ? <span className="text-[12px] text-[var(--muted)]">عُدّلت {chain.length - 1} مرة</span> : null}
       </div>
