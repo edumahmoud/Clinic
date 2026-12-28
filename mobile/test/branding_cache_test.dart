@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:clinicflow/core/branding.dart';
+import 'package:clinicflow/core/media.dart';
 import 'package:clinicflow/core/storage/cache_store.dart';
 import 'package:clinicflow/features/auth/ui/brand_mark.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +56,9 @@ void main() {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     );
     await cache.put('branding.logo', <String, Object?>{
-      'address': 'https://api.test/api/v1/providers/provider-centre/logo?variant=transparent&v=2',
+      // The same address the app builds from the API's path, whatever host the
+      // build points at.
+      'address': mediaUrl(_centre.logoFor(onColour: true)),
       'base64': base64Encode(png),
     });
 
