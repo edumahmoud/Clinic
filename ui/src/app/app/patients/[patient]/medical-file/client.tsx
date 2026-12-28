@@ -52,12 +52,35 @@ type MedicalRecordEntry = {
   attachments: MedicalAttachment[];
 };
 
+type MedicalPrescriptionLine = {
+  drug_name: string;
+  dose: string | null;
+  frequency: string | null;
+  duration: string | null;
+  quantity: string | null;
+  route: string | null;
+  instructions: string | null;
+  position: number;
+};
+
+type MedicalPrescription = {
+  id: string;
+  instructions: string | null;
+  created_at: string | null;
+  approved_at: string | null;
+  approved_by_name: string | null;
+  corrects_prescription_id: string | null;
+  superseded: boolean;
+  lines: MedicalPrescriptionLine[];
+};
+
 type MedicalVisit = {
   appointment_id: string;
   starts_at: string;
   status: string;
   doctor_name: string | null;
   records: MedicalRecordEntry[];
+  prescriptions?: MedicalPrescription[];
 };
 
 type MedicalFile = {
@@ -435,6 +458,67 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                           </p>
                         ) : null}
                       </div>
+
+                      {/* What was prescribed on this visit, in the same table the record
+                          screen uses: a doctor reading the file reads the script the way
+                          the pharmacy did. A superseded script stays, marked, because the
+                          history of what the patient was told to take is the file. */}
+                      {(visit.prescriptions ?? []).length === 0 ? null : (
+                        <div className="mt-3 space-y-3">
+                          {(visit.prescriptions ?? []).map((script) => (
+                            <div key={script.id} className="rounded-xl bg-[var(--wash)] p-3.5">
+                              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <p className="text-[12px] font-bold text-[var(--ink-soft)]">الروشتة</p>
+                                {script.approved_at ? (
+                                  <span className="rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--brand)]">
+                                    معتمدة{script.approved_by_name ? ` · ${script.approved_by_name}` : ""}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-[var(--line-soft)] px-2 py-0.5 text-[12px] text-[var(--muted)]">غير معتمدة</span>
+                                )}
+                                {script.corrects_prescription_id ? (
+                                  <span className="rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--amber)]">تصحيح لروشتة سابقة</span>
+                                ) : null}
+                                {script.superseded ? (
+                                  <span className="rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--amber)]">استُبدلت بتصحيح</span>
+                                ) : null}
+                                {script.created_at ? <span className="ms-auto text-[12px] text-[var(--muted)]">{dateLabel(script.created_at)}</span> : null}
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-start text-[12px]">
+                                  <thead>
+                                    <tr className="border-b border-[var(--line)] text-[12px] text-[var(--muted)]">
+                                      <th className="px-2 py-1.5 text-start font-semibold">الدواء</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">الجرعة</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">التكرار</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">المدة</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">الكمية</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">الطريق</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">تعليمات</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-[var(--line-soft)]">
+                                    {script.lines.map((line, index) => (
+                                      <tr key={`${script.id}-${index}`}>
+                                        <td className="px-2 py-1.5 font-semibold text-[var(--ink)]">{line.drug_name}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.dose ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.frequency ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.duration ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.quantity ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.route ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.instructions ?? "—"}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                              {script.instructions ? (
+                                <p className="mt-2 text-[12px] text-[var(--muted-strong)]">{script.instructions}</p>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </article>
                   </li>
                 ))}
