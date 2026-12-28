@@ -17,6 +17,7 @@ class Branding {
     this.name = '',
     this.slogan = '',
     this.color,
+    this.secondaryColor,
     this.logoUrl,
     this.logoTransparentUrl,
   });
@@ -27,6 +28,11 @@ class Branding {
 
   /// The centre's own colour, or null when the platform has none for it.
   final Color? color;
+
+  /// The centre's second colour: the one it picked to sit beside the first.
+  /// Null when the platform has none, and then a surface asks for
+  /// [secondaryAccent] and gets the app's own.
+  final Color? secondaryColor;
 
   /// The centre's logo, as a path from the API, or null when it uploaded none.
   final String? logoUrl;
@@ -65,6 +71,9 @@ class Branding {
   /// The centre's colour, or the app's own accent when the platform has none.
   Color get accent => color ?? AppColors.primary;
 
+  /// The centre's second colour, or the app's own when the platform has none.
+  Color get secondaryAccent => secondaryColor ?? AppColors.secondary;
+
   /// Two letters for a centre with no logo: the first word's first two
   /// characters, which is what the console draws for the same centre.
   String get initials {
@@ -91,6 +100,7 @@ class Branding {
       name: name,
       slogan: _text(json['slogan']),
       color: _colour(json['color']),
+      secondaryColor: _colour(json['secondary_color']),
       logoUrl: _text(json['logo_url']).isEmpty ? null : _text(json['logo_url']),
       logoTransparentUrl: _text(json['logo_transparent_url']).isEmpty
           ? null

@@ -103,6 +103,28 @@ class AppColors {
     );
   }
 
+  /// A step of [colour] deep enough to carry white words on it.
+  ///
+  /// A centre picks any colour, including a pale one. A pale card of white text
+  /// is unreadable, and the answer is the colour's own deep shade, never a
+  /// different colour borrowed from somewhere else.
+  static Color inkSafe(Color colour) {
+    final HSLColor hsl = HSLColor.fromColor(colour);
+    for (double lightness = hsl.lightness; lightness > 0.06; lightness -= 0.04) {
+      final Color candidate = hsl.withLightness(lightness).toColor();
+      if (candidate.computeLuminance() <= 0.18) {
+        return candidate;
+      }
+    }
+    return const Color(0xFF111827);
+  }
+
+  /// The ink that reads on [colour]: white on a deep fill, the app's own text
+  /// ink on a pale one. A badge or a chip is small, so a pale colour belongs
+  /// there as long as the word on it stays dark.
+  static Color inkOn(Color colour) =>
+      colour.computeLuminance() > 0.45 ? text : const Color(0xFFFFFFFF);
+
   /// A state that needs the patient's attention but is not a failure: the phone
   /// is not confirmed yet, so a booking waits. Peach, not red: nothing is
   /// broken, something is missing.
