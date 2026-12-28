@@ -299,29 +299,24 @@ jobs:
           # Android draws the launch icon in a square box and masks it to a circle
           # inside that box, and the legacy launch window centres the bitmap on the
           # screen: a wide picture is scaled to the width and its sides are cut off,
-          # which is what a 1320x763 mark did on a phone. The artwork keeps its own
-          # pixels and colours, is trimmed of its transparent margin, drawn at 38.5%
-          # of a 1152 square and centred on transparency - nothing is added behind
-          # it, and no letter is redrawn.
-          square_mark() { # $1 path under assets/branding
-            local file="$1" canvas=1152 art
-            art="$(python3 -c "print(int(round(${canvas} * 0.385)))")"
-            convert "${file}" -trim +repage \
-              -resize "${art}x${art}" \
-              -background none -gravity center -extent "${canvas}x${canvas}" "${file}"
-            identify -format "%f %wx%h\n" "${file}"
+          # which is what a 1320x763 mark did on a phone. The artwork committed under
+          # assets/branding is already square, with the centre's own pixels trimmed of
+          # their transparent margin and drawn at 38.5% of a 1152 canvas on
+          # transparency - nothing behind it, no letter redrawn.
+          splash_shape() { # $1 path under assets/branding
+            python3 -c "import sys,struct; p=sys.argv[1]; h=open(p,'rb').read(24); w,hh=struct.unpack('>II', h[16:24]); print(p, str(w)+'x'+str(hh)); sys.exit(0 if w==hh else 1)" "$1"
           }
           SPLASH_IMAGE="${ICON_ASSET}"
           if [ -n "${CENTRE_SPLASH_LIGHT}" ]; then
             SPLASH_IMAGE="assets/branding/splash_mark_light.png"
             copy_in "${CENTRE_SPLASH_LIGHT}" splash_mark_light.png
-            square_mark "${SPLASH_IMAGE}"
+            splash_shape "${SPLASH_IMAGE}"
           fi
           SPLASH_IMAGE_DARK="${SPLASH_IMAGE}"
           if [ -n "${CENTRE_SPLASH_DARK}" ]; then
             SPLASH_IMAGE_DARK="assets/branding/splash_mark_dark.png"
             copy_in "${CENTRE_SPLASH_DARK}" splash_mark_dark.png
-            square_mark "${SPLASH_IMAGE_DARK}"
+            splash_shape "${SPLASH_IMAGE_DARK}"
           fi
           # flutter_native_splash takes a flavour NAME after -f and reads
           # flutter_native_splash-<name>.yaml, writing android/app/src/<name>/res -
