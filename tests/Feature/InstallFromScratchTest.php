@@ -143,9 +143,7 @@ final class InstallFromScratchTest extends TestCase
         $deskBooking = $this->postJson("/api/v1/providers/{$provider}/appointments", [
             'slot_id' => $firstSlot,
             'patient_id' => $patient,
-        ], ['Idempotency-Key' => 'install-desk-'.Str::uuid()]);
-
-        $this->assertSame(201, $deskBooking->status(), 'DIAGNOSTIC: '.$deskBooking->getContent());
+        ], ['Idempotency-Key' => 'install-desk-'.Str::uuid()])->assertCreated();
 
         $deskVisit = (string) ($deskBooking->json('appointment_id') ?? $deskBooking->json('id'));
         $this->assertNotSame('', $deskVisit, 'the desk booking exists');
@@ -157,6 +155,7 @@ final class InstallFromScratchTest extends TestCase
         $appSlot = (string) DB::table('appointment_slots')
             ->where('offering_id', $offering)
             ->where('status', 'open')
+            ->where('starts_at', '>', now())
             ->where('id', '!=', $firstSlot)
             ->orderBy('starts_at')
             ->value('id');
