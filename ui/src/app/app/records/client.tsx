@@ -99,7 +99,9 @@ export default function RecordsPage() {
   // A visit that is over is a record, not a draft. Its doctor reads it and writes nothing:
   // not his own earlier visit, and not a colleague's. A change to it is a correction, made
   // from the visit being worked on, and the old words stay as they were.
-  const visitOpen = visit !== undefined && (visit.status === "checked_in" || visit.status === "in_progress");
+  const visitOpen =
+    visit !== undefined &&
+    !["completed", "no_show", "cancelled_by_patient", "cancelled_by_provider", "rescheduled"].includes(visit.status);
   const mayWrite = ownVisit && visitOpen;
 
   // The end of the visit is the doctor's own act, on the doctor's own route: the API
