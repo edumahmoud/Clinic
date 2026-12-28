@@ -106,6 +106,10 @@ export default function SettingsPage() {
   const [stopNote, setStopNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
+  // Whether the logo keeps a second copy with its background taken out. The platform
+  // works that copy out from the picture itself; the manager only says whether they
+  // want it, and the answer is yes unless they say otherwise.
+  const [cutOut, setCutOut] = useState(true);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   // The texture behind the header and the rail. Its own route, like the logo, so a
   // pattern the server refuses does not undo the rest of the form.
@@ -249,6 +253,7 @@ export default function SettingsPage() {
       if (logo !== null) {
         const form = new FormData();
         form.append("logo", logo);
+        form.append("transparent", cutOut ? "1" : "0");
 
         const answer = await fetch(`/api/proxy/providers/${providerId}/logo`, { method: "POST", body: form }).catch(() => null);
 
@@ -518,6 +523,24 @@ export default function SettingsPage() {
                     {logo === null ? "PNG · JPG · WebP" : logo.name}
                   </span>
                 </div>
+                {/* The background decision belongs with the upload: a logo drawn on a
+                    white card is the shape most logos arrive in, and the platform can
+                    take that card out. The manager is told what it does and what it
+                    suits, and can keep the picture as it is. */}
+                <label className="mt-2 flex cursor-pointer items-start gap-2 text-[12px] text-[var(--ink)]">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={cutOut}
+                    onChange={(event) => setCutOut(event.target.checked)}
+                  />
+                  <span>
+                    <span className="font-semibold">أفرغ خلفية الشعار</span>
+                    <span className="block text-[11px] leading-5 text-[var(--muted)]">
+                      تُحسب من الصورة نفسها وتُستخدم على الهيدر وشاشة الدخول، فيظهر الشعار على لون المركز بدل مربع أبيض. الأنسب لشعار على خلفية سادة، ويُترك مغلقًا لشعار بخلفية مصمَّمة.
+                    </span>
+                  </span>
+                </label>
               </div>
 
               {/* The texture behind the header and the rail. One picture, repeated over

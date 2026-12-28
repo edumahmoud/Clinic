@@ -29,7 +29,10 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String? logo = mediaUrl(Branding.current.logoUrl);
+    // On a coloured surface the mark is the cut-out the platform made, not the
+    // picture with its own white card: a logo on white reads as a white square
+    // there. A centre with no cut-out keeps the logo it uploaded.
+    final String? logo = mediaUrl(Branding.current.logoFor(onColour: onColour));
 
     if (logo == null) {
       return const SizedBox.shrink();
