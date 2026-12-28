@@ -349,9 +349,11 @@ class _WavePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
+        // A shader has no reading direction of its own, so the two ends are plain
+        // corners and the wave's own mirror carries the direction.
         ..shader = LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
+          begin: mirror ? Alignment.topRight : Alignment.topLeft,
+          end: mirror ? Alignment.bottomLeft : Alignment.bottomRight,
           colors: <Color>[from, to],
         ).createShader(Offset.zero & size)
         ..isAntiAlias = true,
