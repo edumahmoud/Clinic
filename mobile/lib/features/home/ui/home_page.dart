@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/branding.dart';
 import '../../../core/format.dart';
 import '../../../core/clock.dart';
 import '../../../core/countdown.dart';
@@ -495,7 +496,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               child: FilledButton(
                 onPressed: onOpen,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.inkSafe(AppColors.primary),
                   foregroundColor: Colors.white,
                   shape: const StadiumBorder(),
                 ),
@@ -551,9 +552,10 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
         AppSpacing.lg,
       ),
       decoration: BoxDecoration(
-        // The palette's own coral. Every word on it is white: dark ink on
-        // a warm surface is tiring to read.
-        color: AppColors.coral,
+        // The centre's own colour, not one baked into the build. Every word on
+        // it is white, so a pale brand is drawn in its own deep shade instead of
+        // making the card unreadable.
+        color: AppColors.inkSafe(AppColors.primary),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -585,17 +587,20 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    // The card is coral and every word on it is white; the
-                    // pill is the same white, thinned, so it reads as a chip.
-                    color: const Color(0x2EFFFFFF),
+                    // The centre's second colour, worn by the chip that counts
+                    // down. The ink on it is chosen from the colour itself: a
+                    // pale second colour takes dark ink, not white.
+                    color: AppColors.inkSafe(Branding.current.secondaryAccent),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     countdown,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xF2FFFFFF),
+                      color: AppColors.inkOn(
+                        AppColors.inkSafe(Branding.current.secondaryAccent),
+                      ),
                     ),
                   ),
                 ),
@@ -668,7 +673,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
                 onPressed: onOpen,
                 style: TextButton.styleFrom(
                   backgroundColor: Colors.white,
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: AppColors.inkSafe(AppColors.primary),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.xs,
