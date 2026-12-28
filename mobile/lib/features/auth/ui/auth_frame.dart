@@ -258,13 +258,23 @@ class CoralWaveHeader extends StatelessWidget {
     // sitting on it. Its height leaves equal air above and below inside the
     // block, and it also has to fit the width, so a short band scales the whole
     // lockup down rather than cropping it.
-    final double pad = band * 0.20;
+    final double pad = band * 0.12;
     final double byHeight = band - pad * 2;
+    // The width the band can give the mark, and the size the screen asks for: a
+    // share of the phone rather than a stamp, so the mark on a small phone is
+    // still a mark and on a large one it does not sit lost in the band.
     final double byWidth =
         (MediaQuery.sizeOf(context).width - AppSpacing.xxxl * 2) * 683 / 758;
+    final double wanted = BrandMark.sizeFor(
+      MediaQuery.sizeOf(context),
+      fraction: 0.34,
+      min: 104,
+      max: 176,
+    );
+    final double room = math.min(byHeight, byWidth);
     final double fitted = markSize == null
-        ? math.min(byHeight, byWidth)
-        : math.min(markSize!, math.min(byHeight, byWidth));
+        ? math.min(wanted, room)
+        : math.min(markSize!, room);
     final bool showMark = band >= minMarkHeight && fitted >= 30;
 
     return SizedBox(

@@ -616,10 +616,7 @@ class _HomeHeaderSliver extends StatelessWidget {
               : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
 
           final double barHeight = constraints.maxHeight - status;
-          // The bar's own mark: a share of the screen, so it is a mark rather
-          // than a stamp, and it still gives way as the bar collapses on scroll.
-          final double full = BrandMark.headerSize(MediaQuery.sizeOf(context));
-          final double mark = lerpDouble(full, full * 0.62, t)!;
+          final double mark = lerpDouble(64, 40, t)!;
           final double nameSize = lerpDouble(17, 14.5, t)!;
           // The greeting is the first thing to go: a pinned bar has room for
           // the name and the lockup, not for three lines of text.
