@@ -3,10 +3,24 @@
 Healthcare marketplace connecting patients with independent doctors, clinics and medical
 centres. Egypt first (`EG`), designed for more countries later.
 
-**Status:** this repository is the backend API only. The API is complete under
-`/api/v1`, green on MySQL 8.4 in CI, with a scripted end-to-end journey
-(`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP without
-seeding anything. No web or mobile client lives here.
+**Status:** the repository holds three parts that ship together — the backend API at
+the root, the staff console in `ui/`, and the patient/doctor app in `mobile/`. The API is
+complete under `/api/v1`, green on MySQL 8.4 in CI, with a scripted end-to-end journey
+(`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP without seeding
+anything.
+
+| Part | Path | Stack | Run it |
+| --- | --- | --- | --- |
+| API | `/` | Laravel 13, PHP 8.4, MySQL 8.4 | `php artisan serve` (below) |
+| Staff console | `ui/` | Next 16.5, React 19.3, TypeScript, Tailwind | `cd ui && npm install && npm run dev` |
+| Patient and doctor app | `mobile/` | Flutter (Dart) | `cd mobile && flutter run` (see `mobile/SETUP-LOCAL.md`) |
+
+The database those three read is described as it actually is — tables, columns, keys,
+indexes and constraints read out of `information_schema` — in
+[docs/database/erd-current-state.md](docs/database/erd-current-state.md) and
+[docs/database/data-dictionary-current-state.md](docs/database/data-dictionary-current-state.md).
+Both are generated from the live schema, not written by hand, and are regenerated when the
+schema changes.
 
 ## How changes land
 
@@ -100,6 +114,10 @@ HTTP route):
 php artisan platform:grant-admin you@example.com
 ```
 
+The console and the app talk to the same API: point the console at it with
+`API_BASE_URL` (`.env.local` in `ui/`), and the app at it with `API_BASE_URL` in
+`mobile/` (see `mobile/SETUP-LOCAL.md`). Neither one holds its own data.
+
 ## Checks
 
 ```bash
@@ -121,7 +139,6 @@ printing every status code and the fields that matter.
 
 ## Not built
 
-- The web and mobile front ends. Nothing in this repository renders a screen.
 - Any external notification channel (email, SMS, push). The outbox is the seam.
 - Payment gateways and webhooks: the ledger records what staff take at the desk.
 - Provider self-verification: a provider stays `pending` until a platform admin opens it.
@@ -129,6 +146,12 @@ printing every status code and the fields that matter.
   which wait on commercial, legal and clinical decisions.
 
 ## Documentation
+
+The database as it is (generated from `information_schema`, current state):
+
+- [ERD — current state](docs/database/erd-current-state.md) — the 78 tables grouped by domain, with their relations.
+- [Data dictionary — current state](docs/database/data-dictionary-current-state.md) — every table: purpose, keys, indexes, constraints and columns.
+- Comparison with the proposed design in PR #1 is the closing section of that dictionary — what exists, what the proposal adds, and what exists here and is not in it.
 
 Execution records (start here):
 
@@ -166,4 +189,4 @@ Design package:
 | Booking consistency | transactions, guard rows, generated-column unique constraints, idempotency keys |
 | Authorization | RBAC + ABAC, enforced server-side from the database |
 | Events | transactional outbox |
-| Clients | none in this repository — the API is the deliverable |
+| Clients | Next console in `ui/`, Flutter app in `mobile/`, both on the same `/api/v1` |
