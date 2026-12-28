@@ -189,6 +189,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # DIAGNOSTIC BUILD ONLY. This branch exists to answer one question: does
+          # the phone refuse this app because of the com.clinicflow.itqan package
+          # name, or because of the code? Same commit, same key, same everything -
+          # only the application id differs, so it installs beside the real app.
+          # `appPackageId` is the property build_center.sh already uses to give a
+          # centre its own id; ORG_GRADLE_PROJECT_ hands it to Gradle, and the
+          # dart-define keeps the app's own idea of its id in step with the package.
+          APP_PACKAGE_ID: com.clinicflow.itqan.b
+          ORG_GRADLE_PROJECT_appPackageId: com.clinicflow.itqan.b
         run: |
           set -euo pipefail
           signing=(-PreleaseKeyStorePath="${RUNNER_TEMP}/release.jks"
@@ -200,7 +209,7 @@ jobs:
           # source builds the multi-centre app. That is why a plain release build did not
           # look like the app he had.
           defines=(--dart-define=CENTER_PROVIDER_ID="${CENTRE_PROVIDER_ID}"
-                   --dart-define=APP_PACKAGE_ID="com.clinicflow.itqan")
+                   --dart-define=APP_PACKAGE_ID="${APP_PACKAGE_ID}")
 
           # The centre's own mark. Given a logo, it is that logo. Given none, it
           # is the centre's first letter on the centre's own colour, drawn here:
@@ -378,7 +387,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          target="clinicflow-${version}-build-${GITHUB_RUN_NUMBER}.apk"
+          target="clinicflow-${version}-diagB-${GITHUB_RUN_NUMBER}.apk"
           cp mobile/build/app/outputs/flutter-apk/app-release.apk "dist-${target}"
           mv "dist-${target}" "${target}"
           bytes=$(stat -c %s "${target}")
@@ -394,13 +403,15 @@ jobs:
           VERSION: ${{ steps.apk.outputs.version }}
         run: |
           set -euo pipefail
-          tag="mobile-${GITHUB_RUN_NUMBER}"
+          tag="diagnostic-b-${GITHUB_RUN_NUMBER}"
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${APK}"
           {
-            echo "نسخة قابلة للتثبيت على الهاتف مباشرة."
+            echo "بناء تشخيصي — مش نسخة للتوزيع."
             echo
             echo "- الملف: ${APK} (${BYTES} بايت)"
-            echo "- الموقّع: مفتاح التطوير (debug)، وهو نفس المفتاح في كل بناء من هذا المسار. إن كان على الهاتف نسخة موقّعة بمفتاح مختلف، أزل القديمة قبل التثبيت."
+            echo "- معرّف الحزمة: com.clinicflow.itqan.b (مختلف عن التطبيق الأساسي، فبيركب جنبه مش مكانه)"
+            echo "- نفس الكود ونفس المفتاح ونفس كل حاجة في البناء 61، والفرق الوحيد هو معرّف الحزمة."
+            echo "- الغرض: لو ركب على الهاتف اللي بيرفض 61، يبقى الرفض متعلق باسم الحزمة com.clinicflow.itqan على الجهاز، مش بالكود."
             echo "- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1"
             echo "- البناء من: ${GITHUB_SHA}"
           } > notes.md
