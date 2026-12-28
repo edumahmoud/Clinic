@@ -294,18 +294,21 @@ jobs:
           SPLASH_COLOUR_DARK="${CENTRE_SPLASH_COLOUR_DARK:-#121212}"
           check_colour "${SPLASH_COLOUR}" centre_splash_colour
           check_colour "${SPLASH_COLOUR_DARK}" centre_splash_colour_dark
-          # The splash picture is square, with the mark inside the inner 59%.
+          # The splash picture is a square canvas the launcher can draw whole.
           #
           # Android draws the launch icon in a square box and masks it to a circle
-          # inside that box: a wide picture is scaled to the box's width and its
-          # sides are cut off, which is what a 1320x763 mark did on a phone. The
-          # artwork is padded to a square, transparent, with the mark centred well
-          # inside the mask's 66% circle, so the whole mark survives it.
+          # inside that box, and the legacy launch window centres the bitmap on the
+          # screen: a wide picture is scaled to the width and its sides are cut off,
+          # which is what a 1320x763 mark did on a phone. The artwork keeps its own
+          # pixels and colours, is trimmed of its transparent margin, drawn at 38.5%
+          # of a 1152 square and centred on transparency - nothing is added behind
+          # it, and no letter is redrawn.
           square_mark() { # $1 path under assets/branding
-            local file="$1" longest side
-            longest="$(identify -format '%[fx:max(w,h)]' "${file}")"
-            side="$(python3 -c "print(int(round(${longest} * 1.7)))")"
-            convert "${file}" -background none -gravity center -extent "${side}x${side}" "${file}"
+            local file="$1" canvas=1152 art
+            art="$(python3 -c "print(int(round(${canvas} * 0.385)))")"
+            convert "${file}" -trim +repage \
+              -resize "${art}x${art}" \
+              -background none -gravity center -extent "${canvas}x${canvas}" "${file}"
             identify -format "%f %wx%h\n" "${file}"
           }
           SPLASH_IMAGE="${ICON_ASSET}"
