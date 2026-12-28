@@ -27,12 +27,12 @@ final class PatientMedicalFileController extends Controller
     public function showForProvider(Request $request, string $provider, string $patient): JsonResponse
     {
         $actor = $this->actor($request);
-        $data = $request->validate([
-            'purpose' => ['sometimes', 'string', 'min:1', 'max:120'],
-        ]);
 
+        // No purpose, no consent: a doctor of this centre reads this centre's patient.
+        // The product has no doctor outside a centre, so there is nobody the consent was
+        // for. The consent machinery stays in the API for the routes that still name it.
         return $this->attempt(fn (): JsonResponse => response()->json(
-            $this->files->show($provider, $patient, $actor, $data['purpose'] ?? null)
+            $this->files->show($provider, $patient, $actor)
         ));
     }
 

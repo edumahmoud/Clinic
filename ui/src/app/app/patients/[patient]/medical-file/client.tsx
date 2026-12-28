@@ -118,15 +118,13 @@ const sizeLabel = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
 };
 
-const PURPOSE_PRESETS = [
-  { value: "continuity_of_care", label: "استمرارية الرعاية" },
-  { value: "second_opinion", label: "رأي طبي ثانٍ" },
-];
+// The file is read the way this centre reads it: a doctor of the centre opens a patient of
+// the centre, with no consent and no stated purpose. The consent path still exists in the
+// API for access from outside the centre, but nothing on this screen asks for it.
 
 export default function PatientMedicalFileClient({ patientId }: { patientId: string }) {
   const { providerId, profile } = useSession();
-  const [purpose, setPurpose] = useState("continuity_of_care");
-  const [requestedPurpose, setRequestedPurpose] = useState("continuity_of_care");
+
   const [file, setFile] = useState<MedicalFile | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [failure, setFailure] = useState<string | null>(null);
@@ -140,7 +138,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
     setState("loading");
     setFailure(null);
 
-    const query = requestedPurpose.trim() === "" ? "" : `?purpose=${encodeURIComponent(requestedPurpose.trim())}`;
+    const query = "";
     void fetch(
       `/api/proxy/providers/${encodeURIComponent(providerId)}/patients/${encodeURIComponent(patientId)}/medical-file${query}`,
       { cache: "no-store" },
@@ -150,7 +148,11 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
         if (!response.ok) {
           if (response.status === 403) {
             setFailureKind("forbidden");
-            throw new Error("لا توجد موافقة فعالة تتيح قراءة هذا الملف لهذا الطبيب والغرض المحدد. اطلب من المريض منح الموافقة من تطبيقه.");
+
+            // The API decides, and this screen asks nothing of the reader: a doctor of
+            // this centre reads this centre's patient. A refusal here is a member who is
+            // not that.
+            throw new Error("هذا الحساب لا يقرأ ملف هذا المريض. الملف يُفتح لطبيب من نفس المركز.");
           }
           if (response.status === 404) {
             setFailureKind("missing");
@@ -176,7 +178,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
     return () => {
       live = false;
     };
-  }, [providerId, profile?.id, patientId, requestedPurpose, attempt]);
+  }, [providerId, profile?.id, patientId, attempt]);
 
   const backLink = (
     <Link href={`/app/patients/${patientId}`} className="btn btn-ghost">
@@ -230,61 +232,6 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
           </>
         }
       />
-
-      <div className="panel mb-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-[220px] flex-1">
-            <label htmlFor="medical-file-purpose" className="label">
-              غرض الاطلاع
-            </label>
-            <input
-              id="medical-file-purpose"
-              className="input mt-2"
-              value={purpose}
-              onChange={(event) => setPurpose(event.target.value)}
-              maxLength={120}
-              placeholder="الغرض الذي وافق عليه المريض"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {PURPOSE_PRESETS.map((preset) => {
-              const active = requestedPurpose.trim() === preset.value;
-              return (
-                <button
-                  key={preset.value}
-                  type="button"
-                  onClick={() => {
-                    setPurpose(preset.value);
-                    setRequestedPurpose(preset.value);
-                    setAttempt((value) => value + 1);
-                  }}
-                  className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
-                    active
-                      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--line-soft)]"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setRequestedPurpose(purpose);
-                setAttempt((value) => value + 1);
-              }}
-            >
-              تطبيق الغرض
-            </button>
-          </div>
-        </div>
-        <p className="mt-2.5 flex items-start gap-1.5 text-[12px] leading-5 text-[var(--muted)]">
-          <ShieldCheck size={13} className="mt-0.5 shrink-0" />
-          للاطلاع على سجلات مقدم خدمة آخر، اكتب الغرض كما وافق عليه المريض. غرض مختلف يعني طلبًا مرفوضًا.
-        </p>
-      </div>
 
       {state === "loading" ? (
         <div className="grid gap-4">

@@ -13,9 +13,9 @@ final class PatientMedicalFile
     public function __construct(private readonly MedicalRecordAttachments $attachments) {}
 
     /** @return array<string, mixed> */
-    public function show(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): array
+    public function show(?string $providerId, string $patientId, string $actorId): array
     {
-        $this->authorize($providerId, $patientId, $actorId, $purpose);
+        $this->authorize($providerId, $patientId, $actorId);
 
         $patient = DB::table('patients')
             ->where('id', $patientId)
@@ -31,9 +31,7 @@ final class PatientMedicalFile
         $doctorProfileId = $patientUserId !== null && (string) $patientUserId === $actorId
             ? null
             : DB::table('doctor_profiles')->where('user_id', $actorId)->value('id');
-        $crossProviderConsent = $providerId !== null
-            && $purpose !== null
-            && app(ClinicalAccess::class)->hasActiveCrossProviderConsent($providerId, $patientId, $actorId, $purpose);
+        // Every read is this centre's own file: the consent path is not part of this route.
 
         $visits = DB::table('appointments as a')
             ->leftJoin('medical_records as mr', function ($join): void {
@@ -42,7 +40,7 @@ final class PatientMedicalFile
             })
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
-            ->when($providerId !== null && ! $crossProviderConsent, fn ($query) => $query->where('a.provider_id', $providerId))
+            ->when($providerId !== null, fn ($query) => $query->where('a.provider_id', $providerId))
             ->where('a.patient_id', $patientId)
             // The file a doctor opens at their own centre is the centre's whole file: the
             // visits of every colleague, not only their own. Opening it at all is the rule
@@ -66,7 +64,7 @@ final class PatientMedicalFile
 
         $attachmentsByRecord = [];
         if ($providerId !== null && $doctorProfileId !== null) {
-            foreach ($this->attachments->listForPatientFile($providerId, $patientId, $actorId, $purpose) as $attachment) {
+            foreach ($this->attachments->listForPatientFile($providerId, $patientId, $actorId, null) as $attachment) {
                 $attachmentsByRecord[(string) $attachment['record_id']][] = $attachment;
             }
         }
@@ -143,7 +141,7 @@ final class PatientMedicalFile
             'actor_user_id' => $actorId,
             'provider_id' => $providerId,
             'action' => 'read',
-            'purpose' => $purpose,
+            'purpose' => null,
             'result' => 'allowed',
             'occurred_at' => now(),
         ]);
@@ -265,13 +263,13 @@ final class PatientMedicalFile
         return ['saved' => true];
     }
 
-    private function authorize(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): void
+    private function authorize(?string $providerId, string $patientId, string $actorId): void
     {
         if (! DB::table('patients')->where('id', $patientId)->exists()) {
             throw new MedicalRefused('patient_not_found', 404);
         }
 
-        if (app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId, $purpose) === false) {
+        if (app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId) === false) {
             $auditProviderId = $providerId !== null
                 && DB::table('providers')->where('id', $providerId)->exists()
                     ? $providerId
@@ -283,7 +281,7 @@ final class PatientMedicalFile
                 'actor_user_id' => $actorId,
                 'provider_id' => $auditProviderId,
                 'action' => 'read',
-                'purpose' => $purpose,
+                'purpose' => null,
                 'result' => 'denied',
                 'occurred_at' => now(),
             ]);
