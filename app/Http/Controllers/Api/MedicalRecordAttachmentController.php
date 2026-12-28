@@ -71,8 +71,21 @@ final class MedicalRecordAttachmentController extends Controller
             return response()->json(['reason' => 'attachment_required'], 422);
         }
 
+        // What the file is: an X-ray, a lab result, a report, or something else. Optional,
+        // so a client that has not learned the field yet still uploads, and the file reads
+        // as «other» rather than as nothing.
+        $data = $request->validate([
+            'kind' => ['sometimes', 'nullable', 'string', 'in:imaging,lab,report,other'],
+        ]);
+
         return $this->attempt(fn (): JsonResponse => response()->json([
-            'attachment' => $this->attachments->store($provider, $record, $this->user($request), $file),
+            'attachment' => $this->attachments->store(
+                $provider,
+                $record,
+                $this->user($request),
+                $file,
+                is_string($data['kind'] ?? null) ? (string) $data['kind'] : null,
+            ),
         ], 201));
     }
 
@@ -113,6 +126,7 @@ final class MedicalRecordAttachmentController extends Controller
             'filename' => ['required', 'string', 'max:255'],
             'mime_type' => ['required', 'string', 'max:120'],
             'byte_size' => ['required', 'integer'],
+            'kind' => ['sometimes', 'nullable', 'string', 'in:imaging,lab,report,other'],
         ]);
 
         return $this->attempt(fn (): JsonResponse => response()->json([
@@ -124,6 +138,7 @@ final class MedicalRecordAttachmentController extends Controller
                 (string) $data['filename'],
                 (string) $data['mime_type'],
                 (int) $data['byte_size'],
+                is_string($data['kind'] ?? null) ? (string) $data['kind'] : null,
             ),
         ], 201));
     }
