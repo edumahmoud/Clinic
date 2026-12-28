@@ -8,6 +8,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/medical_record_page.dart';
 import '../data/patient_file_repository.dart';
+import 'patient_file_edit_page.dart';
 
 /// The patient's medical file: who they are medically, and every visit behind it.
 ///
@@ -70,6 +71,19 @@ class _PatientFilePageState extends State<PatientFilePage> {
     }
   }
 
+  /// Opens the patient's own answers, and draws what the API stored on return.
+  Future<void> _edit() async {
+    final saved = await Navigator.of(context).push<PatientProfile>(
+      MaterialPageRoute<PatientProfile>(
+        builder: (_) => PatientFileEditPage(profile: _profile),
+      ),
+    );
+    if (saved == null || !mounted) {
+      return;
+    }
+    setState(() => _profile = saved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -78,7 +92,16 @@ class _PatientFilePageState extends State<PatientFilePage> {
     final hasProfile = profile != null && !profile.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('medicalFile.title'))),
+      appBar: AppBar(
+        title: Text(l10n.t('medicalFile.title')),
+        actions: <Widget>[
+          IconButton(
+            tooltip: l10n.t('medicalFile.edit'),
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: _loading || _error != null ? null : _edit,
+          ),
+        ],
+      ),
       body: SafeArea(
         bottom: false,
         child: _loading
@@ -90,6 +113,8 @@ class _PatientFilePageState extends State<PatientFilePage> {
                 title: l10n.t('medicalFile.empty'),
                 body: l10n.t('medicalFile.emptyBody'),
                 icon: Icons.folder_open_rounded,
+                actionLabel: l10n.t('medicalFile.editTitle'),
+                onAction: _edit,
               )
             : RefreshIndicator(
                 onRefresh: _load,
