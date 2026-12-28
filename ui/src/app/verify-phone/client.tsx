@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { DoorShell } from "@/components/door";
 import { normalisePhone } from "@/lib/phone";
 import { useSession } from "@/components/session";
+import { afterVerifyTarget } from "@/lib/after-verify";
 
 type Step = "phone" | "code";
 
@@ -135,10 +136,13 @@ export default function VerifyPhoneClient() {
       return;
     }
 
-    await reloadAccount().catch(() => undefined);
+    // The centres as they are *now*: the number was just verified, and the list read
+    // before this moment was refused for that reason. Routing on the old list sent a
+    // member with a centre to the setup step and left them there until a reload.
+    const centres = await reloadAccount().catch(() => null);
 
     // A centre of its own is the next step when the account has none; otherwise the day.
-    router.replace(memberships.length === 0 ? "/start" : "/app");
+    router.replace(afterVerifyTarget(centres));
   };
 
   return (
