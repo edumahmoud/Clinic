@@ -907,7 +907,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "medicalFile.allergies": "الحساسية",
     "medicalFile.medications": "أدوية حالية",
     "medicalFile.chronic": "أمراض مزمنة",
-    "medicalFile.bloodTypeHint": "مش متحدد",
+    "medicalFile.bloodTypeHint": "غير محدد",
     "medicalFile.editTitle": "المعلومات الصحية",
     "medicalFile.edit": "تعديل",
     "medicalFile.editBody": "هذه الإجابات لك. الطبيب يقرأها قبل الزيارة، فاكتب ما هو صحيح اليوم وعدّله وقتما يتغير.",
