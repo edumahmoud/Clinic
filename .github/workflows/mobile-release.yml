@@ -43,6 +43,24 @@ on:
         required: false
         default: ''
         type: string
+      # The adaptive icon is three layers: a transparent foreground the launcher masks,
+      # a solid background colour, and a monochrome one Android 13 tints. Given, they
+      # are the centre's own artwork; without them the logo itself is the foreground.
+      centre_icon_foreground:
+        description: 'Path in the repository to the transparent adaptive foreground (empty uses centre_icon)'
+        required: false
+        default: ''
+        type: string
+      centre_icon_monochrome:
+        description: 'Path in the repository to the monochrome layer Android 13 tints (empty: no monochrome layer)'
+        required: false
+        default: ''
+        type: string
+      centre_colour:
+        description: 'Solid background colour behind the adaptive icon and the splash, as #rrggbb'
+        required: false
+        default: '#FFFFFF'
+        type: string
 
 permissions:
   contents: write
@@ -138,6 +156,9 @@ jobs:
           API_BASE_URL: ${{ inputs.api_base_url }}
           CENTRE_PROVIDER_ID: ${{ inputs.centre_provider_id }}
           CENTRE_ICON: ${{ inputs.centre_icon }}
+          CENTRE_ICON_FOREGROUND: ${{ inputs.centre_icon_foreground }}
+          CENTRE_ICON_MONOCHROME: ${{ inputs.centre_icon_monochrome }}
+          CENTRE_COLOUR: ${{ inputs.centre_colour }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -192,20 +213,56 @@ jobs:
             draw magick || draw convert
           fi
 
+          # The adaptive layers and the colour behind them. Given, they are the centre's
+          # own artwork; without them the logo is the foreground and the plate is white.
+          ICON_COLOUR="${CENTRE_COLOUR:-#FFFFFF}"
+          case "${ICON_COLOUR}" in
+            "#"[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+            *) echo "::error::centre_colour must be a #rrggbb colour, got '${ICON_COLOUR}'."; exit 1 ;;
+          esac
+          copy_in() { # $1 repo path, $2 name under assets/branding
+            local from to
+            from="$(realpath -m "../$1")"
+            to="$(realpath -m "assets/branding/$2")"
+            [ "${from}" = "${to}" ] || cp "${from}" "${to}"
+            sha256sum "assets/branding/$2"
+          }
+          FOREGROUND="${ICON_ASSET}"
+          if [ -n "${CENTRE_ICON_FOREGROUND}" ]; then
+            FOREGROUND="assets/branding/center_icon_foreground.png"
+            copy_in "${CENTRE_ICON_FOREGROUND}" center_icon_foreground.png
+          fi
+          MONOCHROME=""
+          if [ -n "${CENTRE_ICON_MONOCHROME}" ]; then
+            MONOCHROME="assets/branding/center_icon_monochrome.png"
+            copy_in "${CENTRE_ICON_MONOCHROME}" center_icon_monochrome.png
+          fi
+
           # The file name is load-bearing: flutter_launcher_icons reads a name of the
           # form flutter_launcher_icons-<flavor>.yaml as a per-flavour config and writes
           # android/app/src/<flavor>/res, which Gradle never packs - this project has no
           # flavours, so build 52 drew the right icon into a directory no APK contains.
           # A plain name keeps it in src/main/res, the one the build uses.
           sha256sum "${ICON_ASSET}" | tee icon-source-before.txt
-          printf 'flutter_launcher_icons:\n  image_path: "%s"\n  android: true\n  ios: false\n  adaptive_icon_background: "#FFFFFF"\n  adaptive_icon_foreground: "%s"\n' \
-              "${ICON_ASSET}" "${ICON_ASSET}" > icons-centre.yaml
+          {
+            printf 'flutter_launcher_icons:\n  image_path: "%s"\n  android: true\n  ios: false\n  min_sdk_android: 21\n  adaptive_icon_background: "%s"\n  adaptive_icon_foreground: "%s"\n' \
+              "${ICON_ASSET}" "${ICON_COLOUR}" "${FOREGROUND}"
+            if [ -n "${MONOCHROME}" ]; then
+              printf '  adaptive_icon_monochrome: "%s"\n' "${MONOCHROME}"
+            fi
+          } > icons-centre.yaml
+          cat icons-centre.yaml
           dart run flutter_launcher_icons -f icons-centre.yaml
           sha256sum "${ICON_ASSET}" | tee icon-source-after.txt
-          # The splash is the same picture: flutter_native_splash reads mobile/pubspec.yaml,
-          # whose image and android_12.image are this file, so the system paints the
-          # centre's mark before Flutter starts, in light and in dark.
-          dart run flutter_native_splash:create
+
+          # The splash is the same artwork on the same colour, drawn before Flutter
+          # starts and in dark mode too, so no older mark survives on the phone.
+          {
+            printf 'flutter_native_splash:\n  color: "%s"\n  image: "%s"\n  android_12:\n    image: "%s"\n    color: "%s"\n    icon_background_color: "%s"\n' \
+              "${ICON_COLOUR}" "${ICON_ASSET}" "${ICON_ASSET}" "${ICON_COLOUR}" "${ICON_COLOUR}"
+          } > splash-centre.yaml
+          cat splash-centre.yaml
+          dart run flutter_native_splash:create -f splash-centre.yaml
           defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
 
           if [ -n "${API_BASE_URL}" ]; then
