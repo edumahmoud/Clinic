@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { recordsScope, writesThisVisit } from '../src/lib/records-scope.js';
+import { recordTarget, recordsScope, writesThisVisit } from '../src/lib/records-scope.js';
 
 const visits = [
   { id: 'v-1', doctorId: 'd-1' },
@@ -25,4 +25,27 @@ test('the note is written on your own visit only', () => {
   assert.equal(writesThisVisit({ doctorId: 'd-2' }, 'd-1'), false);
   assert.equal(writesThisVisit(undefined, 'd-1'), false);
   assert.equal(writesThisVisit({ doctorId: 'd-1' }, null), false);
+});
+
+test('a screen sent to a visit opens that visit', () => {
+  const visits = [
+    { id: 'v1', doctorId: 'd1' },
+    { id: 'v2', doctorId: 'd1' },
+  ];
+
+  assert.equal(recordTarget(visits, 'v2'), 'v2');
+});
+
+test('a visit this member may not see is not opened', () => {
+  const visits = [{ id: 'v1', doctorId: 'd1' }];
+
+  // The id belongs to a colleague's visit, which the scoped list never carried.
+  assert.equal(recordTarget(visits, 'v9'), null);
+  assert.equal(recordTarget(visits, null), null);
+  assert.equal(recordTarget(visits, ''), null);
+  assert.equal(recordTarget(undefined, 'v1'), null);
+});
+
+test('with nothing asked for, the screen chooses for itself', () => {
+  assert.equal(recordTarget([{ id: 'v1' }], undefined), null);
 });

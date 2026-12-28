@@ -1,7 +1,7 @@
 "use client";
 
 import { VISIT_COUNT, counted, visitState } from "@/lib/format";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
 import {
@@ -21,7 +21,7 @@ import { time12 } from "@/lib/format";
 import { RecordAttachments } from "@/components/record-attachments";
 import { useRecordAttachments } from "@/lib/attachments";
 import { useProviderPatient, useTodayVisits, type Visit } from "@/lib/visits";
-import { recordsScope, writesThisVisit } from "@/lib/records-scope";
+import { recordTarget, recordsScope, writesThisVisit } from "@/lib/records-scope";
 
 const ORDER_LABEL: Record<string, string> = {
   lab: "تحليل",
@@ -48,6 +48,21 @@ export default function RecordsPage() {
   const { visits, state, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [selected, setSelected] = useState<string | null>(null);
 
+  // A screen that was sent to a visit opens that visit: the doctor pressed start on it,
+  // so the note, the files and the prescription are about that visit and not about
+  // whichever row the list would have chosen. Read from the address rather than a hook,
+  // so the page stays prerenderable, and cleared once it has been honoured so a reload
+  // does not keep dragging the screen back.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const wanted = new URLSearchParams(window.location.search).get("visit");
+    if (wanted === null || wanted === "") return;
+
+    setSelected(wanted);
+    window.history.replaceState(null, "", "/app/records");
+  }, []);
+
   // A doctor's screen is their own visits, and nothing else: the note is the visit's own
   // doctor's to write, the server refuses anyone else, and a list that opens on somebody
   // else's visit shows a read-only screen to the one person who could have written it.
@@ -55,7 +70,13 @@ export default function RecordsPage() {
   // The rule lives in `lib/records-scope.js` so a test can hold it to account.
   const mine = recordsScope(visits, doctorProfileId) as Visit[];
 
-  const current = selected ?? mine.find((visit) => visit.status === "completed")?.id ?? mine[0]?.id ?? null;
+  // The visit the screen was sent to, if it is one this member may see; otherwise the
+  // screen's own first choice.
+  const current =
+    recordTarget(mine, selected) ??
+    mine.find((visit) => visit.status === "completed")?.id ??
+    mine[0]?.id ??
+    null;
   const { record, history, state: recordState, reload: reloadRecord } = useMedicalRecord(providerId, current);
   // The attachments belong to the note, so they are read for the note that is open.
   const { attachments, reload: reloadAttachments } = useRecordAttachments(providerId, record?.id ?? null);

@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock3, Play, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { DataNotice } from "@/components/data-notice";
@@ -24,6 +25,7 @@ export default function DoctorDay() {
   const [anchor, setAnchor] = useState(() => todayInBranch());
   const isToday = anchor === todayInBranch();
   const { rows, state, error, reload } = useDoctorDay(anchor, isToday);
+  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -36,6 +38,10 @@ export default function DoctorDay() {
       // is no second path to fall back to, because the desk's route is not theirs.
       await send(`me/doctor/appointments/${row.id}/confirm`, "POST", { action: "start" });
       reload();
+      // The visit has begun, so the reason the doctor pressed the button is the note he
+      // is about to write: the record opens on this visit, not on the first row of a
+      // list he then has to find it in.
+      router.push(`/app/records?visit=${encodeURIComponent(row.id)}`);
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : "تعذر بدء الزيارة");
     } finally {
