@@ -366,6 +366,10 @@ final class MedicalRecordAttachments
         return in_array($wanted, ['imaging', 'lab', 'report', 'other'], true) ? $wanted : 'other';
     }
 
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
     private function present(
         string $providerId,
         string $recordId,
