@@ -319,7 +319,7 @@ jobs:
               "${SPLASH_COLOUR}" "${SPLASH_COLOUR_DARK}" "${SPLASH_COLOUR}"
           } > splash-block.txt
           cat splash-block.txt
-          python3 -c "import pathlib; p=pathlib.Path('pubspec.yaml'); t=p.read_text(); b=pathlib.Path('splash-block.txt').read_text(); s=t.index('flutter_native_splash:'); e=t.index(chr(10)+'flutter:', s); p.write_text(t[:s]+b+t[e:])"
+          python3 -c "import pathlib; p=pathlib.Path('pubspec.yaml'); t=p.read_text(); b=pathlib.Path('splash-block.txt').read_text(); k=chr(10)+'flutter_native_splash:'+chr(10); s=t.index(k)+1; e=t.index(chr(10)+'flutter:', s); p.write_text(t[:s]+b+t[e:])"
           sed -n '/^flutter_native_splash:/,/^flutter:/p' pubspec.yaml
           dart run flutter_native_splash:create
           defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
