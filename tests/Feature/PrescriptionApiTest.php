@@ -79,6 +79,7 @@ final class PrescriptionApiTest extends TestCase
 
         $this->assertSame(1, DB::table('prescriptions')->where('appointment_id', $context['appointment'])->count());
     }
+
     public function test_only_the_visits_doctor_writes_and_the_owner_is_refused(): void
     {
         $context = $this->context();
@@ -126,6 +127,7 @@ final class PrescriptionApiTest extends TestCase
         $this->assertNotSame($written->json('approved_at'), $again->json('approved_at'));
         $this->assertSame(1, DB::table('prescriptions')->where('appointment_id', $context['appointment'])->count());
     }
+
     public function test_the_sheet_is_rewritten_while_the_visit_is_open(): void
     {
         $context = $this->context();
