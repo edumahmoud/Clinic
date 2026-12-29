@@ -96,4 +96,10 @@ return [
     'attachment_type_mismatch' => 'The file\'s contents do not match the type it was declared as, so it was removed and not recorded.',
     'attachment_path_not_ours' => 'That storage path is not one of this note\'s attachments.',
     'attachment_already_recorded' => 'That file is already recorded on this note.',
+    'follow_up_not_waiting' => 'This follow-up is no longer waiting, so a call cannot be recorded on it.',
+    'follow_up_already_booked' => 'This follow-up is already booked; changing it here would leave the request and the booking telling two different stories.',
+    'follow_up_cancelled' => 'This follow-up was cancelled, so it cannot become a booking.',
+    'follow_up_other_patient' => 'That appointment belongs to another patient, so it cannot answer this follow-up.',
+    'follow_up_day_in_the_past' => 'That day has already passed. Choose a day ahead.',
+    'follow_up_cancel_reason_required' => 'A cancellation needs a written reason: say why the follow-up was dropped.',
 ];

@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDisplayTokenController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
 use App\Http\Controllers\Api\ProviderDoctorVerificationController;
+use App\Http\Controllers\Api\ProviderFollowUpController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderMemberPhotoController;
 use App\Http\Controllers\Api\ProviderMessagingController;
@@ -564,6 +565,29 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.prescriptions.approve');
             Route::get('providers/{provider}/prescriptions/{prescription}', [PrescriptionController::class, 'show'])
                 ->name('providers.prescriptions.show');
+
+            // The day a doctor asks the patient to come back. Written by the visit's own
+            // doctor, inside his visit - the same rule as the note, and no booking grant.
+            Route::post('providers/{provider}/appointments/{appointment}/follow-ups', [ProviderFollowUpController::class, 'store'])
+                ->name('providers.follow-ups.store');
+            // The queue the centre works it from: whoever answers the phone already holds
+            // `calls`, so the queue is theirs and so is saying the patient was rung.
+            Route::get('providers/{provider}/follow-ups', [ProviderFollowUpController::class, 'index'])
+                ->middleware('provider.capability:calls')
+                ->name('providers.follow-ups.index');
+            Route::post('providers/{provider}/follow-ups/{followUp}/contacted', [ProviderFollowUpController::class, 'contacted'])
+                ->middleware(['provider.capability:calls', 'throttle:30,1'])
+                ->name('providers.follow-ups.contacted');
+            // Dropping it is the queue's own act too, and whoever carries the queue
+            // carries this: the call centre and the desk that books.
+            Route::post('providers/{provider}/follow-ups/{followUp}/cancelled', [ProviderFollowUpController::class, 'cancelled'])
+                ->middleware(['provider.capability:calls,booking', 'throttle:30,1'])
+                ->name('providers.follow-ups.cancelled');
+            // Naming the appointment it became is the desk's, and the desk that books
+            // holds `booking`; the booking itself is the ordinary booking route.
+            Route::post('providers/{provider}/follow-ups/{followUp}/booked', [ProviderFollowUpController::class, 'booked'])
+                ->middleware(['provider.capability:booking', 'throttle:bookings'])
+                ->name('providers.follow-ups.booked');
 
             // The receipt for one visit: the same numbers the counter prints, for the
             // app that draws its own. Money is the gate, on the visit's branch.
