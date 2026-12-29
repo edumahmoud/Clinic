@@ -46,6 +46,7 @@ use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDisplayTokenController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
+use App\Http\Controllers\Api\ProviderDoctorVerificationController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderMemberPhotoController;
 use App\Http\Controllers\Api\ProviderMessagingController;
@@ -315,6 +316,12 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('providers/{provider}/doctors/{doctor}/photo', [ProviderDoctorPhotoController::class, 'destroy'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.doctors.photo.destroy');
+            // The centre vouches for its own doctor: the manager marks the profile and the
+            // affiliation that hired them here as verified, which is what the catalogue and
+            // the desk's booking wizard read. Additive - nothing else reads this route.
+            Route::post('providers/{provider}/doctors/{doctor}/verify', [ProviderDoctorVerificationController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.doctors.verify');
             Route::post('providers/{provider}/specialties/{specialty}/photo', [ProviderSpecialtyPhotoController::class, 'store'])
                 ->whereUuid('specialty')
                 ->name('providers.specialties.photo.store');
