@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -147,5 +148,34 @@ final class ProviderDoctorVerificationTest extends TestCase
         $this->postJson('/api/v1/providers/'.$provider.'/doctors/'.$doctor.'/verify')->assertNotFound();
 
         $this->assertSame('pending', (string) DB::table('doctor_affiliations')->where('id', $affiliation)->value('verification_status'));
+    }
+
+    /** The supervisor whose token may vouch for a doctor. */
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $userId;
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('doctor-verification-test')->plainTextToken);
     }
 }
