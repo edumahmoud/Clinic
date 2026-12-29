@@ -224,7 +224,6 @@ final class FollowUpApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$context['provider'].'/follow-ups')->assertForbidden();
     }
 
-
     public function test_cancelling_needs_a_reason_and_keeps_it(): void
     {
         $context = $this->context();
