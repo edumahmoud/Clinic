@@ -418,15 +418,22 @@ final class ProviderStaffController extends Controller
         $existing = DB::table('doctor_affiliations')
             ->where('provider_id', $provider)
             ->where('doctor_profile_id', $profileId)
-            ->value('id');
+            ->first(['id', 'verification_status']);
 
-        if (is_string($existing)) {
+        if ($existing !== null) {
+            // A verified affiliation is the centre's own word about this doctor, and an
+            // edit is not a reason to take it back: the profile may still be waiting on a
+            // syndicate number, and that is the profile's business, not the affiliation's.
+            // So the row never falls from verified to pending - it only ever follows the
+            // profile upwards.
+            $alreadyVerified = (string) ($existing->verification_status ?? '') === 'verified';
+
             DB::table('doctor_affiliations')
                 ->where('provider_id', $provider)
-                ->where('id', $existing)
+                ->where('id', (string) $existing->id)
                 ->update([
                     'status' => 'active',
-                    'verification_status' => $profileVerified ? 'verified' : 'pending',
+                    'verification_status' => $profileVerified || $alreadyVerified ? 'verified' : 'pending',
                     'specialty_id' => $specialty,
                     'updated_at' => $now,
                 ]);

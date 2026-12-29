@@ -137,6 +137,8 @@ export default function DoctorsPage() {
   const [week, setWeek] = useState<DoctorWeek | null>(null);
   const [weekState, setWeekState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [weekBranch, setWeekBranch] = useState("");
+  // Verifying a doctor the platform has not verified yet: one press, on the row itself.
+  const [verifying, setVerifying] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState("");
   const [duration, setDuration] = useState(30);
   const [days, setDays] = useState<Record<number, AvailabilityDay>>({});
@@ -160,6 +162,32 @@ export default function DoctorsPage() {
     };
   });
   const shown = needle === "" ? rows : rows.filter((row) => `${row.name} ${row.specialty ?? ""}`.includes(needle));
+
+  // The centre vouching for a doctor it hired: the API marks the profile and this
+  // centre's affiliation verified, and the list then says so instead of offering it again.
+  const verifyDoctor = async (doctorId: string, name: string): Promise<void> => {
+    if (providerId === null) return;
+
+    setVerifying(doctorId);
+
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/doctors/${encodeURIComponent(doctorId)}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      }).catch(() => null);
+
+      if (answer === null || !answer.ok) {
+        toast("تعذر التوثيق", "لم يقبل الخادم توثيق هذا الطبيب. أعد المحاولة.", "warning");
+
+        return;
+      }
+
+      toast("تم التوثيق", `${name} صار موثّقًا، ويظهر الآن في حجز المركز.`, "success");
+      reload();
+    } finally {
+      setVerifying(null);
+    }
+  };
 
   const openAdd = () => {
     setName("");
@@ -793,6 +821,7 @@ export default function DoctorsPage() {
                   {doctor.services === 0 ? "لا خدمة مسجّلة" : counted(doctor.services, SERVICE_COUNT)}
                   {doctor.branches > 0 ? ` · ${counted(doctor.branches, BRANCH_COUNT)}` : ""}
                   {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
+                  {doctor.verification === "verified" ? "" : " · بانتظار التوثيق"}
                 </p>
               </div>
               {/* On a phone the actions are their own band under a hairline: a word that
@@ -812,6 +841,18 @@ export default function DoctorsPage() {
                 >
                   أسبوعه
                 </button>
+                {doctor.verification === "verified" ? (
+                  <span className="text-[var(--muted)]">موثّق</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={verifying === doctor.id}
+                    onClick={() => void verifyDoctor(doctor.id, doctor.name)}
+                    className="font-semibold text-[var(--brand)] hover:underline disabled:opacity-50"
+                  >
+                    {verifying === doctor.id ? "جارٍ التوثيق…" : "توثيق"}
+                  </button>
+                )}
                 <Link
                   href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
                   className="font-semibold text-[var(--muted-strong)] hover:underline"
