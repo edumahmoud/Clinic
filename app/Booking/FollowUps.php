@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
-use App\Medical\ClinicalAccess;
+use App\Authorization\ClinicalAccess;
 use App\Medical\MedicalRefused;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
