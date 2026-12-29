@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -279,7 +280,7 @@ final class Prescriptions
      *
      * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
      */
-    private function lines(string $prescriptionId, array $attributes, \Illuminate\Support\Carbon $now): void
+    private function lines(string $prescriptionId, array $attributes, Carbon $now): void
     {
         $position = 1;
 
