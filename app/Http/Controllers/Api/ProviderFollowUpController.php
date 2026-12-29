@@ -40,6 +40,13 @@ final class ProviderFollowUpController extends Controller
         ]);
     }
 
+    public function show(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        return $this->attempt(fn (): JsonResponse => response()->json([
+            'data' => $this->followUps->forVisit($provider, $appointment, $this->user($request)),
+        ]));
+    }
+
     public function store(FollowUpRequest $request, string $provider, string $appointment): JsonResponse
     {
         $note = $request->input('note');

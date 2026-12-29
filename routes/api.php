@@ -570,6 +570,10 @@ Route::prefix('v1')->group(function (): void {
             // doctor, inside his visit - the same rule as the note, and no booking grant.
             Route::post('providers/{provider}/appointments/{appointment}/follow-ups', [ProviderFollowUpController::class, 'store'])
                 ->name('providers.follow-ups.store');
+            // The doctor's own screen shows the day he set: read by the visit's doctor and
+            // its patient, the same rule the note is read by.
+            Route::get('providers/{provider}/appointments/{appointment}/follow-up', [ProviderFollowUpController::class, 'show'])
+                ->name('providers.follow-ups.show');
             // The queue the centre works it from: whoever answers the phone already holds
             // `calls`, so the queue is theirs and so is saying the patient was rung.
             Route::get('providers/{provider}/follow-ups', [ProviderFollowUpController::class, 'index'])
