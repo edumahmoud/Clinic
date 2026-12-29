@@ -29,6 +29,17 @@ final class BookingChannels
      */
     private const NOT_DESK = ['web', 'api', 'app', self::CALL_CENTER];
 
+    /**
+     * The channels the patient books through alone, with nobody from the centre on the
+     * other side: these are the bookings that still owe a confirmation call.
+     *
+     * @return array<int, string>
+     */
+    public static function patientChannels(): array
+    {
+        return self::NOT_DESK;
+    }
+
     /** Whether this booking was taken at the desk, in person. */
     public static function takenAtDesk(?string $channel): bool
     {

@@ -738,7 +738,7 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $booked->appointmentId)->value('confirmation_state'));
     }
 
-    public function test_a_booking_the_desk_takes_is_booked_and_cannot_be_phone_confirmed(): void
+    public function test_a_booking_the_desk_takes_is_confirmed_and_cannot_be_phone_confirmed(): void
     {
         $context = $this->context();
 
@@ -761,12 +761,17 @@ final class ConfirmationCallApiTest extends TestCase
         $booked->assertCreated();
         $id = (string) $booked->json('appointment_id');
 
-        // The row says who took it, and a booking taken at the desk is محجوز.
+        // The row says who took it, and a booking taken at the desk is settled as it is
+        // taken: the patient is standing at the counter, so there is nothing left to ring
+        // them about. Only a booking the patient makes alone still owes its call.
         $this->assertSame('reception', (string) DB::table('appointments')->where('id', $id)->value('booking_channel'));
-        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
+        $this->assertSame(
+            (string) DB::table('users')->where('id', $desk)->value('id'),
+            (string) DB::table('appointments')->where('id', $id)->value('confirmation_owner_user_id'),
+        );
 
-        // The call centre sees it and can take the call, but there is no phone call to
-        // record: it was not booked by phone.
+        // The call centre still may not record a phone call on it: there was no call.
         $employee = $this->makeCallCenterEmployee($context);
         $this->authenticate($employee);
         $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$id;
@@ -776,7 +781,44 @@ final class ConfirmationCallApiTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath('reason', 'phone_confirmation_needs_a_phone_booking');
 
-        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $id)->value('confirmation_state'));
+    }
+
+    public function test_a_desk_visit_that_is_moved_stays_confirmed(): void
+    {
+        $context = $this->context();
+
+        $target = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-15 09:00:00');
+        $later = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-16 09:00:00');
+
+        $booked = app(BookingService::class)->book(
+            $context['provider'],
+            $target,
+            $context['patient'],
+            $this->makeUser(),
+            'the-desk-booked-and-moved',
+            'reception',
+            AppointmentHistory::PROVIDER,
+        );
+
+        $this->assertTrue($booked->isSuccess(), 'booking refused: '.$booked->reason);
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $booked->appointmentId)->value('confirmation_state'));
+
+        // The desk moves it on the patient's word. The move is not a call, but the visit
+        // was already settled: sending it back to محجوز would put a booking nobody may
+        // phone-confirm into the call worklist.
+        $moved = app(BookingService::class)->reschedule(
+            $context['provider'],
+            (string) $booked->appointmentId,
+            $later,
+            $this->makeUser(),
+            AppointmentHistory::PROVIDER,
+            null,
+            false,
+        );
+
+        $this->assertTrue($moved->isSuccess(), 'move refused: '.$moved->reason);
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $booked->appointmentId)->value('confirmation_state'));
     }
 
     public function test_a_booking_the_patient_makes_alone_is_only_booked(): void
