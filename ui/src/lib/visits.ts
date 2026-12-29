@@ -270,6 +270,12 @@ export function useDayVisits(
   // drawn again - and a screen that re-renders for another reason does not fetch the day
   // a second time, because the question has not changed either.
   const seen = useRef<{ key: string; token: string | null }>({ key: "", token: null });
+  // What the last read actually drew, and whether the last question failed. A screen
+  // that drew nothing, or that could not read at all, has nothing to keep: the next
+  // probe must read the rows even when the token has not moved. Without this a screen
+  // whose first read was empty stayed empty for as long as the token stood still - a
+  // booking made after it never appeared, and refreshing did not help.
+  const drew = useRef<{ empty: boolean; failed: boolean }>({ empty: true, failed: false });
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
@@ -289,6 +295,7 @@ export function useDayVisits(
     if (seen.current.key !== key) {
       seen.current = { key, token: null };
       have.current = false;
+      drew.current = { empty: true, failed: false };
     }
 
     let live = true;
@@ -313,8 +320,11 @@ export function useDayVisits(
 
       if (!live) return;
 
-      setVisits(collected.map(mapVisit).filter((visit) => visit.date === day));
+      const rows = collected.map(mapVisit).filter((visit) => visit.date === day);
+
+      setVisits(rows);
       have.current = true;
+      drew.current = { empty: rows.length === 0, failed: false };
       setState("ready");
       setError(null);
       setStaleSince(null);
@@ -333,7 +343,10 @@ export function useDayVisits(
 
         if (!live) return;
 
-        if (token === seen.current.token) {
+        // The shortcut is only worth taking when there is something on screen to keep:
+        // an empty day and a failed read both ask again, so a screen can never sit on a
+        // stale empty list while the day fills up behind it.
+        if (token === seen.current.token && seen.current.token !== null && !drew.current.empty && !drew.current.failed) {
           setState("ready");
 
           return;
@@ -349,6 +362,7 @@ export function useDayVisits(
         // nothing on screen the screen says the read failed.
         const message = failure instanceof Error ? failure.message : "unreachable";
 
+        drew.current = { ...drew.current, failed: true };
         setError(message);
 
         if (have.current) {

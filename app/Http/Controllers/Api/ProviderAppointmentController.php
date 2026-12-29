@@ -1144,7 +1144,10 @@ final class ProviderAppointmentController extends Controller
         $row = $this->readableQuery($request, $provider)
             ->cloneWithout(['columns'])
             ->selectRaw('count(*) as rows_count, coalesce(max(a.updated_at), \'\') as last_write')
-            ->selectRaw("coalesce(sum(crc32(concat_ws('|', a.id, a.status, coalesce(a.confirmation_state, ''), coalesce(a.confirmation_owner_user_id, '')))), 0) as stamp")
+            // The money on the visit is part of what a screen draws, so it is part of the
+            // token: a payment writes the ledger and not the appointment row, and a token
+            // built from the appointment alone stood still while the desk's row changed.
+            ->selectRaw("coalesce(sum(crc32(concat_ws('|', a.id, a.status, coalesce(a.confirmation_state, ''), coalesce(a.confirmation_owner_user_id, ''), coalesce((select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1), '')))), 0) as stamp")
             ->first();
 
         $rows = (int) ($row->rows_count ?? 0);
