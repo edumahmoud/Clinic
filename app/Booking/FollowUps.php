@@ -163,6 +163,7 @@ final class FollowUps
                 'f.booked_at',
                 'f.created_at',
                 'a.branch_id',
+                'a.offering_id',
                 'a.booking_reference',
                 'a.starts_at as visit_starts_at',
                 'a.status as visit_status',
