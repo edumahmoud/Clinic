@@ -1,6 +1,4 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../../../core/branding.dart';
@@ -29,23 +27,6 @@ class BrandMark extends StatelessWidget {
   /// the platform made for it, because a logo with its own white background
   /// reads as a white square on coral.
   final bool onColour;
-
-  /// The size the mark is drawn at on a screen.
-  ///
-  /// A fixed number is either a stamp on a tablet or a speck on a small phone.
-  /// This is a share of the screen's shorter side, kept between a floor and a
-  /// ceiling: big enough to read at arm's length, never so big that it pushes
-  /// the page around it off the screen.
-  static double sizeFor(
-    Size screen, {
-    double fraction = 0.26,
-    double min = 88,
-    double max = 176,
-  }) {
-    final double shortest = math.min(screen.width, screen.height);
-
-    return (shortest * fraction).clamp(min, max).toDouble();
-  }
 
   @override
   Widget build(BuildContext context) {
