@@ -327,7 +327,7 @@ function VisitFollowUp({
   mayWrite: boolean;
   open: boolean;
 }) {
-  const { followUp, loading, reload } = useVisitFollowUp(providerId, appointmentId);
+  const { followUp, loading, unknown, reload } = useVisitFollowUp(providerId, appointmentId);
   const [day, setDay] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -366,6 +366,21 @@ function VisitFollowUp({
       <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">يوم المتابعة</p>
       {loading ? (
         <p className="border-b border-[var(--line-soft)] py-3 text-[12px] text-[var(--muted)]">جارٍ التحميل…</p>
+      ) : unknown ? (
+        // The read did not come back: the block says nothing about a day rather than
+        // claiming the visit has none. The doctor can still set one.
+        <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-3">
+          <p className="text-[12px] text-[var(--muted)]">تعذّر قراءة يوم المتابعة.</p>
+          {canSet ? (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+            >
+              حدد يوم المتابعة
+            </button>
+          ) : null}
+        </div>
       ) : followUp === null ? (
         <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-3">
           <p className="text-[12px] text-[var(--muted)]">لم يُحدَّد يوم للمتابعة.</p>
