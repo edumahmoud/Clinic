@@ -75,6 +75,30 @@ final class PatientDirectoryAccessTest extends TestCase
             ->assertJsonPath('reason', 'phone_lookup_required');
     }
 
+    /**
+     * One line, written the ways people write it.
+     *
+     * The centre stores E.164, the desk reads out the local number, and a phone keyboard
+     * set to Arabic answers in Arabic-Indic digits. All of them are the same line, and a
+     * lookup that answers only one of them is a desk that cannot find the person on the
+     * phone.
+     */
+    public function test_the_desk_finds_the_person_however_the_number_is_written(): void
+    {
+        $provider = $this->clinic();
+        $this->actAs($this->memberAt($provider, 'reception', 'booking_employee', ['booking', 'operations', 'collection']));
+
+        // The stored shape the centre actually keeps: the country code and a plus.
+        DB::table('patients')->update(['phone' => '+201000000009']);
+
+        foreach (['01000000009', '+201000000009', '201000000009', '٠١٠٠٠٠٠٠٠٠٩'] as $typed) {
+            $this->getJson('/api/v1/providers/'.$provider.'/patients?q='.urlencode($typed))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.display_name', 'Fixture Patient');
+        }
+    }
+
     public function test_the_accountant_reaches_no_patient_at_all(): void
     {
         $provider = $this->clinic();

@@ -26,7 +26,7 @@ import { DayGrid } from "@/components/day-grid";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { canTransition } from "@/lib/permissions";
 import { RecordMoney } from "@/components/money";
-import { canRecordMoney } from "@/lib/permissions";
+import { canCollectMoney } from "@/lib/permissions";
 import { centreMark, money, time12, todayLabel } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import { transition, useDayVisits, type Visit } from "@/lib/visits";
@@ -96,10 +96,11 @@ export default function DeskPage() {
 
   // A link may name a visit the desk's own day does not hold (another branch, another day):
   // the sheet opens only for a visit this desk can see, never on a guessed row.
-  // The money sheet writes through finance-gated routes, so it opens only for a member
-  // holding finance: a collection-only member would land in a dialog the API refuses.
+  // The sheet takes the payment through `POST payments`, which the API answers for
+  // `collection` as well as `finance`; the refund and the price inside it are the
+  // finance-only parts, and the sheet itself hides those from a collection-only member.
   const collectVisit =
-    collecting === null || profile === null || !canRecordMoney(profile) ? undefined : scoped.find((item) => item.id === collecting);
+    collecting === null || profile === null || !canCollectMoney(profile) ? undefined : scoped.find((item) => item.id === collecting);
 
   if (!profile) return null;
 

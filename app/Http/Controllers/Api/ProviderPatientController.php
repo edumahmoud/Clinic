@@ -145,10 +145,16 @@ final class ProviderPatientController extends Controller
             })
             ->when($phoneOnly === null && is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
                 $term = '%'.addcslashes(trim($search), '\\%_').'%';
-                $query->where(function (Builder $inner) use ($term): void {
+                // A number typed into the directory's one box is read as a number, the
+                // same way the desk's own lookup reads it: `01156198004` and
+                // `٠١١٥٦١٩٨٠٠٤` both have to find `+201156198004`.
+                $digits = self::numberDigits(trim($search));
+                $numeric = $digits !== null && strlen($digits) >= 8 ? '%'.$digits.'%' : null;
+
+                $query->where(function (Builder $inner) use ($term, $numeric): void {
                     $inner->where('pt.display_name', 'like', $term)
-                        ->orWhere('pt.phone', 'like', $term)
-                        ->orWhere('pu.phone', 'like', $term);
+                        ->orWhere('pt.phone', 'like', $numeric ?? $term)
+                        ->orWhere('pu.phone', 'like', $numeric ?? $term);
                 });
             })
             ->groupBy('pt.id', 'pt.display_name', 'pt.phone', 'pu.phone')
@@ -745,12 +751,50 @@ final class ProviderPatientController extends Controller
             return null;
         }
 
-        $digits = preg_replace('/\D+/', '', $typed);
+        $digits = self::numberDigits($typed);
 
-        if (! is_string($digits) || strlen($digits) < 8) {
+        if ($digits === null || strlen($digits) < 8) {
             return null;
         }
 
         return $digits;
+    }
+
+    /**
+     * The number a person typed, as the digits the centre stores.
+     *
+     * The centre stores E.164 (`+201156198004`); the desk reads out what the patient
+     * says (`01156198004`), and a phone keyboard set to Arabic answers `٠١١٥٦١٩٨٠٠٤`.
+     * They are the same line written three ways, so all three are read the same way: the
+     * country code and the trunk zero are how it is written, not part of the number. The
+     * stored number holds these digits, which is what makes the search match it.
+     */
+    private static function numberDigits(string $typed): ?string
+    {
+        // Arabic-Indic and Persian digits, which `\d` does not read as digits at all.
+        $folded = strtr($typed, [
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]);
+
+        $digits = preg_replace('/\D+/', '', $folded);
+
+        if (! is_string($digits) || $digits === '') {
+            return null;
+        }
+
+        if (str_starts_with($digits, '00')) {
+            $digits = substr($digits, 2);
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = substr($digits, 1);
+        } elseif (str_starts_with($digits, '20') && strlen($digits) > 10) {
+            $digits = substr($digits, 2);
+        }
+
+        return $digits === '' ? null : $digits;
     }
 }

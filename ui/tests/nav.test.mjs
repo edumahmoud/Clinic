@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { NAV_ITEMS, canScreen, homeFor, landingFor, visibleNav } from "../src/lib/nav.js";
+import { NAV_ITEMS, canScreen, canTakePayment, homeFor, landingFor, visibleNav } from "../src/lib/nav.js";
 
 /**
  * The sidebar offers the team section to whoever may manage the team.
@@ -78,4 +78,65 @@ test("a member whose grants stop at booking still has a front door", () => {
 
   assert.equal(homeFor(bookingOnly), "/app/book");
   assert.notEqual(landingFor(bookingOnly), "/app");
+});
+
+test("the desk is not offered the patients directory", () => {
+  const desk = {
+    post: "reception",
+    roles: ["booking_employee"],
+    capabilities: ["booking", "operations", "collection"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+
+  assert.equal(canScreen(desk, "patients"), false);
+  assert.equal(visibleNav(desk).some((one) => one.key === "patients"), false);
+
+  // The phone line reads the directory, and keeps it: hiding the section is the desk's
+  // own requirement, not a new rule for everybody with a booking grant.
+  const phones = {
+    post: "call_center",
+    roles: ["booking_employee"],
+    capabilities: ["booking", "calls"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+
+  assert.equal(canScreen(phones, "patients"), true);
+});
+
+test("the desk takes the payment, and only finance refunds or sets the price", () => {
+  const desk = {
+    post: "reception",
+    roles: ["booking_employee"],
+    capabilities: ["booking", "operations", "collection"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+  const accountant = {
+    post: "accountant",
+    roles: ["accountant"],
+    capabilities: ["finance", "collection", "reports"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+  const doctor = {
+    post: "doctor",
+    roles: ["doctor"],
+    capabilities: ["clinical"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+
+  // The API's pay route answers `collection` as well as `finance`, so the desk is offered
+  // the payment; the doctor holds neither and is not.
+  assert.equal(canTakePayment(desk), true);
+  assert.equal(canTakePayment(accountant), true);
+  assert.equal(canTakePayment(doctor), false);
+  assert.equal(canTakePayment({ ...desk, readOnly: true }), false);
 });
