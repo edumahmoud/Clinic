@@ -72,12 +72,13 @@ final class Prescriptions
     }
 
     /**
-     * The doctor signs the script he wrote.
+     * The signature on a script that was written before saving was the signature.
      *
-     * Approval is the visit's own doctor's act, the same author rule as writing it: a
-     * colleague reads the script, he does not sign it. Approving again is allowed and
-     * moves the signature to the newest words, which is how a corrected script is signed
-     * after it replaced the one before it.
+     * Approval now happens in `insert()`: the doctor who saves the sheet signs it, and a
+     * correction is a new sheet he signs by saving it too. So there is nothing left for
+     * this route to do on a signed script, and it must not move a signature that exists -
+     * that would turn a second act into a later opinion. It stays for the rows written
+     * before the change, which carry no approval at all, and it stamps only those.
      *
      * @return array<string, mixed>
      */
@@ -99,16 +100,18 @@ final class Prescriptions
 
         $this->assertAuthor($providerId, $appointment, $actorId);
 
-        $now = now();
+        if ($row['approved_at'] === null) {
+            $now = now();
 
-        DB::table('prescriptions')
-            ->where('provider_id', $providerId)
-            ->where('id', $prescriptionId)
-            ->update([
-                'approved_at' => $now,
-                'approved_by_user_id' => $actorId,
-                'updated_at' => $now,
-            ]);
+            DB::table('prescriptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $prescriptionId)
+                ->update([
+                    'approved_at' => $now,
+                    'approved_by_user_id' => $actorId,
+                    'updated_at' => $now,
+                ]);
+        }
 
         return $this->one($providerId, $prescriptionId, $actorId);
     }
@@ -204,6 +207,12 @@ final class Prescriptions
                 'doctor_profile_id' => (string) $appointment['doctor_profile_id'],
                 'instructions' => $this->text($attributes['instructions'] ?? null, 2000),
                 'corrects_prescription_id' => $corrects,
+                // Saving the script is the approval. The doctor who writes it is the one
+                // who stands behind it, and the moment it is saved is the moment it is
+                // signed - there is no separate act to forget, or to repeat, or to read
+                // as a different opinion from the words on the sheet.
+                'approved_at' => $now,
+                'approved_by_user_id' => $actorId,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -310,6 +319,9 @@ final class Prescriptions
             'doctor_name' => is_string($doctorName) ? $doctorName : null,
             'instructions' => $row['instructions'],
             'corrects_prescription_id' => $row['corrects_prescription_id'],
+            // Who signed it, and when: the doctor and the moment it was saved.
+            'approved_at' => $row['approved_at'],
+            'approved_by_user_id' => $row['approved_by_user_id'],
             'created_at' => $row['created_at'],
             'lines' => $lines,
         ];

@@ -1239,10 +1239,6 @@ export const writePrescription = async (providerId: string, appointmentId: strin
 export const correctPrescription = async (providerId: string, prescriptionId: string, body: PrescriptionBody): Promise<unknown> =>
   send(`providers/${providerId}/prescriptions/${prescriptionId}/corrections`, "POST", body);
 
-/** The doctor signs the script. The API decides who may: the visit's own doctor. */
-export const approvePrescription = async (providerId: string, prescriptionId: string): Promise<unknown> =>
-  send(`providers/${providerId}/prescriptions/${prescriptionId}/approve`, "POST", {});
-
 /**
  * The visit's note, written once by its own doctor.
  *
