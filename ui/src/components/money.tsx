@@ -41,6 +41,10 @@ export function RecordMoney({
   // Taking the money is `collection`'s (and `finance`'s); a refund and the price itself
   // are `finance`'s alone, and the sheet does not draw what the API would refuse.
   const mayFinance = profile !== null && canRecordMoney(profile);
+  // The amount is the visit's, not the typist's: reception records what the examination
+  // already says, and only a member who holds `finance` may change it (a part payment or
+  // a settlement is the accountant's and the manager's decision, not the desk's).
+  const mayEditAmount = mayFinance;
   const [mode, setMode] = useState<"pay" | "refund">("pay");
   const [amount, setAmount] = useState("");
 
@@ -198,7 +202,9 @@ export function RecordMoney({
                 type="button"
                 onClick={() => {
                   setMode(option);
-                  setAmount("");
+                  // A pay sheet always starts from what the visit still owes; a member who
+                  // cannot type the amount must never be left with an empty box.
+                  setAmount(option === "pay" ? (obligation.remainingMinor / 100).toString() : "");
                 }}
                 disabled={option === "refund" && obligation.paidMinor <= 0}
                 className={
@@ -214,7 +220,7 @@ export function RecordMoney({
 
           <label className="block">
             <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">
-              المبلغ (حتى {money(ceiling, obligation.currency)})
+              {mayEditAmount ? `المبلغ (حتى ${money(ceiling, obligation.currency)})` : "المبلغ المستحق على الزيارة"}
             </span>
             <div className="flex items-center gap-2">
               <input
@@ -222,17 +228,28 @@ export function RecordMoney({
                 onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))}
                 inputMode="decimal"
                 dir="ltr"
+                readOnly={!mayEditAmount}
+                aria-readonly={!mayEditAmount}
                 placeholder={(ceiling / 100).toString()}
-                className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
+                className={
+                  mayEditAmount
+                    ? "w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-[14px] outline-none focus:border-[var(--brand)]"
+                    : "w-full cursor-default rounded-xl border border-[var(--line)] bg-[var(--wash)] px-3 py-2.5 text-[14px] font-semibold tabular-nums text-[var(--ink)] outline-none"
+                }
               />
-              <button
-                type="button"
-                onClick={() => setAmount((ceiling / 100).toString())}
-                className="shrink-0 rounded-xl border border-[var(--line)] px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)]"
-              >
-                الكل
-              </button>
+              {mayEditAmount ? (
+                <button
+                  type="button"
+                  onClick={() => setAmount((ceiling / 100).toString())}
+                  className="shrink-0 rounded-xl border border-[var(--line)] px-2.5 py-2 text-[12px] font-semibold text-[var(--brand)]"
+                >
+                  الكل
+                </button>
+              ) : null}
             </div>
+            {mayEditAmount ? null : (
+              <p className="mt-1 text-[11px] text-[var(--muted)]">المبلغ محسوب على الزيارة، ويُسجَّل كما هو.</p>
+            )}
           </label>
 
           <div>
