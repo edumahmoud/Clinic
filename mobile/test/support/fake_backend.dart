@@ -127,6 +127,11 @@ class FakeBackend {
     'emergency_contact_relationship': 'أخت',
   };
 
+  /// What `GET /me/medical-file` answers under `visits`: the visits behind the
+  /// file, each with its notes, files and prescription. Empty by default, so a
+  /// test that wants history says what history it wants.
+  List<Map<String, dynamic>> medicalVisits = <Map<String, dynamic>>[];
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -709,7 +714,7 @@ class FakeBackend {
       return _json(<String, dynamic>{
         'patient': <String, dynamic>{'id': 'p1', 'name': 'Mahmoud Ramadan'},
         'profile': medicalProfile,
-        'visits': <Map<String, dynamic>>[],
+        'visits': medicalVisits,
       });
     }
     if (path == '/me/medical-file/profile' && request.method == 'PUT') {
