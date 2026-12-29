@@ -80,6 +80,7 @@ import {
   CALL_VIEW_CAPABILITIES as CALL_VIEW_CAPABILITIES_RULE,
   canCapability as canCapabilityRule,
   canScreen as canScreenRule,
+  canTakePayment as canTakePaymentRule,
   homeFor as homeForRule,
   landingFor as landingForRule,
   visibleNav as visibleNavRule,
@@ -154,6 +155,17 @@ export function canCollect(profile: RoleProfile): boolean {
 export function canRecordMoney(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "finance");
 }
+
+/**
+ * Whether this member may take a payment at all.
+ *
+ * Taking money is the `collection` grant's; `finance` is accepted beside it, which is
+ * the API's own rule for `POST payments` - "the same act under the two names the grants
+ * already use". So the desk, which holds `collection` and not `finance`, is offered the
+ * payment; a refund and the price itself stay `finance`'s alone, and the sheet asks this
+ * one before drawing either of them.
+ */
+export const canCollectMoney = (profile: RoleProfile): boolean => canTakePaymentRule(profile) as boolean;
 
 export function canWriteClinical(profile: RoleProfile): boolean {
   return !profile.readOnly && canCapability(profile, "clinical");

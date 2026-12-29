@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { NAV_ITEMS, canScreen, homeFor, landingFor, visibleNav } from "../src/lib/nav.js";
+import { NAV_ITEMS, canScreen, canTakePayment, homeFor, landingFor, visibleNav } from "../src/lib/nav.js";
 
 /**
  * The sidebar offers the team section to whoever may manage the team.
@@ -105,4 +105,38 @@ test("the desk is not offered the patients directory", () => {
   };
 
   assert.equal(canScreen(phones, "patients"), true);
+});
+
+test("the desk takes the payment, and only finance refunds or sets the price", () => {
+  const desk = {
+    post: "reception",
+    roles: ["booking_employee"],
+    capabilities: ["booking", "operations", "collection"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+  const accountant = {
+    post: "accountant",
+    roles: ["accountant"],
+    capabilities: ["finance", "collection", "reports"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+  const doctor = {
+    post: "doctor",
+    roles: ["doctor"],
+    capabilities: ["clinical"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+
+  // The API's pay route answers `collection` as well as `finance`, so the desk is offered
+  // the payment; the doctor holds neither and is not.
+  assert.equal(canTakePayment(desk), true);
+  assert.equal(canTakePayment(accountant), true);
+  assert.equal(canTakePayment(doctor), false);
+  assert.equal(canTakePayment({ ...desk, readOnly: true }), false);
 });

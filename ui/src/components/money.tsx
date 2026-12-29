@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui";
+import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { recordPayment, recordRefund, setObligationAmount, useObligation, type PaymentMethod } from "@/lib/centre";
+import { canRecordMoney } from "@/lib/permissions";
 import { dueLabel, money } from "@/lib/format";
 import type { Visit } from "@/lib/visits";
 
@@ -32,9 +34,22 @@ export function RecordMoney({
   onDone: () => void;
 }) {
   const { toast } = useToast();
+  const { profile } = useSession();
   const { obligation, state } = useObligation(providerId === "" ? null : providerId, visit.id);
+  // Taking the money is `collection`'s (and `finance`'s); a refund and the price itself
+  // are `finance`'s alone, and the sheet does not draw what the API would refuse.
+  const mayFinance = profile !== null && canRecordMoney(profile);
   const [mode, setMode] = useState<"pay" | "refund">("pay");
   const [amount, setAmount] = useState("");
+
+  // The desk does not type the amount: the visit already says what it costs, and the
+  // sheet opens with that number in the box. Typing stays possible - the box is an
+  // input, not a label - for the day the amount collected is not the whole of it.
+  useEffect(() => {
+    if (obligation === null || mode !== "pay") return;
+
+    setAmount((current) => (current === "" ? (obligation.remainingMinor / 100).toString() : current));
+  }, [obligation, mode]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -124,6 +139,10 @@ export function RecordMoney({
     >
       {state === "loading" ? (
         <p className="py-6 text-center text-[12px] text-[var(--muted)]">جارٍ قراءة الاستحقاق…</p>
+      ) : undetermined && !mayFinance ? (
+        <p className="rounded-xl border border-dashed border-[var(--line)] px-4 py-6 text-center text-[12px] leading-5 text-[var(--muted)]">
+          هذه الزيارة بلا سعر محدد بعد، فلا شيء يُحصَّل منها. من يملك صلاحية المالية هو من يكتب قيمتها.
+        </p>
       ) : undetermined ? (
         <div className="space-y-3">
           <p className="rounded-xl border border-dashed border-[var(--line)] px-4 py-3 text-[12px] leading-5 text-[var(--muted)]">
@@ -171,7 +190,7 @@ export function RecordMoney({
           </div>
 
           <div className="flex gap-1.5">
-            {(["pay", "refund"] as const).map((option) => (
+            {(mayFinance ? (["pay", "refund"] as const) : (["pay"] as const)).map((option) => (
               <button
                 key={option}
                 type="button"

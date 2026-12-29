@@ -7,7 +7,9 @@ import { CalendarClock, CalendarDays, Check, Clock3, MapPin, MessageCircle, Phon
 import { StatusBadge } from "@/components/ui";
 import { InitialsAvatar } from "@/components/initials-avatar";
 import { useSession } from "@/components/session";
+import { RecordMoney } from "@/components/money";
 import { dayHeading, dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
+import { canCollectMoney } from "@/lib/permissions";
 import { transition, type Visit } from "@/lib/visits";
 import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
@@ -283,6 +285,15 @@ export function AppointmentDrawer({
   // The drawer itself needs the role: the medical-file link is the doctor's alone, and
   // the parent page's role does not reach inside this component.
   const { profile } = useSession();
+  // The treatment plan is clinical work: it is opened and extended by the visit's doctor
+  // and by nobody else, and the desk that books the visit is not shown it at all. The
+  // patient's page is the desk's own record of the person, not the clinical file.
+  const isDoctor = profile !== null && (profile.roles ?? []).includes("doctor");
+  // The desk takes the money on the visit in front of it: the sheet opens from here, with
+  // the visit's own price already in the box.
+  const mayCollect = profile !== null && canCollectMoney(profile);
+  const [collecting, setCollecting] = useState(false);
+  const showsPlan = profile !== null && profile.post !== "reception";
   // The branch's own number goes on the message: the patient is told where to call, not
   // "the same number", and it is printed the way a local number is written.
   const { centre } = useCentre(providerId);
@@ -1034,6 +1045,15 @@ export function AppointmentDrawer({
                   <span className="text-[12px] text-[var(--muted)]">المتبقي على الزيارة</span>
                   <span className="text-[14px] font-semibold text-[var(--ink)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
                 </div>
+                {mayCollect && appointment.dueMinor !== null && appointment.dueMinor > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCollecting(true)}
+                    className="btn btn-primary mt-2 w-full text-[12px]"
+                  >
+                    تحصيل {money(appointment.dueMinor, appointment.currency)}
+                  </button>
+                ) : null}
                 <div className="mt-2 flex items-center justify-between border-t border-[var(--line-soft)] pt-2">
                   <span className="text-[12px] text-[var(--muted)]">حساب على الزيارة</span>
                   <span className="text-[12px] font-semibold text-[var(--ink-soft)]">{appointment.hasObligation ? "مسجل" : "لا حساب مسجل"}</span>
@@ -1050,13 +1070,13 @@ export function AppointmentDrawer({
             <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
           </div>
 
-          {plan === null ? (
+          {!showsPlan ? null : plan === null ? (
             <div>
               <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">خطة العلاج</p>
               <p className="text-[12px] leading-5 text-[var(--muted)]">
                 لا خطة على هذا المريض بعد. تُفتح على طبيب هذه الزيارة وفرعها.
               </p>
-              {sheetReadOnly ? null : (
+              {sheetReadOnly || !isDoctor ? null : (
                 <button
                   type="button"
                   onClick={() => void startThePlan()}
@@ -1197,7 +1217,7 @@ export function AppointmentDrawer({
                     </p>
                   ) : null}
                 </div>
-              ) : (
+              ) : isDoctor ? (
                 <button
                   type="button"
                   onClick={() => setAddingItem(true)}
@@ -1205,15 +1225,18 @@ export function AppointmentDrawer({
                 >
                   أضف بندًا
                 </button>
-              )}
+              ) : null}
             </div>
           )}
 
           {/* The patient's operational page is open to whoever works visits; the
-              clinical file is its own door, and only the doctor's role is offered it. */}
-          <Link href={`/app/patients/${appointment.patientId}`} className="btn btn-ghost w-full">
-            ملف المريض والزيارات
-          </Link>
+              clinical file is its own door, and only the doctor's role is offered it. The
+              desk asked for neither: its record of the person is the visit in front of it. */}
+          {profile?.post === "reception" ? null : (
+            <Link href={`/app/patients/${appointment.patientId}`} className="btn btn-ghost w-full">
+              ملف المريض والزيارات
+            </Link>
+          )}
           {profile?.id === "doctor" ? (
             <Link
               href={`/app/patients/${appointment.patientId}/medical-file`}
@@ -1463,6 +1486,15 @@ export function AppointmentDrawer({
         </div>
         </div>
       </aside>
+
+      {collecting && providerId !== null && providerId !== "" ? (
+        <RecordMoney
+          visit={appointment}
+          providerId={providerId}
+          onClose={() => setCollecting(false)}
+          onDone={() => setCollecting(false)}
+        />
+      ) : null}
     </div>,
     document.body,
   );

@@ -11,7 +11,7 @@ import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
-import { canCapability, canManageStaff, canReadReports, canRecordMoney, canTransition, ROLE_LABEL } from "@/lib/permissions";
+import { canCapability, canManageStaff, canReadReports, canCollectMoney, canRecordMoney, canTransition, ROLE_LABEL } from "@/lib/permissions";
 import { actionLabel, notificationText } from "@/lib/labels";
 import { currencyLabel, dayLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
@@ -584,6 +584,17 @@ const clinicNow = (): string =>
                       >
                         بدء
                       </button>
+                    ) : canCollectMoney(profile) && item.billed !== false && due !== null && due > 0 && item.status !== "pending_approval" ? (
+                      // The money is offered before the sentence about the doctor: a visit
+                      // waiting unpaid is the desk's to settle, and a row that only said
+                      // "waiting for the doctor" left the desk with nothing to press.
+                      <button
+                        type="button"
+                        onClick={() => setCollecting(item)}
+                        className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+                      >
+                        تحصيل
+                      </button>
                     ) : item.status === "checked_in" ? (
                       // The owner has to know a visit is sitting unstarted; he is not the
                       // one who starts it, so the row states it instead of offering it.
@@ -596,14 +607,6 @@ const clinicNow = (): string =>
                         className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
                       >
                         إنهاء
-                      </button>
-                    ) : canRecordMoney(profile) && item.billed !== false && due !== null && due > 0 && item.status !== "pending_approval" ? (
-                      <button
-                        type="button"
-                        onClick={() => setCollecting(item)}
-                        className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
-                      >
-                        تحصيل
                       </button>
                     ) : null}
                   </span>

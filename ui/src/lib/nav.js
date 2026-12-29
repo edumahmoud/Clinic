@@ -69,6 +69,20 @@ export function canCapability(profile, capability) {
   return profile.capabilities.includes(capability);
 }
 
+/**
+ * Whether this member may take a payment.
+ *
+ * Taking money is the `collection` grant's, and `finance` is accepted beside it - the
+ * same two names the API's pay route answers to ("the same act under the two names the
+ * grants already use"). A refund and the price itself are `finance`'s alone, and ask
+ * `canCapability` for it directly.
+ */
+export function canTakePayment(profile) {
+  if (profile.readOnly) return false;
+
+  return canCapability(profile, "finance") || canCapability(profile, "collection");
+}
+
 export function canScreen(profile, screen) {
   if (profile.patient) return false;
 

@@ -57,6 +57,10 @@ final class VisitActions
             );
 
         $finance = $access->mayActOnBranch($providerId, 'finance', $branchId);
+        // Taking a payment is `collection`'s, with `finance` accepted beside it - the same
+        // two names the API's own pay route answers to. A refund and the price itself stay
+        // `finance`'s, and nothing here widens them.
+        $collection = $access->mayActOnBranch($providerId, 'collection', $branchId);
 
         // The confirmation call is the `booking` grant's: the desk's operations does not
         // make the call. A provider-wide supervisor is the exception - the role is
@@ -85,7 +89,7 @@ final class VisitActions
             'no_show' => $desk
                 && AppointmentTransitions::target('no-show', $status) !== null
                 && self::pastGrace($row),
-            'collect' => $finance && ($money['amount_due_minor'] ?? 0) > 0,
+            'collect' => ($finance || $collection) && ($money['amount_due_minor'] ?? 0) > 0,
             'receipt' => $finance,
             // The three buttons of the confirmation call. Cancelling is the booking
             // route's own cancel, offered here so the screen has all three together.
