@@ -6,6 +6,7 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { recordPayment, recordRefund, setObligationAmount, useObligation, type PaymentMethod } from "@/lib/centre";
 import { canRecordMoney } from "@/lib/permissions";
+import { paymentRefusal } from "@/lib/payment-refusal";
 import { dueLabel, money } from "@/lib/format";
 import type { Visit } from "@/lib/visits";
 
@@ -84,8 +85,16 @@ export function RecordMoney({
         "success",
       );
       onDone();
-    } catch {
-      toast("لم تُسجَّل", "تعذّرت العملية. راجع الصلاحية والمبلغ.", "warning");
+    } catch (error) {
+      // The refusal is the server's: an amount past what is owed, a missing amount, or a
+      // sentence of its own. The sheet prints that instead of one sentence for all three.
+      const refusal = paymentRefusal(error, {
+        mode,
+        remainingLabel: money(obligation.remainingMinor, obligation.currency),
+        paidLabel: money(obligation.paidMinor, obligation.currency),
+      });
+
+      toast(refusal.title, refusal.detail, "warning");
     } finally {
       setBusy(false);
     }
