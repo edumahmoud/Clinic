@@ -5,8 +5,9 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../appointments/data/appointment_view.dart';
-import '../../appointments/ui/medical_record_page.dart';
+import '../../appointments/models/appointment.dart';
+import '../../appointments/models/prescription.dart';
+import '../data/medical_file.dart';
 import '../data/patient_file_repository.dart';
 import 'patient_file_edit_page.dart';
 
@@ -15,6 +16,11 @@ import 'patient_file_edit_page.dart';
 /// One page rather than two, because that is how a patient and a dentist both
 /// think about it: the four facts that change what can be done, then the visits
 /// that recorded what was done. Reading only - the app never writes a note.
+///
+/// The visits come from `GET /me/medical-file`, which answers the whole file in
+/// one call. A visit the doctor has not written up yet still belongs here: the
+/// prescription it produced is often the only thing the patient came away with,
+/// and hiding the visit because its note is empty hid the prescription too.
 class PatientFilePage extends StatefulWidget {
   const PatientFilePage({super.key});
 
@@ -26,8 +32,7 @@ class _PatientFilePageState extends State<PatientFilePage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
-  PatientProfile? _profile;
-  List<AppointmentView> _visits = const <AppointmentView>[];
+  MedicalFile? _file;
 
   @override
   void didChangeDependencies() {
@@ -50,14 +55,12 @@ class _PatientFilePageState extends State<PatientFilePage> {
       locale: Localizations.localeOf(context).languageCode,
     );
     try {
-      final profile = await repository.profile();
-      final visits = await repository.visitsWithNotes();
+      final file = await repository.file();
       if (!mounted) {
         return;
       }
       setState(() {
-        _profile = profile;
-        _visits = visits;
+        _file = file;
         _loading = false;
       });
     } catch (error) {
@@ -75,20 +78,50 @@ class _PatientFilePageState extends State<PatientFilePage> {
   Future<void> _edit() async {
     final saved = await Navigator.of(context).push<PatientProfile>(
       MaterialPageRoute<PatientProfile>(
-        builder: (_) => PatientFileEditPage(profile: _profile),
+        builder: (_) => PatientFileEditPage(profile: _profileForEdit()),
       ),
     );
     if (saved == null || !mounted) {
       return;
     }
-    setState(() => _profile = saved);
+    setState(() {
+      _file = MedicalFile(
+        profile: MedicalProfile(
+          bloodType: saved.bloodType,
+          allergies: saved.allergies,
+          medications: saved.medications,
+          chronicConditions: saved.chronicConditions,
+          emergencyContactName: saved.emergencyContactName,
+          emergencyContactPhone: saved.emergencyContactPhone,
+        ),
+        visits: _file?.visits ?? const <MedicalFileVisit>[],
+      );
+    });
+  }
+
+  /// The edit screen speaks the older shape; the file answers the newer one.
+  PatientProfile? _profileForEdit() {
+    final profile = _file?.profile;
+    if (profile == null) {
+      return null;
+    }
+    return PatientProfile(
+      bloodType: profile.bloodType,
+      allergies: profile.allergies,
+      medications: profile.medications,
+      chronicConditions: profile.chronicConditions,
+      emergencyContactName: profile.emergencyContactName,
+      emergencyContactPhone: profile.emergencyContactPhone,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
-    final profile = _profile;
+    final file = _file;
+    final profile = file?.profile;
+    final visits = file?.visits ?? const <MedicalFileVisit>[];
     final hasProfile = profile != null && !profile.isEmpty;
 
     return Scaffold(
@@ -108,7 +141,7 @@ class _PatientFilePageState extends State<PatientFilePage> {
             ? const LoadingView(rows: 4)
             : _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : !hasProfile && _visits.isEmpty
+            : !hasProfile && visits.isEmpty
             ? EmptyView(
                 title: l10n.t('medicalFile.empty'),
                 body: l10n.t('medicalFile.emptyBody'),
@@ -130,24 +163,16 @@ class _PatientFilePageState extends State<PatientFilePage> {
                       _ProfileCard(profile: profile),
                       const SizedBox(height: AppSpacing.lg),
                     ],
-                    if (_visits.isNotEmpty) ...<Widget>[
+                    if (visits.isNotEmpty) ...<Widget>[
                       Text(
                         l10n.t('medicalFile.visits'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      for (final AppointmentView view in _visits)
+                      for (final MedicalFileVisit visit in visits)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: _VisitRow(
-                            view: view,
-                            locale: locale,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => MedicalRecordPage(view: view),
-                              ),
-                            ),
-                          ),
+                          child: _VisitCard(visit: visit, locale: locale),
                         ),
                     ],
                   ],
@@ -162,7 +187,7 @@ class _PatientFilePageState extends State<PatientFilePage> {
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.profile});
 
-  final PatientProfile profile;
+  final MedicalProfile profile;
 
   @override
   Widget build(BuildContext context) {
@@ -228,59 +253,196 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
-/// One visit on the file: who, when, and what it was for.
-class _VisitRow extends StatelessWidget {
-  const _VisitRow({
-    required this.view,
-    required this.locale,
-    required this.onTap,
-  });
+/// One visit on the file: who, when, what was written, what was prescribed.
+///
+/// Everything a visit carries is drawn here, so the patient does not have to
+/// open a second page to learn what they were given. A visit with no note says
+/// so in one line and still shows its prescription.
+class _VisitCard extends StatelessWidget {
+  const _VisitCard({required this.visit, required this.locale});
 
-  final AppointmentView view;
+  final MedicalFileVisit visit;
   final String locale;
-  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final note = visit.currentNote;
+    // A status the strings do not name is left off rather than printed as a key.
+    final statusKey = 'status.${visit.status}';
+    final spoken = visit.status.isEmpty ? '' : l10n.t(statusKey);
+    final statusLabel = spoken == statusKey ? '' : spoken;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  (visit.doctorName ?? '').trim().isEmpty
+                      ? l10n.t('record.visit')
+                      : visit.doctorName!,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (statusLabel.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                ),
+            ],
+          ),
+          if (visit.startsAt != null) ...<Widget>[
+            const SizedBox(height: 2),
+            Text(
+              formatDayTime(visit.startsAt!, locale),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          if (visit.hasNote) ...<Widget>[
+            if ((note?.diagnosis ?? '').trim().isNotEmpty) ...<Widget>[
+              _Line(
+                label: l10n.t('record.diagnosis'),
+                value: note!.diagnosis!.trim(),
+              ),
+              const SizedBox(height: 4),
+            ],
+            if ((note?.notes ?? '').trim().isNotEmpty)
+              _Line(label: l10n.t('record.notes'), value: note!.notes!.trim()),
+          ] else
+            Text(
+              l10n.t('medicalFile.noNote'),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+          for (final Prescription script in visit.prescriptions) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _PrescriptionBlock(script: script),
+          ],
+          if (visit.attachments.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '${l10n.t('record.attachments')} · ${visit.attachments.length}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            for (final MedicalRecordAttachment file in visit.attachments)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '${l10n.t(file.kindKey)} · ${file.filename}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
+        ),
+        Expanded(
+          child: Text(value, style: const TextStyle(fontSize: 13, height: 1.4)),
+        ),
+      ],
+    );
+  }
+}
+
+/// The prescription a visit produced: the drugs, with what the patient was told.
+class _PrescriptionBlock extends StatelessWidget {
+  const _PrescriptionBlock({required this.script});
+
+  final Prescription script;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            l10n.t('record.prescription'),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                view.doctorName ?? view.providerName ?? l10n.t('record.visit'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+          const SizedBox(height: 4),
+          if (script.lines.isEmpty)
+            Text(
+              l10n.t('record.prescriptionEmpty'),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+          for (final PrescriptionLine line in script.lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                _lineText(line),
+                style: const TextStyle(fontSize: 13, height: 1.4),
               ),
-              const SizedBox(height: 2),
-              Text(
-                formatDayTime(view.appointment.startsAt, locale),
+            ),
+          if ((script.instructions ?? '').trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                script.instructions!.trim(),
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
-              if ((view.serviceName ?? '').isNotEmpty) ...<Widget>[
-                const SizedBox(height: 2),
-                Text(
-                  view.serviceName!,
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
+  }
+
+  /// "Cefrofloxacin 500 tab · 1 · 3× · 15 days", skipping whatever the API left out.
+  static String _lineText(PrescriptionLine line) {
+    final parts = <String>[
+      line.drugName,
+      if ((line.dose ?? '').trim().isNotEmpty) line.dose!.trim(),
+      if ((line.frequency ?? '').trim().isNotEmpty) line.frequency!.trim(),
+      if ((line.duration ?? '').trim().isNotEmpty) line.duration!.trim(),
+    ];
+    return parts.join(' · ');
   }
 }

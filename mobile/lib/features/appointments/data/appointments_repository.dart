@@ -244,12 +244,22 @@ class AppointmentsRepository {
   /// built from - so the account screen and the medical file cannot disagree.
   /// Null when the API has nothing recorded for them yet.
   Future<Map<String, dynamic>?> medicalFileProfile() async {
-    final json = await _api.get('/me/medical-file');
+    final json = await medicalFile();
     final profile = json['profile'];
     if (profile is! Map<String, dynamic>) {
       return null;
     }
     return profile;
+  }
+
+  /// The whole medical file the patient is allowed to read: the four facts and
+  /// every visit behind them, with each visit's notes, files and prescription.
+  ///
+  /// One call answers all of it, so the file screen reads this rather than
+  /// asking for the visits a second time and deciding for itself which of them
+  /// count.
+  Future<Map<String, dynamic>> medicalFile() async {
+    return _api.get('/me/medical-file');
   }
 
   List<Map<String, dynamic>> _mapList(Object? value) {

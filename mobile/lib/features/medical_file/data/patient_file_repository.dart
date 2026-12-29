@@ -4,6 +4,7 @@ import '../../appointments/data/appointment_view.dart';
 import '../../appointments/data/appointments_repository.dart';
 import '../../appointments/models/appointment.dart';
 import '../../marketplace/data/marketplace_repository.dart';
+import 'medical_file.dart';
 
 /// What a patient's medical file says about them, apart from their visits.
 ///
@@ -102,6 +103,20 @@ class PatientFileRepository {
           b.appointment.startsAt.compareTo(a.appointment.startsAt),
     );
     return found;
+  }
+
+  /// The file the API already answers in full: the four facts and every visit.
+  ///
+  /// The visits come from this one call, so a visit with no note is still a visit
+  /// in the list, and the prescription a visit produced is read here rather than
+  /// asked for again per visit.
+  Future<MedicalFile?> file() async {
+    try {
+      final json = await _appointments.medicalFile();
+      return MedicalFile.fromJson(json);
+    } on ApiException {
+      return null;
+    }
   }
 
   /// What is known about the patient, read from the one route that carries it.
