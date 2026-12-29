@@ -102,7 +102,14 @@ export function canScreen(profile, screen) {
     // The day list and the patients in it: booking works it, operations opens it, and
     // clinical is one of the three grants the API names for the patient list.
     case "appointments":
+      return supervisor || has("booking") || has("operations") || has("clinical");
+    // The patients section is the directory, and the directory is not the desk's: it
+    // reaches one number at a time, and the API refuses it the list. The desk asked for
+    // the section to be gone rather than to be refused, so it is not offered at all -
+    // the patient file itself still opens from the visit that names the person.
     case "patients":
+      if (profile.post === "reception") return false;
+
       return supervisor || has("booking") || has("operations") || has("clinical");
     // Who is in the clinic now, and the start of their visit: the clinical grant, and
     // the owner. Narrower than the day list on purpose - the desk reads the day, it does

@@ -7,6 +7,28 @@
  * where it can be shown under the field, and the API contract stays exactly as it is.
  */
 
+/**
+ * The digits a person actually typed.
+ *
+ * An Arabic keyboard answers `٠١١٥٦١٩٨٠٠٤` where the API reads `01156198004`, and `\d`
+ * sees no digit at all in the first. Both are the same number, so they are read as one
+ * before anything else looks at them.
+ */
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+export function latinDigits(raw) {
+  return String(raw ?? '').replace(/[٠-٩۰-۹]/g, (digit) => {
+    const arabic = ARABIC_DIGITS.indexOf(digit);
+
+    if (arabic !== -1) return String(arabic);
+
+    const persian = PERSIAN_DIGITS.indexOf(digit);
+
+    return persian === -1 ? digit : String(persian);
+  });
+}
+
 /** Egypt's country calling code, the centre's own. */
 const DEFAULT_COUNTRY = '20';
 
@@ -23,7 +45,7 @@ const NATIONAL_MAX = 10;
  * @returns {{value: string} | {error: string}} E.164, an empty string for an empty field, or why it could not be read
  */
 export function normalisePhone(raw, country = DEFAULT_COUNTRY) {
-  const typed = String(raw ?? '').trim();
+  const typed = latinDigits(raw).trim();
 
   // The field is optional on these forms: nothing typed is not a mistake.
   if (typed === '') return { value: '' };
@@ -123,7 +145,7 @@ export function whatsappLink(raw, text) {
  * @returns {string} the query to send
  */
 export function patientSearchQuery(raw) {
-  const typed = String(raw ?? '').trim();
+  const typed = latinDigits(raw).trim();
 
   // Anything with a letter in it is a name, and a name is searched as written.
   if (/\p{L}/u.test(typed)) return typed;

@@ -65,3 +65,11 @@ test("a name is searched exactly as written", async () => {
   assert.equal(patientSearchQuery("فاطمة علي"), "فاطمة علي");
   assert.equal(patientSearchQuery("Ahmed"), "Ahmed");
 });
+
+test("Arabic-Indic digits are the same number", async () => {
+  const { normalisePhone, patientSearchQuery } = await import("../src/lib/phone.js");
+
+  // An Arabic keyboard answers in these digits; the API reads Latin ones.
+  assert.deepEqual(normalisePhone("٠١٠١٢٣٤٥٦٧٨"), { value: "+201012345678" });
+  assert.equal(patientSearchQuery("٠١٠١٢٣٤٥٦٧٨"), "01012345678");
+});

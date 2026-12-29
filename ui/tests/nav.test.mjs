@@ -79,3 +79,30 @@ test("a member whose grants stop at booking still has a front door", () => {
   assert.equal(homeFor(bookingOnly), "/app/book");
   assert.notEqual(landingFor(bookingOnly), "/app");
 });
+
+test("the desk is not offered the patients directory", () => {
+  const desk = {
+    post: "reception",
+    roles: ["booking_employee"],
+    capabilities: ["booking", "operations", "collection"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+
+  assert.equal(canScreen(desk, "patients"), false);
+  assert.equal(visibleNav(desk).some((one) => one.key === "patients"), false);
+
+  // The phone line reads the directory, and keeps it: hiding the section is the desk's
+  // own requirement, not a new rule for everybody with a booking grant.
+  const phones = {
+    post: "call_center",
+    roles: ["booking_employee"],
+    capabilities: ["booking", "calls"],
+    patient: false,
+    platform: false,
+    readOnly: false,
+  };
+
+  assert.equal(canScreen(phones, "patients"), true);
+});
