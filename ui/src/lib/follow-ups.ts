@@ -175,15 +175,20 @@ export const telHref = (phone: string | null): string | null => {
 export function useVisitFollowUp(
   providerId: string | null,
   appointmentId: string | null,
-): { followUp: FollowUp | null; loading: boolean; reload: () => void } {
+): { followUp: FollowUp | null; loading: boolean; unknown: boolean; reload: () => void } {
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
   const [loading, setLoading] = useState(true);
+  // "I could not read it" is not "there is none": a visit whose answer never arrived
+  // (a refused read, a route this deployment does not serve) must not be described as a
+  // visit with no follow-up. The block says nothing instead of saying something false.
+  const [unknown, setUnknown] = useState(false);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
   useEffect(() => {
     if (providerId === null || providerId === "" || appointmentId === null || appointmentId === "") {
       setFollowUp(null);
+      setUnknown(false);
       setLoading(false);
 
       return;
@@ -191,16 +196,33 @@ export function useVisitFollowUp(
 
     let live = true;
     setLoading(true);
+    setUnknown(false);
 
     void fetch(`/api/proxy/providers/${providerId}/appointments/${appointmentId}/follow-up`, { cache: "no-store" })
-      .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: ApiRow | null }) : null))
-      .then((body) => {
+      .then(async (answer) => {
+        if (!answer.ok) return { ok: false as const };
+
+        return { ok: true as const, body: (await answer.json()) as { data?: ApiRow | null } };
+      })
+      .then((answer) => {
         if (!live) return;
-        setFollowUp(body?.data === null || body?.data === undefined ? null : toFollowUp(body.data));
+
+        if (!answer.ok) {
+          setFollowUp(null);
+          setUnknown(true);
+          setLoading(false);
+
+          return;
+        }
+
+        const row = answer.body.data;
+        setFollowUp(row === null || row === undefined ? null : toFollowUp(row));
         setLoading(false);
       })
       .catch(() => {
         if (!live) return;
+        setFollowUp(null);
+        setUnknown(true);
         setLoading(false);
       });
 
@@ -209,7 +231,7 @@ export function useVisitFollowUp(
     };
   }, [providerId, appointmentId, tick]);
 
-  return { followUp, loading, reload };
+  return { followUp, loading, unknown, reload };
 }
 
 /** The doctor sets the day the patient comes back, and at most a sentence about why. */
