@@ -17,6 +17,16 @@ import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
 import { useCallWorklist, type Visit } from "@/lib/visits";
 import { decideMove, moveTimes, useMoveRequests } from "@/lib/reschedule";
+import {
+  FOLLOW_UP_LABEL,
+  FOLLOW_UP_TONE,
+  bookingHref,
+  cancelFollowUp,
+  markContacted,
+  telHref,
+  useFollowUps,
+  type FollowUpState,
+} from "@/lib/follow-ups";
 
 const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
   booked: "لم يُتصل بعد",
@@ -75,6 +85,55 @@ export default function CallsPage() {
       toast("لم يتغيّر", "تعذّر تنفيذ القرار. جرّب تاني.", "warning");
     } finally {
       setMoving(null);
+    }
+  };
+
+  // The doctor's follow-up days, as the phone line works them: the doctor decided the day
+  // inside his visit and it is not a booking, so somebody here has to ring the patient and
+  // make the visit. The row stays until it is booked or dropped with a reason.
+  const [followUpState, setFollowUpState] = useState<FollowUpState | "open">("open");
+  const followUps = useFollowUps(providerId, branchId, followUpState);
+  const [followUpBusy, setFollowUpBusy] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+
+  const recordCall = async (id: string) => {
+    if (providerId === null) return;
+
+    setFollowUpBusy(id);
+    try {
+      await markContacted(providerId, id);
+      toast("اتسجّل الاتصال", "المتابعة بقت «اتكلمنا» — الحجز هو الخطوة اللي بعدها.", "success");
+      followUps.reload();
+    } catch {
+      toast("لم يُسجَّل", "تعذّر تسجيل الاتصال. جرّب تاني.", "warning");
+    } finally {
+      setFollowUpBusy(null);
+    }
+  };
+
+  const dropFollowUp = async (id: string) => {
+    if (providerId === null) return;
+
+    // «تمام الالغاء بسبب»: the API refuses a cancellation with no reason, so the screen
+    // asks for one before it sends anything.
+    if (cancelReason.trim() === "") {
+      toast("السبب مطلوب", "اكتب ليه المتابعة اتلغت.", "warning");
+
+      return;
+    }
+
+    setFollowUpBusy(id);
+    try {
+      await cancelFollowUp(providerId, id, cancelReason.trim());
+      toast("اتلغت", "المتابعة خرجت من الطابور والسبب محفوظ عليها.", "success");
+      setCancelling(null);
+      setCancelReason("");
+      followUps.reload();
+    } catch {
+      toast("لم تتغيّر", "تعذّر إلغاء المتابعة. جرّب تاني.", "warning");
+    } finally {
+      setFollowUpBusy(null);
     }
   };
   // Two people read this screen on two different days. The call centre calls the people
@@ -300,6 +359,121 @@ export default function CallsPage() {
                     <X size={12} /> مرفوض
                   </button>
                 </span>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* The doctor's follow-up days. The doctor asked the patient to come back on a day;
+          nobody has booked it, so it is the phone line's work: ring, then book, or say why
+          the patient is not coming. */}
+      {followUps.followUps.length === 0 && !followUps.failed ? null : (
+        <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[13px] font-semibold text-[var(--ink)]">متابعات الأطباء</h2>
+            <span className="flex items-center gap-3 text-[12px] text-[var(--muted)]">
+              <span>الدكتور حدد اليوم، والاتصال علينا</span>
+              <button
+                type="button"
+                onClick={() => setFollowUpState(followUpState === "cancelled" ? "open" : "cancelled")}
+                aria-pressed={followUpState === "cancelled"}
+                className={
+                  followUpState === "cancelled"
+                    ? "font-semibold text-[var(--brand)] underline"
+                    : "text-[var(--muted-strong)] hover:underline"
+                }
+              >
+                الملغاة
+              </button>
+            </span>
+          </div>
+          {followUps.followUps.map((followUp) => {
+            const phone = telHref(followUp.patientPhone);
+
+            return (
+              <div key={followUp.id} className="border-t border-[var(--line-soft)] py-2">
+                <div className="flex min-h-11 flex-wrap items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">
+                      {followUp.patientName}
+                    </span>
+                    <span className="block truncate text-[12px] text-[var(--muted)]">
+                      {phone === null ? (
+                        <span dir="ltr">لا يوجد رقم على الملف</span>
+                      ) : (
+                        <a href={phone} dir="ltr" className="tabular-nums text-[var(--brand)] hover:underline">
+                          {followUp.patientPhone}
+                        </a>
+                      )}
+                      {followUp.reference === null ? "" : ` · ${followUp.reference}`}
+                    </span>
+                  </span>
+                  <span className="text-[12px] text-[var(--muted)]">
+                    {followUp.doctorName} · يوم{" "}
+                    <span className="tabular-nums text-[var(--ink)]" dir="ltr">
+                      {followUp.dueOn}
+                    </span>
+                  </span>
+                  <ToneBadge tone={FOLLOW_UP_TONE[followUp.state]}>{FOLLOW_UP_LABEL[followUp.state]}</ToneBadge>
+                  <span className="ms-auto flex items-center gap-3">
+                    {followUp.state === "pending" ? (
+                      <button
+                        type="button"
+                        disabled={followUpBusy === followUp.id}
+                        onClick={() => void recordCall(followUp.id)}
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--brand)] hover:underline disabled:opacity-50"
+                      >
+                        <PhoneCall size={12} /> اتكلمنا
+                      </button>
+                    ) : null}
+                    {followUp.state === "booked" ? null : (
+                      <Link
+                        href={bookingHref(followUp)}
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ink)] hover:underline"
+                      >
+                        <Check size={12} /> احجز
+                      </Link>
+                    )}
+                    {followUp.state === "booked" ? null : (
+                      <button
+                        type="button"
+                        disabled={followUpBusy === followUp.id}
+                        onClick={() => {
+                          setCancelling(cancelling === followUp.id ? null : followUp.id);
+                          setCancelReason("");
+                        }}
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-50"
+                      >
+                        <PhoneOff size={12} /> إلغاء
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {followUp.note === null ? null : (
+                  <p className="mt-1 text-[12px] text-[var(--muted)]">{followUp.note}</p>
+                )}
+                {followUp.state === "cancelled" && followUp.cancelReason !== null ? (
+                  <p className="mt-1 text-[12px] text-[var(--muted-strong)]">سبب الإلغاء: {followUp.cancelReason}</p>
+                ) : null}
+                {cancelling === followUp.id ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      value={cancelReason}
+                      onChange={(event) => setCancelReason(event.target.value)}
+                      placeholder="ليه المتابعة اتلغت؟"
+                      className="min-h-9 min-w-48 flex-1 border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]"
+                    />
+                    <button
+                      type="button"
+                      disabled={followUpBusy === followUp.id}
+                      onClick={() => void dropFollowUp(followUp.id)}
+                      className="text-[12px] font-semibold text-[var(--coral)] hover:underline disabled:opacity-50"
+                    >
+                      تأكيد الإلغاء
+                    </button>
+                  </div>
+                ) : null}
               </div>
             );
           })}
