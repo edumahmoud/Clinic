@@ -170,3 +170,56 @@ export const telHref = (phone: string | null): string | null => {
 
   return digits === "" ? null : `tel:${digits}`;
 };
+
+/** The follow-up one visit asked for, or null: the doctor's own screen reads this. */
+export function useVisitFollowUp(
+  providerId: string | null,
+  appointmentId: string | null,
+): { followUp: FollowUp | null; loading: boolean; reload: () => void } {
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "" || appointmentId === null || appointmentId === "") {
+      setFollowUp(null);
+      setLoading(false);
+
+      return;
+    }
+
+    let live = true;
+    setLoading(true);
+
+    void fetch(`/api/proxy/providers/${providerId}/appointments/${appointmentId}/follow-up`, { cache: "no-store" })
+      .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: ApiRow | null }) : null))
+      .then((body) => {
+        if (!live) return;
+        setFollowUp(body?.data === null || body?.data === undefined ? null : toFollowUp(body.data));
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        setLoading(false);
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, appointmentId, tick]);
+
+  return { followUp, loading, reload };
+}
+
+/** The doctor sets the day the patient comes back, and at most a sentence about why. */
+export const setFollowUpDay = async (
+  providerId: string,
+  appointmentId: string,
+  dueOn: string,
+  note: string,
+): Promise<unknown> =>
+  send(`providers/${providerId}/appointments/${appointmentId}/follow-ups`, "POST", {
+    due_on: dueOn,
+    note: note.trim() === "" ? null : note.trim(),
+  });

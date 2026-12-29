@@ -22,6 +22,7 @@ import {
   type PrescriptionBody,
 } from "@/lib/centre";
 import { useProviderPatient, type Visit } from "@/lib/visits";
+import { FOLLOW_UP_LABEL, setFollowUpDay, useVisitFollowUp } from "@/lib/follow-ups";
 
 const ORDER_LABEL: Record<string, string> = {
   lab: "تحليل",
@@ -274,6 +275,16 @@ export function VisitRecord({
                 diagnosis={record?.diagnosis ?? null}
               />
 
+              {/* The day the patient comes back. The doctor decides the day here and books
+                  nothing: the desk or the phone line turns it into a visit, and this screen
+                  says which of the three it is. */}
+              <VisitFollowUp
+                providerId={providerId}
+                appointmentId={visit.id}
+                mayWrite={mayWrite}
+                open={visitOpen}
+              />
+
               <div className="mt-4 max-w-[680px]">
                 <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">ما طلبه الطبيب</p>
                 {orders.length === 0 ? (
@@ -295,6 +306,144 @@ export function VisitRecord({
             </>
           )}
         </section>
+  );
+}
+
+/**
+ * The day the patient comes back, on the visit that asked for it.
+ *
+ * A follow-up is not a booking: the doctor picks the day and stops there. The row then
+ * belongs to the call centre, which rings the patient and makes the visit - so this block
+ * shows the day and its state, and never a slot or a price.
+ */
+function VisitFollowUp({
+  providerId,
+  appointmentId,
+  mayWrite,
+  open,
+}: {
+  providerId: string | null;
+  appointmentId: string;
+  mayWrite: boolean;
+  open: boolean;
+}) {
+  const { followUp, loading, reload } = useVisitFollowUp(providerId, appointmentId);
+  const [day, setDay] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+
+  const save = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    if (day === "") {
+      setFailure("اختر اليوم الذي يعود فيه المريض.");
+
+      return;
+    }
+
+    setSaving(true);
+    setFailure(null);
+
+    try {
+      await setFollowUpDay(providerId, appointmentId, day, note);
+      setEditing(false);
+      setNote("");
+      reload();
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : "تعذّر حفظ يوم المتابعة");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const booked = followUp !== null && followUp.state === "booked";
+  const canSet = mayWrite && open && !booked;
+
+  return (
+    <div className="mt-4 max-w-[680px]">
+      <p className="mb-1 text-[12px] font-semibold text-[var(--muted)]">يوم المتابعة</p>
+      {loading ? (
+        <p className="border-b border-[var(--line-soft)] py-3 text-[12px] text-[var(--muted)]">جارٍ التحميل…</p>
+      ) : followUp === null ? (
+        <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-3">
+          <p className="text-[12px] text-[var(--muted)]">لم يُحدَّد يوم للمتابعة.</p>
+          {canSet ? (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+            >
+              حدد يوم المتابعة
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="border-b border-[var(--line-soft)] py-3">
+          <p className="text-[14px] text-[var(--ink)]">
+            يوم <span className="tabular-nums" dir="ltr">{followUp.dueOn}</span> · {FOLLOW_UP_LABEL[followUp.state]}
+          </p>
+          {followUp.note === null ? null : <p className="mt-1 text-[12px] text-[var(--muted)]">{followUp.note}</p>}
+          {followUp.cancelReason === null ? null : (
+            <p className="mt-1 text-[12px] text-[var(--muted-strong)]">سبب الإلغاء: {followUp.cancelReason}</p>
+          )}
+          {canSet ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(true);
+                setDay(followUp.dueOn);
+                setNote(followUp.note ?? "");
+              }}
+              className="mt-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+            >
+              تغيير اليوم
+            </button>
+          ) : null}
+        </div>
+      )}
+      {editing && canSet ? (
+        <div className="border-b border-[var(--line-soft)] py-3">
+          <label className="mb-1 block text-[12px] text-[var(--muted)]" htmlFor="follow-up-day">
+            اليوم الذي يعود فيه المريض
+          </label>
+          <input
+            id="follow-up-day"
+            type="date"
+            value={day}
+            onChange={(event) => setDay(event.target.value)}
+            className="mb-2 min-h-9 border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] tabular-nums text-[var(--ink)]"
+          />
+          <label className="mb-1 block text-[12px] text-[var(--muted)]" htmlFor="follow-up-note">
+            ملاحظة (اختياري)
+          </label>
+          <input
+            id="follow-up-note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="مثال: مراجعة الحشو"
+            className="mb-2 block w-full border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-[13px] text-[var(--ink)]"
+          />
+          {failure === null ? null : <p className="mb-2 text-[12px] text-[var(--coral)]">{failure}</p>}
+          <div className="flex items-center gap-3">
+            <button type="button" className="btn btn-primary btn-sm" disabled={saving} onClick={() => void save()}>
+              <Check size={14} /> حفظ يوم المتابعة
+            </button>
+            <button
+              type="button"
+              className="text-[12px] text-[var(--muted-strong)] hover:underline"
+              onClick={() => {
+                setEditing(false);
+                setFailure(null);
+              }}
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
