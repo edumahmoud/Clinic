@@ -88,9 +88,7 @@ class AuthScaffold extends StatelessWidget {
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
     // The size he chose when he saw it: two thirds of the coral, which is the
     // mark's own proportion on the centre's artwork rather than a stamp in the
-    // middle of a wide band. It is a parameter because a test renders it twice;
-    // 0.65 is the number he picked, and the header keeps the room around it, so
-    // a short band scales the mark down instead of letting it touch the wave.
+    // middle of a wide band.
     final double markSize = band * markScale;
 
     return Scaffold(
@@ -271,13 +269,21 @@ class CoralWaveHeader extends StatelessWidget {
     // lockup down rather than cropping it.
     final double pad = band * 0.12;
     final double byHeight = band - pad * 2;
-    // The width the band can give the mark. The size asked for comes from the band
-    // itself (or from the caller), and the room is the hard ceiling: the mark never
-    // overflows the coral, whatever the phone's height.
+    // The width the band can give the mark, and the size the screen asks for: a
+    // share of the phone rather than a stamp, so the mark on a small phone is
+    // still a mark and on a large one it does not sit lost in the band.
     final double byWidth =
         (MediaQuery.sizeOf(context).width - AppSpacing.xxxl * 2) * 683 / 758;
+    final double wanted = BrandMark.sizeFor(
+      MediaQuery.sizeOf(context),
+      fraction: 0.34,
+      min: 104,
+      max: 176,
+    );
     final double room = math.min(byHeight, byWidth);
-    final double fitted = math.min(markSize ?? room, room);
+    final double fitted = markSize == null
+        ? math.min(wanted, room)
+        : math.min(markSize!, room);
     final bool showMark = band >= minMarkHeight && fitted >= 30;
 
     return SizedBox(
