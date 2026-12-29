@@ -8,6 +8,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/models/appointment.dart';
 import '../../appointments/models/prescription.dart';
 import '../data/medical_file.dart';
+import 'medical_file_visit_page.dart';
 import '../data/patient_file_repository.dart';
 import 'patient_file_edit_page.dart';
 
@@ -273,7 +274,16 @@ class _VisitCard extends StatelessWidget {
     final spoken = visit.status.isEmpty ? '' : l10n.t(statusKey);
     final statusLabel = spoken == statusKey ? '' : spoken;
 
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => MedicalFileVisitPage(visit: visit),
+          ),
+        ),
+        child: Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -353,6 +363,8 @@ class _VisitCard extends StatelessWidget {
               ),
           ],
         ],
+      ),
+        ),
       ),
     );
   }

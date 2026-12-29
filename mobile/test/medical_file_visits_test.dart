@@ -1,3 +1,4 @@
+import 'package:clinicflow/features/medical_file/ui/medical_file_visit_page.dart';
 import 'package:clinicflow/features/medical_file/ui/patient_file_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -138,5 +139,102 @@ void main() {
     await settle(tester);
 
     expect(find.text('لا يوجد شيء مسجَّل بعد'), findsOneWidget);
+  });
+
+  testWidgets('tapping a visit opens it: prescription table and instructions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final FakeBackend backend = FakeBackend()
+      ..medicalVisits = <Map<String, dynamic>>[
+        visit(
+          id: 'a1',
+          startsAt: '2026-12-29T10:00:00+02:00',
+          prescriptions: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'rx1',
+              'appointment_id': 'a1',
+              'instructions': 'يحتاج رعاية ومتابعة',
+              'lines': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'drug_name': 'Cefrofloxacin 500 tab',
+                  'dose': '1',
+                  'frequency': '3',
+                  'duration': '15',
+                  'instructions': 'بعد الأكل',
+                },
+              ],
+            },
+          ],
+        ),
+      ];
+
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(harness.screen(const PatientFilePage()));
+    await settle(tester);
+
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+
+    expect(find.byType(MedicalFileVisitPage), findsOneWidget);
+    // The visit is on its own page, with the honest line about the note.
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
+    // The prescription is a table: headers, the drug, its numbers, its sentence.
+    expect(find.text('الدواء'), findsOneWidget);
+    expect(find.text('الجرعة'), findsOneWidget);
+    expect(find.text('التكرار'), findsOneWidget);
+    expect(find.text('المدة'), findsOneWidget);
+    expect(find.text('Cefrofloxacin 500 tab'), findsOneWidget);
+    expect(find.text('بعد الأكل'), findsOneWidget);
+    expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
+  });
+
+  testWidgets('tapping a visit with a note and a file shows both', (tester) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final FakeBackend backend = FakeBackend()
+      ..medicalVisits = <Map<String, dynamic>>[
+        visit(
+          id: 'a2',
+          startsAt: '2026-12-28T11:00:00+02:00',
+          records: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'r1',
+              'diagnosis': 'تسوس ضرس',
+              'notes': 'حشو ومراجعة بعد أسبوع',
+              'attachments': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'f1',
+                  'filename': 'xray.jpg',
+                  'mime_type': 'image/jpeg',
+                  'byte_size': 1200,
+                  'kind': 'imaging',
+                },
+              ],
+            },
+          ],
+        ),
+      ];
+
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(harness.screen(const PatientFilePage()));
+    await settle(tester);
+
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+
+    expect(find.byType(MedicalFileVisitPage), findsOneWidget);
+    expect(find.text('تسوس ضرس'), findsOneWidget);
+    expect(find.text('حشو ومراجعة بعد أسبوع'), findsOneWidget);
+    expect(find.text('xray.jpg'), findsOneWidget);
+    expect(find.text('أشعة'), findsOneWidget);
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
   });
 }
