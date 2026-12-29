@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Booking\FollowUps;
+use App\Http\Controllers\Concerns\AnswersRefusals;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\FollowUpRequest;
+use App\Medical\MedicalRefused;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * The doctor's follow-up day, and the queue the centre works it from.
+ *
+ * The doctor writes the day inside his visit; the queue, the call and the booking are
+ * the desk's - so the write is the visit's own doctor's, and the queue is the calls
+ * capability's, which is the same grant that already answers the patients waiting on
+ * the phone.
+ */
+final class ProviderFollowUpController extends Controller
+{
+    use AnswersRefusals;
+
+    public function __construct(private readonly FollowUps $followUps) {}
+
+    public function index(Request $request, string $provider): JsonResponse
+    {
+        $state = $request->query('state');
+        $branch = $request->query('branch_id');
+
+        return response()->json([
+            'data' => $this->followUps->queue(
+                $provider,
+                is_string($state) && $state !== '' ? $state : null,
+                is_string($branch) && $branch !== '' ? $branch : null,
+            ),
+        ]);
+    }
+
+    public function store(FollowUpRequest $request, string $provider, string $appointment): JsonResponse
+    {
+        $note = $request->input('note');
+
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->followUps->request(
+                $provider,
+                $appointment,
+                (string) $request->input('due_on'),
+                is_string($note) && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
+                $this->user($request),
+            ),
+            201,
+        ));
+    }
+
+    public function contacted(Request $request, string $provider, string $followUp): JsonResponse
+    {
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->followUps->contact($provider, $followUp, $this->user($request)),
+        ));
+    }
+
+    public function cancelled(Request $request, string $provider, string $followUp): JsonResponse
+    {
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->followUps->cancel($provider, $followUp, $this->user($request)),
+        ));
+    }
+
+    public function booked(Request $request, string $provider, string $followUp): JsonResponse
+    {
+        $appointment = $request->input('appointment_id');
+
+        if (! is_string($appointment) || $appointment === '') {
+            return response()->json(['reason' => 'appointment_required'], 422);
+        }
+
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->followUps->book($provider, $followUp, $appointment, $this->user($request)),
+        ));
+    }
+
+    /** The one refusal shape: the service's own codes, with the sentences they carry. */
+    private function attempt(callable $act): JsonResponse
+    {
+        try {
+            return $act();
+        } catch (MedicalRefused $refused) {
+            return $this->refusal($refused);
+        }
+    }
+
+    private function user(Request $request): string
+    {
+        return (string) $request->user()?->getAuthIdentifier();
+    }
+}

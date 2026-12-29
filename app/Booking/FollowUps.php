@@ -1,0 +1,331 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Booking;
+
+use App\Medical\ClinicalAccess;
+use App\Medical\MedicalRefused;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * The day a doctor asks a patient to come back, as the call centre's queue.
+ *
+ * The doctor decides the day; a person on the phone turns it into a visit. Those are two
+ * acts by two people, so this is not a booking: nothing here holds a slot, a price or the
+ * doctor's calendar, and the doctor needs no booking grant to ask.
+ *
+ * The state is the queue: منتظرة (the doctor asked, nobody has rung yet), اتكلمنا
+ * (somebody spoke to the patient and the day may still move), اتحجزت (it became a real
+ * appointment, named in booked_appointment_id), and ملغاة. Every step keeps who did it
+ * and when, because the queue is worked by reception, the call centre and the manager
+ * alike.
+ */
+final class FollowUps
+{
+    public const PENDING = 'pending';
+
+    public const CONTACTED = 'contacted';
+
+    public const BOOKED = 'booked';
+
+    public const CANCELLED = 'cancelled';
+
+    /** The rows the queue is worked from: everything not yet booked or dropped. */
+    public const OPEN = [self::PENDING, self::CONTACTED];
+
+    /** A visit that is over is a record: nobody adds a follow-up to it. */
+    private const CLOSED = ['completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_provider', 'rescheduled'];
+
+    /**
+     * The visit's doctor asks the patient to come back on a day.
+     *
+     * A second ask on the same visit replaces the first instead of stacking: the doctor
+     * correcting his own day is one row in the queue, not two for the desk to choose
+     * between. A day that moves after somebody rang the patient goes back to منتظرة,
+     * because the call agreed a day that is no longer the day.
+     *
+     * @return array<string, mixed>
+     */
+    public function request(string $providerId, string $appointmentId, string $dueOn, ?string $note, string $actorId): array
+    {
+        return DB::transaction(function () use ($providerId, $appointmentId, $dueOn, $note, $actorId): array {
+            $visit = DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('id', $appointmentId)
+                ->lockForUpdate()
+                ->first(['id', 'patient_id', 'doctor_profile_id', 'status']);
+
+            abort_if($visit === null, 404, 'appointment_not_found');
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $visit;
+
+            // The same rule as the note: the visit's own doctor, and only him. Asking for
+            // a follow-up is part of the visit's clinical record, not a booking.
+            if (! app(ClinicalAccess::class)->mayWrite($providerId, $appointmentId, $actorId)) {
+                throw new MedicalRefused('not_the_appointment_doctor', 403);
+            }
+
+            if (in_array((string) $row['status'], self::CLOSED, true)) {
+                throw new MedicalRefused('visit_closed', 403);
+            }
+
+            $existing = DB::table('follow_ups')
+                ->where('provider_id', $providerId)
+                ->where('appointment_id', $appointmentId)
+                ->lockForUpdate()
+                ->first(['id', 'state']);
+
+            $now = now();
+
+            if ($existing !== null) {
+                /** @var array<string, mixed> $current */
+                $current = (array) $existing;
+
+                // Once it is booked, the day is a real appointment: changing it here
+                // would leave the request and the booking telling two stories.
+                if ((string) $current['state'] === self::BOOKED) {
+                    throw new MedicalRefused('follow_up_already_booked', 409);
+                }
+
+                if ((string) $current['state'] === self::CANCELLED) {
+                    throw new MedicalRefused('follow_up_cancelled', 409);
+                }
+
+                DB::table('follow_ups')->where('id', (string) $current['id'])->update([
+                    'due_on' => $dueOn,
+                    'note' => $note,
+                    'state' => self::PENDING,
+                    'contacted_at' => null,
+                    'contacted_by_user_id' => null,
+                    'updated_at' => $now,
+                ]);
+
+                return $this->row($providerId, (string) $current['id']);
+            }
+
+            $id = (string) Str::uuid();
+
+            DB::table('follow_ups')->insert([
+                'id' => $id,
+                'provider_id' => $providerId,
+                'patient_id' => (string) $row['patient_id'],
+                'appointment_id' => $appointmentId,
+                'doctor_profile_id' => (string) $row['doctor_profile_id'],
+                'requested_by_user_id' => $actorId,
+                'due_on' => $dueOn,
+                'note' => $note,
+                'state' => self::PENDING,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return $this->row($providerId, $id);
+        });
+    }
+
+    /**
+     * The queue the call centre works through: soonest day first, with the patient, the
+     * number to ring, the doctor who asked, and the visit it came from.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function queue(string $providerId, ?string $state = null, ?string $branchId = null): array
+    {
+        $states = $state === null ? self::OPEN : [$state];
+
+        $rows = DB::table('follow_ups as f')
+            ->join('appointments as a', function ($join): void {
+                $join->on('a.id', '=', 'f.appointment_id')->on('a.provider_id', '=', 'f.provider_id');
+            })
+            ->leftJoin('patients as p', 'p.id', '=', 'f.patient_id')
+            ->leftJoin('users as pu', 'pu.id', '=', 'p.user_id')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'f.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+            ->where('f.provider_id', $providerId)
+            ->whereIn('f.state', $states)
+            ->when($branchId !== null, static fn ($query) => $query->where('a.branch_id', $branchId))
+            ->orderBy('f.due_on')
+            ->orderBy('f.created_at')
+            ->get([
+                'f.id',
+                'f.patient_id',
+                'f.doctor_profile_id',
+                'f.appointment_id',
+                'f.due_on',
+                'f.note',
+                'f.state',
+                'f.contacted_at',
+                'f.booked_appointment_id',
+                'f.booked_at',
+                'f.created_at',
+                'a.branch_id',
+                'a.booking_reference',
+                'a.starts_at as visit_starts_at',
+                'a.status as visit_status',
+                'p.display_name as patient_name',
+                'p.phone as patient_phone',
+                'pu.phone as account_phone',
+                'du.name as doctor_name',
+            ]);
+
+        return $rows->map(static function (object $row): array {
+            /** @var array<string, mixed> $out */
+            $out = (array) $row;
+
+            // The number the centre rings: the patient's own, and the account's when the
+            // patient row carries none - a row with no number is a row nobody can work.
+            $out['patient_phone'] = $out['patient_phone'] ?: $out['account_phone'];
+            unset($out['account_phone']);
+
+            return $out;
+        })->values()->all();
+    }
+
+    /**
+     * Somebody rang the patient. The day is not settled by the call, only that it happened.
+     *
+     * @return array<string, mixed>
+     */
+    public function contact(string $providerId, string $followUpId, string $actorId): array
+    {
+        return DB::transaction(function () use ($providerId, $followUpId, $actorId): array {
+            $row = $this->lock($providerId, $followUpId);
+
+            // Ringing twice is the same fact: the second call changes nothing and does
+            // not overwrite who rang first.
+            if ((string) $row['state'] === self::CONTACTED) {
+                return $row;
+            }
+
+            if ((string) $row['state'] !== self::PENDING) {
+                throw new MedicalRefused('follow_up_not_waiting', 409);
+            }
+
+            DB::table('follow_ups')->where('id', $followUpId)->update([
+                'state' => self::CONTACTED,
+                'contacted_at' => now(),
+                'contacted_by_user_id' => $actorId,
+                'updated_at' => now(),
+            ]);
+
+            return $this->row($providerId, $followUpId);
+        });
+    }
+
+    /**
+     * The patient is not coming: the row leaves the queue without becoming a visit.
+     *
+     * @return array<string, mixed>
+     */
+    public function cancel(string $providerId, string $followUpId, string $actorId): array
+    {
+        return DB::transaction(function () use ($providerId, $followUpId, $actorId): array {
+            $row = $this->lock($providerId, $followUpId);
+
+            if ((string) $row['state'] === self::CANCELLED) {
+                return $row;
+            }
+
+            if ((string) $row['state'] === self::BOOKED) {
+                throw new MedicalRefused('follow_up_already_booked', 409);
+            }
+
+            DB::table('follow_ups')->where('id', $followUpId)->update([
+                'state' => self::CANCELLED,
+                'cancelled_at' => now(),
+                'cancelled_by_user_id' => $actorId,
+                'updated_at' => now(),
+            ]);
+
+            return $this->row($providerId, $followUpId);
+        });
+    }
+
+    /**
+     * The follow-up became a visit: the appointment the queue produced is named here.
+     *
+     * The booking itself is the ordinary booking flow - this only records which visit
+     * answered the request, and refuses one that belongs to another centre or another
+     * patient.
+     *
+     * @return array<string, mixed>
+     */
+    public function book(string $providerId, string $followUpId, string $appointmentId, string $actorId): array
+    {
+        return DB::transaction(function () use ($providerId, $followUpId, $appointmentId, $actorId): array {
+            $row = $this->lock($providerId, $followUpId);
+
+            if ((string) $row['state'] === self::BOOKED) {
+                // The same appointment again is the same fact; a different one is a
+                // second booking this row cannot stand for.
+                if ((string) $row['booked_appointment_id'] === $appointmentId) {
+                    return $row;
+                }
+
+                throw new MedicalRefused('follow_up_already_booked', 409);
+            }
+
+            if ((string) $row['state'] === self::CANCELLED) {
+                throw new MedicalRefused('follow_up_cancelled', 409);
+            }
+
+            $visit = DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('id', $appointmentId)
+                ->first(['id', 'patient_id']);
+
+            abort_if($visit === null, 404, 'appointment_not_found');
+
+            if ((string) $visit->patient_id !== (string) $row['patient_id']) {
+                throw new MedicalRefused('follow_up_other_patient', 422);
+            }
+
+            DB::table('follow_ups')->where('id', $followUpId)->update([
+                'state' => self::BOOKED,
+                'booked_appointment_id' => $appointmentId,
+                'booked_at' => now(),
+                'booked_by_user_id' => $actorId,
+                'updated_at' => now(),
+            ]);
+
+            return $this->row($providerId, $followUpId);
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function lock(string $providerId, string $followUpId): array
+    {
+        $row = DB::table('follow_ups')
+            ->where('provider_id', $providerId)
+            ->where('id', $followUpId)
+            ->lockForUpdate()
+            ->first();
+
+        abort_if($row === null, 404, 'follow_up_not_found');
+
+        /** @var array<string, mixed> $followUp */
+        $followUp = (array) $row;
+
+        return $followUp;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function row(string $providerId, string $followUpId): array
+    {
+        $row = DB::table('follow_ups')
+            ->where('provider_id', $providerId)
+            ->where('id', $followUpId)
+            ->first();
+
+        abort_if($row === null, 404, 'follow_up_not_found');
+
+        return (array) $row;
+    }
+}
