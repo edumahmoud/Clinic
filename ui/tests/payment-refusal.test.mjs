@@ -67,6 +67,12 @@ test("a refusal with no words keeps the sentence the sheet already had", () => {
   assert.equal(paymentRefusal(error(500, { message: "   " }), facts).detail, "تعذّرت العملية. راجع الصلاحية والمبلغ.");
 });
 
+test("the console's own writer throws the body as the error message", () => {
+  const thrown = new Error(JSON.stringify({ state: "conflict", reason: "payment_exceeds_outstanding" }));
+
+  assert.equal(paymentRefusal(thrown, facts).title, "المبلغ أكبر من المتبقي");
+});
+
 test("a refusal body that is not json is not a crash", () => {
   assert.deepEqual(paymentRefusal({ status: 502, body: "<html>bad gateway</html>" }, facts), {
     title: "لم تُسجَّل الدفعة",
