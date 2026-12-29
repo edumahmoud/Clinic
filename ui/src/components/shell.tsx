@@ -13,6 +13,7 @@ import { centreMark, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
 import { sessionGate } from "@/lib/gate";
 import { Avatar, Modal } from "@/components/ui";
+import { activeHref } from "@/lib/nav-active.js";
 
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
   dashboard: LayoutDashboard,
@@ -508,6 +509,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     "";
 
 
+  // One row owns the address: the longest href the path falls under. The old prefix test
+  // lit a section and the page inside it at the same time.
+  const active = activeHref(pathname, nav.map((item: NavItem) => item.href));
+
   const navBody = (tone: RailTone, onNavigate?: () => void) => (
       <div>
         {GROUPS.map((group, index) => {
@@ -538,7 +543,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     href={item.href}
                     label={navLabel(item, profile)}
                     Icon={NAV_ICONS[item.key]}
-                    active={item.key === "dashboard" ? pathname === "/app" : pathname.startsWith(item.href) && item.href !== "/app"}
+                    active={item.href === active}
                     badge={item.key === "notifications" ? unread : undefined}
                     readOnly={isReadOnlyScreen(profile, item.key)}
                     onClick={onNavigate}

@@ -11,7 +11,7 @@ import { WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
-import { canCapability, canManageStaff, canRecordMoney, canTransition, ROLE_LABEL } from "@/lib/permissions";
+import { canCapability, canManageStaff, canReadReports, canRecordMoney, canTransition, ROLE_LABEL } from "@/lib/permissions";
 import { actionLabel, notificationText } from "@/lib/labels";
 import { currencyLabel, dayLabel, dueLabel, end12, money, number, percent, time12, visitState } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
@@ -151,7 +151,7 @@ const clinicNow = (): string =>
     .replace(",", "");
 
   const todayMoney = useTodayRevenue(providerId);
-  const weekCounts = useWeekCounts(providerId);
+  const weekCounts = useWeekCounts(providerId, profile !== null && canReadReports(profile));
   const weekRevenue = useWeekRevenue(providerId);
   const auditLog = useAuditLog(providerId);
   const inbox = useInbox();

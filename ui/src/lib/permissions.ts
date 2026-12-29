@@ -103,6 +103,19 @@ export const canCapability = (profile: RoleProfile, capability: Capability): boo
 
 export const canScreen = (profile: RoleProfile, screen: ScreenKey): boolean => canScreenRule(profile, screen);
 
+/**
+ * Whether this member may read the centre's reports.
+ *
+ * The API's gate is `provider_reports`: the provider's supervisor, its accountant, or a
+ * member the centre gave the `reports` capability. A screen that asks for a report it may
+ * not read can only draw a failed card, so it asks this first and counts what it needs
+ * from the data it is allowed to read.
+ */
+export const canReadReports = (profile: RoleProfile): boolean =>
+  profile.roles.includes("provider_supervisor") ||
+  profile.roles.includes("accountant") ||
+  profile.capabilities.includes("reports");
+
 export const visibleNav = (profile: RoleProfile): NavItem[] => visibleNavRule(profile) as NavItem[];
 
 export const landingFor = (profile: RoleProfile): string => landingForRule(profile) as string;
