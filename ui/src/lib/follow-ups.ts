@@ -1,0 +1,172 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { send } from "./centre";
+
+/**
+ * The day a doctor asked the patient to come back, as the call centre works it.
+ *
+ * The doctor decides the day; the phone line rings the patient and books. Those are two
+ * acts by two people, so a follow-up is not a booking: it holds no slot and no price, and
+ * it stays on this list until somebody books it or says why the patient is not coming.
+ *
+ * The three words on the row are the owner's own: منتظرة، اتكلمنا، اتحجزت — and ملغاة for
+ * a row that was dropped with a reason.
+ */
+export type FollowUpState = "pending" | "contacted" | "booked" | "cancelled";
+
+export const FOLLOW_UP_LABEL: Record<FollowUpState, string> = {
+  pending: "منتظرة",
+  contacted: "اتكلمنا",
+  booked: "اتحجزت",
+  cancelled: "ملغاة",
+};
+
+export const FOLLOW_UP_TONE: Record<FollowUpState, "gray" | "amber" | "green" | "coral"> = {
+  pending: "amber",
+  contacted: "gray",
+  booked: "green",
+  cancelled: "coral",
+};
+
+export interface FollowUp {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientPhone: string | null;
+  doctorName: string;
+  dueOn: string;
+  note: string | null;
+  state: FollowUpState;
+  appointmentId: string;
+  offeringId: string | null;
+  reference: string | null;
+  visitAt: string | null;
+  contactedAt: string | null;
+  bookedAppointmentId: string | null;
+  cancelReason: string | null;
+}
+
+interface ApiRow {
+  id: string;
+  patient_id: string;
+  patient_name: string | null;
+  patient_phone: string | null;
+  doctor_name: string | null;
+  due_on: string;
+  note: string | null;
+  state: FollowUpState;
+  appointment_id: string;
+  offering_id: string | null;
+  booking_reference: string | null;
+  visit_starts_at: string | null;
+  contacted_at: string | null;
+  booked_appointment_id: string | null;
+  cancel_reason: string | null;
+}
+
+const toFollowUp = (row: ApiRow): FollowUp => ({
+  id: row.id,
+  patientId: row.patient_id,
+  patientName: row.patient_name ?? "—",
+  patientPhone: row.patient_phone,
+  doctorName: row.doctor_name ?? "—",
+  dueOn: row.due_on,
+  note: row.note,
+  state: row.state,
+  appointmentId: row.appointment_id,
+  offeringId: row.offering_id,
+  reference: row.booking_reference,
+  visitAt: row.visit_starts_at,
+  contactedAt: row.contacted_at,
+  bookedAppointmentId: row.booked_appointment_id,
+  cancelReason: row.cancel_reason,
+});
+
+/**
+ * The list, read by state: the working queue is what is not booked and not dropped, and
+ * `cancelled` is there so the reason somebody gave can still be read.
+ */
+export function useFollowUps(
+  providerId: string | null,
+  branchId = "",
+  state: FollowUpState | "open" = "open",
+): { followUps: FollowUp[]; loading: boolean; failed: boolean; reload: () => void } {
+  const [followUps, setFollowUps] = useState<FollowUp[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setFollowUps([]);
+      setLoading(false);
+
+      return;
+    }
+
+    let live = true;
+    setLoading(true);
+
+    const query = new URLSearchParams();
+    if (state !== "open") query.set("state", state);
+    if (branchId !== "") query.set("branch_id", branchId);
+    const suffix = query.toString() === "" ? "" : `?${query.toString()}`;
+
+    void fetch(`/api/proxy/providers/${providerId}/follow-ups${suffix}`, { cache: "no-store" })
+      .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: ApiRow[] }) : null))
+      .then((body) => {
+        if (!live) return;
+        setFailed(body === null);
+        setFollowUps((body?.data ?? []).map(toFollowUp));
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        setFailed(true);
+        setLoading(false);
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, branchId, state, tick]);
+
+  return { followUps, loading, failed, reload };
+}
+
+/** «اتكلمنا»: somebody rang the patient. The day is not settled by the call, only that it happened. */
+export const markContacted = async (providerId: string, followUpId: string): Promise<unknown> =>
+  send(`providers/${providerId}/follow-ups/${followUpId}/contacted`, "POST");
+
+/** «إلغاء»: the patient is not coming, and the reason is kept on the row. */
+export const cancelFollowUp = async (
+  providerId: string,
+  followUpId: string,
+  reason: string,
+): Promise<unknown> => send(`providers/${providerId}/follow-ups/${followUpId}/cancelled`, "POST", { reason });
+
+/** «اتحجزت»: the visit the queue produced, named on the row that asked for it. */
+export const markBooked = async (
+  providerId: string,
+  followUpId: string,
+  appointmentId: string,
+): Promise<unknown> =>
+  send(`providers/${providerId}/follow-ups/${followUpId}/booked`, "POST", { appointment_id: appointmentId });
+
+/** The booking screen, opened on the person and the service the doctor asked for. */
+export const bookingHref = (followUp: FollowUp): string => {
+  const query = new URLSearchParams({ patient: followUp.patientId });
+  if (followUp.offeringId !== null && followUp.offeringId !== "") query.set("offering", followUp.offeringId);
+
+  return `/app/book?${query.toString()}`;
+};
+
+/** A number the phone line can tap, or null when the row carries none. */
+export const telHref = (phone: string | null): string | null => {
+  if (phone === null) return null;
+  const digits = phone.replace(/[^\d+]/g, "");
+
+  return digits === "" ? null : `tel:${digits}`;
+};
