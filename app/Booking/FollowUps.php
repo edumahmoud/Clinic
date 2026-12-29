@@ -127,6 +127,36 @@ final class FollowUps
     }
 
     /**
+     * The follow-up this visit asked for, or null when it asked for none.
+     *
+     * Read by the visit's doctor and by the patient the visit belongs to - the same rule
+     * the note is read by. The queue itself is the centre's, so a doctor cannot read it;
+     * this is how the doctor's own screen shows the day he set.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function forVisit(string $providerId, string $appointmentId, string $actorId): ?array
+    {
+        $visit = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->first(['id']);
+
+        abort_if($visit === null, 404, 'appointment_not_found');
+
+        if (! app(ClinicalAccess::class)->mayRead($providerId, $appointmentId, $actorId)) {
+            throw new MedicalRefused('clinical_access_refused', 403);
+        }
+
+        $row = DB::table('follow_ups')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            ->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /**
      * The queue the call centre works through: soonest day first, with the patient, the
      * number to ring, the doctor who asked, and the visit it came from.
      *

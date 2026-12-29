@@ -79,6 +79,36 @@ final class FollowUpApiTest extends TestCase
         $queue->assertJsonPath('data.0.state', 'pending');
     }
 
+    public function test_the_visit_reads_the_day_it_asked_for_and_a_visit_without_one_reads_null(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $path = '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/follow-up';
+
+        // No follow-up yet: the visit says so plainly instead of an empty object.
+        $this->getJson($path)->assertOk()->assertJsonPath('data', null);
+
+        $day = now()->addDays(10)->format('Y-m-d');
+        $this->postJson($this->writePath($context), ['due_on' => $day])->assertCreated();
+
+        $this->getJson($path)->assertOk()->assertJsonPath('data.due_on', $day)->assertJsonPath('data.state', 'pending');
+    }
+
+    public function test_another_doctor_cannot_read_the_visits_follow_up(): void
+    {
+        $context = $this->context();
+        $otherDoctor = $this->makeUser();
+        $this->makeDoctorProfile($otherDoctor);
+        $this->makeMembership($context['provider'], $otherDoctor);
+
+        $this->authenticate($otherDoctor);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/follow-up')
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'clinical_access_refused');
+    }
+
     public function test_only_the_visit_doctor_sets_the_day(): void
     {
         $context = $this->context();
