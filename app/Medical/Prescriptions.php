@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -247,7 +247,7 @@ final class Prescriptions
      */
     private function insert(string $providerId, array $appointment, ?string $corrects, string $actorId, array $attributes): string
     {
-        return DB::transaction(function () use ($providerId, $appointment, $corrects, $attributes): string {
+        return DB::transaction(function () use ($providerId, $appointment, $corrects, $actorId, $attributes): string {
             $id = (string) Str::uuid();
             $now = now();
 
@@ -280,7 +280,7 @@ final class Prescriptions
      *
      * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
      */
-    private function lines(string $prescriptionId, array $attributes, Carbon $now): void
+    private function lines(string $prescriptionId, array $attributes, CarbonInterface $now): void
     {
         $position = 1;
 
