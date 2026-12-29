@@ -1,9 +1,9 @@
 "use client";
 
 import { Clock3, Play, RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PageHeader, StatusBadge } from "@/components/ui";
+import { Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { VisitRecord } from "@/components/visit-record";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
 import { send } from "@/lib/centre";
@@ -49,9 +49,15 @@ export default function Waiting() {
 
 /** The doctor's own queue: their own read, and the start that is theirs to make. */
 function OwnQueue() {
+  const { providerId, branchId, profile } = useSession();
   const day = todayInBranch();
   const { rows, state, error, reload } = useDoctorDay(day, true);
-  const router = useRouter();
+  // The start opens the visit's own session sheet in place - the note, the files, the
+  // prescription and the orders - instead of sending the doctor to the records screen.
+  // The sheet is the same component the records screen draws, so there is one
+  // implementation of the note and whatever is saved there is the patient's record.
+  const today = useTodayVisits(providerId, branchId);
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -75,7 +81,8 @@ function OwnQueue() {
     try {
       await send(`me/doctor/appointments/${row.id}/confirm`, "POST", { action: "start" });
       reload();
-      router.push(`/app/records?visit=${encodeURIComponent(row.id)}`);
+      today.reload();
+      setOpen(row.id);
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : "تعذر بدء الزيارة");
     } finally {
@@ -83,8 +90,26 @@ function OwnQueue() {
     }
   };
 
+  const sheetVisit = open === null ? undefined : today.visits.find((visit) => visit.id === open);
+
   return (
-    <Queue day={day} queue={queue} state={state} error={error} reload={reload} busy={busy} failure={failure} onStart={start} />
+    <>
+      <Queue day={day} queue={queue} state={state} error={error} reload={reload} busy={busy} failure={failure} onStart={start} />
+
+      {open === null ? null : (
+        <Modal open onClose={() => setOpen(null)} title="جلسة الزيارة" width="max-w-[900px]">
+          <VisitRecord
+            visit={sheetVisit}
+            providerId={providerId}
+            doctorProfileId={profile?.doctorProfileId ?? null}
+            onEnded={() => {
+              reload();
+              today.reload();
+            }}
+          />
+        </Modal>
+      )}
+    </>
   );
 }
 
