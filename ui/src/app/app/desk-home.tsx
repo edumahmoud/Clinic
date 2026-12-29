@@ -9,7 +9,7 @@ import { useSession, branchName } from "@/components/session";
 import { StatusBadge } from "@/components/ui";
 import { useCallWorklist, useTodayVisits, useWeekCounts, lastSevenDays } from "@/lib/visits";
 import { number, time12 } from "@/lib/format";
-import { postLabel } from "@/lib/permissions";
+import { canReadReports, postLabel } from "@/lib/permissions";
 
 /**
  * The desk's home: the calls owed and the day in front of them.
@@ -23,7 +23,8 @@ export function DeskHome() {
   const { providerId, branding, branchId, profile, role } = useSession();
   const today = useTodayVisits(providerId, branchId);
   const worklist = useCallWorklist(providerId, branchId);
-  const week = useWeekCounts(providerId);
+  // The desk has no `reports` grant: the week's numbers come from the list it reads.
+  const week = useWeekCounts(providerId, profile !== null && canReadReports(profile));
 
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);

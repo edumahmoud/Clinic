@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppointmentStatus } from "@/lib/types";
 import { shiftDay, todayInBranch, visitDay } from "@/lib/days";
 import { proxied } from "@/lib/url";
+import { countByDay } from "./week-counts.js";
 
 /**
  * One row of `GET /providers/{provider}/appointments`, in the shape the screens draw.
@@ -649,7 +650,10 @@ export function useTodayRevenue(providerId: string | null): { net: number; state
 }
 
 /** The last seven days, as the provider's own report counts them. */
-export function useWeekCounts(providerId: string | null): {
+export function useWeekCounts(
+  providerId: string | null,
+  fromReports = true,
+): {
   byDay: Record<string, number>;
   state: LoadState;
   reload: () => void;
@@ -671,13 +675,37 @@ export function useWeekCounts(providerId: string | null): {
 
     void (async () => {
       try {
-        const body = await get<{ by_day?: Record<string, number> }>(
-          `providers/${providerId}/reports/appointments?from=${dayOffset(-6)}&to=${dayOffset(0)}`,
-        );
+        // The report is one request, and it is the supervisor's and the accountant's to
+        // read. Everyone else - the desk, the phone line, a doctor's home - counts the
+        // same week from the appointments list, which is the data their role may read.
+        if (fromReports) {
+          const body = await get<{ by_day?: Record<string, number> }>(
+            `providers/${providerId}/reports/appointments?from=${dayOffset(-6)}&to=${dayOffset(0)}`,
+          );
+
+          if (!live) return;
+
+          setByDay(body.by_day ?? {});
+          setState("ready");
+
+          return;
+        }
+
+        const collected: ApiVisit[] = [];
+        const range = `from=${dayOffset(-6)}&to=${dayOffset(0)}`;
+
+        for (let page = 1; page <= 10; page += 1) {
+          const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
+            `providers/${providerId}/appointments?${range}&per_page=100&page=${page}`,
+          );
+          collected.push(...(body.data ?? []));
+
+          if (page >= (body.meta?.last_page ?? 1)) break;
+        }
 
         if (!live) return;
 
-        setByDay(body.by_day ?? {});
+        setByDay(countByDay(collected.map(mapVisit)));
         setState("ready");
       } catch {
         if (!live) return;
@@ -690,7 +718,7 @@ export function useWeekCounts(providerId: string | null): {
     return () => {
       live = false;
     };
-  }, [providerId, tick]);
+  }, [providerId, fromReports, tick]);
 
   return { byDay, state, reload };
 }
