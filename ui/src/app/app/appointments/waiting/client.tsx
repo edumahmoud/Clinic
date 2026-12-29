@@ -9,6 +9,7 @@ import { useSession } from "@/components/session";
 import { send } from "@/lib/centre";
 import { dayLabel, time12 } from "@/lib/format";
 import { todayInBranch } from "@/lib/days";
+import { QUEUE_ACTION_LABEL, queueAction } from "@/lib/queue-action";
 import { useDoctorDay, useTodayVisits } from "@/lib/visits";
 import type { AppointmentStatus } from "@/lib/types";
 
@@ -34,6 +35,10 @@ interface QueueRow {
   serviceName: string;
   status: AppointmentStatus;
   canStart: boolean;
+  /** The doctor's read of the ledger: the obligation's own state. */
+  paymentState: string | null;
+  /** The desk's read of it: what is still owed, or null when nothing was priced. */
+  dueMinor: number | null;
 }
 
 export default function Waiting() {
@@ -59,6 +64,8 @@ function OwnQueue() {
       serviceName: row.serviceName,
       status: row.status,
       canStart: row.canStart,
+      paymentState: row.paymentState,
+      dueMinor: null,
     }));
 
   const start = async (row: QueueRow): Promise<void> => {
@@ -98,6 +105,8 @@ function CentreQueue() {
       // The API's own answer, so a member it would let start sees the button and the
       // rest see the dash: the screen never decides this for itself.
       canStart: visit.can.start === true,
+      paymentState: null,
+      dueMinor: visit.dueMinor,
     }));
 
   return <Queue day={day} queue={queue} state={state} error={error} reload={reload} busy={null} failure={null} />;
@@ -159,7 +168,9 @@ function Queue({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line-soft)]">
-              {queue.map((row) => (
+              {queue.map((row) => {
+                const action = queueAction(row);
+                return (
                 <tr key={row.id} className="hover:bg-[var(--wash)]">
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-[var(--ink)]">
                     <span className="inline-flex items-center gap-1">
@@ -173,21 +184,29 @@ function Queue({
                     <StatusBadge status={row.status} />
                   </td>
                   <td className="px-3 py-2.5">
-                    {row.canStart && onStart !== undefined ? (
+                    {action === "start" && onStart !== undefined ? (
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
                         disabled={busy === row.id}
                         onClick={() => void onStart(row)}
                       >
-                        <Play size={14} /> بدء الزيارة
+                        <Play size={14} /> {QUEUE_ACTION_LABEL.start}
                       </button>
+                    ) : action === "awaiting_payment" ? (
+                      // The visit is here and the money is not: the button the API would
+                      // refuse is replaced by the reason it is not offered, in the same
+                      // column, so the row does not read as "nothing to do".
+                      <span className="whitespace-nowrap text-[12px] text-[var(--muted)]">
+                        {QUEUE_ACTION_LABEL.awaiting_payment}
+                      </span>
                     ) : (
-                      <span className="text-[12px] text-[var(--muted)]">—</span>
+                      <span className="text-[12px] text-[var(--muted)]">{QUEUE_ACTION_LABEL.none}</span>
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
