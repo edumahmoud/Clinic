@@ -1455,6 +1455,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "medicalFile.save": "حفظ",
     "medicalFile.saving": "بيتحفظ…",
     "medicalFile.visits": "الزيارات",
+    "medicalFile.noNote": "لم تُكتب ملاحظة لهذه الزيارة.",
     "record.visit": "الزيارة",
     "record.doctor": "الطبيب",
     "record.empty": "سجلك الطبي لسه فاضي",
