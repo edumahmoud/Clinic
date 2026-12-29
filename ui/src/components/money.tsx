@@ -35,7 +35,9 @@ export function RecordMoney({
 }) {
   const { toast } = useToast();
   const { profile } = useSession();
-  const { obligation, state } = useObligation(providerId === "" ? null : providerId, visit.id);
+  // The visit's own branch travels with the read: a grant made for one branch is a grant
+  // for that branch, and without it the route refuses and the sheet reads "nothing owed".
+  const { obligation, state } = useObligation(providerId === "" ? null : providerId, visit.id, visit.branchId);
   // Taking the money is `collection`'s (and `finance`'s); a refund and the price itself
   // are `finance`'s alone, and the sheet does not draw what the API would refuse.
   const mayFinance = profile !== null && canRecordMoney(profile);

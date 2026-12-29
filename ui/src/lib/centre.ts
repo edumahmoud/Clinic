@@ -6,6 +6,7 @@ import type { LoadState } from "@/lib/visits";
 import { proxied } from "@/lib/url";
 import { ApiFailure } from "@/lib/validation";
 import { readThrough, forgetReads } from "@/lib/read-cache";
+import { obligationPath } from "@/lib/obligation-path.js";
 
 const base = async <T,>(path: string): Promise<T> =>
   readThrough(path, async () => {
@@ -747,11 +748,10 @@ export interface Obligation {
 export function useObligation(
   providerId: string | null,
   appointmentId: string | null,
+  branchId: string | null = null,
 ): { obligation: Obligation | null; state: LoadState } {
   const path =
-    providerId === null || appointmentId === null
-      ? null
-      : `providers/${providerId}/appointments/${appointmentId}/obligation`;
+    providerId === null || appointmentId === null ? null : obligationPath(providerId, appointmentId, branchId);
   const { data, state } = useOne<{
     obligation?: {
       id: string;
