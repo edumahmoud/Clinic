@@ -278,6 +278,16 @@ final class MedicalRecords
         if (! app(ClinicalAccess::class)->mayWrite($providerId, (string) $appointment['id'], $actorId)) {
             throw new MedicalRefused('not_the_appointment_doctor', 403);
         }
+        // A visit that is over is a record, not a draft: nobody writes into a previous
+        // visit, his own or a colleague's. A change to it is a correction that points at
+        // what it corrects, and the old words stay exactly as they were.
+        //
+        // A visit that is over is the one that has ended: finished, missed, cancelled or
+        // moved. One still ahead is not "previous" - the doctor may prepare its note - and
+        // the visit in the clinic is the one he is writing now.
+        if (in_array((string) ($appointment['status'] ?? ''), ['completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_provider', 'rescheduled'], true)) {
+            throw new MedicalRefused('visit_closed', 403);
+        }
     }
 
     /**

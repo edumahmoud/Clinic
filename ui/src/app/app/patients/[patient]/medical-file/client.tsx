@@ -52,12 +52,35 @@ type MedicalRecordEntry = {
   attachments: MedicalAttachment[];
 };
 
+type MedicalPrescriptionLine = {
+  drug_name: string;
+  dose: string | null;
+  frequency: string | null;
+  duration: string | null;
+  quantity: string | null;
+  route: string | null;
+  instructions: string | null;
+  position: number;
+};
+
+type MedicalPrescription = {
+  id: string;
+  instructions: string | null;
+  created_at: string | null;
+  approved_at: string | null;
+  approved_by_name: string | null;
+  corrects_prescription_id: string | null;
+  superseded: boolean;
+  lines: MedicalPrescriptionLine[];
+};
+
 type MedicalVisit = {
   appointment_id: string;
   starts_at: string;
   status: string;
   doctor_name: string | null;
   records: MedicalRecordEntry[];
+  prescriptions?: MedicalPrescription[];
 };
 
 type MedicalFile = {
@@ -95,15 +118,13 @@ const sizeLabel = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
 };
 
-const PURPOSE_PRESETS = [
-  { value: "continuity_of_care", label: "استمرارية الرعاية" },
-  { value: "second_opinion", label: "رأي طبي ثانٍ" },
-];
+// The file is read the way this centre reads it: a doctor of the centre opens a patient of
+// the centre, with no consent and no stated purpose. The consent path still exists in the
+// API for access from outside the centre, but nothing on this screen asks for it.
 
 export default function PatientMedicalFileClient({ patientId }: { patientId: string }) {
   const { providerId, profile } = useSession();
-  const [purpose, setPurpose] = useState("continuity_of_care");
-  const [requestedPurpose, setRequestedPurpose] = useState("continuity_of_care");
+
   const [file, setFile] = useState<MedicalFile | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [failure, setFailure] = useState<string | null>(null);
@@ -117,7 +138,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
     setState("loading");
     setFailure(null);
 
-    const query = requestedPurpose.trim() === "" ? "" : `?purpose=${encodeURIComponent(requestedPurpose.trim())}`;
+    const query = "";
     void fetch(
       `/api/proxy/providers/${encodeURIComponent(providerId)}/patients/${encodeURIComponent(patientId)}/medical-file${query}`,
       { cache: "no-store" },
@@ -127,7 +148,11 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
         if (!response.ok) {
           if (response.status === 403) {
             setFailureKind("forbidden");
-            throw new Error("لا توجد موافقة فعالة تتيح قراءة هذا الملف لهذا الطبيب والغرض المحدد. اطلب من المريض منح الموافقة من تطبيقه.");
+
+            // The API decides, and this screen asks nothing of the reader: a doctor of
+            // this centre reads this centre's patient. A refusal here is a member who is
+            // not that.
+            throw new Error("هذا الحساب لا يقرأ ملف هذا المريض. الملف يُفتح لطبيب من نفس المركز.");
           }
           if (response.status === 404) {
             setFailureKind("missing");
@@ -153,7 +178,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
     return () => {
       live = false;
     };
-  }, [providerId, profile?.id, patientId, requestedPurpose, attempt]);
+  }, [providerId, profile?.id, patientId, attempt]);
 
   const backLink = (
     <Link href={`/app/patients/${patientId}`} className="btn btn-ghost">
@@ -207,61 +232,6 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
           </>
         }
       />
-
-      <div className="panel mb-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-[220px] flex-1">
-            <label htmlFor="medical-file-purpose" className="label">
-              غرض الاطلاع
-            </label>
-            <input
-              id="medical-file-purpose"
-              className="input mt-2"
-              value={purpose}
-              onChange={(event) => setPurpose(event.target.value)}
-              maxLength={120}
-              placeholder="الغرض الذي وافق عليه المريض"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {PURPOSE_PRESETS.map((preset) => {
-              const active = requestedPurpose.trim() === preset.value;
-              return (
-                <button
-                  key={preset.value}
-                  type="button"
-                  onClick={() => {
-                    setPurpose(preset.value);
-                    setRequestedPurpose(preset.value);
-                    setAttempt((value) => value + 1);
-                  }}
-                  className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
-                    active
-                      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--line-soft)]"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setRequestedPurpose(purpose);
-                setAttempt((value) => value + 1);
-              }}
-            >
-              تطبيق الغرض
-            </button>
-          </div>
-        </div>
-        <p className="mt-2.5 flex items-start gap-1.5 text-[12px] leading-5 text-[var(--muted)]">
-          <ShieldCheck size={13} className="mt-0.5 shrink-0" />
-          للاطلاع على سجلات مقدم خدمة آخر، اكتب الغرض كما وافق عليه المريض. غرض مختلف يعني طلبًا مرفوضًا.
-        </p>
-      </div>
 
       {state === "loading" ? (
         <div className="grid gap-4">
@@ -435,6 +405,67 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                           </p>
                         ) : null}
                       </div>
+
+                      {/* What was prescribed on this visit, in the same table the record
+                          screen uses: a doctor reading the file reads the script the way
+                          the pharmacy did. A superseded script stays, marked, because the
+                          history of what the patient was told to take is the file. */}
+                      {(visit.prescriptions ?? []).length === 0 ? null : (
+                        <div className="mt-3 space-y-3">
+                          {(visit.prescriptions ?? []).map((script) => (
+                            <div key={script.id} className="rounded-xl bg-[var(--wash)] p-3.5">
+                              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <p className="text-[12px] font-bold text-[var(--ink-soft)]">الروشتة</p>
+                                {script.approved_at ? (
+                                  <span className="rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--brand)]">
+                                    معتمدة{script.approved_by_name ? ` · ${script.approved_by_name}` : ""}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-[var(--line-soft)] px-2 py-0.5 text-[12px] text-[var(--muted)]">غير معتمدة</span>
+                                )}
+                                {script.corrects_prescription_id ? (
+                                  <span className="rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--amber)]">تصحيح لروشتة سابقة</span>
+                                ) : null}
+                                {script.superseded ? (
+                                  <span className="rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--amber)]">استُبدلت بتصحيح</span>
+                                ) : null}
+                                {script.created_at ? <span className="ms-auto text-[12px] text-[var(--muted)]">{dateLabel(script.created_at)}</span> : null}
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-start text-[12px]">
+                                  <thead>
+                                    <tr className="border-b border-[var(--line)] text-[12px] text-[var(--muted)]">
+                                      <th className="px-2 py-1.5 text-start font-semibold">الدواء</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">الجرعة</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">التكرار</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">المدة</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">الكمية</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">الطريق</th>
+                                      <th className="px-2 py-1.5 text-start font-semibold">تعليمات</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-[var(--line-soft)]">
+                                    {script.lines.map((line, index) => (
+                                      <tr key={`${script.id}-${index}`}>
+                                        <td className="px-2 py-1.5 font-semibold text-[var(--ink)]">{line.drug_name}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.dose ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.frequency ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.duration ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.quantity ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.route ?? "—"}</td>
+                                        <td className="px-2 py-1.5 text-[var(--ink-soft)]">{line.instructions ?? "—"}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                              {script.instructions ? (
+                                <p className="mt-2 text-[12px] text-[var(--muted-strong)]">{script.instructions}</p>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </article>
                   </li>
                 ))}

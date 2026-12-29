@@ -71,6 +71,72 @@ final class PatientMedicalFile
             }
         }
 
+        // What was prescribed on each visit, with the signature it carries. A correction
+        // is a new prescription pointing at the one it replaces, so the older one stays in
+        // the file marked as superseded rather than vanishing: the history of what the
+        // patient was told to take is the point of the file.
+        $scriptsByVisit = [];
+        $visitIds = $visits->pluck('appointment_id')->unique()->values()->all();
+
+        if ($visitIds !== []) {
+            $scripts = DB::table('prescriptions as p')
+                ->leftJoin('prescription_lines as l', 'l.prescription_id', '=', 'p.id')
+                ->leftJoin('users as au', 'au.id', '=', 'p.approved_by_user_id')
+                ->whereIn('p.appointment_id', $visitIds)
+                ->orderBy('p.created_at')
+                ->orderBy('l.position')
+                ->get([
+                    'p.id as prescription_id',
+                    'p.appointment_id',
+                    'p.instructions',
+                    'p.created_at',
+                    'p.corrects_prescription_id',
+                    'p.approved_at',
+                    'p.approved_by_user_id',
+                    'au.name as approved_by_name',
+                    'l.drug_name',
+                    'l.dose',
+                    'l.frequency',
+                    'l.duration',
+                    'l.quantity',
+                    'l.route',
+                    'l.instructions as line_instructions',
+                    'l.position',
+                ]);
+
+            $superseded = [];
+            foreach ($scripts as $script) {
+                if ($script->corrects_prescription_id !== null) {
+                    $superseded[(string) $script->corrects_prescription_id] = true;
+                }
+            }
+
+            foreach ($scripts->groupBy('prescription_id') as $prescriptionId => $rows) {
+                $head = $rows->first();
+
+                $scriptsByVisit[(string) $head->appointment_id][] = [
+                    'id' => (string) $prescriptionId,
+                    'instructions' => $head->instructions,
+                    'created_at' => $head->created_at,
+                    'approved_at' => $head->approved_at,
+                    'approved_by_name' => $head->approved_by_name,
+                    'approved_by_user_id' => $head->approved_by_user_id,
+                    'corrects_prescription_id' => $head->corrects_prescription_id,
+                    'superseded' => isset($superseded[(string) $prescriptionId]),
+                    'lines' => $rows->filter(fn ($row): bool => $row->drug_name !== null)->map(fn ($row): array => [
+                        'drug_name' => $row->drug_name,
+                        'dose' => $row->dose,
+                        'frequency' => $row->frequency,
+                        'duration' => $row->duration,
+                        'quantity' => $row->quantity,
+                        'route' => $row->route,
+                        'instructions' => $row->line_instructions,
+                        'position' => (int) $row->position,
+                    ])->values()->all(),
+                ];
+            }
+        }
+
         DB::table('patient_medical_file_access_log')->insert([
             'id' => (string) Str::uuid(),
             'patient_id' => $patientId,
@@ -93,7 +159,7 @@ final class PatientMedicalFile
                 'emergency_contact_phone' => $profile->emergency_contact_phone,
                 'emergency_contact_relationship' => $profile->emergency_contact_relationship,
             ],
-            'visits' => $visits->groupBy('appointment_id')->map(function ($rows) use ($attachmentsByRecord): array {
+            'visits' => $visits->groupBy('appointment_id')->map(function ($rows) use ($attachmentsByRecord, $scriptsByVisit): array {
                 $first = $rows->first();
 
                 return [
@@ -111,6 +177,7 @@ final class PatientMedicalFile
                         'created_at' => $row->record_created_at,
                         'attachments' => $attachmentsByRecord[(string) $row->record_id] ?? [],
                     ])->values()->all(),
+                    'prescriptions' => $scriptsByVisit[(string) $first->appointment_id] ?? [],
                 ];
             })->values()->all(),
         ];

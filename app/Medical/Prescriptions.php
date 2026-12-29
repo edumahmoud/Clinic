@@ -71,6 +71,48 @@ final class Prescriptions
         return $this->one($providerId, $id, $actorId);
     }
 
+    /**
+     * The doctor signs the script he wrote.
+     *
+     * Approval is the visit's own doctor's act, the same author rule as writing it: a
+     * colleague reads the script, he does not sign it. Approving again is allowed and
+     * moves the signature to the newest words, which is how a corrected script is signed
+     * after it replaced the one before it.
+     *
+     * @return array<string, mixed>
+     */
+    public function approve(string $providerId, string $prescriptionId, string $actorId): array
+    {
+        $script = DB::table('prescriptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $prescriptionId)
+            ->first();
+
+        if ($script === null) {
+            throw new MedicalRefused('prescription_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $script;
+
+        $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
+
+        $this->assertAuthor($providerId, $appointment, $actorId);
+
+        $now = now();
+
+        DB::table('prescriptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $prescriptionId)
+            ->update([
+                'approved_at' => $now,
+                'approved_by_user_id' => $actorId,
+                'updated_at' => $now,
+            ]);
+
+        return $this->one($providerId, $prescriptionId, $actorId);
+    }
+
     /** @return array<string, mixed> */
     public function chain(string $providerId, string $appointmentId, string $actorId): array
     {
@@ -214,6 +256,16 @@ final class Prescriptions
         // policy, so a patient reads their prescriptions and writes none of them.
         if (! app(ClinicalAccess::class)->mayWrite($providerId, (string) $appointment['id'], $actorId)) {
             throw new MedicalRefused('not_the_appointment_doctor', 403);
+        }
+        // A visit that is over is a record, not a draft: nobody writes into a previous
+        // visit, his own or a colleague's. A change to it is a correction that points at
+        // what it corrects, and the old words stay exactly as they were.
+        //
+        // A visit that is over is the one that has ended: finished, missed, cancelled or
+        // moved. One still ahead is not "previous" - the doctor may prepare its note - and
+        // the visit in the clinic is the one he is writing now.
+        if (in_array((string) ($appointment['status'] ?? ''), ['completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_provider', 'rescheduled'], true)) {
+            throw new MedicalRefused('visit_closed', 403);
         }
     }
 
