@@ -72,6 +72,57 @@ final class Prescriptions
     }
 
     /**
+     * The same sheet, written again while the visit is still open.
+     *
+     * Saving is the signature, and the visit is not over: the doctor reads back what he
+     * saved, fixes a dose, drops a line, and saves again. It stays one sheet - same row,
+     * same id - and the signature moves to the moment he last saved, because that is the
+     * words he now stands behind. `assertAuthor` is what ends it: a visit that has ended
+     * is a record, and there a change is a correction that points at what it corrects.
+     *
+     * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
+     * @return array<string, mixed>
+     */
+    public function rewrite(string $providerId, string $prescriptionId, string $actorId, array $attributes): array
+    {
+        $script = DB::table('prescriptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $prescriptionId)
+            ->first();
+
+        if ($script === null) {
+            throw new MedicalRefused('prescription_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $script;
+
+        $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
+
+        $this->assertAuthor($providerId, $appointment, $actorId);
+
+        DB::transaction(function () use ($providerId, $prescriptionId, $actorId, $attributes): void {
+            $now = now();
+
+            DB::table('prescriptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $prescriptionId)
+                ->update([
+                    'instructions' => $this->text($attributes['instructions'] ?? null, 2000),
+                    'approved_at' => $now,
+                    'approved_by_user_id' => $actorId,
+                    'updated_at' => $now,
+                ]);
+
+            DB::table('prescription_lines')->where('prescription_id', $prescriptionId)->delete();
+
+            $this->lines($prescriptionId, $attributes, $now);
+        });
+
+        return $this->one($providerId, $prescriptionId, $actorId);
+    }
+
+    /**
      * The signature on a script that was written before saving was the signature.
      *
      * Approval now happens in `insert()`: the doctor who saves the sheet signs it, and a
@@ -217,28 +268,37 @@ final class Prescriptions
                 'updated_at' => $now,
             ]);
 
-            $position = 1;
-
-            foreach ($attributes['lines'] as $line) {
-                DB::table('prescription_lines')->insert([
-                    'id' => (string) Str::uuid(),
-                    'prescription_id' => $id,
-                    // The doctor's own order, kept exactly as it was written.
-                    'position' => $position++,
-                    'drug_name' => (string) ($line['drug_name'] ?? ''),
-                    'dose' => $this->text($line['dose'] ?? null, 120),
-                    'frequency' => $this->text($line['frequency'] ?? null, 120),
-                    'duration' => $this->text($line['duration'] ?? null, 120),
-                    'quantity' => $this->text($line['quantity'] ?? null, 120),
-                    'route' => $this->text($line['route'] ?? null, 60),
-                    'instructions' => $this->text($line['instructions'] ?? null, 255),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
+            $this->lines($id, $attributes, $now);
 
             return $id;
         });
+    }
+
+    /**
+     * The lines of a sheet, in the doctor's own order, kept exactly as he wrote them.
+     *
+     * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
+     */
+    private function lines(string $prescriptionId, array $attributes, \Illuminate\Support\Carbon $now): void
+    {
+        $position = 1;
+
+        foreach ($attributes['lines'] as $line) {
+            DB::table('prescription_lines')->insert([
+                'id' => (string) Str::uuid(),
+                'prescription_id' => $prescriptionId,
+                'position' => $position++,
+                'drug_name' => (string) ($line['drug_name'] ?? ''),
+                'dose' => $this->text($line['dose'] ?? null, 120),
+                'frequency' => $this->text($line['frequency'] ?? null, 120),
+                'duration' => $this->text($line['duration'] ?? null, 120),
+                'quantity' => $this->text($line['quantity'] ?? null, 120),
+                'route' => $this->text($line['route'] ?? null, 60),
+                'instructions' => $this->text($line['instructions'] ?? null, 255),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
     /** @return array<string, mixed> */

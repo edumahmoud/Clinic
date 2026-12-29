@@ -8,6 +8,7 @@ import { useSession } from "@/components/session";
 import {
   correctMedicalRecord,
   correctPrescription,
+  rewritePrescription,
   useMedicalOrders,
   useMedicalRecord,
   useCentre,
@@ -514,17 +515,17 @@ function PrescriptionBlock({
 
     return years > 0 && years < 130 ? `${years} سنة` : "";
   })();
-  const [mode, setMode] = useState<"new" | "correct" | null>(null);
+  const [mode, setMode] = useState<"new" | "correct" | "edit" | null>(null);
   const [lines, setLines] = useState<ReturnType<typeof emptyLine>[]>([emptyLine()]);
   const [instructions, setInstructions] = useState("");
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const open = (which: "new" | "correct"): void => {
+  const open = (which: "new" | "correct" | "edit"): void => {
     setMode(which);
     setFailure(null);
 
-    if (which === "correct" && current !== null) {
+    if (which !== "new" && current !== null) {
       setLines(current.lines.length === 0 ? [emptyLine()] : current.lines.map((line) => ({ ...line })));
       setInstructions(current.instructions ?? "");
     } else {
@@ -557,7 +558,10 @@ function PrescriptionBlock({
     setFailure(null);
 
     try {
-      if (mode === "correct" && current !== null) {
+      if (mode === "edit" && current !== null) {
+        // The same sheet, saved again: the visit is still open, so this is his to rewrite.
+        await rewritePrescription(providerId, current.id, body);
+      } else if (mode === "correct" && current !== null) {
         await correctPrescription(providerId, current.id, body);
       } else {
         await writePrescription(providerId, appointmentId, body);
@@ -587,6 +591,11 @@ function PrescriptionBlock({
           </button>
         ) : null}
         {current !== null && ownVisit && mode === null ? (
+          <button type="button" onClick={() => open("edit")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
+            تعديل الروشتة
+          </button>
+        ) : null}
+        {current !== null && ownVisit && mode === null ? (
           <button type="button" onClick={() => open("correct")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
             تصحيح الروشتة
           </button>
@@ -605,7 +614,7 @@ function PrescriptionBlock({
         // The add is on the screen the doctor reads, not behind the word «تصحيح»: a
         // script that already has one drug is exactly where a second one is added.
         <div className="mb-2">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => open("correct")}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => open("edit")}>
             <Plus size={14} /> أضف صنفًا
           </button>
         </div>
