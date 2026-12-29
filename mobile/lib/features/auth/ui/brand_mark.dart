@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -61,18 +62,30 @@ class BrandMark extends StatelessWidget {
     // always a square, and cropping one to a square cut the middle out of the
     // picture the centre uploaded: the box the caller asked for is the most it
     // may take in either direction, and the picture keeps its shape inside it.
+    // The bytes this phone kept for this address come first: the mark is on the
+    // first frame instead of appearing once the network answers. The address is
+    // the same picture, versioned by its bytes, so the two cannot disagree.
+    final Uint8List? kept = Branding.logoBytesFor(logo);
+
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: size, maxHeight: size),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(bare ? 0 : size * 0.28),
-        child: Image.network(
-          logo,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-          // A picture that will not load leaves the space empty rather than
-          // filling it with a mark the centre never chose.
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
+        child: kept != null
+            ? Image.memory(
+                kept,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+              )
+            : Image.network(
+                logo,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                // A picture that will not load leaves the space empty rather than
+                // filling it with a mark the centre never chose.
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
       ),
     );
   }

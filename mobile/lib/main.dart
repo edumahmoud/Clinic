@@ -54,7 +54,15 @@ Future<void> main() async {
   // Who the app is for, and how it looks: the name, the colour and the logo
   // come from the platform, never from the build. Loaded before the first
   // frame so the splash is already the centre's own.
-  final Branding? branding = await Branding.load(api);
+  //
+  // The copy this phone kept is applied first, so the first frame carries the
+  // centre's mark instead of an empty band that fills in a second later; the
+  // network still answers below, and a changed answer replaces it.
+  final Branding? kept = await Branding.readCache(cache);
+  if (kept != null) {
+    Branding.apply(kept);
+  }
+  final Branding? branding = await Branding.load(api, cache: cache);
   if (branding != null) {
     Branding.apply(branding);
     if (AppConfig.isSingleProvider &&
@@ -99,13 +107,13 @@ Future<void> main() async {
       // The centre can rename itself, pick another colour or upload another logo
       // while the phone is in a pocket: the app reads it again when it comes back
       // to the foreground, at most once a minute.
-      onResumed: () => Branding.refresh(api),
+      onResumed: () => Branding.refresh(api, cache: cache),
     ),
   );
 
   // A launch that could not read the centre tries again on its own: the app is
   // already on screen, and the first answer to arrive repaints it.
-  unawaited(_retryBranding(api));
+  unawaited(_retryBranding(api, cache));
 
   // The phone's own notifications. Started after the first frame so a tap that
   // launched the app has a navigator to open the visit on; a phone without
@@ -133,9 +141,9 @@ Future<void> main() async {
 /// Two more tries for a launch that could not read who the app is for, spaced a
 /// few seconds apart. Stops as soon as an answer lands: [Branding.refresh] applies
 /// it and the app repaints itself.
-Future<void> _retryBranding(ApiClient api) async {
+Future<void> _retryBranding(ApiClient api, CacheStore cache) async {
   for (int attempt = 0; attempt < 2 && !Branding.isKnown; attempt++) {
     await Future<void>.delayed(Duration(seconds: 3 + attempt * 4));
-    await Branding.refresh(api, force: true);
+    await Branding.refresh(api, force: true, cache: cache);
   }
 }

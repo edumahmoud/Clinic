@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/state_views.dart';
 import '../data/patient_file_repository.dart';
 
 /// The patient writes their own health information.
@@ -12,6 +13,10 @@ import '../data/patient_file_repository.dart';
 /// an emergency. The API owns the rules and answers with the profile it stored,
 /// so this page returns that profile and the file draws it - the patient sees
 /// what was actually saved, not what they typed.
+///
+/// Opened with a profile it draws that one; opened on its own - which is what
+/// «المعلومات الصحية» in the account does - it reads the profile first, so the
+/// form starts from what is stored rather than from five empty boxes.
 class PatientFileEditPage extends StatefulWidget {
   const PatientFileEditPage({super.key, this.profile});
 
@@ -34,6 +39,8 @@ class _PatientFileEditPageState extends State<PatientFileEditPage> {
   String? _bloodType;
   bool _saving = false;
   String? _failure;
+  bool _reading = false;
+  bool _started = false;
 
   @override
   void initState() {
@@ -54,6 +61,48 @@ class _PatientFileEditPageState extends State<PatientFileEditPage> {
     );
     final String? blood = profile?.bloodType;
     _bloodType = blood != null && _bloodTypes.contains(blood) ? blood : null;
+    _reading = profile == null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_reading && !_started) {
+      _started = true;
+      _read();
+    }
+  }
+
+  /// Reads what the API stored, so a form opened from the account starts from
+  /// the patient's own answers instead of blank fields that would overwrite them.
+  Future<void> _read() async {
+    final scope = AppScope.of(context);
+    final repository = PatientFileRepository(
+      appointments: scope.appointments,
+      marketplace: scope.marketplace,
+      locale: Localizations.localeOf(context).languageCode,
+    );
+    PatientProfile? profile;
+    try {
+      profile = await repository.profile();
+    } catch (_) {
+      profile = null;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      if (profile != null) {
+        _allergies.text = profile.allergies.join('، ');
+        _chronic.text = profile.chronicConditions.join('، ');
+        _medications.text = profile.medications.join('، ');
+        _contactName.text = profile.emergencyContactName ?? '';
+        _contactPhone.text = profile.emergencyContactPhone ?? '';
+        final String? blood = profile.bloodType;
+        _bloodType = blood != null && _bloodTypes.contains(blood) ? blood : null;
+      }
+      _reading = false;
+    });
   }
 
   @override
@@ -126,7 +175,9 @@ class _PatientFileEditPageState extends State<PatientFileEditPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.t('medicalFile.editTitle'))),
-      body: SafeArea(
+      body: _reading
+          ? const LoadingView()
+          : SafeArea(
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

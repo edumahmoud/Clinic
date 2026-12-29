@@ -11,6 +11,7 @@ import '../../../core/links.dart';
 import '../../../core/media.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/category_placeholder.dart';
+import '../../../core/widgets/specialty_art.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
@@ -1201,24 +1202,8 @@ class _SpecialtyRow extends StatelessWidget {
   /// The centre's own picture for the specialty when it set one, and the
   /// neutral plate when it set none: the app keeps no picture of a specialty,
   /// because it cannot know which specialties a centre has.
-  Widget _specialtyArt(String? photoUrl) {
-    // The API answers a path; the app draws an absolute address.
-    final String? remote = mediaUrl(photoUrl);
-    if (remote == null || remote.trim().isEmpty) {
-      return _fallback();
-    }
-    return Image.network(
-      remote,
-      fit: BoxFit.cover,
-      errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
-          _fallback(),
-      loadingBuilder:
-          (BuildContext context, Widget child, ImageChunkEvent? progress) =>
-              progress == null ? child : _fallback(),
-    );
-  }
-
-  Widget _fallback() => const CategoryPlaceholder(size: 76, iconSize: 28);
+  Widget _specialtyArt(String? photoUrl) =>
+      SpecialtyArt(photoUrl: photoUrl, size: _size, iconSize: 28);
 }
 
 /// The centre's services, as the same discs the specialties row draws.

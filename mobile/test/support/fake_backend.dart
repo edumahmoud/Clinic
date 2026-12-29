@@ -15,6 +15,10 @@ class FakeBackend {
 
   bool offline = false;
 
+  /// Rows the specialties route answers with, when a test wants its own list
+  /// (pictures included) instead of the shared fixture.
+  List<Map<String, dynamic>>? specialtyRows;
+
   /// Offerings that answer with an empty calendar, for the screens that have to
   /// say "no free time" or look further than the cheapest service.
   final Set<String> emptyOfferings = <String>{};
@@ -105,9 +109,14 @@ class FakeBackend {
 
   Map<String, dynamic> profilePatient() => patient;
 
+  /// The last body the app PUT to the health profile, so a test can hold the
+  /// screen to what it actually sent.
+  Map<String, dynamic>? lastMedicalProfilePut;
+
   /// What `GET /me/medical-file` answers with under `profile`. The fields are
   /// the API's own names, so a test that wants a file with nothing recorded
   /// sets this to null.
+
   Map<String, dynamic>? medicalProfile = <String, dynamic>{
     'blood_group': 'O+',
     'chronic_conditions': <String>['ضغط مرتفع'],
@@ -703,6 +712,22 @@ class FakeBackend {
         'visits': <Map<String, dynamic>>[],
       });
     }
+    if (path == '/me/medical-file/profile' && request.method == 'PUT') {
+      final Map<String, dynamic> body =
+          jsonDecode(request.body) as Map<String, dynamic>;
+      // What the API stores is what it answers with, and the next GET reads it
+      // back: the screen draws the saved copy, not what was typed.
+      medicalProfile = <String, dynamic>{
+        'blood_group': body['blood_group'],
+        'allergies': body['allergies'] ?? <String>[],
+        'chronic_conditions': body['chronic_conditions'] ?? <String>[],
+        'current_medications': body['current_medications'] ?? <String>[],
+        'emergency_contact_name': body['emergency_contact_name'],
+        'emergency_contact_phone': body['emergency_contact_phone'],
+      };
+      lastMedicalProfilePut = body;
+      return _json(<String, dynamic>{'profile': medicalProfile});
+    }
     if (path == '/patient/profile' && request.method == 'GET') {
       return _json(<String, dynamic>{
         'user': user,
@@ -847,6 +872,9 @@ class FakeBackend {
     }
     if (path.startsWith('/marketplace/providers/') &&
         path.endsWith('/specialties')) {
+      if (specialtyRows != null) {
+        return _json(<String, dynamic>{'data': specialtyRows});
+      }
       if (failSpecialties) {
         return _json(<String, dynamic>{'message': 'Server Error'}, 500);
       }
@@ -875,6 +903,8 @@ class FakeBackend {
             'name': 'تقويم أسنان',
             'sort_order': 1,
             'doctors_count': 1,
+            // The manager set a picture for this one on the console.
+            'photo_url': 'specialties/spec-ortho-doc/photo?v=abc123',
           },
           <String, dynamic>{
             'id': 'spec-ortho',
