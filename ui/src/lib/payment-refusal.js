@@ -37,7 +37,12 @@ export function paymentRefusal(error, facts = {}) {
   const title = mode === "pay" ? "لم تُسجَّل الدفعة" : "لم يُسجَّل الاسترجاع";
   const fallback = { title, detail: "تعذّرت العملية. راجع الصلاحية والمبلغ." };
 
-  const raw = error !== null && typeof error === "object" ? error.body : undefined;
+  // The console's own writer throws a plain Error whose message is the body it read, so
+  // the refusal travels as `message` there and as `body` from the API layer.
+  const raw =
+    error !== null && typeof error === "object"
+      ? error.body ?? (typeof error.message === "string" ? error.message : undefined)
+      : undefined;
 
   let body = null;
 
