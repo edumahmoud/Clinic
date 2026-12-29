@@ -776,7 +776,10 @@ final class ConfirmationCallApiTest extends TestCase
         $this->authenticate($employee);
         $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$id;
 
-        $this->postJson($base.'/claim')->assertOk();
+        // A settled visit is not a call to claim either: there is nothing to decide.
+        $this->postJson($base.'/claim')
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'confirmation_already_decided');
         $this->postJson($base.'/confirm-booking')
             ->assertStatus(409)
             ->assertJsonPath('reason', 'phone_confirmation_needs_a_phone_booking');
