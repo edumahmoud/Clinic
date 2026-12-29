@@ -547,9 +547,10 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.prescriptions.store');
             Route::get('providers/{provider}/appointments/{appointment}/prescriptions', [PrescriptionController::class, 'index'])
                 ->name('providers.prescriptions.index');
-            Route::post('providers/{provider}/prescriptions/{prescription}/corrections', [PrescriptionController::class, 'correct'])
+            // Rewriting the sheet while the visit is open: the same gate as writing it.
+            Route::put('providers/{provider}/prescriptions/{prescription}', [PrescriptionController::class, 'update'])
                 ->middleware('gate:G-05')
-                ->name('providers.prescriptions.correct');
+                ->name('providers.prescriptions.update');
             // Signing the script is clinical entry too: the same gate as writing it.
             Route::post('providers/{provider}/prescriptions/{prescription}/approve', [PrescriptionController::class, 'approve'])
                 ->middleware('gate:G-05')

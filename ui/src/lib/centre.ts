@@ -1236,12 +1236,13 @@ export function usePrescriptions(providerId: string | null, appointmentId: strin
 export const writePrescription = async (providerId: string, appointmentId: string, body: PrescriptionBody): Promise<unknown> =>
   send(`providers/${providerId}/appointments/${appointmentId}/prescriptions`, "POST", body);
 
-export const correctPrescription = async (providerId: string, prescriptionId: string, body: PrescriptionBody): Promise<unknown> =>
-  send(`providers/${providerId}/prescriptions/${prescriptionId}/corrections`, "POST", body);
-
-/** The doctor signs the script. The API decides who may: the visit's own doctor. */
-export const approvePrescription = async (providerId: string, prescriptionId: string): Promise<unknown> =>
-  send(`providers/${providerId}/prescriptions/${prescriptionId}/approve`, "POST", {});
+/**
+ * The same sheet, saved again while the visit is open: the doctor fixes what he wrote and
+ * saves, and the signature moves to the moment he last saved. The API refuses it once the
+ * visit has ended - there a change is a correction, not a rewrite.
+ */
+export const rewritePrescription = async (providerId: string, prescriptionId: string, body: PrescriptionBody): Promise<unknown> =>
+  send(`providers/${providerId}/prescriptions/${prescriptionId}`, "PUT", body);
 
 /**
  * The visit's note, written once by its own doctor.

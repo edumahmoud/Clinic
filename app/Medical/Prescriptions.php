@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * The prescription a visit produces, and its amendments.
  *
- * Written once by the visit's own doctor and corrected by appending a new script that
+ * Written by the visit's own doctor, rewritten by him while the visit is open, and frozen
  * points at the one it replaces - the original is never edited, for the same reason the
  * clinical note is not. Read by the visit's doctor and by its patient.
  */
@@ -39,45 +40,70 @@ final class Prescriptions
             throw new MedicalRefused('prescription_exists', 409);
         }
 
-        $id = $this->insert($providerId, $appointment, null, $actorId, $attributes);
+        $id = $this->insert($providerId, $appointment, $actorId, $attributes);
 
         return $this->one($providerId, $id, $actorId);
     }
 
     /**
+     * The same sheet, written again while the visit is still open.
+     *
+     * Saving is the signature, and the visit is not over: the doctor reads back what he
+     * saved, fixes a dose, drops a line, and saves again. It stays one sheet - same row,
+     * same id - and the signature moves to the moment he last saved, because that is the
+     * words he now stands behind. `assertAuthor` is what ends it: a visit that has ended
+     * is a record, and there a change is a correction that points at what it corrects.
+     *
      * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
      * @return array<string, mixed>
      */
-    public function correct(string $providerId, string $prescriptionId, string $actorId, array $attributes): array
+    public function rewrite(string $providerId, string $prescriptionId, string $actorId, array $attributes): array
     {
-        $original = DB::table('prescriptions')
+        $script = DB::table('prescriptions')
             ->where('provider_id', $providerId)
             ->where('id', $prescriptionId)
             ->first();
 
-        if ($original === null) {
+        if ($script === null) {
             throw new MedicalRefused('prescription_not_found', 404);
         }
 
         /** @var array<string, mixed> $row */
-        $row = (array) $original;
+        $row = (array) $script;
 
         $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
 
         $this->assertAuthor($providerId, $appointment, $actorId);
 
-        $id = $this->insert($providerId, $appointment, $prescriptionId, $actorId, $attributes);
+        DB::transaction(function () use ($providerId, $prescriptionId, $actorId, $attributes): void {
+            $now = now();
 
-        return $this->one($providerId, $id, $actorId);
+            DB::table('prescriptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $prescriptionId)
+                ->update([
+                    'instructions' => $this->text($attributes['instructions'] ?? null, 2000),
+                    'approved_at' => $now,
+                    'approved_by_user_id' => $actorId,
+                    'updated_at' => $now,
+                ]);
+
+            DB::table('prescription_lines')->where('prescription_id', $prescriptionId)->delete();
+
+            $this->lines($prescriptionId, $attributes, $now);
+        });
+
+        return $this->one($providerId, $prescriptionId, $actorId);
     }
 
     /**
-     * The doctor signs the script he wrote.
+     * The signature on a script that was written before saving was the signature.
      *
-     * Approval is the visit's own doctor's act, the same author rule as writing it: a
-     * colleague reads the script, he does not sign it. Approving again is allowed and
-     * moves the signature to the newest words, which is how a corrected script is signed
-     * after it replaced the one before it.
+     * Approval now happens in `insert()`: the doctor who saves the sheet signs it, and a
+     * correction is a new sheet he signs by saving it too. So there is nothing left for
+     * this route to do on a signed script, and it must not move a signature that exists -
+     * that would turn a second act into a later opinion. It stays for the rows written
+     * before the change, which carry no approval at all, and it stamps only those.
      *
      * @return array<string, mixed>
      */
@@ -99,16 +125,18 @@ final class Prescriptions
 
         $this->assertAuthor($providerId, $appointment, $actorId);
 
-        $now = now();
+        if ($row['approved_at'] === null) {
+            $now = now();
 
-        DB::table('prescriptions')
-            ->where('provider_id', $providerId)
-            ->where('id', $prescriptionId)
-            ->update([
-                'approved_at' => $now,
-                'approved_by_user_id' => $actorId,
-                'updated_at' => $now,
-            ]);
+            DB::table('prescriptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $prescriptionId)
+                ->update([
+                    'approved_at' => $now,
+                    'approved_by_user_id' => $actorId,
+                    'updated_at' => $now,
+                ]);
+        }
 
         return $this->one($providerId, $prescriptionId, $actorId);
     }
@@ -190,9 +218,9 @@ final class Prescriptions
      * @param  array<string, mixed>  $appointment
      * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
      */
-    private function insert(string $providerId, array $appointment, ?string $corrects, string $actorId, array $attributes): string
+    private function insert(string $providerId, array $appointment, string $actorId, array $attributes): string
     {
-        return DB::transaction(function () use ($providerId, $appointment, $corrects, $attributes): string {
+        return DB::transaction(function () use ($providerId, $appointment, $actorId, $attributes): string {
             $id = (string) Str::uuid();
             $now = now();
 
@@ -203,33 +231,49 @@ final class Prescriptions
                 'patient_id' => (string) $appointment['patient_id'],
                 'doctor_profile_id' => (string) $appointment['doctor_profile_id'],
                 'instructions' => $this->text($attributes['instructions'] ?? null, 2000),
-                'corrects_prescription_id' => $corrects,
+                // A sheet written now is the sheet: nothing came before it to point at.
+                'corrects_prescription_id' => null,
+                // Saving the script is the approval. The doctor who writes it is the one
+                // who stands behind it, and the moment it is saved is the moment it is
+                // signed - there is no separate act to forget, or to repeat, or to read
+                // as a different opinion from the words on the sheet.
+                'approved_at' => $now,
+                'approved_by_user_id' => $actorId,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
 
-            $position = 1;
-
-            foreach ($attributes['lines'] as $line) {
-                DB::table('prescription_lines')->insert([
-                    'id' => (string) Str::uuid(),
-                    'prescription_id' => $id,
-                    // The doctor's own order, kept exactly as it was written.
-                    'position' => $position++,
-                    'drug_name' => (string) ($line['drug_name'] ?? ''),
-                    'dose' => $this->text($line['dose'] ?? null, 120),
-                    'frequency' => $this->text($line['frequency'] ?? null, 120),
-                    'duration' => $this->text($line['duration'] ?? null, 120),
-                    'quantity' => $this->text($line['quantity'] ?? null, 120),
-                    'route' => $this->text($line['route'] ?? null, 60),
-                    'instructions' => $this->text($line['instructions'] ?? null, 255),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
+            $this->lines($id, $attributes, $now);
 
             return $id;
         });
+    }
+
+    /**
+     * The lines of a sheet, in the doctor's own order, kept exactly as he wrote them.
+     *
+     * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
+     */
+    private function lines(string $prescriptionId, array $attributes, CarbonInterface $now): void
+    {
+        $position = 1;
+
+        foreach ($attributes['lines'] as $line) {
+            DB::table('prescription_lines')->insert([
+                'id' => (string) Str::uuid(),
+                'prescription_id' => $prescriptionId,
+                'position' => $position++,
+                'drug_name' => (string) ($line['drug_name'] ?? ''),
+                'dose' => $this->text($line['dose'] ?? null, 120),
+                'frequency' => $this->text($line['frequency'] ?? null, 120),
+                'duration' => $this->text($line['duration'] ?? null, 120),
+                'quantity' => $this->text($line['quantity'] ?? null, 120),
+                'route' => $this->text($line['route'] ?? null, 60),
+                'instructions' => $this->text($line['instructions'] ?? null, 255),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -310,6 +354,9 @@ final class Prescriptions
             'doctor_name' => is_string($doctorName) ? $doctorName : null,
             'instructions' => $row['instructions'],
             'corrects_prescription_id' => $row['corrects_prescription_id'],
+            // Who signed it, and when: the doctor and the moment it was saved.
+            'approved_at' => $row['approved_at'],
+            'approved_by_user_id' => $row['approved_by_user_id'],
             'created_at' => $row['created_at'],
             'lines' => $lines,
         ];
