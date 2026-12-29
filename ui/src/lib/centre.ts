@@ -1236,9 +1236,6 @@ export function usePrescriptions(providerId: string | null, appointmentId: strin
 export const writePrescription = async (providerId: string, appointmentId: string, body: PrescriptionBody): Promise<unknown> =>
   send(`providers/${providerId}/appointments/${appointmentId}/prescriptions`, "POST", body);
 
-export const correctPrescription = async (providerId: string, prescriptionId: string, body: PrescriptionBody): Promise<unknown> =>
-  send(`providers/${providerId}/prescriptions/${prescriptionId}/corrections`, "POST", body);
-
 /**
  * The same sheet, saved again while the visit is open: the doctor fixes what he wrote and
  * saves, and the signature moves to the moment he last saved. The API refuses it once the

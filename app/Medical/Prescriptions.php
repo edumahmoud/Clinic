@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 /**
  * The prescription a visit produces, and its amendments.
  *
- * Written once by the visit's own doctor and corrected by appending a new script that
+ * Written by the visit's own doctor, rewritten by him while the visit is open, and frozen
  * points at the one it replaces - the original is never edited, for the same reason the
  * clinical note is not. Read by the visit's doctor and by its patient.
  */
@@ -40,34 +40,7 @@ final class Prescriptions
             throw new MedicalRefused('prescription_exists', 409);
         }
 
-        $id = $this->insert($providerId, $appointment, null, $actorId, $attributes);
-
-        return $this->one($providerId, $id, $actorId);
-    }
-
-    /**
-     * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
-     * @return array<string, mixed>
-     */
-    public function correct(string $providerId, string $prescriptionId, string $actorId, array $attributes): array
-    {
-        $original = DB::table('prescriptions')
-            ->where('provider_id', $providerId)
-            ->where('id', $prescriptionId)
-            ->first();
-
-        if ($original === null) {
-            throw new MedicalRefused('prescription_not_found', 404);
-        }
-
-        /** @var array<string, mixed> $row */
-        $row = (array) $original;
-
-        $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
-
-        $this->assertAuthor($providerId, $appointment, $actorId);
-
-        $id = $this->insert($providerId, $appointment, $prescriptionId, $actorId, $attributes);
+        $id = $this->insert($providerId, $appointment, $actorId, $attributes);
 
         return $this->one($providerId, $id, $actorId);
     }
@@ -245,9 +218,9 @@ final class Prescriptions
      * @param  array<string, mixed>  $appointment
      * @param  array{instructions?: string|null, lines: array<int, array<string, mixed>>}  $attributes
      */
-    private function insert(string $providerId, array $appointment, ?string $corrects, string $actorId, array $attributes): string
+    private function insert(string $providerId, array $appointment, string $actorId, array $attributes): string
     {
-        return DB::transaction(function () use ($providerId, $appointment, $corrects, $actorId, $attributes): string {
+        return DB::transaction(function () use ($providerId, $appointment, $actorId, $attributes): string {
             $id = (string) Str::uuid();
             $now = now();
 
@@ -258,7 +231,8 @@ final class Prescriptions
                 'patient_id' => (string) $appointment['patient_id'],
                 'doctor_profile_id' => (string) $appointment['doctor_profile_id'],
                 'instructions' => $this->text($attributes['instructions'] ?? null, 2000),
-                'corrects_prescription_id' => $corrects,
+                // A sheet written now is the sheet: nothing came before it to point at.
+                'corrects_prescription_id' => null,
                 // Saving the script is the approval. The doctor who writes it is the one
                 // who stands behind it, and the moment it is saved is the moment it is
                 // signed - there is no separate act to forget, or to repeat, or to read

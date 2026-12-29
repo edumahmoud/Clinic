@@ -58,7 +58,7 @@ final class PrescriptionApiTest extends TestCase
         $read->assertJsonPath('current.lines.0.drug_name', 'أموكسيسيلين');
     }
 
-    public function test_a_second_script_is_refused_and_an_amendment_appends(): void
+    public function test_a_second_script_is_refused_and_there_is_no_amendment_route(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
@@ -71,22 +71,14 @@ final class PrescriptionApiTest extends TestCase
             'lines' => [['drug_name' => 'شيء آخر']],
         ])->assertStatus(409)->assertJsonPath('reason', 'prescription_exists');
 
-        $amended = $this->postJson('/api/v1/providers/'.$context['provider'].'/prescriptions/'.(string) $first->json('id').'/corrections', [
+        // One way to change a sheet: the rewrite of the same one, not a second that points
+        // at it. The corrections route is gone, not merely unused.
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/prescriptions/'.(string) $first->json('id').'/corrections', [
             'lines' => [['drug_name' => 'أموكسيسيلين', 'dose' => '1 g']],
-        ]);
+        ])->assertStatus(404);
 
-        $amended->assertCreated();
-        $amended->assertJsonPath('corrects_prescription_id', (string) $first->json('id'));
-
-        // The original is exactly as it was written; the chain's current is the amendment.
-        $chain = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/prescriptions')->assertOk();
-        $chain->assertJsonPath('prescriptions.0.lines.0.dose', '500 mg');
-        $chain->assertJsonPath('current.lines.0.dose', '1 g');
-
-        $this->assertSame(2, DB::table('prescriptions')->where('appointment_id', $context['appointment'])->count());
-        $this->assertSame(1, DB::table('prescription_lines')->where('prescription_id', (string) $first->json('id'))->count());
+        $this->assertSame(1, DB::table('prescriptions')->where('appointment_id', $context['appointment'])->count());
     }
-
     public function test_only_the_visits_doctor_writes_and_the_owner_is_refused(): void
     {
         $context = $this->context();
@@ -123,22 +115,17 @@ final class PrescriptionApiTest extends TestCase
         $this->assertNotNull($written->json('approved_at'));
         $this->assertSame($written->json('created_at'), $written->json('approved_at'));
 
-        // An amendment is a new sheet, signed the same way by the doctor who wrote it.
-        $amended = $this->postJson('/api/v1/providers/'.$context['provider'].'/prescriptions/'.(string) $written->json('id').'/corrections', [
+        // Saving the same sheet again is the same signature, moved to the last save.
+        $this->travel(2)->minutes();
+
+        $again = $this->putJson('/api/v1/providers/'.$context['provider'].'/prescriptions/'.(string) $written->json('id'), [
             'lines' => [['drug_name' => 'أموكسيسيلين', 'dose' => '1 g']],
-        ])->assertCreated();
+        ])->assertOk();
 
-        $amended->assertJsonPath('approved_by_user_id', $context['doctor_user']);
-        $this->assertNotNull($amended->json('approved_at'));
-
-        // Both sheets carry it: nothing is left waiting for a second act.
-        $this->assertSame(2, DB::table('prescriptions')
-            ->where('appointment_id', $context['appointment'])
-            ->whereNotNull('approved_at')
-            ->where('approved_by_user_id', $context['doctor_user'])
-            ->count());
+        $again->assertJsonPath('approved_by_user_id', $context['doctor_user']);
+        $this->assertNotSame($written->json('approved_at'), $again->json('approved_at'));
+        $this->assertSame(1, DB::table('prescriptions')->where('appointment_id', $context['appointment'])->count());
     }
-
     public function test_the_sheet_is_rewritten_while_the_visit_is_open(): void
     {
         $context = $this->context();

@@ -7,7 +7,6 @@ import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
 import {
   correctMedicalRecord,
-  correctPrescription,
   rewritePrescription,
   useMedicalOrders,
   useMedicalRecord,
@@ -515,13 +514,13 @@ function PrescriptionBlock({
 
     return years > 0 && years < 130 ? `${years} سنة` : "";
   })();
-  const [mode, setMode] = useState<"new" | "correct" | "edit" | null>(null);
+  const [mode, setMode] = useState<"new" | "edit" | null>(null);
   const [lines, setLines] = useState<ReturnType<typeof emptyLine>[]>([emptyLine()]);
   const [instructions, setInstructions] = useState("");
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const open = (which: "new" | "correct" | "edit"): void => {
+  const open = (which: "new" | "edit"): void => {
     setMode(which);
     setFailure(null);
 
@@ -561,8 +560,6 @@ function PrescriptionBlock({
       if (mode === "edit" && current !== null) {
         // The same sheet, saved again: the visit is still open, so this is his to rewrite.
         await rewritePrescription(providerId, current.id, body);
-      } else if (mode === "correct" && current !== null) {
-        await correctPrescription(providerId, current.id, body);
       } else {
         await writePrescription(providerId, appointmentId, body);
       }
@@ -595,11 +592,6 @@ function PrescriptionBlock({
             تعديل الروشتة
           </button>
         ) : null}
-        {current !== null && ownVisit && mode === null ? (
-          <button type="button" onClick={() => open("correct")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
-            تصحيح الروشتة
-          </button>
-        ) : null}
         {current !== null && current.approvedAt !== null ? (
           // Signed by the doctor who saved it, at the moment he saved it: the badge says
           // when the sheet was written, which is when it was approved.
@@ -611,8 +603,9 @@ function PrescriptionBlock({
       </div>
 
       {current !== null && ownVisit && mode === null ? (
-        // The add is on the screen the doctor reads, not behind the word «تصحيح»: a
-        // script that already has one drug is exactly where a second one is added.
+        // The add is on the screen the doctor reads: a script that already has one drug
+        // is exactly where a second one is added, and while the visit is open that is an
+        // edit of the same sheet, not a second version of it.
         <div className="mb-2">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => open("edit")}>
             <Plus size={14} /> أضف صنفًا
@@ -657,7 +650,7 @@ function PrescriptionBlock({
       {mode === null ? null : (
         <div className="border-b border-[var(--line-soft)] py-3">
           <p className="mb-2 border-b border-[var(--line)] pb-1 text-[12px] font-semibold text-[var(--muted-strong)]">
-            {mode === "correct" ? "الروشتة التي تضيفها" : "روشتة الزيارة"}
+            روشتة الزيارة
           </p>
           {lines.map((line, index) => (
             <div key={index} className="mb-2 flex flex-wrap items-end gap-1.5">
@@ -705,7 +698,7 @@ function PrescriptionBlock({
               disabled={saving || usable.length === 0}
               className="rounded-[4px] bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
             >
-              {saving ? "جارٍ الحفظ…" : mode === "correct" ? "أضف التصحيح" : "حفظ الروشتة"}
+              {saving ? "جارٍ الحفظ…" : "حفظ الروشتة"}
             </button>
             <button
               type="button"

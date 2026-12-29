@@ -45,16 +45,6 @@ final class PrescriptionController extends Controller
         ));
     }
 
-    public function correct(PrescriptionRequest $request, string $provider, string $prescription): JsonResponse
-    {
-        $actor = $this->user($request);
-
-        return $this->attempt(fn (): JsonResponse => response()->json(
-            $this->prescriptions->correct($provider, $prescription, $actor, $this->attributes($request)),
-            201
-        ));
-    }
-
     /**
      * The doctor signs the script. The same author rule as writing it: the visit's own
      * doctor, and the API says so rather than the screen.
