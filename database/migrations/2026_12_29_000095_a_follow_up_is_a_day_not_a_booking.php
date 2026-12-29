@@ -27,7 +27,9 @@ use Illuminate\Support\Facades\Schema;
  * move) -> booked (it became an appointment, named in booked_appointment_id), and
  * cancelled from any of them. Each step keeps who did it and when, because the
  * queue is worked by reception, the call centre and the manager alike and the
- * record has to say who said what.
+ * record has to say who said what. A cancellation also keeps the reason the
+ * person gave - «تمام الالغاء بسبب» - nullable in the table because only a
+ * cancelled row has one, and required by the API when cancelling.
  *
  * One follow-up per visit: the unique index makes a second request on the same
  * visit a refusal rather than a duplicate the desk has to choose between.
@@ -51,6 +53,7 @@ return new class extends Migration
             $table->char('booked_by_user_id', 36)->nullable();
             $table->dateTime('contacted_at', 6)->nullable();
             $table->char('contacted_by_user_id', 36)->nullable();
+            $table->string('cancel_reason', 500)->nullable();
             $table->dateTime('cancelled_at', 6)->nullable();
             $table->char('cancelled_by_user_id', 36)->nullable();
             $table->dateTime('created_at', 6)->nullable();

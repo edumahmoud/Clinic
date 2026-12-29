@@ -157,6 +157,7 @@ final class FollowUps
                 'f.due_on',
                 'f.note',
                 'f.state',
+                'f.cancel_reason',
                 'f.contacted_at',
                 'f.booked_appointment_id',
                 'f.booked_at',
@@ -218,11 +219,14 @@ final class FollowUps
     /**
      * The patient is not coming: the row leaves the queue without becoming a visit.
      *
+     * The reason is the desk's own words about why, and it is what the row keeps after
+     * it leaves the queue: «مش عايز» and «مسافر» look the same in the state alone.
+     *
      * @return array<string, mixed>
      */
-    public function cancel(string $providerId, string $followUpId, string $actorId): array
+    public function cancel(string $providerId, string $followUpId, string $reason, string $actorId): array
     {
-        return DB::transaction(function () use ($providerId, $followUpId, $actorId): array {
+        return DB::transaction(function () use ($providerId, $followUpId, $reason, $actorId): array {
             $row = $this->lock($providerId, $followUpId);
 
             if ((string) $row['state'] === self::CANCELLED) {
@@ -235,6 +239,7 @@ final class FollowUps
 
             DB::table('follow_ups')->where('id', $followUpId)->update([
                 'state' => self::CANCELLED,
+                'cancel_reason' => mb_substr(trim($reason), 0, 500),
                 'cancelled_at' => now(),
                 'cancelled_by_user_id' => $actorId,
                 'updated_at' => now(),

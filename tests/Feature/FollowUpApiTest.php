@@ -174,7 +174,7 @@ final class FollowUpApiTest extends TestCase
 
         // A booked row is the end of the queue: it cannot be dropped, and it cannot
         // become a second appointment.
-        $this->postJson($this->queuePath($context, $followUp, 'cancelled'))
+        $this->postJson($this->queuePath($context, $followUp, 'cancelled'), ['reason' => 'المريض مش عايز'])
             ->assertStatus(409)
             ->assertJsonPath('reason', 'follow_up_already_booked');
 
@@ -222,6 +222,34 @@ final class FollowUpApiTest extends TestCase
         $this->authenticate($employee);
 
         $this->getJson('/api/v1/providers/'.$context['provider'].'/follow-ups')->assertForbidden();
+    }
+
+
+    public function test_cancelling_needs_a_reason_and_keeps_it(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $followUp = (string) $this->postJson($this->writePath($context), ['due_on' => now()->addDays(9)->format('Y-m-d')])
+            ->assertCreated()
+            ->json('id');
+
+        $this->authenticate($this->supervisorFor($context['provider']));
+
+        // «تمام الالغاء بسبب»: no reason, no cancellation.
+        $this->postJson($this->queuePath($context, $followUp, 'cancelled'))
+            ->assertStatus(422)
+            ->assertJsonPath('reason', 'follow_up_cancel_reason_required');
+
+        $this->postJson($this->queuePath($context, $followUp, 'cancelled'), ['reason' => '  المريض مسافر  '])
+            ->assertOk()
+            ->assertJsonPath('state', 'cancelled')
+            ->assertJsonPath('cancel_reason', 'المريض مسافر');
+
+        // It leaves the working queue and stays readable with the reason on it.
+        $this->assertCount(0, (array) $this->getJson('/api/v1/providers/'.$context['provider'].'/follow-ups')->json('data'));
+        $cancelled = (array) $this->getJson('/api/v1/providers/'.$context['provider'].'/follow-ups?state=cancelled')->json('data');
+        $this->assertCount(1, $cancelled);
+        $this->assertSame('المريض مسافر', $cancelled[0]['cancel_reason']);
     }
 
     /**

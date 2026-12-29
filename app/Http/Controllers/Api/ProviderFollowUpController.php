@@ -65,8 +65,16 @@ final class ProviderFollowUpController extends Controller
 
     public function cancelled(Request $request, string $provider, string $followUp): JsonResponse
     {
+        // «تمام الالغاء بسبب»: a cancellation without a reason is a row nobody can
+        // explain later, so the reason is required and it is kept on the row.
+        $reason = $request->input('reason');
+
+        if (! is_string($reason) || trim($reason) === '') {
+            return $this->refusal(new MedicalRefused('follow_up_cancel_reason_required', 422));
+        }
+
         return $this->attempt(fn (): JsonResponse => response()->json(
-            $this->followUps->cancel($provider, $followUp, $this->user($request)),
+            $this->followUps->cancel($provider, $followUp, $reason, $this->user($request)),
         ));
     }
 

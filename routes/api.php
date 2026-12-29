@@ -38,7 +38,6 @@ use App\Http\Controllers\Api\PatientMedicalFileController;
 use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PrescriptionController;
-use App\Http\Controllers\Api\ProviderFollowUpController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderBroadcastController;
@@ -48,6 +47,7 @@ use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDisplayTokenController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
 use App\Http\Controllers\Api\ProviderDoctorVerificationController;
+use App\Http\Controllers\Api\ProviderFollowUpController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderMemberPhotoController;
 use App\Http\Controllers\Api\ProviderMessagingController;
@@ -578,8 +578,10 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/follow-ups/{followUp}/contacted', [ProviderFollowUpController::class, 'contacted'])
                 ->middleware(['provider.capability:calls', 'throttle:30,1'])
                 ->name('providers.follow-ups.contacted');
+            // Dropping it is the queue's own act too, and whoever carries the queue
+            // carries this: the call centre and the desk that books.
             Route::post('providers/{provider}/follow-ups/{followUp}/cancelled', [ProviderFollowUpController::class, 'cancelled'])
-                ->middleware(['provider.capability:calls', 'throttle:30,1'])
+                ->middleware(['provider.capability:calls,booking', 'throttle:30,1'])
                 ->name('providers.follow-ups.cancelled');
             // Naming the appointment it became is the desk's, and the desk that books
             // holds `booking`; the booking itself is the ordinary booking route.
