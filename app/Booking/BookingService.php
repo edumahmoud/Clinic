@@ -368,11 +368,12 @@ final class BookingService
                 [$status, $reservationState, $expiresAt] = $this->initialState($bookingMode, $collectionPolicy);
 
                 // Who takes the booking decides what the patient has been told, and it is
-                // the channel that says who: the phone line takes one with the patient on
-                // the call, so it is confirmed as it is taken. A booking the desk takes in
-                // person, or the patient makes alone, has had no call and stays محجوز
-                // until somebody rings about it.
-                $takenByStaff = $channel === BookingChannels::CALL_CENTER;
+                // the channel that says who. The name is the channel's, not the person's:
+                // a booking taken by anyone on the centre's staff - at the desk or on the
+                // phone - is settled as it is taken, because the patient is standing there
+                // or is on the line. Only a booking the patient makes alone (web, api,
+                // app) has had no call, and stays محجوز until somebody rings about it.
+                $confirmedOnCreation = ! in_array($channel, BookingChannels::patientChannels(), true);
 
                 $appointmentId = (string) Str::uuid();
                 // The reference is the service's: its letter, then its own next number.
@@ -438,10 +439,10 @@ final class BookingService
                     'offer_label' => $offer === null ? null : $offer['label'],
                     'currency' => (string) $offeringRow['currency'],
                     'status' => $status,
-                    'confirmation_state' => $takenByStaff ? 'confirmed' : 'booked',
-                    'confirmation_owner_user_id' => $takenByStaff ? $actorUserId : null,
-                    'confirmation_updated_at' => $takenByStaff ? $now : null,
-                    'confirmation_updated_by_user_id' => $takenByStaff ? $actorUserId : null,
+                    'confirmation_state' => $confirmedOnCreation ? 'confirmed' : 'booked',
+                    'confirmation_owner_user_id' => $confirmedOnCreation ? $actorUserId : null,
+                    'confirmation_updated_at' => $confirmedOnCreation ? $now : null,
+                    'confirmation_updated_by_user_id' => $confirmedOnCreation ? $actorUserId : null,
                     'actor_user_id' => $actorUserId,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -488,7 +489,7 @@ final class BookingService
                     $keyHash,
                 );
 
-                if ($takenByStaff) {
+                if ($confirmedOnCreation) {
                     // The same record the confirm button leaves, so the call log can
                     // still say who confirmed this visit and when it happened.
                     app(AuditLog::class)->record(
@@ -1016,7 +1017,14 @@ final class BookingService
                 // booked. A move it makes by agreeing to a patient's request is not a
                 // call: the visit lands محجوز, exactly as the patient's own move does,
                 // and stays that way until somebody rings them.
-                $movedByStaff = $actorRole === AppointmentHistory::PROVIDER && $confirmedByTheMove;
+                $confirmedByTheCentre = $actorRole === AppointmentHistory::PROVIDER && $confirmedByTheMove;
+
+                // A visit that was already settled stays settled through a move. The
+                // centre moving its own confirmed booking is not a reason to send it back
+                // to محجوز, where the phone line cannot even confirm it: the desk's own
+                // bookings would fall into the call worklist the moment they were moved.
+                $keepsConfirmation = $confirmedByTheCentre
+                    || (string) ($current['confirmation_state'] ?? 'booked') === 'confirmed';
 
                 // The visit is the same visit. It keeps its id, its reference and the money
                 // hanging on it, and only its time changes: a new row would be a cancel and
@@ -1043,10 +1051,10 @@ final class BookingService
                         'currency' => $offeringChanged
                             ? (string) $offeringRow['currency']
                             : (string) $current['currency'],
-                        'confirmation_state' => $movedByStaff ? 'confirmed' : 'booked',
-                        'confirmation_owner_user_id' => $movedByStaff ? $actorUserId : null,
-                        'confirmation_updated_at' => $movedByStaff ? $now : null,
-                        'confirmation_updated_by_user_id' => $movedByStaff ? $actorUserId : null,
+                        'confirmation_state' => $keepsConfirmation ? 'confirmed' : 'booked',
+                        'confirmation_owner_user_id' => $keepsConfirmation ? $actorUserId : null,
+                        'confirmation_updated_at' => $keepsConfirmation ? $now : null,
+                        'confirmation_updated_by_user_id' => $keepsConfirmation ? $actorUserId : null,
                         'updated_at' => $now,
                     ]);
 
@@ -1217,7 +1225,7 @@ final class BookingService
                     $destinationBranch,
                 );
 
-                if ($movedByStaff) {
+                if ($keepsConfirmation) {
                     app(AuditLog::class)->record(
                         $providerId,
                         $actorUserId,
