@@ -28,6 +28,7 @@ return [
     'doctor_profile_not_found' => 'The doctor profile does not exist.',
     'patient_profile_not_found' => 'The patient profile does not exist.',
     'not_the_appointment_doctor' => 'This action belongs to the visit\'s own doctor.',
+    'visit_closed' => 'This visit has ended, so nothing is written into it. A change is a new correction that points at what it corrects.',
     'unsupported_format' => 'That file type is not supported. Use an image or a PDF.',
     'apology_window_invalid' => 'That apology window is not valid. Check the hours and try again.',
     'audience_changed' => 'The number of recipients changed since you looked. Check it and send again.',

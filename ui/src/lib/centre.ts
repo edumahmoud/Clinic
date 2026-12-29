@@ -1146,6 +1146,10 @@ export interface Prescription {
   instructions: string | null;
   lines: PrescriptionLine[];
   createdAt: string;
+  /** When the doctor signed this version, or null while it is still unsigned. */
+  approvedAt: string | null;
+  /** The member who signed it, as the API recorded it. */
+  approvedByUserId: string | null;
 }
 
 /** What the API takes, in its own field names. */
@@ -1168,6 +1172,8 @@ const prescriptionOf = (row: {
   appointment_id: string;
   instructions: string | null;
   created_at: string;
+  approved_at?: string | null;
+  approved_by_user_id?: string | null;
   lines?: {
     drug_name: string;
     dose: string | null;
@@ -1183,6 +1189,8 @@ const prescriptionOf = (row: {
   appointmentId: row.appointment_id,
   instructions: row.instructions,
   createdAt: row.created_at,
+  approvedAt: row.approved_at ?? null,
+  approvedByUserId: row.approved_by_user_id ?? null,
   lines: (row.lines ?? [])
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -1230,6 +1238,10 @@ export const writePrescription = async (providerId: string, appointmentId: strin
 
 export const correctPrescription = async (providerId: string, prescriptionId: string, body: PrescriptionBody): Promise<unknown> =>
   send(`providers/${providerId}/prescriptions/${prescriptionId}/corrections`, "POST", body);
+
+/** The doctor signs the script. The API decides who may: the visit's own doctor. */
+export const approvePrescription = async (providerId: string, prescriptionId: string): Promise<unknown> =>
+  send(`providers/${providerId}/prescriptions/${prescriptionId}/approve`, "POST", {});
 
 /**
  * The visit's note, written once by its own doctor.

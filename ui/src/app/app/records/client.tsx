@@ -1,6 +1,7 @@
 "use client";
 
 import { VISIT_COUNT, counted, visitState } from "@/lib/format";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
@@ -11,12 +12,15 @@ import {
   useMedicalRecord,
   useCentre,
   useCatalogue,
+  send,
+  approvePrescription,
   usePrescriptions,
   writeMedicalRecord,
   writePrescription,
   type Prescription,
   type PrescriptionBody,
 } from "@/lib/centre";
+import { Check, Plus } from "lucide-react";
 import { time12 } from "@/lib/format";
 import { RecordAttachments } from "@/components/record-attachments";
 import { useRecordAttachments } from "@/lib/attachments";
@@ -84,6 +88,7 @@ export default function RecordsPage() {
   // console keys off the visit's doctor being the signed-in one, and shows the server's
   // own sentence when it refuses. There is no gate switch to pre-check here.
   const [form, setForm] = useState<"new" | "correct" | null>(null);
+  const [ending, setEnding] = useState(false);
   const [diagnosis, setDiagnosis] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -91,6 +96,32 @@ export default function RecordsPage() {
   const { orders } = useMedicalOrders(providerId, current);
   const visit = mine.find((row) => row.id === current);
   const ownVisit = writesThisVisit(visit, doctorProfileId);
+  // A visit that is over is a record, not a draft. Its doctor reads it and writes nothing:
+  // not his own earlier visit, and not a colleague's. A change to it is a correction, made
+  // from the visit being worked on, and the old words stay as they were.
+  const visitOpen =
+    visit !== undefined &&
+    !["completed", "no_show", "cancelled_by_patient", "cancelled_by_provider", "rescheduled"].includes(visit.status);
+  const mayWrite = ownVisit && visitOpen;
+
+  // The end of the visit is the doctor's own act, on the doctor's own route: the API
+  // refuses anyone else, and refuses a visit that has not started.
+  const endVisit = async (): Promise<void> => {
+    if (providerId === null || current === null) return;
+
+    setEnding(true);
+    setFailure(null);
+
+    try {
+      await send(`me/doctor/appointments/${encodeURIComponent(current)}/confirm`, "POST", { action: "complete" });
+      reload();
+      reloadRecord();
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : "تعذر إنهاء الزيارة");
+    } finally {
+      setEnding(false);
+    }
+  };
 
   const save = async (): Promise<void> => {
     if (providerId === null || current === null) return;
@@ -179,12 +210,34 @@ export default function RecordsPage() {
           ) : (
             <>
               <div className="flex max-w-[680px] flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--line)] pb-3">
-                <p className="text-[15px] font-semibold text-[var(--ink)]">{visit.patientName}</p>
+                {/* The patient's name is the way to the rest of them: a visit is one
+                    page of a file, and the doctor reading it is the one who needs the
+                    other pages. */}
+                <Link
+                  href={`/app/patients/${encodeURIComponent(visit.patientId)}/medical-file`}
+                  className="text-[15px] font-semibold text-[var(--brand)] underline decoration-[var(--brand)]/40 underline-offset-2 hover:decoration-[var(--brand)]"
+                >
+                  {visit.patientName}
+                </Link>
                 <p className="text-[12px] text-[var(--muted)]">
                   {visit.doctorName} · {visit.serviceName} · {time12(visit.time)}
                 </p>
                 <p className="text-[12px] tabular-nums text-[var(--muted)]">{visit.ref}</p>
                 <span className="text-[12px] text-[var(--muted)]">{visitState(visit.status).label}</span>
+                {/* The visit ends where the note ends: the doctor finishes the note and
+                    closes the visit on the same screen, instead of hunting for the row in
+                    the day list. The API decides - the visit's own doctor, and a visit
+                    that is in the clinic. */}
+                {ownVisit && visit.status === "in_progress" ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm ms-auto"
+                    disabled={ending}
+                    onClick={() => void endVisit()}
+                  >
+                    <Check size={14} /> إنهاء الزيارة
+                  </button>
+                ) : null}
               </div>
 
               {recordState === "loading" ? (
@@ -192,7 +245,7 @@ export default function RecordsPage() {
               ) : record === null && form !== "new" ? (
                 <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-6">
                   <p className="text-[14px] text-[var(--muted)]">لا ملاحظة مسجّلة لهذه الزيارة.</p>
-                  {ownVisit ? (
+                  {mayWrite ? (
                     <button type="button" onClick={() => setForm("new")} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
                       اكتب ملاحظة الزيارة
                     </button>
@@ -232,7 +285,7 @@ export default function RecordsPage() {
                     providerId={providerId ?? ""}
                     recordId={record.id}
                     attachments={attachments}
-                    canAdd={ownVisit}
+                    canAdd={mayWrite}
                     onChanged={reloadAttachments}
                   />
                   {history.length > 1 ? (
@@ -240,7 +293,7 @@ export default function RecordsPage() {
                       عُدّلت {history.length - 1} مرة. الأصل محفوظ كما كُتب، وكل تصحيح يضاف بعده.
                     </p>
                   ) : null}
-                  {ownVisit && form !== "correct" ? (
+                  {mayWrite && form !== "correct" ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -277,7 +330,7 @@ export default function RecordsPage() {
               <PrescriptionBlock
                 providerId={providerId}
                 appointmentId={visit.id}
-                ownVisit={ownVisit}
+                ownVisit={mayWrite}
                 patientId={visit.patientId}
                 patientName={visit.patientName}
                 doctorId={visit.doctorId}
@@ -466,7 +519,26 @@ function PrescriptionBlock({
   const [lines, setLines] = useState<ReturnType<typeof emptyLine>[]>([emptyLine()]);
   const [instructions, setInstructions] = useState("");
   const [saving, setSaving] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+
+  // Signing is its own act, not a side effect of saving: the doctor reads the script back
+  // and signs it, and a correction after that is signed again.
+  const approve = async (): Promise<void> => {
+    if (providerId === null || current === null) return;
+
+    setApproving(true);
+    setFailure(null);
+
+    try {
+      await approvePrescription(providerId, current.id);
+      reload();
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : "تعذر اعتماد الروشتة");
+    } finally {
+      setApproving(false);
+    }
+  };
 
   const open = (which: "new" | "correct"): void => {
     setMode(which);
@@ -539,8 +611,28 @@ function PrescriptionBlock({
             تصحيح الروشتة
           </button>
         ) : null}
+        {current !== null && current.approvedAt === null && ownVisit && mode === null ? (
+          <button type="button" className="btn btn-primary btn-sm" disabled={approving} onClick={() => void approve()}>
+            <Check size={14} /> اعتماد الروشتة
+          </button>
+        ) : null}
+        {current !== null && current.approvedAt !== null ? (
+          <span className="text-[12px] font-semibold text-[var(--brand)]">
+            معتمدة · {time12(current.approvedAt.slice(11, 16))}
+          </span>
+        ) : null}
         {chain.length > 1 ? <span className="text-[12px] text-[var(--muted)]">عُدّلت {chain.length - 1} مرة</span> : null}
       </div>
+
+      {current !== null && ownVisit && mode === null ? (
+        // The add is on the screen the doctor reads, not behind the word «تصحيح»: a
+        // script that already has one drug is exactly where a second one is added.
+        <div className="mb-2">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => open("correct")}>
+            <Plus size={14} /> أضف صنفًا
+          </button>
+        </div>
+      ) : null}
 
       {current === null && mode === null ? (
         <p className="py-3 text-[12px] text-[var(--muted)]">لا روشتة على هذه الزيارة.</p>
@@ -607,8 +699,8 @@ function PrescriptionBlock({
               </button>
             </div>
           ))}
-          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="text-[12px] font-semibold text-[var(--muted-strong)] hover:underline">
-            أضف سطرًا
+          <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="btn btn-ghost btn-sm">
+            <Plus size={14} /> أضف صنفًا
           </button>
           <label className="mt-2 block">
             <span className="mb-0.5 block text-[12px] text-[var(--muted)]">تعليمات الروشتة</span>
