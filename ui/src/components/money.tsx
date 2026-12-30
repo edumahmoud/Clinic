@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { recordPayment, recordRefund, setObligationAmount, useObligation, type PaymentMethod } from "@/lib/centre";
+import { newIdempotencyKey, recordPayment, recordRefund, setObligationAmount, useObligation, type PaymentMethod } from "@/lib/centre";
 import { canRecordMoney } from "@/lib/permissions";
 import { paymentRefusal } from "@/lib/payment-refusal";
 import { dueLabel, money } from "@/lib/format";
@@ -61,6 +61,10 @@ export function RecordMoney({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [priced, setPriced] = useState("");
+  // One key per attempt: the first tap mints it, a second tap or a retry sends the same
+  // one, and the API answers with the outcome it already recorded instead of taking the
+  // money twice. It is replaced only once an answer has landed.
+  const attemptKey = useRef<string>(newIdempotencyKey());
 
   const undetermined = obligation !== null && obligation.amountMinor === null;
   const ceiling = obligation === null ? 0 : mode === "pay" ? obligation.remainingMinor : obligation.paidMinor;
@@ -69,13 +73,17 @@ export function RecordMoney({
 
   const submit = async () => {
     if (obligation === null || providerId === "") return;
+    // Locked before the request, not after the answer: a second tap while the first is
+    // still in flight must not send anything at all.
+    if (busy) return;
 
     setBusy(true);
+    const key = attemptKey.current;
     try {
       const answer =
         mode === "pay"
-          ? await recordPayment(providerId, obligation.id, typed, method, reason, visit.branchId)
-          : await recordRefund(providerId, obligation.id, typed, method, reason, visit.branchId);
+          ? await recordPayment(providerId, obligation.id, typed, method, reason, visit.branchId, key)
+          : await recordRefund(providerId, obligation.id, typed, method, reason, visit.branchId, key);
 
       toast(
         mode === "pay" ? "تم تسجيل الدفعة" : "تم تسجيل الاسترجاع",
@@ -87,6 +95,8 @@ export function RecordMoney({
       // The written answer is the only one that counts, so the panel reads it again: the
       // remaining amount, the button and the sheet behind it all follow the row.
       setAmount("");
+      // The attempt is spent: the next one is a new decision and gets a new key.
+      attemptKey.current = newIdempotencyKey();
       reloadObligation();
       onDone();
     } catch (error) {

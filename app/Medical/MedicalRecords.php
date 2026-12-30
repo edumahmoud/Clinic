@@ -290,10 +290,11 @@ final class MedicalRecords
         }
 
         // A visit that has not started is not a visit yet: the note is written in the
-        // room, on the visit the patient came to, not prepared weeks ahead on a booking
-        // that may never happen. The same line the files hold (MedicalRecordAttachments):
-        // a record of something that has not happened is not a record (owner, 2026-12-30).
-        if (CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->isFuture()) {
+        // room, on the visit the patient came to. What opens it is the doctor starting
+        // the visit, not the clock: a doctor who finished early starts the next one
+        // early, and one whose patient never turned up never starts it at all. The same
+        // line the files hold (MedicalRecordAttachments) (owner, 2026-12-30).
+        if ((string) ($appointment['status'] ?? '') !== 'in_progress') {
             throw new MedicalRefused('visit_not_started', 409);
         }
     }

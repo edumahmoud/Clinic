@@ -314,9 +314,10 @@ final class Prescriptions
 
         // A prescription is written during the visit, like the note: a script for a
         // booking that has not started yet is a script for something that has not
-        // happened, and the patient would carry it before the doctor saw them
+        // happened, and the patient would carry it before the doctor saw them. The
+        // visit's own status is what says it started, not its scheduled time
         // (owner, 2026-12-30). Same line as the files.
-        if (CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->isFuture()) {
+        if ((string) ($appointment['status'] ?? '') !== 'in_progress') {
             throw new MedicalRefused('visit_not_started', 409);
         }
     }

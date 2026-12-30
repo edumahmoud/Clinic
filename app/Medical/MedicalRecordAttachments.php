@@ -821,7 +821,9 @@ final class MedicalRecordAttachments
             throw new MedicalRefused('visit_closed', 409);
         }
 
-        if ($visit !== null && CarbonImmutable::parse((string) $visit->starts_at, 'UTC')->isFuture()) {
+        // Started, not "the time has come": the doctor opens the visit and then adds
+        // the file, whenever they actually saw the patient (owner, 2026-12-30).
+        if ($status !== 'in_progress') {
             throw new MedicalRefused('visit_not_started', 409);
         }
 
