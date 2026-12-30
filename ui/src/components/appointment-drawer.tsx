@@ -505,7 +505,7 @@ export function AppointmentDrawer({
     }
 
     // The message to the patient is written after the move has committed and from the
-    // time the visit now holds: a sentence that says «تم تأجيل موعدك» and then names the
+    // time the visit now holds: a sentence that says «تم تغيير موعدك» and then names the
     // old time is worse than no sentence at all.
     const landed = moveSlots.find((slot) => slot.id === newSlotId) ?? null;
     setMovedTo(landed === null ? null : stampOf(landed.startsAt));
@@ -1259,7 +1259,7 @@ export function AppointmentDrawer({
             </p>
           ) : moving ? (
             <div className="space-y-2">
-              <p className="text-[14px] font-semibold text-[var(--ink)]">تأجيل</p>
+              <p className="text-[14px] font-semibold text-[var(--ink)]">تغيير الموعد</p>
               <p className="text-[12px] leading-5 text-[var(--muted)]">
                 الزيارة نفسها تنتقل: يبقى كودها وحسابها، ويتغيّر وقتها فقط. المريض يُبلَّغ،
                 ويُسجَّل في سجلها الوقت القديم والجديد. لطبيب آخر، احجز موعدًا جديدًا.
@@ -1379,7 +1379,7 @@ export function AppointmentDrawer({
 
               {canCall && appointment.confirmation !== "cancelled" && ["confirmed", "checked_in"].includes(appointment.status) ? (
                 <button type="button" disabled={busy} onClick={() => setMoving(true)} className="btn btn-ghost w-full">
-                  <CalendarClock size={15} /> تأجيل
+                  <CalendarClock size={15} /> تغيير الموعد
                 </button>
               ) : null}
 
