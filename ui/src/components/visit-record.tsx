@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { RecordAttachments } from "@/components/record-attachments";
+import { useSession } from "@/components/session";
 import { useRecordAttachments } from "@/lib/attachments";
 import { time12, visitState } from "@/lib/format";
 import { writesThisVisit } from "@/lib/records-scope";
@@ -587,7 +588,8 @@ function PrescriptionBlock({
   // What a pharmacy needs on the sheet: whose script it is, how old they are, who wrote
   // it and where. Read from the API the console already has, and each part printed only
   // when the API answered it.
-  const { patient } = useProviderPatient(providerId, patientId);
+  const { branchId: sessionBranch } = useSession();
+  const { patient } = useProviderPatient(providerId, patientId, sessionBranch === "" ? null : sessionBranch);
   const { centre } = useCentre(providerId);
   const { data: catalogue } = useCatalogue(providerId);
   const specialty = catalogue.doctors.find((one) => one.id === doctorId)?.specialty ?? "";

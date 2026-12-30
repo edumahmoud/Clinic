@@ -21,7 +21,7 @@ import { canAddPatient, hasPatientDirectory, isManager } from "@/lib/permissions
  * a screen that guessed one would be inventing a number the desk would act on.
  */
 export default function PatientsPage() {
-  const { providerId, profile } = useSession();
+  const { providerId, profile, branchId: sessionBranch } = useSession();
   const [query, setQuery] = useState("");
   // The API gives the whole directory to the supervisor, `operations` and `booking`, and
   // to nobody else. Reception's reach is one phone number, so the screen stops offering a
@@ -39,6 +39,7 @@ export default function PatientsPage() {
     !directory,
     manager ? visitFilter : "all",
     sort,
+    sessionBranch === "" ? null : sessionBranch,
   );
   const { toast } = useToast();
   const [adding, setAdding] = useState(false);

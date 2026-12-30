@@ -120,7 +120,7 @@ const chip = (chosen: boolean): string =>
  * not make.
  */
 export default function BookPage() {
-  const { providerId } = useSession();
+  const { providerId, branchId: sessionBranch } = useSession();
   const { toast } = useToast();
   const { offerings, branches, specialties, state } = useMarketCatalogue(providerId);
 
@@ -139,7 +139,17 @@ export default function BookPage() {
   // A patient appears only when the desk has asked for them by name or by number: the
   // list starts empty, so a centre with a thousand patients never opens on a thousand rows.
   const asked = patientQuery.trim() !== "";
-  const { patients, state: patientsState } = useProviderPatients(providerId, patientSearchQuery(patientQuery), true);
+  const { patients, state: patientsState } = useProviderPatients(
+    providerId,
+    patientSearchQuery(patientQuery),
+    true,
+    "all",
+    "name",
+    // The desk's own branch: the API answers a branch-scoped grant only for the branch
+    // the request names, and a search that names none is refused as if the member had no
+    // grant at all.
+    sessionBranch === "" ? null : sessionBranch,
+  );
   const [patient, setPatient] = useState<{ id: string; name: string; phone: string | null } | null>(null);
 
   // A booking that starts from a patient file arrives with the patient in the address, so
@@ -148,7 +158,7 @@ export default function BookPage() {
   // person gets booked.
   const router = useRouter();
   const carriedId = useSearchParams().get("patient") ?? "";
-  const { patient: carried } = useProviderPatient(providerId, carriedId);
+  const { patient: carried } = useProviderPatient(providerId, carriedId, sessionBranch === "" ? null : sessionBranch);
 
   useEffect(() => {
     if (carried === null || carriedId === "") return;
@@ -504,6 +514,13 @@ export default function BookPage() {
                         {`${unbookable[0].name} · ${unbookable[0].phone} — حساب مسجّل ولم يأتِ بعد، فلا يمكن حجزه من هنا.`}
                       </p>
                     )}
+                    {asked && patientsState === "error" && !adding ? (
+                      <div className="border-b border-[var(--wash)] px-1 py-3">
+                        <p className="text-[14px] text-[var(--ink-soft)]">
+                          تعذّر البحث. اكتب رقم الهاتف كاملًا، أو حدّث الصفحة وحاول مرة أخرى.
+                        </p>
+                      </div>
+                    ) : null}
                     {asked && patientsState === "ready" && patientChoices.length === 0 && unbookable.length === 0 && !adding ? (
                       <div className="border-b border-[var(--wash)] px-1 py-3">
                         <p className="text-[14px] text-[var(--ink-soft)]">لا يوجد مريض بهذا الاسم أو الرقم.</p>

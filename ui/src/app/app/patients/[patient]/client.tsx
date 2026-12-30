@@ -87,8 +87,8 @@ const CONFIRMATION_TONE: Record<string, "green" | "amber" | "coral" | "gray"> = 
 };
 
 export default function PatientPageClient({ patientId }: { patientId: string }) {
-  const { providerId, profile } = useSession();
-  const { patient, state, error, reload } = useProviderPatient(providerId, patientId);
+  const { providerId, profile, branchId: sessionBranch } = useSession();
+  const { patient, state, error, reload } = useProviderPatient(providerId, patientId, sessionBranch === "" ? null : sessionBranch);
 
   const backLink = (
     <Link href="/app/patients" className="btn btn-ghost">

@@ -902,6 +902,10 @@ export interface PatientPage {
 export function useProviderPatient(
   providerId: string | null,
   patientId: string,
+  /** The branch the reader is working in. A grant made for one branch is answered for
+   *  that branch only, so a request that names none is refused - which read on screen as
+   *  "no permission" for a member who holds the grant on their own branch. */
+  branchId: string | null = null,
 ): { patient: PatientPage | null; state: LoadState; error: string; reload: () => void } {
   const [patient, setPatient] = useState<PatientPage | null>(null);
   const [state, setState] = useState<LoadState>("idle");
@@ -922,8 +926,9 @@ export function useProviderPatient(
 
     void (async () => {
       try {
+        const where = branchId === null || branchId === "" ? "" : `?branch_id=${encodeURIComponent(branchId)}`;
         const answer = await fetch(
-          `/api/proxy/providers/${encodeURIComponent(providerId)}/patients/${encodeURIComponent(patientId)}`,
+          `/api/proxy/providers/${encodeURIComponent(providerId)}/patients/${encodeURIComponent(patientId)}${where}`,
           { cache: "no-store" },
         );
         const body = (await answer.json().catch(() => ({}))) as {
@@ -1014,7 +1019,7 @@ export function useProviderPatient(
     return () => {
       live = false;
     };
-  }, [providerId, patientId, tick]);
+  }, [providerId, patientId, branchId, tick]);
 
   return { patient, state, error, reload };
 }
@@ -1035,6 +1040,9 @@ export function useProviderPatients(
   /** Everyone, or only the people this centre has registered and never seen. */
   filter: PatientVisitFilter = "all",
   sort: PatientSort = "name",
+  /** The branch the search belongs to: the API answers a branch-scoped grant only when
+   *  the request names its branch. */
+  branchId: string | null = null,
 ): {
   patients: PatientRow[];
   total: number;
@@ -1075,6 +1083,7 @@ export function useProviderPatients(
           const search = query.trim() === "" ? "" : `&q=${encodeURIComponent(query.trim())}`;
           const only = filter === "none" ? "&visits=none" : "";
           const order = sort === "recent" ? "&sort=recent" : "";
+          const where = branchId === null || branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`;
           const body = await get<{
             data?: {
               patient_id: string | null;
@@ -1086,7 +1095,7 @@ export function useProviderPatients(
               photo_url?: string | null;
             }[];
             meta?: { total?: number };
-          }>(`providers/${providerId}/patients?per_page=100${search}${only}${order}`);
+          }>(`providers/${providerId}/patients?per_page=100${search}${only}${order}${where}`);
 
           if (!live) return;
 
@@ -1119,7 +1128,7 @@ export function useProviderPatients(
       live = false;
       window.clearTimeout(timer);
     };
-  }, [providerId, query, requireQuery, filter, sort, tick]);
+  }, [providerId, query, requireQuery, filter, sort, branchId, tick]);
 
   return {
     patients,
