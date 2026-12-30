@@ -8,7 +8,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/models/appointment.dart';
 import '../../appointments/models/prescription.dart';
 import '../data/medical_file.dart';
-import 'medical_file_visit_page.dart';
+import 'attachment_viewer.dart';
 import '../data/patient_file_repository.dart';
 import 'patient_file_edit_page.dart';
 
@@ -34,6 +34,9 @@ class _PatientFilePageState extends State<PatientFilePage> {
   bool _loading = true;
   Object? _error;
   MedicalFile? _file;
+  // Which visit is open. The newest is open on arrival, and only one is open at a
+  // time: a row that opens in place, the way the console's records read.
+  int _openVisit = 0;
 
   @override
   void didChangeDependencies() {
@@ -170,10 +173,17 @@ class _PatientFilePageState extends State<PatientFilePage> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      for (final MedicalFileVisit visit in visits)
+                      for (int i = 0; i < visits.length; i += 1)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: _VisitCard(visit: visit, locale: locale),
+                          child: _VisitCard(
+                            visit: visits[i],
+                            locale: locale,
+                            open: _openVisit == i,
+                            onToggle: () => setState(
+                              () => _openVisit = _openVisit == i ? -1 : i,
+                            ),
+                          ),
                         ),
                     ],
                   ],
@@ -259,11 +269,24 @@ class _ProfileCard extends StatelessWidget {
 /// Everything a visit carries is drawn here, so the patient does not have to
 /// open a second page to learn what they were given. A visit with no note says
 /// so in one line and still shows its prescription.
+/// One visit: a row that opens.
+///
+/// Closed it says who saw the patient, when, and what state the visit is in; open
+/// it holds the note, the prescription and the files. One row is open at a time,
+/// the newest on arrival, so a file with ten visits is a list rather than ten
+/// documents (owner, 2026-12-30).
 class _VisitCard extends StatelessWidget {
-  const _VisitCard({required this.visit, required this.locale});
+  const _VisitCard({
+    required this.visit,
+    required this.locale,
+    required this.open,
+    required this.onToggle,
+  });
 
   final MedicalFileVisit visit;
   final String locale;
+  final bool open;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -274,17 +297,7 @@ class _VisitCard extends StatelessWidget {
     final spoken = visit.status.isEmpty ? '' : l10n.t(statusKey);
     final statusLabel = spoken == statusKey ? '' : spoken;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => MedicalFileVisitPage(visit: visit),
-          ),
-        ),
-        child: Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+    return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
@@ -292,79 +305,109 @@ class _VisitCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  (visit.doctorName ?? '').trim().isEmpty
-                      ? l10n.t('record.visit')
-                      : visit.doctorName!,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                (visit.doctorName ?? '').trim().isEmpty
+                                    ? l10n.t('record.visit')
+                                    : visit.doctorName!,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (statusLabel.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceAlt,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  statusLabel,
+                                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (visit.startsAt != null) ...<Widget>[
+                          const SizedBox(height: 2),
+                          Text(
+                            formatDayTime(visit.startsAt!, locale),
+                            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(
+                    open ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: AppColors.muted,
+                  ),
+                ],
               ),
-              if (statusLabel.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    statusLabel,
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
-                  ),
-                ),
-            ],
+            ),
           ),
-          if (visit.startsAt != null) ...<Widget>[
-            const SizedBox(height: 2),
-            Text(
-              formatDayTime(visit.startsAt!, locale),
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          if (visit.hasNote) ...<Widget>[
-            if ((note?.diagnosis ?? '').trim().isNotEmpty) ...<Widget>[
-              _Line(
-                label: l10n.t('record.diagnosis'),
-                value: note!.diagnosis!.trim(),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.lg,
               ),
-              const SizedBox(height: 4),
-            ],
-            if ((note?.notes ?? '').trim().isNotEmpty)
-              _Line(label: l10n.t('record.notes'), value: note!.notes!.trim()),
-          ] else
-            Text(
-              l10n.t('medicalFile.noNote'),
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
-          for (final Prescription script in visit.prescriptions) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            _PrescriptionBlock(script: script),
-          ],
-          if (visit.attachments.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${l10n.t('record.attachments')} · ${visit.attachments.length}',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            for (final MedicalRecordAttachment file in visit.attachments)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  '${l10n.t(file.kindKey)} · ${file.filename}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (visit.hasNote) ...<Widget>[
+                    if ((note?.diagnosis ?? '').trim().isNotEmpty) ...<Widget>[
+                      _Line(
+                        label: l10n.t('record.diagnosis'),
+                        value: note!.diagnosis!.trim(),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    if ((note?.notes ?? '').trim().isNotEmpty)
+                      _Line(label: l10n.t('record.notes'), value: note!.notes!.trim()),
+                  ] else
+                    Text(
+                      l10n.t('medicalFile.noNote'),
+                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  for (final Prescription script in visit.prescriptions) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    _PrescriptionBlock(script: script),
+                  ],
+                  if (visit.attachments.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '${l10n.t('record.attachments')} · ${visit.attachments.length}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    for (final MedicalRecordAttachment file in visit.attachments)
+                      AttachmentTile(attachment: file),
+                  ],
+                ],
               ),
-          ],
+            ),
         ],
-      ),
-        ),
       ),
     );
   }
