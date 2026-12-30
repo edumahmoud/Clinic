@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
-use Carbon\CarbonInterface;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
