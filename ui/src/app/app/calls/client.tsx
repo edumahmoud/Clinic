@@ -679,6 +679,7 @@ export default function CallsPage() {
           onMove={reload}
           providerId={providerId}
           readOnly={profile === null ? true : !canTransition(profile)}
+          offersCheckIn={false}
         />
       )}
     </div>

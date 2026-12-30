@@ -13,7 +13,6 @@ use App\Scheduling\VisitDuration;
 use App\Services\TreatmentPlans;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
