@@ -114,7 +114,7 @@ final class LaunchGateRouteTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened());
 
         return [
             'provider' => $provider,

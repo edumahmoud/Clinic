@@ -137,7 +137,7 @@ final class ClinicalPrivacyTest extends TestCase
             'doctor_user' => $doctorUser,
             'patient' => $patient,
             'patient_user' => $patientUser,
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened()),
         ];
     }
 

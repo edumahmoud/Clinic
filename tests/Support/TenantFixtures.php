@@ -317,6 +317,19 @@ trait TenantFixtures
         return $id;
     }
 
+    /**
+     * A visit that has already started.
+     *
+     * A note or a prescription is only written on a visit that has happened, so a test
+     * that writes one needs a visit in the past - and one recent enough to still be the
+     * visit the clinic is working on. This is that time: a few minutes ago, the same way
+     * a fixed date like `2026-12-01` worked before the rule existed, without going stale.
+     */
+    protected function justHappened(int $minutesAgo = 10): string
+    {
+        return CarbonImmutable::now('UTC')->subMinutes($minutesAgo)->format('Y-m-d H:i:s');
+    }
+
     protected function makeAppointment(
         string $providerId,
         string $branchId,

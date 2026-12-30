@@ -299,6 +299,12 @@ final class PatientMedicalFileApiTest extends TestCase
         $patientUser = $this->makeUser();
         $patient = $this->makePatient($patientUser);
 
+        // A visit that has happened: the file is a record of what took place, so a
+        // fixture dated in the future would be a booking and not a visit - and a time
+        // that has passed is not enough either, so this one was arrived and written up.
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2026-12-01 09:00:00');
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'in_progress']);
+
         return [
             'provider' => $provider,
             'branch' => $branch,
@@ -306,9 +312,7 @@ final class PatientMedicalFileApiTest extends TestCase
             'doctor_user' => $doctorUser,
             'patient' => $patient,
             'patient_user' => $patientUser,
-            // A visit that has happened: the file is a record of what took place, so a
-            // fixture dated in the future would be a booking and not a visit.
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2026-12-01 09:00:00'),
+            'appointment' => $appointment,
         ];
     }
 
