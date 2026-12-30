@@ -14,7 +14,7 @@ import { InitialsAvatar } from "@/components/initials-avatar";
 import { PhotoView } from "@/components/photo-view";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
-import { addMember, CAPABILITIES, removeMember, resetMemberPassword, setMemberStatus, updateMember, type Capability } from "@/lib/team";
+import { addMember, CAPABILITIES, removeMember, resetMemberPassword, setMemberBranches, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 import { POST_LABEL as POST_WORDS, type PostLabelMap } from "@/lib/permissions";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -157,6 +157,10 @@ export default function TeamPage() {
   const [editPhoneError, setEditPhoneError] = useState<string | null>(null);
   const [editRefusal, setEditRefusal] = useState<string | null>(null);
   const [editGrants, setEditGrants] = useState<Capability[]>([]);
+  // Which branches the member works on. Empty is the whole centre, by the API's own
+  // rule, so the screen says «كل الفروع» in words rather than leaving it invisible.
+  const [editBranches, setEditBranches] = useState<string[]>([]);
+  const [branchesBusy, setBranchesBusy] = useState(false);
   const [roleFilter, setRoleFilter] = useState("all");
 
   // A temporary password the API answers once. It is shown until the panel is closed and
@@ -192,12 +196,34 @@ export default function TeamPage() {
     setAdding(true);
   };
 
+  // A member's branches are their own route: the roles and the capabilities stay as they
+  // are, and only their reach changes. An empty list is the whole centre.
+  const saveBranches = async (): Promise<void> => {
+    if (providerId === null || editing === null) return;
+
+    setBranchesBusy(true);
+    try {
+      await setMemberBranches(providerId, editing.membershipId, editBranches);
+      toast(
+        "حُفظت الفروع",
+        editBranches.length === 0 ? `${editing.name} · كل الفروع` : `${editing.name} · ${editBranches.length} فرع`,
+        "success",
+      );
+      reload();
+    } catch {
+      toast("لم تُحفظ الفروع", "تعذّر حفظ فروع العضو. راجع صلاحيتك على إدارة الفريق.", "warning");
+    } finally {
+      setBranchesBusy(false);
+    }
+  };
+
   const openEdit = (member: Member) => {
     setEditPhone(member.phone ?? "");
     setEditPhoneError(null);
     setEditRefusal(null);
     setEditPost(member.post);
     setEditGrants(member.capabilities.filter((one): one is Capability => CAPABILITIES.some((cap) => cap.key === one)));
+    setEditBranches(member.branchIds);
     setEditing(member);
   };
 
@@ -462,6 +488,16 @@ export default function TeamPage() {
                   </span>
                   <span className="block truncate text-[12px] text-[var(--muted)]">
                     <span dir="ltr">{member.email}</span>
+                  </span>
+                  {/* Where the person works is part of the row: a manager reading the team
+                      should not have to open each member to learn who covers which branch. */}
+                  <span className="mt-1 block truncate text-[12px] text-[var(--muted-strong)]">
+                    {member.branchIds.length === 0
+                      ? "كل الفروع"
+                      : branches
+                          .filter((one) => member.branchIds.includes(one.id))
+                          .map((one) => one.name)
+                          .join(" · ")}
                   </span>
                 </span>
               </div>
@@ -763,6 +799,45 @@ export default function TeamPage() {
             <p className="truncate text-[12px] text-[var(--muted)]" dir="ltr">
               {editing?.email}
             </p>
+          </div>
+          <div className="border-b border-[var(--line-soft)] pb-3">
+            <p className="mb-1 text-[12px] font-semibold text-[var(--ink)]">الفروع التي يعمل عليها</p>
+            <p className="mb-2 text-[12px] leading-5 text-[var(--muted)]">
+              الاستقبال والكول سنتر يعملان على الفروع المختارة فقط — الحجز والحضور والتحصيل كلها تُقاس على
+              الفرع. بلا اختيار يعني كل فروع المركز، بما فيها ما يُفتح بعد اليوم.
+            </p>
+            <label className="mb-1 flex items-center gap-2 text-[13px] text-[var(--ink)]">
+              <input
+                type="checkbox"
+                checked={editBranches.length === 0}
+                onChange={(event) => setEditBranches(event.target.checked ? [] : branches.map((one) => one.id))}
+              />
+              كل الفروع
+            </label>
+            {editBranches.length === 0
+              ? null
+              : branches.map((one) => (
+                  <label key={one.id} className="mb-1 flex items-center gap-2 text-[13px] text-[var(--ink)]">
+                    <input
+                      type="checkbox"
+                      checked={editBranches.includes(one.id)}
+                      onChange={(event) =>
+                        setEditBranches((current) =>
+                          event.target.checked ? [...current, one.id] : current.filter((id) => id !== one.id),
+                        )
+                      }
+                    />
+                    {one.name}
+                  </label>
+                ))}
+            <button
+              type="button"
+              disabled={branchesBusy}
+              onClick={() => void saveBranches()}
+              className="btn btn-soft btn-sm mt-2"
+            >
+              {branchesBusy ? "جارٍ الحفظ…" : "احفظ الفروع"}
+            </button>
           </div>
           <div>
             <label className="label" htmlFor="edit-phone">
