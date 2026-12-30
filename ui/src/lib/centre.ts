@@ -749,10 +749,10 @@ export function useObligation(
   providerId: string | null,
   appointmentId: string | null,
   branchId: string | null = null,
-): { obligation: Obligation | null; state: LoadState } {
+): { obligation: Obligation | null; state: LoadState; reload: () => void } {
   const path =
     providerId === null || appointmentId === null ? null : obligationPath(providerId, appointmentId, branchId);
-  const { data, state } = useOne<{
+  const { data, state, reload } = useOne<{
     obligation?: {
       id: string;
       appointment_id: string;
@@ -782,6 +782,9 @@ export function useObligation(
             state: row.state,
           },
     state,
+    // The sheet re-reads what it just wrote: a payment that landed and a screen still
+    // saying «المتبقي 300» reads as a payment that did not.
+    reload,
   };
 }
 

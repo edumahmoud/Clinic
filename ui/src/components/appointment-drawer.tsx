@@ -1559,7 +1559,12 @@ export function AppointmentDrawer({
           visit={appointment}
           providerId={providerId}
           onClose={() => setCollecting(false)}
-          onDone={() => setCollecting(false)}
+          onDone={() => {
+            setCollecting(false);
+            // The sheet behind the panel shows the same money: it re-reads the visit so
+            // the remaining amount and the collect button follow what was just written.
+            onMove();
+          }}
         />
       ) : null}
     </div>,
