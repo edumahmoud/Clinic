@@ -57,6 +57,35 @@ final class PushChannelTest extends TestCase
         $this->assertSame('no_device_tokens', (string) $delivery->last_error);
     }
 
+    public function test_one_dead_phone_does_not_mark_the_message_lost(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-dead');
+        $this->registerToken($user, 'token-live');
+
+        $this->app->instance(PushSender::class, new class implements PushSender
+        {
+            public function send(string $token, string $title, string $body, array $data = []): void
+            {
+                if ($token === 'token-dead') {
+                    throw new \RuntimeException('fcm_404');
+                }
+            }
+        });
+
+        $this->recordEvent($user);
+        app(OutboxDispatcher::class)->dispatch();
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
+
+        $this->assertNotNull($delivery);
+        $this->assertSame('sent', (string) $delivery->status, 'the phone in their hand got it');
+        $this->assertNull(DB::table('device_tokens')->where('token', 'token-dead')->first(), 'a token Firebase does not know is dropped');
+        $this->assertNotNull(DB::table('device_tokens')->where('token', 'token-live')->first());
+    }
+
     public function test_a_registered_phone_gets_the_words_and_the_visit(): void
     {
         config(['notifications.channels.push' => true]);
