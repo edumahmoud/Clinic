@@ -16,6 +16,9 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.6
   intl: ^0.20.3
+  # The branch's own clock: the API sends UTC instants with the branch timezone
+  # beside them, and a phone set to another zone must still read the clinic's hour.
+  timezone: ^0.10.1
   image_picker: ^1.2.4
   url_launcher: ^6.3.2
   # The branches map: OpenStreetMap tiles, no key and no account.
