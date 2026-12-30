@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Notifications\AppointmentReminders;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -68,6 +69,31 @@ final class AppointmentRemindersTest extends TestCase
             ->where('event_type', 'appointment.reminder')
             ->where('aggregate_id', $context['appointment'])
             ->count());
+    }
+
+    public function test_the_command_itself_queues_the_reminder_and_records_what_it_saw(): void
+    {
+        // The scheduler runs the command, not the class: a visit that is due has to
+        // come out of `appointments:send-reminders` with a row in both tables.
+        $context = $this->visit(20);
+
+        $this->artisan('appointments:send-reminders')->assertSuccessful();
+
+        $this->assertSame(1, DB::table('appointment_reminders')
+            ->where('appointment_id', $context['appointment'])
+            ->count());
+
+        $this->assertSame(1, DB::table('outbox_events')
+            ->where('event_type', 'appointment.reminder')
+            ->where('aggregate_id', $context['appointment'])
+            ->count());
+
+        $seen = Cache::get(AppointmentReminders::LAST_RUN_KEY);
+        $this->assertIsArray($seen);
+        $this->assertSame('done', $seen['phase']);
+        $this->assertSame(1, $seen['providers']);
+        $this->assertSame(1, $seen['candidates']);
+        $this->assertSame(1, $seen['sent']);
     }
 
     public function test_a_visit_inside_two_hours_gets_the_two_hour_reminder(): void

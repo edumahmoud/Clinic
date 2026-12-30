@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * The reminder before a visit, sent once per visit and per interval.
@@ -23,6 +25,15 @@ final class AppointmentReminders
     public const DEFAULT_HOURS = [24, 2];
 
     /**
+     * What the last run saw, kept where an operator can read it.
+     *
+     * The scheduler runs this as a separate process with its output discarded, so a
+     * run that found nothing and a run that died halfway look the same from outside.
+     * One row in the shared cache tells them apart.
+     */
+    public const LAST_RUN_KEY = 'reminders:last-run';
+
+    /**
      * Queue every reminder that has come due, and return what was sent.
      *
      * @return array<int, array{appointment: string, hours: int}>
@@ -31,11 +42,20 @@ final class AppointmentReminders
     {
         $now = ($now ?? CarbonImmutable::now('UTC'))->utc();
         $sent = [];
+        $candidates = 0;
 
         $providers = DB::table('providers')
             ->whereIn('status', ['active', 'pending'])
             ->get(['id', 'reminder_hours'])
             ->all();
+
+        // Written before the loop and again after it: a row that says `start` and no
+        // row that says `done` is a run that died, not a run that found nothing.
+        Cache::put(self::LAST_RUN_KEY, [
+            'at' => $now->toIso8601String(),
+            'phase' => 'start',
+            'providers' => count($providers),
+        ], 3600);
 
         foreach ($providers as $provider) {
             /** @var array<string, mixed> $row */
@@ -76,6 +96,8 @@ final class AppointmentReminders
                     'p.user_id as patient_user_id',
                 ])
                 ->all();
+
+            $candidates += count($appointments);
 
             foreach ($appointments as $appointment) {
                 /** @var array<string, mixed> $visit */
@@ -158,6 +180,15 @@ final class AppointmentReminders
                 $sent[] = ['appointment' => $appointmentId, 'hours' => $due];
             }
         }
+
+        Cache::put(self::LAST_RUN_KEY, [
+            'at' => $now->toIso8601String(),
+            'phase' => 'done',
+            'providers' => count($providers),
+            'candidates' => $candidates,
+            'sent' => count($sent),
+            'error' => null,
+        ], 3600);
 
         return $sent;
     }
