@@ -72,11 +72,15 @@ final class ConfirmationInPersonApiTest extends TestCase
         // the phone route refuses it and this one is exactly what it is for.
         DB::table('appointments')->where('id', $context['appointment'])->update(['booking_channel' => 'reception']);
 
-        $this->actingAsDesk($context);
+        // The phone route answers the call centre's grant, so it is a caller who hears
+        // why this booking is not theirs to confirm.
+        $this->actingAsCallCenter($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
             ->assertStatus(409)
             ->assertJsonPath('reason', 'phone_confirmation_needs_a_phone_booking');
+
+        $this->actingAsDesk($context);
 
         $this->postJson($this->url($context))
             ->assertOk()
@@ -106,9 +110,14 @@ final class ConfirmationInPersonApiTest extends TestCase
         $this->makeMembership($context['provider'], $user);
         $this->authenticate($user);
 
-        $this->postJson($this->url($context))
-            ->assertStatus(403)
-            ->assertJsonPath('reason', 'booking_capability_required');
+        // The route's own capability guard answers first and names no reason of its own;
+        // what matters is that nothing was recorded.
+        $this->postJson($this->url($context))->assertStatus(403);
+
+        $this->assertSame(
+            'booked',
+            (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'),
+        );
     }
 
     public function test_a_visit_that_ended_is_not_confirmed(): void
@@ -177,6 +186,23 @@ final class ConfirmationInPersonApiTest extends TestCase
         DB::table('provider_memberships')->where('id', $membership)->update(['post' => 'reception']);
         $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
         $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+        $this->authenticate($user);
+
+        return $user;
+    }
+
+    /**
+     * The phone line: `booking` and `calls`, which is who the phone route answers.
+     *
+     * @param  array<string, string>  $context
+     */
+    private function actingAsCallCenter(array $context): string
+    {
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $user);
+        DB::table('provider_memberships')->where('id', $membership)->update(['post' => 'call_center']);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+        $this->makeCapabilityGrant($context['provider'], $membership, 'calls');
         $this->authenticate($user);
 
         return $user;
