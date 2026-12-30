@@ -39,8 +39,21 @@ const STATE: Record<string, Visit["status"]> = {
   completed: "completed",
 };
 
+/**
+ * An instant from the API, read as what it is.
+ *
+ * The API sends UTC. A string without a zone - "2026-12-30 19:59:36" - is read by the
+ * browser as its own local time, which put every time on this screen two hours behind
+ * the room. A bare value is UTC; one that carries its zone is taken as given.
+ */
+const instantOf = (iso: string): Date => {
+  const bare = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(iso);
+
+  return new Date(bare ? `${iso.replace(" ", "T")}Z` : iso);
+};
+
 const clockOf = (iso: string, timezone: string): string => {
-  const at = new Date(iso);
+  const at = instantOf(iso);
 
   if (Number.isNaN(at.getTime())) return "—";
 

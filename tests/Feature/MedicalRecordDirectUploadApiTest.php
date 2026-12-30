@@ -249,7 +249,8 @@ final class MedicalRecordDirectUploadApiTest extends TestCase
             '2026-12-01 09:00:00',
             '2026-12-01 09:30:00',
         );
-        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+        // The doctor has opened the visit: a file belongs to a visit that started.
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'in_progress']);
 
         $record = (string) Str::uuid();
         DB::table('medical_records')->insert([

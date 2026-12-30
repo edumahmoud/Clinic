@@ -129,6 +129,10 @@ final class ClinicalPrivacyTest extends TestCase
         $patientUser = $this->makeUser();
         $patient = $this->makePatient($patientUser);
 
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened());
+        // The doctor has opened the visit: a note belongs to a visit that started.
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'in_progress']);
+
         return [
             'provider' => $provider,
             'branch' => $branch,
@@ -137,7 +141,7 @@ final class ClinicalPrivacyTest extends TestCase
             'doctor_user' => $doctorUser,
             'patient' => $patient,
             'patient_user' => $patientUser,
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened()),
+            'appointment' => $appointment,
         ];
     }
 

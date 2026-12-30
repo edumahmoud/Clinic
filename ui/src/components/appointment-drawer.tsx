@@ -239,12 +239,21 @@ export function AppointmentDrawer({
   onMove,
   providerId,
   readOnly,
+  offersCheckIn = true,
 }: {
   appointment: Visit;
   onClose: () => void;
   onMove: () => void;
   providerId: string | null;
   readOnly: boolean;
+  /**
+   * Whether this surface offers the check-in.
+   *
+   * The phone line's drawer does not: arriving a patient is the desk's act, done in the
+   * building, and a button for it in the middle of the confirmation call is a step the
+   * person on the phone cannot take (owner, 2026-12-30).
+   */
+  offersCheckIn?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   // The sheet's own copy of the visit, read back from the API after a write. The list
@@ -1462,7 +1471,7 @@ export function AppointmentDrawer({
             </div>
           ) : (
             <>
-              {allow("check_in", canDesk) && appointment.status === "confirmed" ? (
+              {offersCheckIn && allow("check_in", canDesk) && appointment.status === "confirmed" ? (
                 <button type="button" disabled={busy} onClick={() => void act("check-in")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <UserCheck size={15} /> تسجيل الحضور
                 </button>

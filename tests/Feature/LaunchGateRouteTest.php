@@ -35,11 +35,16 @@ final class LaunchGateRouteTest extends TestCase
 
         $context = $this->context();
 
-        // Clinical entry works.
+        // Clinical entry works - on a visit the doctor has opened, which is what the
+        // note is written on.
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'in_progress']);
         $this->authenticate($context['doctor_user']);
         $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
 
-        // And the appointment transition works.
+        // And the appointment transition works. The visit goes back to a booking first:
+        // the note was written on a visit the doctor had opened, and check-in is the step
+        // that comes before that.
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'confirmed']);
         $this->authenticate($context['supervisor']);
         $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in")
             ->assertOk()
@@ -69,6 +74,8 @@ final class LaunchGateRouteTest extends TestCase
     public function test_closing_g05_refuses_writing_a_clinical_note_but_not_reading_it(): void
     {
         $context = $this->context();
+        // The doctor has opened the visit: the note is written on a visit that started.
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'in_progress']);
 
         $this->authenticate($context['doctor_user']);
         $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
