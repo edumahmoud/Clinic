@@ -810,6 +810,10 @@ const withKey = async <T,>(path: string, body: unknown): Promise<T> => {
   return (text === "" ? {} : JSON.parse(text)) as T;
 };
 
+/** `?branch_id=…`, or nothing when the caller has no branch to name. */
+const scopeOf = (branchId?: string): string =>
+  branchId === undefined || branchId === "" ? "" : `?branch_id=${encodeURIComponent(branchId)}`;
+
 /** Records a cash, card or transfer payment against one obligation. */
 /** What the visit costs, when nobody had priced it at booking. */
 export const setObligationAmount = async (
@@ -817,8 +821,11 @@ export const setObligationAmount = async (
   obligationId: string,
   amountMinor: number,
   reason?: string,
+  /** The visit's own branch: a grant made for one branch is answered only for the branch
+   *  the request names, and the desk's grants are made per branch. */
+  branchId?: string,
 ): Promise<{ state?: string; reason?: string }> =>
-  send(`providers/${providerId}/obligations/${obligationId}/amount`, "PATCH", {
+  send(`providers/${providerId}/obligations/${obligationId}/amount${scopeOf(branchId)}`, "PATCH", {
     amount_minor: amountMinor,
     reason: reason === undefined || reason === "" ? undefined : reason,
   });
@@ -829,8 +836,10 @@ export const recordPayment = async (
   amountMinor: number,
   method: PaymentMethod,
   reason: string,
+  /** The visit's own branch, for the same reason the read carries it. */
+  branchId?: string,
 ): Promise<{ state?: string; reason?: string; replayed?: boolean }> =>
-  withKey(`providers/${providerId}/obligations/${obligationId}/payments`, {
+  withKey(`providers/${providerId}/obligations/${obligationId}/payments${scopeOf(branchId)}`, {
     amount_minor: amountMinor,
     method,
     ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
@@ -843,8 +852,10 @@ export const recordRefund = async (
   amountMinor: number,
   method: PaymentMethod,
   reason: string,
+  /** The visit's own branch, as for the payment. */
+  branchId?: string,
 ): Promise<{ state?: string; reason?: string; replayed?: boolean }> =>
-  withKey(`providers/${providerId}/obligations/${obligationId}/refunds`, {
+  withKey(`providers/${providerId}/obligations/${obligationId}/refunds${scopeOf(branchId)}`, {
     amount_minor: amountMinor,
     method,
     ...(reason.trim() === "" ? {} : { reason: reason.trim() }),

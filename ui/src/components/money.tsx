@@ -74,8 +74,8 @@ export function RecordMoney({
     try {
       const answer =
         mode === "pay"
-          ? await recordPayment(providerId, obligation.id, typed, method, reason)
-          : await recordRefund(providerId, obligation.id, typed, method, reason);
+          ? await recordPayment(providerId, obligation.id, typed, method, reason, visit.branchId)
+          : await recordRefund(providerId, obligation.id, typed, method, reason, visit.branchId);
 
       toast(
         mode === "pay" ? "تم تسجيل الدفعة" : "تم تسجيل الاسترجاع",
@@ -119,7 +119,7 @@ export function RecordMoney({
 
     setBusy(true);
     try {
-      await setObligationAmount(providerId, obligation.id, minor);
+      await setObligationAmount(providerId, obligation.id, minor, undefined, visit.branchId);
       toast("حُدد المبلغ", `${visit.patientName} · ${money(minor, obligation.currency)}`, "success");
       setPriced("");
       onDone();
