@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -306,10 +307,17 @@ final class Prescriptions
         // what it corrects, and the old words stay exactly as they were.
         //
         // A visit that is over is the one that has ended: finished, missed, cancelled or
-        // moved. One still ahead is not "previous" - the doctor may prepare its note - and
-        // the visit in the clinic is the one he is writing now.
+        // moved.
         if (in_array((string) ($appointment['status'] ?? ''), ['completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_provider', 'rescheduled'], true)) {
             throw new MedicalRefused('visit_closed', 403);
+        }
+
+        // A prescription is written during the visit, like the note: a script for a
+        // booking that has not started yet is a script for something that has not
+        // happened, and the patient would carry it before the doctor saw them
+        // (owner, 2026-12-30). Same line as the files.
+        if (CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->isFuture()) {
+            throw new MedicalRefused('visit_not_started', 409);
         }
     }
 

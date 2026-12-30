@@ -58,6 +58,29 @@ final class PrescriptionApiTest extends TestCase
         $read->assertJsonPath('current.lines.0.drug_name', 'أموكسيسيلين');
     }
 
+    public function test_a_script_is_not_written_on_a_visit_that_has_not_started(): void
+    {
+        $context = $this->context();
+
+        // Booked for tomorrow: a script written now would reach the patient before the
+        // doctor saw them (owner, 2026-12-30).
+        DB::table('appointments')->where('id', $context['appointment'])->update([
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addMinutes(30),
+        ]);
+
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/prescriptions', [
+            'instructions' => 'قبل الزيارة',
+            'lines' => [
+                ['drug_name' => 'باراسيتامول', 'dose' => '500 mg', 'frequency' => 'عند اللزوم'],
+            ],
+        ])->assertStatus(409)->assertJsonPath('reason', 'visit_not_started');
+
+        $this->assertDatabaseCount('prescriptions', 0);
+    }
+
     public function test_a_second_script_is_refused_and_there_is_no_amendment_route(): void
     {
         $context = $this->context();
@@ -219,7 +242,7 @@ final class PrescriptionApiTest extends TestCase
         $patient = $this->makePatient();
         DB::table('patients')->where('id', $patient)->update(['user_id' => $patientUser]);
 
-        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened());
 
         $otherDoctorUser = $this->makeUser();
         $this->makeDoctorProfile($otherDoctorUser);

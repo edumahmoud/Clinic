@@ -214,8 +214,7 @@ final class ClinicalReadAcrossTheCentreTest extends TestCase
             $doctor,
             $patient,
             null,
-            '2027-03-01 09:00:00',
-            '2027-03-01 09:30:00',
+            $this->justHappened(),
         );
 
         $record = (string) Str::uuid();

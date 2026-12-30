@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
+use Carbon\CarbonImmutable;
 use App\Notifications\Outbox;
 use App\Notifications\Recipients;
 use Illuminate\Support\Facades\DB;
@@ -283,10 +284,17 @@ final class MedicalRecords
         // what it corrects, and the old words stay exactly as they were.
         //
         // A visit that is over is the one that has ended: finished, missed, cancelled or
-        // moved. One still ahead is not "previous" - the doctor may prepare its note - and
-        // the visit in the clinic is the one he is writing now.
+        // moved.
         if (in_array((string) ($appointment['status'] ?? ''), ['completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_provider', 'rescheduled'], true)) {
             throw new MedicalRefused('visit_closed', 403);
+        }
+
+        // A visit that has not started is not a visit yet: the note is written in the
+        // room, on the visit the patient came to, not prepared weeks ahead on a booking
+        // that may never happen. The same line the files hold (MedicalRecordAttachments):
+        // a record of something that has not happened is not a record (owner, 2026-12-30).
+        if (CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->isFuture()) {
+            throw new MedicalRefused('visit_not_started', 409);
         }
     }
 

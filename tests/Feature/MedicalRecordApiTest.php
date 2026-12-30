@@ -64,6 +64,26 @@ final class MedicalRecordApiTest extends TestCase
             ->assertJsonPath('current.diagnosis', null);
     }
 
+    public function test_a_note_is_not_written_on_a_visit_that_has_not_started(): void
+    {
+        $context = $this->context();
+
+        // The visit is booked for tomorrow: the patient has not come, so there is
+        // nothing to write about yet (owner, 2026-12-30).
+        DB::table('appointments')->where('id', $context['appointment'])->update([
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDay()->addMinutes(30),
+        ]);
+
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->recordPath($context), ['notes' => 'Written before the visit.'])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'visit_not_started');
+
+        $this->assertDatabaseCount('medical_records', 0);
+    }
+
     public function test_only_the_appointment_doctor_writes_the_note(): void
     {
         $context = $this->context();
@@ -400,7 +420,7 @@ final class MedicalRecordApiTest extends TestCase
             'doctor_user' => $doctorUser,
             'patient' => $patient,
             'patient_user' => $patientUser,
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened()),
         ];
     }
 
