@@ -382,6 +382,95 @@ final class ProviderAppointmentController extends Controller
     }
 
     /**
+     * The patient is here, and nobody rang him.
+     *
+     * The desk records the confirmation it actually has - a person at the door - instead of
+     * borrowing the phone state, which would claim a call that never happened.
+     */
+    public function confirmInPerson(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['id', 'status', 'branch_id', 'confirmation_state', 'booking_reference']);
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+        $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
+
+        // The desk's own grant: the door and the phone line both hold `booking`, and the
+        // desk holds `operations`. This is not the call centre's `calls`, because nothing
+        // here is a call.
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless(
+            $access->mayActOnBranch($provider, 'booking', $branchId)
+                || $access->mayActOnBranch($provider, 'operations', $branchId),
+            403,
+            'booking_capability_required',
+        );
+
+        // A visit still on the books, and only one: a finished visit, an absent patient
+        // and a cancelled booking are history, and history is corrected elsewhere. This
+        // is the same live set the row's own button is offered on.
+        $status = (string) $visit['status'];
+        abort_unless(
+            in_array($status, ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in', 'in_progress'], true),
+            409,
+            'visit_not_live',
+        );
+
+        // A cancelled confirmation is the cancellation's own story. Everything else can be
+        // recorded honestly here - including `confirmed`, which is the correction of a row
+        // that was marked as a phone call it never had.
+        $from = (string) ($visit['confirmation_state'] ?? 'booked');
+
+        abort_if($from === 'cancelled', 409, 'confirmation_already_decided');
+
+        $now = now();
+
+        DB::transaction(function () use ($provider, $appointment, $from, $now, $user, $branchId): void {
+            $decided = DB::table('appointments')
+                ->where('provider_id', $provider)
+                ->where('id', $appointment)
+                ->where('confirmation_state', $from)
+                ->update([
+                    'confirmation_state' => 'confirmed_in_person',
+                    'confirmation_updated_at' => $now,
+                    'confirmation_updated_by_user_id' => (string) $user->id,
+                    'updated_at' => $now,
+                ]);
+
+            abort_if($decided === 0, 409, 'confirmation_already_decided');
+
+            app(AuditLog::class)->record(
+                $provider,
+                (string) $user->id,
+                null,
+                'appointment.confirmation.confirmed_in_person',
+                'appointment',
+                $appointment,
+                ['confirmation_state' => $from],
+                ['confirmation_state' => 'confirmed_in_person'],
+                $branchId,
+            );
+        });
+
+        return response()->json([
+            'appointment_id' => $appointment,
+            'confirmation_state' => 'confirmed_in_person',
+            'previous' => $from,
+            'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
+        ]);
+    }
+
+    /**
      * An employee takes this call.
      *
      * Claiming is explicit and it is the lock: the update carries the state it read - the
@@ -1560,6 +1649,10 @@ final class ProviderAppointmentController extends Controller
             // Who is holding the call, by name, so a screen can say «محمود، منذ 12 دقيقة»
             // without joining anything of its own.
             'confirmation_owner_name' => $this->ownerName($row['confirmation_owner_user_id'] ?? null),
+            // Who recorded the confirmation itself - the person at the desk for an
+            // in-person one, the caller for a phone one. Not the same question as who
+            // holds the call, and the in-person state has no call to hold.
+            'confirmation_updated_by_name' => $this->ownerName($row['confirmation_updated_by_user_id'] ?? null),
             // When the holder took it. The screen works out the age; the API does not
             // bake a duration into an answer that goes stale in a minute.
             'confirmation_claimed_at' => ($row['confirmation_owner_user_id'] ?? null) === null

@@ -102,6 +102,16 @@ final class VisitActions
             // the one the cancellation itself accepts: in progress, finished and absent
             // are not bookings to cancel.
             'cancel_booking_manager' => $manager && $cancellable && $confirmation !== 'cancelled',
+            // The honest confirmation: the desk says the person is here, and the record
+            // says exactly that instead of a call nobody made. The desk's own grants
+            // answer for it (`booking` or `operations`), never `calls`. A visit already
+            // marked in person has nothing to record, and a phone-confirmed one only
+            // offers the correction when no call could have happened - a desk booking.
+            'confirm_in_person' => $gate
+                && ($booking || $desk)
+                && $live
+                && $confirmation !== 'confirmed_in_person'
+                && ($confirmation !== 'confirmed' || ! $phoneBooked),
         ];
     }
 
