@@ -38,7 +38,7 @@ export function RecordMoney({
   const { profile } = useSession();
   // The visit's own branch travels with the read: a grant made for one branch is a grant
   // for that branch, and without it the route refuses and the sheet reads "nothing owed".
-  const { obligation, state } = useObligation(providerId === "" ? null : providerId, visit.id, visit.branchId);
+  const { obligation, state, reload: reloadObligation } = useObligation(providerId === "" ? null : providerId, visit.id, visit.branchId);
   // Taking the money is `collection`'s (and `finance`'s); a refund and the price itself
   // are `finance`'s alone, and the sheet does not draw what the API would refuse.
   const mayFinance = profile !== null && canRecordMoney(profile);
@@ -84,6 +84,10 @@ export function RecordMoney({
         }`,
         "success",
       );
+      // The written answer is the only one that counts, so the panel reads it again: the
+      // remaining amount, the button and the sheet behind it all follow the row.
+      setAmount("");
+      reloadObligation();
       onDone();
     } catch (error) {
       // The refusal is the server's: an amount past what is owed, a missing amount, or a
@@ -122,6 +126,8 @@ export function RecordMoney({
       await setObligationAmount(providerId, obligation.id, minor, undefined, visit.branchId);
       toast("حُدد المبلغ", `${visit.patientName} · ${money(minor, obligation.currency)}`, "success");
       setPriced("");
+      setAmount("");
+      reloadObligation();
       onDone();
     } catch {
       toast("لم يُحفظ المبلغ", "تعذّر تحديد المبلغ. راجع صلاحية المالية.", "warning");
