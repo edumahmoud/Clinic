@@ -7,7 +7,6 @@ namespace App\Medical;
 use App\Authorization\ClinicalAccess;
 use App\Notifications\Outbox;
 use App\Notifications\Recipients;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
