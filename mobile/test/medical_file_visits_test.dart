@@ -223,8 +223,9 @@ void main() {
     expect(find.textContaining('Cefrofloxacin 500 tab'), findsOneWidget);
     expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
 
-    // And the page goes back to the list.
-    await tester.pageBack();
+    // And the page carries a back control, which returns to the list.
+    expect(find.byType(BackButton), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
     await settle(tester);
     expect(find.text('السجل الطبي'), findsOneWidget);
     expect(find.text('تفاصيل الزيارة'), findsNothing);
