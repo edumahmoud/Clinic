@@ -290,7 +290,13 @@ void main() {
     expect(find.byType(AttachmentViewerPage), findsOneWidget);
     // A picture opens with zoom and pan, and the download beside it.
     expect(find.byType(InteractiveViewer), findsOneWidget);
-    expect(find.byIcon(Icons.download_outlined), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AttachmentViewerPage),
+        matching: find.byIcon(Icons.download_outlined),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a PDF on the visit page is a control too', (tester) async {
