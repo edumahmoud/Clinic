@@ -1,4 +1,4 @@
-import 'package:clinic_app/core/time.dart';
+import 'package:clinicflow/core/time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The branch's clock, not the phone's.
