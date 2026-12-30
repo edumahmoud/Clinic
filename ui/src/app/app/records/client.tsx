@@ -68,8 +68,10 @@ export default function RecordsPage() {
 
     return Number.isNaN(at) || at <= Date.now();
   };
+  // A missed visit has nothing behind it either, and the appointments screens are where
+  // that fact is useful (owner, 2026-12-30).
   const listed = (recordsScope(pool, doctorProfileId) as Visit[]).filter(
-    (row) => !row.status.startsWith("cancelled") && started(row),
+    (row) => !row.status.startsWith("cancelled") && row.status !== "no_show" && started(row),
   );
 
   // The day's list leaves history out on purpose: a cancelled or missed visit is not
@@ -84,13 +86,9 @@ export default function RecordsPage() {
       : [...listed, direct.visit];
 
   // The visit the screen was sent to, if it is one this member may see; otherwise the
-  // screen's own first choice.
-  const current =
-    recordTarget(mine, selected) ??
-    mine.find((visit) => visit.status === "completed")?.id ??
-    mine[0]?.id ??
-    null;
-  const visit = mine.find((row) => row.id === current);
+  // most recent one, open, so the screen is never blank on arrival.
+  const newest = [...mine].sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0]?.id ?? null;
+  const current = recordTarget(mine, selected) ?? newest;
 
   return (
     <div className="page-enter">
@@ -107,11 +105,12 @@ export default function RecordsPage() {
 
       <DataNotice state={state} staleSince={staleSince} onRetry={reload} what="زيارات اليوم" />
 
-      <div className="grid gap-6 xl:grid-cols-12 [&>*]:min-w-0">
-        {/* Two columns, each scrolling on its own: the day's visits on one side and the
-            opened note on the other. A clinical note is a document and a day can hold ten
-            visits, so the page itself does not grow past the fold. */}
-        <section className="xl:col-span-4 xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
+      {/* One column of rows, each opening in place: the visit that is open is the one the
+          doctor is reading, and the rest stay closed so a day of ten visits is a list and
+          not ten documents. The first row is open on arrival so the screen is not blank
+          (owner, 2026-12-30). */}
+      <div className="[&>*]:min-w-0">
+        <section>
           {mine.length === 0 ? (
             <p className="border-b border-[var(--line-soft)] py-6 text-[14px] text-[var(--muted)]">لا زيارات في هذا اليوم.</p>
           ) : (
@@ -121,6 +120,7 @@ export default function RecordsPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(row.id)}
+                    aria-expanded={row.id === current}
                     aria-current={row.id === current ? "true" : undefined}
                     className={`flex min-h-11 w-full flex-col justify-center gap-0.5 border-b border-[var(--line-soft)] px-2 py-1.5 text-start ${
                       row.id === current ? "border-s-2 border-s-[var(--ink)] bg-[var(--wash)]" : "border-s-2 border-s-transparent hover:bg-[var(--wash)]"
@@ -144,19 +144,21 @@ export default function RecordsPage() {
                       <span className="shrink-0 text-[12px] text-[var(--muted)]">{visitState(row.status).label}</span>
                     </span>
                   </button>
+                  {row.id === current ? (
+                    <div className="border-b border-[var(--line-soft)] pb-3">
+                      <VisitRecord
+                        visit={row}
+                        providerId={providerId}
+                        doctorProfileId={doctorProfileId}
+                        onEnded={reload}
+                      />
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
         </section>
-
-
-        <VisitRecord
-          visit={visit}
-          providerId={providerId}
-          doctorProfileId={doctorProfileId}
-          onEnded={reload}
-        />
       </div>
     </div>
   );

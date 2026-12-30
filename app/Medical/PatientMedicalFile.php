@@ -188,7 +188,15 @@ final class PatientMedicalFile
                     ])->values()->all(),
                     'prescriptions' => $scriptsByVisit[(string) $first->appointment_id] ?? [],
                 ];
-            })->values()->all(),
+            })->values()
+                // A missed visit has nothing behind it either: it is the appointments
+                // screens that need it, not the record. It stays here only when the
+                // clinic actually wrote something on it (owner, 2026-12-30).
+                ->filter(fn (array $visit): bool => $visit['status'] !== 'no_show'
+                    || $visit['records'] !== []
+                    || $visit['prescriptions'] !== [])
+                ->values()
+                ->all(),
         ];
     }
 
