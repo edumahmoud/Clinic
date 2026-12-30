@@ -28,3 +28,10 @@ test("the doctor's row carries its day with the visit", () => {
   assert.ok(day.includes("فتح الزيارة"));
   assert.ok(day.includes("&date=${encodeURIComponent(row.date)}"));
 });
+
+test("starting a visit opens that visit, not today's first row", () => {
+  assert.match(
+    day,
+    /router\.push\(`\/app\/records\?visit=\$\{encodeURIComponent\(row\.id\)\}&date=\$\{encodeURIComponent\(row\.date\)\}`\)/,
+  );
+});
