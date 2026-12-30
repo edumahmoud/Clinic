@@ -243,8 +243,10 @@ final class MedicalRecordDirectUploadApiTest extends TestCase
             $doctor,
             $patient,
             null,
-            '2027-03-01 09:00:00',
-            '2027-03-01 09:30:00',
+            // A visit that has begun and is open: nothing is attached to a booking that
+            // has not happened, and nothing to a visit already closed.
+            '2026-12-01 09:00:00',
+            '2026-12-01 09:30:00',
         );
 
         $record = (string) Str::uuid();

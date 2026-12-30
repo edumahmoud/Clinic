@@ -10,6 +10,7 @@ use App\Support\ProviderSlug;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -126,6 +127,18 @@ final class MedicalRecordAttachments
      *
      * @return array<string, mixed>
      */
+    /** The states a visit is finished in: nothing is written onto one of these. */
+    private const CLOSED_VISIT = [
+        'completed',
+        'no_show',
+        'cancelled',
+        'cancelled_by_patient',
+        'cancelled_by_provider',
+        'cancelled_by_platform',
+        'rescheduled',
+        'expired',
+    ];
+
     public function sign(string $providerId, string $recordId, string $actorId, string $mimeType, int $byteSize): array
     {
         $this->assertDurableStorage();
@@ -748,6 +761,24 @@ final class MedicalRecordAttachments
             || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
         ) {
             throw new MedicalRefused('not_the_record_author', 403);
+        }
+
+        // A file belongs to a visit that is open: a finished visit takes no new
+        // attachment - a lab result that arrives later is recorded on the next visit, not
+        // back-filled onto a closed one (owner, 2026-12-30) - and a visit that has not
+        // started yet has nothing to attach to.
+        $visit = DB::table('appointments')
+            ->where('id', (string) $record['appointment_id'])
+            ->first(['status', 'starts_at']);
+
+        $status = $visit === null ? '' : (string) $visit->status;
+
+        if (in_array($status, self::CLOSED_VISIT, true)) {
+            throw new MedicalRefused('visit_closed', 409);
+        }
+
+        if ($visit !== null && CarbonImmutable::parse((string) $visit->starts_at, 'UTC')->isFuture()) {
+            throw new MedicalRefused('visit_not_started', 409);
         }
 
         return $record;
