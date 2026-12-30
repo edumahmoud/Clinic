@@ -62,7 +62,11 @@ final class RescheduleHistoryTest extends TestCase
 
         $rows = DB::table('appointment_status_history')
             ->where('appointment_id', $original)
-            ->where('to_status', 'rescheduled')
+            // A move does not change the visit's state: the row says the state it kept
+            // and carries the two times in its reason, so the log never claims a
+            // transition that did not happen.
+            ->whereNotNull('from_status')
+            ->whereColumn('from_status', 'to_status')
             ->get(['reason']);
 
         // One row for one move, and it says where the visit came from and where it went.
@@ -152,7 +156,8 @@ final class RescheduleHistoryTest extends TestCase
             2,
             DB::table('appointment_status_history')
                 ->where('appointment_id', $first)
-                ->where('to_status', 'rescheduled')
+                ->whereNotNull('from_status')
+                ->whereColumn('from_status', 'to_status')
                 ->count(),
         );
     }

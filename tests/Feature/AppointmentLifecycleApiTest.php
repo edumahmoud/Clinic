@@ -411,7 +411,8 @@ final class AppointmentLifecycleApiTest extends TestCase
             'provider',
             (string) DB::table('appointment_status_history')
                 ->where('appointment_id', $visit)
-                ->where('to_status', 'rescheduled')
+                ->whereNotNull('from_status')
+                ->whereColumn('from_status', 'to_status')
                 ->value('actor_role'),
         );
 

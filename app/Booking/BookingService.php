@@ -1212,6 +1212,7 @@ final class BookingService
                     $spoken,
                     $correlationId,
                     $oldStartsAt->toDateTimeString(),
+                    'rescheduled',
                 );
 
                 // The old time in a field, not only in a sentence: the patient's card
