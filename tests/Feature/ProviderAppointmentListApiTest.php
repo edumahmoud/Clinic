@@ -32,7 +32,9 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-02-01&to=2027-02-01');
 
         $response->assertOk();
-        $response->assertJsonCount(1, 'data');
+        // The centre's day is the centre's: the colleague's visit is on the list too,
+        // because a doctor reads every visit in the centre (owner, 2026-12-30).
+        $response->assertJsonCount(2, 'data');
         $response->assertJsonPath('data.0.patient_name', 'Fixture Patient');
         $response->assertJsonPath('data.0.patient_phone', '+201000000001');
         $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
@@ -178,10 +180,11 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response->assertJsonPath('data.0.can.start', false);
         $response->assertJsonPath('data.0.can.complete', false);
 
-        // Naming the other doctor is refused, not quietly ignored.
+        // Naming a doctor is a filter, not a refusal: asking for the colleague's day
+        // answers with the colleague's visits.
         $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?doctor='.$otherDoctor)
-            ->assertForbidden()
-            ->assertJsonPath('reason', 'doctor_scope_forbidden');
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     }
 
     private function context(): array

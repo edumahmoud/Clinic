@@ -56,7 +56,12 @@ export default function RecordsPage() {
   // Today's visits plus, when the screen was sent to another day, that day's: the pool
   // the requested visit is looked for in.
   const pool = day === null ? visits : [...visits, ...other.visits];
-  const listed = recordsScope(pool, doctorProfileId) as Visit[];
+  // A cancelled visit is not a medical record: it carries no note, no prescription and
+  // no file, and it is read where it happened - in the appointments screens, which keep
+  // their own words for it (owner, 2026-12-30). The record lists what was written.
+  const listed = (recordsScope(pool, doctorProfileId) as Visit[]).filter(
+    (row) => !row.status.startsWith("cancelled"),
+  );
 
   // The day's list leaves history out on purpose: a cancelled or missed visit is not
   // work, so it is not in the pool the door's visit is looked for in. Read by id, the

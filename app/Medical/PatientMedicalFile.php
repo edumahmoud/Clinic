@@ -44,6 +44,10 @@ final class PatientMedicalFile
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
             ->when($providerId !== null && ! $crossProviderConsent, fn ($query) => $query->where('a.provider_id', $providerId))
             ->where('a.patient_id', $patientId)
+            // A cancelled visit carries nothing: no note, no prescription, no file. It is
+            // a line in the appointments screens, not a visit in a medical record, so the
+            // record does not list it (owner, 2026-12-30).
+            ->whereNotIn('a.status', ['cancelled', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform'])
             // The file a doctor opens at their own centre is the centre's whole file: the
             // visits of every colleague, not only their own. Opening it at all is the rule
             // in ClinicalAccess and does not change here - this is what the doctor sees

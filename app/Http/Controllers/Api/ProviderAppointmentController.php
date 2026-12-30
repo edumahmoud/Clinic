@@ -1011,23 +1011,15 @@ final class ProviderAppointmentController extends Controller
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
 
-        // A doctor reads their own visits, and only their own: the list is the clinic's,
-        // and being on the clinic's staff does not make a doctor the clinic. A supervisor
-        // keeps the whole provider. Anyone else who is a doctor here is scoped to their own
-        // profile whatever the client asked for, and naming another doctor is refused
-        // rather than quietly ignored - a filter that answers a different question than
-        // the one it was asked is how a doctor ends up reading another doctor's patients.
+        // The centre's visits are the centre's: a doctor reads a colleague's visit as
+        // well as their own, at centre level and across branches, because the patient is
+        // the same patient whoever they saw (owner, 2026-12-30). Naming a doctor is a
+        // filter, not a refusal: asking for a colleague's day answers with it. What a
+        // doctor may *do* to a visit they did not hold is still decided per action, in
+        // `can`, and the record stays read-only for them.
         $actor = $this->actor($request);
         $isSupervisor = $access->hasRole($provider, 'provider_supervisor');
-        $scopedToSelf = $actor['doctor_profile_id'] !== null && ! $isSupervisor;
-
-        if ($scopedToSelf) {
-            if (is_string($doctor) && $doctor !== '' && $doctor !== $actor['doctor_profile_id']) {
-                abort(response()->json(['reason' => 'doctor_scope_forbidden'], 403));
-            }
-
-            $doctor = $actor['doctor_profile_id'];
-        }
+        $isDoctor = $actor['doctor_profile_id'] !== null && ! $isSupervisor;
 
         // Who reads the day at all, and who reads it across branches, are two questions.
         // The first is the grant: the desk and the phone line work the list, the manager
@@ -1035,7 +1027,7 @@ final class ProviderAppointmentController extends Controller
         // panel hangs off the same rows. A member who holds none of those reads nothing
         // here, however wide their membership is - a role label alone is not a grant.
         $readsTheDay = $isSupervisor
-            || $scopedToSelf
+            || $isDoctor
             || $access->isReadOnly($provider)
             || $access->hasCapabilityOnAnyBranch($provider, 'operations')
             || $access->hasCapabilityOnAnyBranch($provider, 'booking');
@@ -1053,7 +1045,7 @@ final class ProviderAppointmentController extends Controller
         // none to name: the memberships answer already calls them provider_wide, and
         // refusing them for want of a branch contradicted it.
         $providerWide = $isSupervisor
-            || $scopedToSelf
+            || $isDoctor
             || $access->isReadOnly($provider)
             || $access->hasCapability($provider, 'operations')
             || $access->hasCapability($provider, 'booking')
@@ -1065,7 +1057,7 @@ final class ProviderAppointmentController extends Controller
         // took never reaches them at all. The desk keeps the whole day - it has to know
         // who is calling whom - so this narrows the booking grant alone.
         $bookingOnly = ! $isSupervisor
-            && ! $scopedToSelf
+            && ! $isDoctor
             && ! $access->hasCapabilityOnAnyBranch($provider, 'operations')
             && $access->hasCapabilityOnAnyBranch($provider, 'booking');
 
