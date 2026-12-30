@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { RecordAttachments } from "@/components/record-attachments";
 import { useSession } from "@/components/session";
+import { visitHasStarted, visitIsOpen } from "@/lib/visits";
 
 type MedicalProfile = {
   blood_group: string | null;
@@ -393,7 +394,11 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                               providerId={providerId ?? ""}
                               recordId={record.id}
                               attachments={(record.attachments ?? []).map((one) => ({ uploaded_by_user_id: "", created_at: "", ...one }))}
-                              canAdd={profile?.id === "doctor"}
+                              canAdd={
+                                profile?.id === "doctor" &&
+                                visitIsOpen(visit.status) &&
+                                visitHasStarted(visit.starts_at)
+                              }
                               onChanged={() => setAttempt((value) => value + 1)}
                             />
                             {record.created_at ? <p className="mt-2.5 text-[12px] text-[var(--muted)]">كُتبت: {dateLabel(record.created_at)}</p> : null}

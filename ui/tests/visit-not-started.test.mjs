@@ -14,10 +14,14 @@ import { fileURLToPath } from "node:url";
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../src/${path}`, import.meta.url)), "utf8");
 const sheet = read("components/visit-record.tsx");
+const lib = read("lib/visits.ts");
 
 test("the sheet asks whether the visit has started", () => {
   assert.ok(sheet.includes("const visitStarted ="), "the start of the visit is a fact the sheet holds");
-  assert.ok(sheet.includes('visit.startsAt.replace(" ", "T")'), "the API writes UTC without a marker");
+  // The rule moved into one place when the patient's medical file started asking the
+  // same question; the sheet now reads it from there.
+  assert.ok(sheet.includes("visitHasStarted(visit.startsAt)"));
+  assert.ok(lib.includes('startsAt.replace(" ", "T")'), "the API writes UTC without a marker");
 });
 
 test("writing is closed until the visit starts", () => {
