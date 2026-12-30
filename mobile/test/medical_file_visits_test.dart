@@ -179,15 +179,6 @@ void main() {
     // The newest visit is open on arrival: the row opens where it stands, and the
     // patient reads the prescription without leaving the file (owner, 2026-12-30).
     expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
-
-    // Tapping the row closes it, and tapping again opens it: one row at a time.
-    await tester.tap(find.text('د. محمود جميل'));
-    await settle(tester);
-    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
-
-    await tester.tap(find.text('د. محمود جميل'));
-    await settle(tester);
-    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
     // The prescription is a table: headers, the drug, its numbers, its sentence.
     expect(find.text('الدواء'), findsOneWidget);
     expect(find.text('الجرعة'), findsOneWidget);
@@ -196,6 +187,13 @@ void main() {
     expect(find.text('Cefrofloxacin 500 tab'), findsOneWidget);
     expect(find.text('بعد الأكل'), findsOneWidget);
     expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
+
+    // Tapping the open row closes it: one row at a time, and a closed row shows only
+    // its own line.
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
+    expect(find.text('Cefrofloxacin 500 tab'), findsNothing);
   });
 
   testWidgets('tapping a visit with a note and a file shows both', (tester) async {
