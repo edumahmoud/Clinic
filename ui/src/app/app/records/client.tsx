@@ -59,8 +59,17 @@ export default function RecordsPage() {
   // A cancelled visit is not a medical record: it carries no note, no prescription and
   // no file, and it is read where it happened - in the appointments screens, which keep
   // their own words for it (owner, 2026-12-30). The record lists what was written.
+  // A medical record is a record of what happened. A booking that has not begun is a
+  // plan, and plans belong to the appointments screens; a visit whose time has come -
+  // arrived, in the room, written up, or missed - has happened and is read here. A
+  // cancelled one carries nothing to read, so it stays out too (owner, 2026-12-30).
+  const started = (row: Visit): boolean => {
+    const at = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(row.startsAt) ? row.startsAt : `${row.startsAt.replace(" ", "T")}Z`).getTime();
+
+    return Number.isNaN(at) || at <= Date.now();
+  };
   const listed = (recordsScope(pool, doctorProfileId) as Visit[]).filter(
-    (row) => !row.status.startsWith("cancelled"),
+    (row) => !row.status.startsWith("cancelled") && started(row),
   );
 
   // The day's list leaves history out on purpose: a cancelled or missed visit is not

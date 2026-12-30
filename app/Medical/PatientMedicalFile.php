@@ -48,6 +48,11 @@ final class PatientMedicalFile
             // a line in the appointments screens, not a visit in a medical record, so the
             // record does not list it (owner, 2026-12-30).
             ->whereNotIn('a.status', ['cancelled', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform'])
+            // A record is a record of what happened: a booking that has not begun is a
+            // plan, and plans are read in the appointments screens. A visit whose time
+            // has come has happened - arrived, in the room, written up, or missed
+            // (owner, 2026-12-30).
+            ->where('a.starts_at', '<=', now())
             // The file a doctor opens at their own centre is the centre's whole file: the
             // visits of every colleague, not only their own. Opening it at all is the rule
             // in ClinicalAccess and does not change here - this is what the doctor sees
