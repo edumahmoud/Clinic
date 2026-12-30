@@ -49,9 +49,8 @@ dev_dependencies:
 # Both come from the centre's mark, never from art of our own: a centre's build
 # writes its logo to assets/branding/center_icon.png through tools/build_center.sh,
 # and the file that ships here is the neutral mark - a plain medical cross - used
-# here is this centre's own mark, Itqan's, taken from the logo the centre uploaded
-# to the platform. The app carries no picture that names a brand other than the
-# centre's.
+# when a centre has no logo. The app carries no picture that names a brand other
+# than the centre's.
 flutter_launcher_icons:
   android: true
   ios: false

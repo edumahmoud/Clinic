@@ -5,7 +5,7 @@ source, and `pubspec.yaml` does not list it under `assets:`.
 
 | File | Purpose |
 | --- | --- |
-| `center_icon.png` | The mark the launcher icon and the splash are generated from. A centre's build overwrites it with that centre's logo (`tools/build_center.sh`); the file that ships in the repository is this centre's own mark - Itqan's, taken from the logo the centre uploaded to the platform - so a build with no icon input still ships the centre's face and not a stand-in. |
+| `center_icon.png` | The mark the launcher icon and the splash are generated from. A centre's build overwrites it with that centre's logo (`tools/build_center.sh`); the file that ships in the repository is the neutral mark - a plain medical cross - used when a centre has no logo. |
 | `launcher_512.png` | The 512px store icon, written by `tools/make_launcher_icon.py` from the same mark. |
 
 The Android resources under `mobile/android/app/src/main/res/` are generated from
