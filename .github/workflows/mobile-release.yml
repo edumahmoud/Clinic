@@ -43,6 +43,15 @@ on:
         description: 'The centre this build belongs to, as its provider id. Required: a build without it is the multi-centre app, not the centre app.'
         required: true
         type: string
+      # One file per phone chip instead of one file for every phone. The universal
+      # APK is about 34 MB, which is more than can be sent to a phone directly; the
+      # arm64 one is a third of that. Off by default, because the centre's install
+      # path has always been a single file that works on any phone.
+      split_per_abi:
+        description: 'Build one APK per CPU (armeabi-v7a, arm64-v8a, x86_64) instead of one universal APK'
+        required: false
+        default: false
+        type: boolean
       # The centre's own mark, as a file in this repository. It becomes the launcher
       # icon - the one thing about a centre that cannot come from the API, because the
       # phone draws it before the app runs - and the picture the splash falls back to.
@@ -186,6 +195,7 @@ jobs:
         working-directory: mobile
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
+          SPLIT_PER_ABI: ${{ inputs.split_per_abi }}
           CENTRE_PROVIDER_ID: ${{ inputs.centre_provider_id }}
           CENTRE_ICON: ${{ inputs.centre_icon }}
           CENTRE_ICON_FOREGROUND: ${{ inputs.centre_icon_foreground }}
@@ -366,10 +376,16 @@ jobs:
           # GITHUB_RUN_NUMBER only ever grows, so it is the number to use.
           BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}"
           echo "version: ${VERSION_NAME}+${BUILD_NUMBER}"
+          # One file per chip, when asked: `app-arm64-v8a-release.apk` is the one a
+          # current phone installs, and it is small enough to hand over as a file.
+          split=()
+          if [ "${SPLIT_PER_ABI}" = "true" ]; then
+            split+=(--split-per-abi)
+          fi
           if [ -n "${API_BASE_URL}" ]; then
-            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}"
+            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}" "${split[@]}"
           else
-            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${defines[@]}" "${signing[@]}"
+            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${defines[@]}" "${signing[@]}" "${split[@]}"
           fi
 
       # The build passing only proves the plugin found an entry. What makes push work is
@@ -396,11 +412,27 @@ jobs:
 
       - name: Name the file after the build
         id: apk
+        env:
+          SPLIT_PER_ABI: ${{ inputs.split_per_abi }}
         run: |
           set -euo pipefail
           version=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}.apk"
-          cp mobile/build/app/outputs/flutter-apk/app-release.apk "dist-${target}"
+          out="mobile/build/app/outputs/flutter-apk"
+          if [ "${SPLIT_PER_ABI}" = "true" ]; then
+            # The file a current phone installs. The other two chips are built and
+            # left behind: a phone is arm64, and three files is not one build.
+            source_apk="${out}/app-arm64-v8a-release.apk"
+            target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
+          else
+            source_apk="${out}/app-release.apk"
+            target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}.apk"
+          fi
+          if [ ! -f "${source_apk}" ]; then
+            echo "::error::No ${source_apk} - the build wrote:"
+            ls -l "${out}" || true
+            exit 1
+          fi
+          cp "${source_apk}" "dist-${target}"
           mv "dist-${target}" "${target}"
           bytes=$(stat -c %s "${target}")
           echo "path=${target}" >> "$GITHUB_OUTPUT"
