@@ -27,6 +27,8 @@ export interface Member {
   status: string;
   roles: string[];
   capabilities: string[];
+  /** The branches this member works on. Empty is the whole centre, by the API's own rule. */
+  branchIds: string[];
 }
 
 interface ApiMember {
@@ -39,6 +41,7 @@ interface ApiMember {
   status: string;
   roles: string[];
   capabilities: string[];
+  branch_ids?: string[];
 }
 
 /** The centre's team, exactly as the API names it. */
@@ -86,6 +89,7 @@ export function useTeam(providerId: string | null): {
             status: row.status,
             roles: row.roles ?? [],
             capabilities: row.capabilities ?? [],
+            branchIds: row.branch_ids ?? [],
           })),
         );
         setState("ready");

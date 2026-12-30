@@ -67,6 +67,20 @@ export const updateMember = async (
   },
 ): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}`, "PATCH", body);
 
+/**
+ * Which branches a member works on.
+ *
+ * The grants stay exactly as they are; only their reach changes. An empty list is the
+ * whole centre - the API's own rule - so the screen says «كل الفروع» rather than leaving
+ * the default invisible.
+ */
+export const setMemberBranches = async (
+  providerId: string,
+  membershipId: string,
+  branchIds: string[],
+): Promise<unknown> =>
+  send(`providers/${providerId}/members/${membershipId}/branches`, "PUT", { branch_ids: branchIds });
+
 export const setMemberStatus = async (
   providerId: string,
   membershipId: string,
