@@ -282,7 +282,8 @@ void main() {
 
     // The file is a control, not a line: the page it opens is the viewer the
     // file had before the visit moved onto a page of its own.
-    await tester.tap(find.text('xray.jpg'));
+    expect(find.byType(AttachmentTile), findsOneWidget);
+    await tester.tap(find.byType(AttachmentTile));
     await settle(tester);
 
     expect(find.byType(AttachmentViewerPage), findsOneWidget);
@@ -330,7 +331,7 @@ void main() {
     await settle(tester);
 
     expect(find.text('lab.pdf'), findsOneWidget);
-    expect(find.text('تحليل'), findsOneWidget);
+    expect(find.text('تحاليل'), findsOneWidget);
     expect(
       tester.widget<InkWell>(
         find.ancestor(of: find.text('lab.pdf'), matching: find.byType(InkWell)),
