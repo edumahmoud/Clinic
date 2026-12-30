@@ -82,8 +82,28 @@ void main() {
     expect(find.text('الروشتة'), findsOneWidget);
     expect(find.textContaining('Cefrofloxacin 500 tab'), findsOneWidget);
     expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
-    // The health facts stay where they were.
-    expect(find.text('O+'), findsOneWidget);
+    // The health facts are on the health file's own page, not repeated here.
+    expect(find.text('O+'), findsNothing);
+  });
+
+  testWidgets('the screen is called the medical record', (tester) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final FakeBackend backend = FakeBackend()
+      ..medicalVisits = <Map<String, dynamic>>[
+        visit(id: 'a3', startsAt: '2026-12-29T10:00:00+02:00'),
+      ];
+
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(harness.screen(const PatientFilePage()));
+    await settle(tester);
+
+    // «السجل الطبي»: what it holds, not whose file it is (owner, 2026-12-30).
+    expect(find.text('السجل الطبي'), findsOneWidget);
+    expect(find.text('ملفي الطبي'), findsNothing);
   });
 
   testWidgets('a visit that does have a note shows it', (tester) async {

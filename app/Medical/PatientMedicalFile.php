@@ -49,10 +49,12 @@ final class PatientMedicalFile
             // record does not list it (owner, 2026-12-30).
             ->whereNotIn('a.status', ['cancelled', 'cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform'])
             // A record is a record of what happened: a booking that has not begun is a
-            // plan, and plans are read in the appointments screens. A visit whose time
-            // has come has happened - arrived, in the room, written up, or missed
-            // (owner, 2026-12-30).
-            ->where('a.starts_at', '<=', now())
+            // plan, and plans are read in the appointments screens. A time that has
+            // passed is not enough on its own - a visit nobody arrived for, and nobody
+            // wrote up, did not happen, the same way a missed one did not (owner,
+            // 2026-12-30). What the record lists is the visit that began: the patient
+            // arrived, was seen, or the visit was written up as done.
+            ->whereIn('a.status', ['checked_in', 'in_progress', 'completed', 'no_show'])
             // The file a doctor opens at their own centre is the centre's whole file: the
             // visits of every colleague, not only their own. Opening it at all is the rule
             // in ClinicalAccess and does not change here - this is what the doctor sees
@@ -74,10 +76,17 @@ final class PatientMedicalFile
             ]);
 
         $attachmentsByRecord = [];
-        if ($providerId !== null && $doctorProfileId !== null) {
-            foreach ($this->attachments->listForPatientFile($providerId, $patientId, $actorId, $purpose) as $attachment) {
-                $attachmentsByRecord[(string) $attachment['record_id']][] = $attachment;
-            }
+        // The patient reading their own file reads their own files too. The staff route
+        // asks the question "may this doctor read this patient at this centre", and the
+        // patient's own door has already answered it by being their door: without this
+        // branch their file listed no attachment at all, and a visit with an X-ray on it
+        // read as a visit with nothing (owner, 2026-12-30).
+        $attachments = $providerId !== null && $doctorProfileId !== null
+            ? $this->attachments->listForPatientFile($providerId, $patientId, $actorId, $purpose)
+            : $this->attachments->listForOwner($patientId, $actorId);
+
+        foreach ($attachments as $attachment) {
+            $attachmentsByRecord[(string) $attachment['record_id']][] = $attachment;
         }
 
         // What was prescribed on each visit, with the signature it carries. A correction

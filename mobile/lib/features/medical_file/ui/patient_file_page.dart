@@ -126,6 +126,10 @@ class _PatientFilePageState extends State<PatientFilePage> {
     final file = _file;
     final profile = file?.profile;
     final visits = file?.visits ?? const <MedicalFileVisit>[];
+    // The facts themselves live on the health file's own page; this screen is the
+    // record of the visits, and repeating them here was the same four lines twice
+    // (owner, 2026-12-30). What is still asked of the profile is whether there is
+    // anything at all to show.
     final hasProfile = profile != null && !profile.isEmpty;
 
     return Scaffold(
@@ -163,10 +167,6 @@ class _PatientFilePageState extends State<PatientFilePage> {
                     AppSpacing.xxxl,
                   ),
                   children: <Widget>[
-                    if (hasProfile) ...<Widget>[
-                      _ProfileCard(profile: profile),
-                      const SizedBox(height: AppSpacing.lg),
-                    ],
                     if (visits.isNotEmpty) ...<Widget>[
                       Text(
                         l10n.t('medicalFile.visits'),
@@ -194,87 +194,6 @@ class _PatientFilePageState extends State<PatientFilePage> {
   }
 }
 
-/// The four facts, each drawn only when it has something in it.
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.profile});
-
-  final MedicalProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final rows = <Widget>[];
-
-    void add(String label, String value) {
-      if (value.trim().isEmpty) {
-        return;
-      }
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(
-                width: 120,
-                child: Text(
-                  label,
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  value,
-                  style: const TextStyle(fontSize: 14, height: 1.4),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    add(l10n.t('medicalFile.bloodType'), profile.bloodType ?? '');
-    add(l10n.t('medicalFile.allergies'), profile.allergies.join('، '));
-    add(l10n.t('medicalFile.medications'), profile.medications.join('، '));
-    add(
-      l10n.t('medicalFile.chronic'),
-      profile.chronicConditions.join('، '),
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            l10n.t('medicalFile.profile'),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ...rows,
-        ],
-      ),
-    );
-  }
-}
-
-/// One visit on the file: who, when, what was written, what was prescribed.
-///
-/// Everything a visit carries is drawn here, so the patient does not have to
-/// open a second page to learn what they were given. A visit with no note says
-/// so in one line and still shows its prescription.
-/// One visit: a row that opens.
-///
-/// Closed it says who saw the patient, when, and what state the visit is in; open
-/// it holds the note, the prescription and the files. One row is open at a time,
-/// the newest on arrival, so a file with ten visits is a list rather than ten
-/// documents (owner, 2026-12-30).
 class _VisitCard extends StatelessWidget {
   const _VisitCard({
     required this.visit,

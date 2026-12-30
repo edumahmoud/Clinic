@@ -542,6 +542,50 @@ final class MedicalRecordAttachments
     }
 
     /**
+     * The files on a patient's own record, for the patient reading it.
+     *
+     * The staff route asks "may this doctor read this patient's file at this centre",
+     * and the patient's own door answers that question by being their door. What is left
+     * is the same rule either way: the files of their own visits, newest last, with the
+     * signed link that carries the reader.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listForOwner(string $patientId, string $actorId): array
+    {
+        $rows = DB::table('medical_record_attachments as attachment')
+            ->join('medical_records as record', function ($join): void {
+                $join->on('record.provider_id', '=', 'attachment.provider_id')
+                    ->on('record.id', '=', 'attachment.medical_record_id');
+            })
+            ->join('appointments as appointment', function ($join): void {
+                $join->on('appointment.provider_id', '=', 'record.provider_id')
+                    ->on('appointment.id', '=', 'record.appointment_id');
+            })
+            ->where('appointment.patient_id', $patientId)
+            ->whereNull('attachment.deleted_at')
+            ->orderBy('attachment.created_at')
+            ->get([
+                'attachment.*',
+                'record.id as record_id',
+                'record.provider_id as source_provider_id',
+                'record.appointment_id',
+                'record.doctor_profile_id',
+            ]);
+
+        $presented = [];
+        foreach ($rows as $row) {
+            $sourceProviderId = (string) $row->source_provider_id;
+            $recordId = (string) $row->record_id;
+            $attachment = $this->present($sourceProviderId, $recordId, (array) $row, $actorId, null, $sourceProviderId);
+            $attachment['record_id'] = $recordId;
+            $presented[] = $attachment;
+        }
+
+        return $presented;
+    }
+
+    /**
      * The newest record of an appointment, for the patient's own route.
      *
      * @return array{id: string, provider_id: string}
