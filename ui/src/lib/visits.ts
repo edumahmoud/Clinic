@@ -14,6 +14,16 @@ import { countByDay } from "./week-counts.js";
  * the day and the clock time below are the branch's, not the browser's: a clinic in
  * Cairo and a browser in London must agree on which visits belong to today.
  */
+export interface VisitHistoryRow {
+  fromStatus: string | null;
+  toStatus: string;
+  /** True when the row did not change the state: the visit moved, it did not transition. */
+  moved: boolean;
+  reason: string | null;
+  actorName: string;
+  at: string;
+}
+
 export interface Visit {
   id: string;
   ref: string;
@@ -53,6 +63,13 @@ export interface Visit {
   /** When the patient arrived, and when the doctor took them: null until it happens. */
   checkedInAt: string | null;
   startedAt: string | null;
+  /**
+   * The visit's own log, oldest first.
+   *
+   * A row whose status did not change is a note on the visit rather than a transition:
+   * a move says confirmed to confirmed and carries the two times in its reason.
+   */
+  history: VisitHistoryRow[];
   /** The API's per-action answer; empty when the API does not send one. */
   can: Record<string, boolean>;
   amountMinor: number;
@@ -131,6 +148,18 @@ interface ApiVisit {
   billed?: boolean | null;
   currency: string;
   obligation_id: string | null;
+  /** The visit's log, sent on the single visit and absent from the lists. */
+  history?: ApiHistoryRow[] | null;
+}
+
+interface ApiHistoryRow {
+  from_status: string | null;
+  to_status: string;
+  moved?: boolean;
+  reason: string | null;
+  actor_role?: string | null;
+  actor_name?: string | null;
+  at: string;
 }
 
 const FALLBACK_TIMEZONE = "Africa/Cairo";
@@ -212,6 +241,14 @@ const mapVisit = (row: ApiVisit): Visit => {
     needsOutcome: row.needs_outcome === true,
     checkedInAt: row.checked_in_at ?? null,
     startedAt: row.started_at ?? null,
+    history: (row.history ?? []).map((entry) => ({
+      fromStatus: entry.from_status,
+      toStatus: entry.to_status,
+      moved: entry.moved === true || (entry.from_status !== null && entry.from_status === entry.to_status),
+      reason: entry.reason,
+      actorName: entry.actor_name ?? "",
+      at: entry.at,
+    })),
     can: row.can ?? {},
     amountMinor: row.price_minor,
     // Null is "the desk has not set the price yet": not a due, and never a zero.
@@ -256,6 +293,64 @@ const get = async <T,>(path: string, fresh = false): Promise<T> =>
  * screen flicker and the browser work for nothing. The timer stops while the tab is in
  * the background and the list catches up the moment it comes back.
  */
+/**
+ * One visit, read by its own id.
+ *
+ * A door carries the visit it was opened from, and that visit is not always in a day's
+ * live list: a cancelled or missed visit is history the lists leave out on purpose. Read
+ * by id, the record shows the visit that was asked for instead of falling back to
+ * whichever row the list happened to hold.
+ */
+export function useVisitById(
+  providerId: string | null,
+  id: string | null,
+  nonce = 0,
+): { visit: Visit | null; state: LoadState } {
+  const [visit, setVisit] = useState<Visit | null>(null);
+  const [state, setState] = useState<LoadState>("idle");
+
+  useEffect(() => {
+    if (providerId === null || providerId === "" || id === null || id === "") {
+      setVisit(null);
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const body = await get<{ data?: ApiVisit }>(`providers/${providerId}/appointments/${id}`, true);
+
+        if (!live) return;
+
+        if (body.data === undefined) {
+          setVisit(null);
+          setState("error");
+
+          return;
+        }
+
+        setVisit(mapVisit(body.data));
+        setState("ready");
+      } catch {
+        if (live) {
+          setVisit(null);
+          setState("error");
+        }
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, id, nonce]);
+
+  return { visit, state };
+}
+
 export function useDayVisits(
   providerId: string | null,
   day: string,

@@ -212,7 +212,8 @@ final class BookingLifecycleTest extends TestCase
             1,
             DB::table('appointment_status_history')
                 ->where('appointment_id', $booked->appointmentId)
-                ->where('to_status', 'rescheduled')
+                ->whereNotNull('from_status')
+                ->whereColumn('from_status', 'to_status')
                 ->count()
         );
     }

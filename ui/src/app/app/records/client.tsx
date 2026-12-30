@@ -4,10 +4,11 @@ import { VISIT_COUNT, counted, visitState } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
+import { dayLabel } from "@/lib/format";
 import { todayInBranch } from "@/lib/days";
 import { time12 } from "@/lib/format";
 import { VisitRecord } from "@/components/visit-record";
-import { useDayVisits, useTodayVisits, type Visit } from "@/lib/visits";
+import { useDayVisits, useTodayVisits, useVisitById, type Visit } from "@/lib/visits";
 import { recordTarget, recordsScope } from "@/lib/records-scope";
 
 /**
@@ -55,7 +56,18 @@ export default function RecordsPage() {
   // Today's visits plus, when the screen was sent to another day, that day's: the pool
   // the requested visit is looked for in.
   const pool = day === null ? visits : [...visits, ...other.visits];
-  const mine = recordsScope(pool, doctorProfileId) as Visit[];
+  const listed = recordsScope(pool, doctorProfileId) as Visit[];
+
+  // The day's list leaves history out on purpose: a cancelled or missed visit is not
+  // work, so it is not in the pool the door's visit is looked for in. Read by id, the
+  // visit that was asked for is shown as itself - a cancelled visit opened from its own
+  // door reads «ألغى المركز», not whichever completed row the list happened to hold.
+  const missing = selected !== null && !listed.some((row) => row.id === selected);
+  const direct = useVisitById(providerId, missing ? selected : null);
+  const mine =
+    direct.visit === null || listed.some((row) => row.id === direct.visit?.id)
+      ? listed
+      : [...listed, direct.visit];
 
   // The visit the screen was sent to, if it is one this member may see; otherwise the
   // screen's own first choice.
@@ -104,6 +116,13 @@ export default function RecordsPage() {
                       <span className="w-[52px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[var(--muted)]">
                         {time12(row.time)}
                       </span>
+                      {/* The pool is today's visits plus the day the screen was sent to,
+                          so two visits at the same clock time are two different days.
+                          The day is printed on the row that is not today's, and only
+                          there: today's rows stay as quiet as they were. */}
+                      {row.date === todayInBranch() ? null : (
+                        <span className="shrink-0 text-[11px] tabular-nums text-[var(--muted)]">{dayLabel(row.date)}</span>
+                      )}
                       <span className="min-w-0 flex-1 truncate text-[14px] text-[var(--ink)]">{row.patientName}</span>
                     </span>
                     <span className="flex items-baseline gap-2 ps-[60px]">
