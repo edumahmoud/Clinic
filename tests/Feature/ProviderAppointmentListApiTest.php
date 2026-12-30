@@ -32,9 +32,7 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-02-01&to=2027-02-01');
 
         $response->assertOk();
-        // The centre's day is the centre's: the colleague's visit is on the list too,
-        // because a doctor reads every visit in the centre (owner, 2026-12-30).
-        $response->assertJsonCount(2, 'data');
+        $response->assertJsonCount(1, 'data');
         $response->assertJsonPath('data.0.patient_name', 'Fixture Patient');
         $response->assertJsonPath('data.0.patient_phone', '+201000000001');
         $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
@@ -139,7 +137,7 @@ final class ProviderAppointmentListApiTest extends TestCase
     /**
      * @return array{provider: string, branch: string, doctor: string, offering: string, patient: string, user: string}
      */
-    public function test_a_doctor_reads_only_their_own_visits_whatever_the_parameter_says(): void
+    public function test_a_doctor_reads_the_centres_visits_and_may_name_a_colleague(): void
     {
         $context = $this->context();
 
@@ -168,7 +166,9 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments');
 
         $response->assertOk();
-        $response->assertJsonCount(1, 'data');
+        // The centre's day is the centre's: the colleague's visit is on the list too,
+        // because a doctor reads every visit in the centre (owner, 2026-12-30).
+        $response->assertJsonCount(2, 'data');
         // The row carries the doctor's name; the profile id stays server-side, so the
         // row the doctor reads is the doctor's own by its name.
         $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
