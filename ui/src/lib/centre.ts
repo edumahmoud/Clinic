@@ -790,18 +790,27 @@ export function useObligation(
 
 export type PaymentMethod = "cash" | "card" | "transfer";
 
-const withKey = async <T,>(path: string, body: unknown): Promise<T> => {
+/** A key for one attempt at taking or returning money. */
+export const newIdempotencyKey = (): string =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+/**
+ * The key belongs to the attempt, not to the call.
+ *
+ * Minting one per call meant the API's idempotency never engaged: two taps were two
+ * attempts with two keys, and both were recorded. The caller mints one key when it starts
+ * the attempt and sends that same key again on a retry, so a second tap or a retried
+ * request answers with the first outcome instead of writing a second ledger entry.
+ */
+const withKey = async <T,>(path: string, body: unknown, key?: string): Promise<T> => {
   const answer = await fetch(`/api/proxy/${path}`, {
     method: "POST",
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
-      // One key per attempt: a repeated tap sends the same key, and the API answers with
-      // the first outcome instead of writing a second ledger entry.
-      "Idempotency-Key":
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      "Idempotency-Key": key === undefined || key === "" ? newIdempotencyKey() : key,
     },
     body: JSON.stringify(body),
   });
@@ -841,12 +850,18 @@ export const recordPayment = async (
   reason: string,
   /** The visit's own branch, for the same reason the read carries it. */
   branchId?: string,
+  /** The attempt's key: the same one on a retry, so the API answers instead of writing. */
+  idempotencyKey?: string,
 ): Promise<{ state?: string; reason?: string; replayed?: boolean }> =>
-  withKey(`providers/${providerId}/obligations/${obligationId}/payments${scopeOf(branchId)}`, {
-    amount_minor: amountMinor,
-    method,
-    ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
-  });
+  withKey(
+    `providers/${providerId}/obligations/${obligationId}/payments${scopeOf(branchId)}`,
+    {
+      amount_minor: amountMinor,
+      method,
+      ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
+    },
+    idempotencyKey,
+  );
 
 /** Gives money back against the same obligation. */
 export const recordRefund = async (
@@ -857,12 +872,18 @@ export const recordRefund = async (
   reason: string,
   /** The visit's own branch, as for the payment. */
   branchId?: string,
+  /** The attempt's key, as for the payment. */
+  idempotencyKey?: string,
 ): Promise<{ state?: string; reason?: string; replayed?: boolean }> =>
-  withKey(`providers/${providerId}/obligations/${obligationId}/refunds${scopeOf(branchId)}`, {
-    amount_minor: amountMinor,
-    method,
-    ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
-  });
+  withKey(
+    `providers/${providerId}/obligations/${obligationId}/refunds${scopeOf(branchId)}`,
+    {
+      amount_minor: amountMinor,
+      method,
+      ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
+    },
+    idempotencyKey,
+  );
 
 /* ── booking for a patient: the flow the call centre runs ──────────────────── */
 
