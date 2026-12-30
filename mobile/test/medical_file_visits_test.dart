@@ -219,7 +219,8 @@ void main() {
     await settle(tester);
 
     expect(find.text('تفاصيل الزيارة'), findsOneWidget);
-    expect(find.text('Cefrofloxacin 500 tab · 1 · 3 · 15'), findsOneWidget);
+    // The page lays the script out as a table: the drug, then its numbers as cells.
+    expect(find.textContaining('Cefrofloxacin 500 tab'), findsOneWidget);
     expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
 
     // And the page goes back to the list.
@@ -263,7 +264,13 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
-    // Open on arrival, in place: the note and the file are both on the file's screen.
+    // The row is a line: nothing of the note is on the list.
+    expect(find.text('تسوس ضرس'), findsNothing);
+
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+
+    // On the visit's page the note and its file are both there.
     expect(find.text('تسوس ضرس'), findsOneWidget);
     expect(find.text('حشو ومراجعة بعد أسبوع'), findsOneWidget);
     expect(find.text('xray.jpg'), findsOneWidget);
