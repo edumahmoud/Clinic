@@ -43,6 +43,30 @@ final class AppointmentReminders
         $sent = [];
         $candidates = 0;
 
+        try {
+            return $this->run($now, $sent, $candidates);
+        } catch (\Throwable $failure) {
+            // The scheduler discards this command's output, so the failure is written
+            // where the run's own record goes: a run that died says so, and says why.
+            Cache::put(self::LAST_RUN_KEY, [
+                'at' => $now->toIso8601String(),
+                'phase' => 'error',
+                'providers' => null,
+                'candidates' => $candidates,
+                'sent' => count($sent),
+                'error' => $failure::class.': '.$failure->getMessage(),
+            ], 3600);
+
+            throw $failure;
+        }
+    }
+
+    /**
+     * @param  array<int, array{appointment: string, hours: int}>  $sent
+     * @return array<int, array{appointment: string, hours: int}>
+     */
+    private function run(CarbonImmutable $now, array $sent, int $candidates): array
+    {
         $providers = DB::table('providers')
             ->whereIn('status', ['active', 'pending'])
             ->get(['id', 'reminder_hours'])
