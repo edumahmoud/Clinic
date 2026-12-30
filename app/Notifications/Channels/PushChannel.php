@@ -52,14 +52,28 @@ final class PushChannel implements Channel
         }
 
         $failure = null;
+        $delivered = 0;
 
         foreach ($tokens as $token) {
             try {
                 $this->sender->send((string) $token, $message['title'], $message['body'], $message['data']);
+                $delivered++;
             } catch (\Throwable $error) {
-                // One dead token does not stop the phone that still works.
+                // A token Firebase no longer knows is a phone that was wiped or an app
+                // that was reinstalled: it will never work again, and keeping it would
+                // fail every message this person is ever sent. The others still count.
+                if ($error->getMessage() === 'fcm_404') {
+                    DB::table('device_tokens')->where('token', (string) $token)->delete();
+                }
+
                 $failure ??= $error;
             }
+        }
+
+        // The row is the answer to "did it reach a phone", so one phone is enough:
+        // a second installation that no longer exists does not make the message lost.
+        if ($delivered > 0) {
+            return;
         }
 
         if ($failure !== null) {
