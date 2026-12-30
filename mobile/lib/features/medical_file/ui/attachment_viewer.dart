@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_pdfviewer/flutter_pdfviewer.dart';
+import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -114,9 +114,10 @@ class _Thumbnail extends StatelessWidget {
 /// The file itself, opened inside the app.
 ///
 /// An X-ray or a photo is shown whole and can be pinched and dragged; a PDF is
-/// shown by the phone's own reader when it is asked for, because the app carries
-/// no PDF renderer of its own; anything else says what it is and offers the file.
-/// A download action stays available whatever the type is.
+/// shown page by page by the app itself, so a lab result is read where it was
+/// opened instead of being handed to another application; anything else says what
+/// it is and offers the file. A download action stays available whatever the type
+/// is.
 class AttachmentViewerPage extends StatelessWidget {
   const AttachmentViewerPage({super.key, required this.attachment});
 
@@ -274,13 +275,14 @@ class _PdfViewState extends State<_PdfView> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return PDFViewer(
-      filePath: _path!,
-      enableSwipe: true,
-      swipeHorizontal: false,
-      autoSpacing: true,
-      pageFling: true,
-      onViewCreated: (PDFViewController controller) {},
+    return PDFView(
+      source: PdfSource.file(_path!),
+      onError: (Object error) {
+        if (!mounted) return;
+        setState(
+          () => _failure = L10n.of(context).t('medicalFile.fileUnavailable'),
+        );
+      },
     );
   }
 }

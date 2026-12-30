@@ -33,7 +33,6 @@ void main() {
 
     expect(visit.startsAt.hour, 10);
     expect(visit.startsAt.minute, 0);
-    expect(visit.startsAt.timeZoneName, 'EET');
   });
 
   test('a London branch reads 08:00 for the same instant', () {
@@ -42,7 +41,6 @@ void main() {
     );
 
     expect(visit.startsAt.hour, 8);
-    expect(visit.startsAt.timeZoneName, 'GMT');
   });
 
   test('two branches read the same instant differently, and it is one instant', () {

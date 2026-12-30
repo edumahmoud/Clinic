@@ -31,7 +31,11 @@ dependencies:
   flutter_local_notifications: ^19.4.2
   # A PDF opens inside the app, the way a picture does: a lab result or a report
   # must not throw the patient out to another application to be read.
-  flutter_pdfviewer: ^2.2.0
+  # A PDF is read inside the app. The PDFium engine is the one that keeps the
+  # app's floor: the default Android engine needs Android 9 and a higher
+  # compileSdk, and the clinics still hold Android 6 phones.
+  flutter_pdfview: ^2.11.0
+  flutter_pdfview_android_pdfium: ^1.2.1
 
 dev_dependencies:
   flutter_test:
