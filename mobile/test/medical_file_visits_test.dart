@@ -1,3 +1,4 @@
+import 'package:clinicflow/features/medical_file/ui/attachment_viewer.dart';
 import 'package:clinicflow/features/medical_file/ui/patient_file_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -136,6 +137,15 @@ void main() {
                   'mime_type': 'image/jpeg',
                   'byte_size': 1200,
                   'kind': 'imaging',
+                  'download_url': 'https://files.test/f1.jpg',
+                },
+                <String, dynamic>{
+                  'id': 'f2',
+                  'filename': 'lab.pdf',
+                  'mime_type': 'application/pdf',
+                  'byte_size': 4200,
+                  'kind': 'lab',
+                  'download_url': 'https://files.test/f2.pdf',
                 },
               ],
             },
@@ -276,6 +286,25 @@ void main() {
     expect(find.text('حشو ومراجعة بعد أسبوع'), findsOneWidget);
     expect(find.text('xray.jpg'), findsOneWidget);
     expect(find.text('أشعة'), findsOneWidget);
+    expect(find.text('lab.pdf'), findsOneWidget);
+    expect(find.text('تحليل'), findsOneWidget);
     expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
+
+    // Each file is a control, not a line: the page it opens is the viewer the
+    // file had before the visit moved onto a page of its own.
+    expect(
+      tester.widget<InkWell>(
+        find.ancestor(of: find.text('lab.pdf'), matching: find.byType(InkWell)),
+      ).onTap,
+      isNotNull,
+    );
+
+    await tester.tap(find.text('xray.jpg'));
+    await settle(tester);
+
+    expect(find.byType(AttachmentViewerPage), findsOneWidget);
+    // A picture opens with zoom and pan, and the download beside it.
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.byIcon(Icons.download_outlined), findsOneWidget);
   });
 }
