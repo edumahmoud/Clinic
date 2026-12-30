@@ -79,7 +79,16 @@ export function VisitRecord({
   const visitOpen =
     visit !== undefined &&
     !["completed", "no_show", "cancelled_by_patient", "cancelled_by_provider", "rescheduled"].includes(visit.status);
-  const mayWrite = ownVisit && visitOpen;
+  // A visit that has not started is not a visit yet: the note, the prescription and the
+  // files are written in the room, and the API refuses them until the visit begins. The
+  // screen says so and draws no form, instead of offering a save that ends in a 409 - a
+  // dead button is worse than no button (owner, 2026-12-30).
+  const visitStarted =
+    visit !== undefined &&
+    new Date(
+      /[zZ]|[+-]\d\d:\d\d$/.test(visit.startsAt) ? visit.startsAt : `${visit.startsAt.replace(" ", "T")}Z`,
+    ).getTime() <= Date.now();
+  const mayWrite = ownVisit && visitOpen && visitStarted;
 
   // The end of the visit is the doctor's own act, on the doctor's own route: the API
   // refuses anyone else, and refuses a visit that has not started.
@@ -175,7 +184,14 @@ export function VisitRecord({
                 ) : null}
               </div>
 
-              {recordState === "loading" ? (
+              {!visitStarted ? (
+                <div className="border-b border-[var(--line-soft)] py-6">
+                  <p className="text-[14px] font-semibold text-[var(--ink)]">الزيارة لسه مابدأتش</p>
+                  <p className="mt-1 text-[12px] text-[var(--muted)]">
+                    الملاحظة والروشتة والمرفقات تُكتب وقت الزيارة. ميعادها {visit.time}، وتفتح للكتابة لما تبدأ.
+                  </p>
+                </div>
+              ) : recordState === "loading" ? (
                 <p className="border-b border-[var(--line-soft)] py-6 text-[12px] text-[var(--muted)]">جارٍ تحميل الملاحظة…</p>
               ) : record === null && form !== "new" ? (
                 <div className="flex flex-wrap items-baseline gap-3 border-b border-[var(--line-soft)] py-6">
