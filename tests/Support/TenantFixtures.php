@@ -324,10 +324,7 @@ trait TenantFixtures
         string $doctorId,
         string $patientId,
         ?string $slotId,
-        // A visit that has already begun: clinical writes are refused on a booking whose
-        // time has not arrived (owner, 2026-12-30), and a fixture is a visit the clinic
-        // is working on, not a booking still ahead.
-        string $startsAt = '2026-12-01 09:00:00',
+        string $startsAt = '2027-02-01 09:00:00',
         ?string $endsAt = null
     ): string {
         // The schema refuses a visit that ends before it starts, and a fixture that
