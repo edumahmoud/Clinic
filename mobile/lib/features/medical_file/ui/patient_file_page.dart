@@ -5,7 +5,6 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../appointments/models/appointment.dart';
 import '../data/medical_file.dart';
 import '../data/patient_file_repository.dart';
 import 'medical_file_visit_page.dart';
