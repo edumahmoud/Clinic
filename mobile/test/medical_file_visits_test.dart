@@ -75,15 +75,21 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
-    // The visit is on the file even though nobody wrote a note on it.
+    // The visit is on the list even though nobody wrote a note on it.
     expect(find.text('د. محمود جميل'), findsOneWidget);
+    // The row is a line, and the visit opens on a page of its own.
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
+    // The health facts are on the health file's own page, not repeated here.
+    expect(find.text('O+'), findsNothing);
+
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+
+    expect(find.text('تفاصيل الزيارة'), findsOneWidget);
     expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
-    // And what the visit produced is readable without opening anything.
     expect(find.text('الروشتة'), findsOneWidget);
     expect(find.textContaining('Cefrofloxacin 500 tab'), findsOneWidget);
     expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
-    // The health facts are on the health file's own page, not repeated here.
-    expect(find.text('O+'), findsNothing);
   });
 
   testWidgets('the screen is called the medical record', (tester) async {
@@ -104,6 +110,8 @@ void main() {
     // «السجل الطبي»: what it holds, not whose file it is (owner, 2026-12-30).
     expect(find.text('السجل الطبي'), findsOneWidget);
     expect(find.text('ملفي الطبي'), findsNothing);
+    // No pencil: the one that was here opened the health file, not this record.
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
   });
 
   testWidgets('a visit that does have a note shows it', (tester) async {
@@ -138,6 +146,9 @@ void main() {
     final Harness harness = Harness(backend: backend);
     await harness.signIn();
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
+    await settle(tester);
+
+    await tester.tap(find.text('د. محمود جميل'));
     await settle(tester);
 
     expect(find.text('تسوس ضرس'), findsOneWidget);
@@ -196,20 +207,28 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
-    // The newest visit is open on arrival: the row opens where it stands, and the
-    // patient reads the prescription without leaving the file (owner, 2026-12-30).
-    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
-    // The prescription reads as one line: the drug, then its numbers, then the
-    // sentence the doctor added.
-    expect(find.text('Cefrofloxacin 500 tab · 1 · 3 · 15'), findsOneWidget);
-    expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
+    // The list is a list: a row carries who and when, and nothing is expanded in
+    // place (owner, 2026-12-30).
+    expect(find.text('د. محمود جميل'), findsOneWidget);
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
+    expect(find.textContaining('Cefrofloxacin 500 tab'), findsNothing);
 
-    // Tapping the open row closes it: one row at a time, and a closed row shows only
-    // its own line.
+    // Tapping the row opens the visit on its own page, with the prescription the
+    // visit produced: the drug, then its numbers, then the sentence the doctor added.
     await tester.tap(find.text('د. محمود جميل'));
     await settle(tester);
-    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
-    expect(find.text('Cefrofloxacin 500 tab · 1 · 3 · 15'), findsNothing);
+
+    expect(find.text('تفاصيل الزيارة'), findsOneWidget);
+    // The page lays the script out as a table: the drug, then its numbers as cells.
+    expect(find.textContaining('Cefrofloxacin 500 tab'), findsOneWidget);
+    expect(find.text('يحتاج رعاية ومتابعة'), findsOneWidget);
+
+    // And the page carries a back control, which returns to the list.
+    expect(find.byType(BackButton), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.text('السجل الطبي'), findsOneWidget);
+    expect(find.text('تفاصيل الزيارة'), findsNothing);
   });
 
   testWidgets('tapping a visit with a note and a file shows both', (tester) async {
@@ -246,7 +265,13 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
-    // Open on arrival, in place: the note and the file are both on the file's screen.
+    // The row is a line: nothing of the note is on the list.
+    expect(find.text('تسوس ضرس'), findsNothing);
+
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+
+    // On the visit's page the note and its file are both there.
     expect(find.text('تسوس ضرس'), findsOneWidget);
     expect(find.text('حشو ومراجعة بعد أسبوع'), findsOneWidget);
     expect(find.text('xray.jpg'), findsOneWidget);

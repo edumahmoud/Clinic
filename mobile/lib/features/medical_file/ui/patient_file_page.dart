@@ -5,18 +5,17 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../appointments/models/appointment.dart';
-import '../../appointments/models/prescription.dart';
 import '../data/medical_file.dart';
-import 'attachment_viewer.dart';
 import '../data/patient_file_repository.dart';
+import 'medical_file_visit_page.dart';
 import 'patient_file_edit_page.dart';
 
-/// The patient's medical file: who they are medically, and every visit behind it.
+/// The patient's medical record: every visit behind it, as a list of lines.
 ///
-/// One page rather than two, because that is how a patient and a dentist both
-/// think about it: the four facts that change what can be done, then the visits
-/// that recorded what was done. Reading only - the app never writes a note.
+/// The health facts have their own page - they were repeated at the top of this one
+/// and the owner asked for them to go. What is here is the record itself: a row per
+/// visit, and the visit on a page of its own when a row is opened. Reading only -
+/// the app never writes a note.
 ///
 /// The visits come from `GET /me/medical-file`, which answers the whole file in
 /// one call. A visit the doctor has not written up yet still belongs here: the
@@ -36,7 +35,6 @@ class _PatientFilePageState extends State<PatientFilePage> {
   MedicalFile? _file;
   // Which visit is open. The newest is open on arrival, and only one is open at a
   // time: a row that opens in place, the way the console's records read.
-  int _openVisit = 0;
 
   @override
   void didChangeDependencies() {
@@ -133,16 +131,10 @@ class _PatientFilePageState extends State<PatientFilePage> {
     final hasProfile = profile != null && !profile.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.t('medicalFile.title')),
-        actions: <Widget>[
-          IconButton(
-            tooltip: l10n.t('medicalFile.edit'),
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: _loading || _error != null ? null : _edit,
-          ),
-        ],
-      ),
+      // No pencil: the one this screen carried opened the health file, which is
+      // another screen's subject. A control that does something else is worse than
+      // no control (owner, 2026-12-30).
+      appBar: AppBar(title: Text(l10n.t('medicalFile.title'))),
       body: SafeArea(
         bottom: false,
         child: _loading
@@ -173,15 +165,16 @@ class _PatientFilePageState extends State<PatientFilePage> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      for (int i = 0; i < visits.length; i += 1)
+                      for (final MedicalFileVisit visit in visits)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: _VisitCard(
-                            visit: visits[i],
+                          child: _VisitRow(
+                            visit: visit,
                             locale: locale,
-                            open: _openVisit == i,
-                            onToggle: () => setState(
-                              () => _openVisit = _openVisit == i ? -1 : i,
+                            onOpen: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => MedicalFileVisitPage(visit: visit),
+                              ),
                             ),
                           ),
                         ),
@@ -194,229 +187,81 @@ class _PatientFilePageState extends State<PatientFilePage> {
   }
 }
 
-class _VisitCard extends StatelessWidget {
-  const _VisitCard({
+/// One visit in the list: who saw them, when, and where it stands.
+///
+/// The row is a line, not a page: the visit itself opens on its own screen with a
+/// back control, the way a record is read (owner, 2026-12-30).
+class _VisitRow extends StatelessWidget {
+  const _VisitRow({
     required this.visit,
     required this.locale,
-    required this.open,
-    required this.onToggle,
+    required this.onOpen,
   });
 
   final MedicalFileVisit visit;
   final String locale;
-  final bool open;
-  final VoidCallback onToggle;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final note = visit.currentNote;
     // A status the strings do not name is left off rather than printed as a key.
     final statusKey = 'status.${visit.status}';
     final spoken = visit.status.isEmpty ? '' : l10n.t(statusKey);
     final statusLabel = spoken == statusKey ? '' : spoken;
 
-    return Container(
-      decoration: BoxDecoration(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          InkWell(
+        onTap: onOpen,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
-            onTap: onToggle,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                (visit.doctorName ?? '').trim().isEmpty
-                                    ? l10n.t('record.visit')
-                                    : visit.doctorName!,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            if (statusLabel.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  statusLabel,
-                                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (visit.startsAt != null) ...<Widget>[
-                          const SizedBox(height: 2),
-                          Text(
-                            formatDayTime(visit.startsAt!, locale),
-                            style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Icon(
-                    open ? Icons.expand_less : Icons.expand_more,
-                    size: 20,
-                    color: AppColors.muted,
-                  ),
-                ],
-              ),
-            ),
+            border: Border.all(color: AppColors.border),
           ),
-          if (open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                0,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (visit.hasNote) ...<Widget>[
-                    if ((note?.diagnosis ?? '').trim().isNotEmpty) ...<Widget>[
-                      _Line(
-                        label: l10n.t('record.diagnosis'),
-                        value: note!.diagnosis!.trim(),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      (visit.doctorName ?? '').trim().isEmpty
+                          ? l10n.t('record.visit')
+                          : visit.doctorName!,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    if (visit.startsAt != null) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        formatDayTime(visit.startsAt!, locale),
+                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
                       ),
-                      const SizedBox(height: 4),
                     ],
-                    if ((note?.notes ?? '').trim().isNotEmpty)
-                      _Line(label: l10n.t('record.notes'), value: note!.notes!.trim()),
-                  ] else
-                    Text(
-                      l10n.t('medicalFile.noNote'),
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                    ),
-                  for (final Prescription script in visit.prescriptions) ...<Widget>[
-                    const SizedBox(height: AppSpacing.sm),
-                    _PrescriptionBlock(script: script),
                   ],
-                  if (visit.attachments.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      '${l10n.t('record.attachments')} · ${visit.attachments.length}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    for (final MedicalRecordAttachment file in visit.attachments)
-                      AttachmentTile(attachment: file),
-                  ],
-                ],
+                ),
               ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Line extends StatelessWidget {
-  const _Line({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SizedBox(
-          width: 96,
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              if (statusLabel.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                ),
+              const SizedBox(width: AppSpacing.sm),
+              const Icon(Icons.chevron_left, size: 20, color: AppColors.muted),
+            ],
           ),
         ),
-        Expanded(
-          child: Text(value, style: const TextStyle(fontSize: 13, height: 1.4)),
-        ),
-      ],
-    );
-  }
-}
-
-/// The prescription a visit produced: the drugs, with what the patient was told.
-class _PrescriptionBlock extends StatelessWidget {
-  const _PrescriptionBlock({required this.script});
-
-  final Prescription script;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            l10n.t('record.prescription'),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          if (script.lines.isEmpty)
-            Text(
-              l10n.t('record.prescriptionEmpty'),
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
-          for (final PrescriptionLine line in script.lines)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(
-                _lineText(line),
-                style: const TextStyle(fontSize: 13, height: 1.4),
-              ),
-            ),
-          if ((script.instructions ?? '').trim().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                script.instructions!.trim(),
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ),
-        ],
       ),
     );
-  }
-
-  /// "Cefrofloxacin 500 tab · 1 · 3× · 15 days", skipping whatever the API left out.
-  static String _lineText(PrescriptionLine line) {
-    final parts = <String>[
-      line.drugName,
-      if ((line.dose ?? '').trim().isNotEmpty) line.dose!.trim(),
-      if ((line.frequency ?? '').trim().isNotEmpty) line.frequency!.trim(),
-      if ((line.duration ?? '').trim().isNotEmpty) line.duration!.trim(),
-    ];
-    return parts.join(' · ');
   }
 }
