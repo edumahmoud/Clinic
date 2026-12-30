@@ -36,6 +36,10 @@ final class AppointmentHistory
         // A move carries the time the visit came from, so the notice can say what it
         // moved from instead of only where it landed.
         ?string $previousStartsAt = null,
+        // What the event says the visit became, when that is not what the row says. A
+        // move keeps its state and so writes the same state twice; the event that tells
+        // people about it is still the move, and this is how it stays one.
+        ?string $eventToStatus = null,
     ): void {
         $now = now();
 
@@ -55,6 +59,6 @@ final class AppointmentHistory
 
         // The event that tells people about the transition is written here, in the
         // same transaction: an appointment that did not move produces no event.
-        Outbox::recordTransition($providerId, $appointmentId, $fromStatus, $toStatus, $actorRole, $previousStartsAt);
+        Outbox::recordTransition($providerId, $appointmentId, $fromStatus, $eventToStatus ?? $toStatus, $actorRole, $previousStartsAt);
     }
 }

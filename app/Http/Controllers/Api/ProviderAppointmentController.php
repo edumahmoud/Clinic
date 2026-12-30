@@ -355,18 +355,23 @@ final class ProviderAppointmentController extends Controller
 
         $money = $this->moneyFor($provider, [(string) $visit['id']]);
 
-        return response()->json([
-            'data' => $this->present(
-                $visit,
-                new ProviderAccess((string) $user->id),
-                $provider,
-                $money,
-                PatientPhoto::urlsFor([(string) $visit['patient_id']]),
-                $this->actor($request),
-                null,
-                (string) $user->id,
-            ),
-        ]);
+        $presented = $this->present(
+            $visit,
+            new ProviderAccess((string) $user->id),
+            $provider,
+            $money,
+            PatientPhoto::urlsFor([(string) $visit['patient_id']]),
+            $this->actor($request),
+            null,
+            (string) $user->id,
+        );
+
+        // The visit's own log, on the visit's own answer: a sheet that draws it from a
+        // list cannot show what happened after the list was read, and a row the desk
+        // wrote a second ago is exactly the row it needs to see.
+        $presented['history'] = $this->historyFor($provider, (string) $visit['id']);
+
+        return response()->json(['data' => $presented]);
     }
 
     /**
@@ -858,6 +863,53 @@ final class ProviderAppointmentController extends Controller
         );
 
         return array_values(array_unique(array_filter($clean, static fn (string $one): bool => $one !== '')));
+    }
+
+    /**
+     * Every row the visit's log holds, oldest first, as a screen reads it.
+     *
+     * A move is the row whose state did not change: it says confirmed to confirmed and
+     * carries the two times in its reason, so nothing here claims a transition that never
+     * happened.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function historyFor(string $providerId, string $appointmentId): array
+    {
+        $rows = DB::table('appointment_status_history as h')
+            ->leftJoin('users as u', 'u.id', '=', 'h.actor_user_id')
+            ->where('h.provider_id', $providerId)
+            ->where('h.appointment_id', $appointmentId)
+            ->orderBy('h.occurred_at')
+            ->get([
+                'h.from_status',
+                'h.to_status',
+                'h.reason',
+                'h.actor_role',
+                'h.occurred_at',
+                'u.name as actor_name',
+            ]);
+
+        $history = [];
+
+        foreach ($rows as $row) {
+            $from = $row->from_status === null ? null : (string) $row->from_status;
+            $to = (string) $row->to_status;
+
+            $history[] = [
+                'from_status' => $from,
+                'to_status' => $to,
+                // A row that did not change the state is a note on the visit, not a
+                // transition: the sheet prints its reason and no arrow.
+                'moved' => $from !== null && $from === $to,
+                'reason' => $row->reason === null ? null : (string) $row->reason,
+                'actor_role' => $row->actor_role === null ? null : (string) $row->actor_role,
+                'actor_name' => $row->actor_name === null ? null : (string) $row->actor_name,
+                'at' => (string) $row->occurred_at,
+            ];
+        }
+
+        return $history;
     }
 
     /**

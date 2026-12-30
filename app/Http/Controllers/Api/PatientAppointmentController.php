@@ -544,7 +544,17 @@ final class PatientAppointmentController extends Controller
 
         $rows = DB::table('appointment_status_history')
             ->whereIn('appointment_id', $appointmentIds)
-            ->where('to_status', 'rescheduled')
+            // A move is the one row whose status did not change: the visit kept the
+            // state it had and only its time moved, so the row says confirmed to
+            // confirmed and carries the two times in its reason. Rows written before
+            // that rule said `rescheduled` instead, and a visit moved back then still
+            // reads as moved: both shapes are the same fact, so both are read.
+            ->where(function ($query): void {
+                $query->where('to_status', 'rescheduled')
+                    ->orWhere(function ($kept): void {
+                        $kept->whereNotNull('from_status')->whereColumn('from_status', 'to_status');
+                    });
+            })
             ->orderBy('occurred_at')
             ->get(['appointment_id', 'occurred_at', 'reason']);
 
