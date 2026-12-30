@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_pdfview/flutter_pdfview.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/i18n/l10n.dart';
@@ -110,9 +114,10 @@ class _Thumbnail extends StatelessWidget {
 /// The file itself, opened inside the app.
 ///
 /// An X-ray or a photo is shown whole and can be pinched and dragged; a PDF is
-/// shown by the phone's own reader when it is asked for, because the app carries
-/// no PDF renderer of its own; anything else says what it is and offers the file.
-/// A download action stays available whatever the type is.
+/// shown page by page by the app itself, so a lab result is read where it was
+/// opened instead of being handed to another application; anything else says what
+/// it is and offers the file. A download action stays available whatever the type
+/// is.
 class AttachmentViewerPage extends StatelessWidget {
   const AttachmentViewerPage({super.key, required this.attachment});
 
@@ -157,12 +162,9 @@ class AttachmentViewerPage extends StatelessWidget {
                   ),
                 ),
               )
-            : _explain(
-                context,
-                attachment.isPdf
-                    ? l10n.t('medicalFile.pdfHint')
-                    : l10n.t('medicalFile.fileUnavailable'),
-              ),
+            : attachment.isPdf && url != null
+            ? _PdfView(url: url, filename: attachment.filename)
+            : _explain(context, l10n.t('medicalFile.fileUnavailable')),
       ),
     );
   }
@@ -205,6 +207,82 @@ class AttachmentViewerPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// A PDF, read inside the app.
+///
+/// The file is fetched once and shown page by page in the app's own viewer, so a
+/// lab result or a report never sends the patient out to another application to
+/// be read. A file that will not load says so and keeps the download beside it.
+class _PdfView extends StatefulWidget {
+  const _PdfView({required this.url, required this.filename});
+
+  final String url;
+  final String filename;
+
+  @override
+  State<_PdfView> createState() => _PdfViewState();
+}
+
+class _PdfViewState extends State<_PdfView> {
+  String? _path;
+  String? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final response = await http.get(Uri.parse(widget.url));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('${response.statusCode}');
+      }
+      final safe = widget.filename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final file = File(
+        '${Directory.systemTemp.path}/${safe.isEmpty ? 'document' : safe}.pdf',
+      );
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      if (!mounted) return;
+      setState(() => _path = file.path);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _failure = L10n.of(context).t('medicalFile.fileUnavailable'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failure != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            _failure!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
+        ),
+      );
+    }
+
+    if (_path == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return PDFView(
+      source: PdfSource.file(_path!),
+      onError: (dynamic error) {
+        if (!mounted) return;
+        setState(
+          () => _failure = L10n.of(context).t('medicalFile.fileUnavailable'),
+        );
+      },
     );
   }
 }

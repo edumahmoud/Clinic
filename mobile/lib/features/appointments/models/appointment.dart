@@ -10,6 +10,7 @@ class Appointment {
     required this.offeringId,
     required this.status,
     required this.startsAt,
+    this.branchTimezone,
     required this.endsAt,
     required this.durationMinutes,
     required this.priceMinor,
@@ -47,6 +48,10 @@ class Appointment {
   /// happened yet - the status above is the booking's life inside the clinic.
   final String confirmationState;
   final DateTime startsAt;
+
+  /// The branch's own zone, sent beside the instant: a phone in another country
+  /// reads the clinic's hour, not its own.
+  final String? branchTimezone;
   final DateTime endsAt;
   final int durationMinutes;
   /// What the visit costs, in minor units. Null when the centre has not priced it
@@ -146,8 +151,15 @@ class Appointment {
     doctorProfileId: '${json['doctor_profile_id']}',
     offeringId: '${json['offering_id']}',
     status: '${json['status']}',
-    startsAt: parseApiInstant('${json['starts_at']}'),
-    endsAt: parseApiInstant('${json['ends_at']}'),
+    branchTimezone: (json['branch_timezone'] as String?)?.trim(),
+    startsAt: parseApiInstantIn(
+      '${json['starts_at']}',
+      (json['branch_timezone'] as String?)?.trim(),
+    ),
+    endsAt: parseApiInstantIn(
+      '${json['ends_at']}',
+      (json['branch_timezone'] as String?)?.trim(),
+    ),
     durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
     priceMinor: int.tryParse('${json['price_minor'] ?? ''}'),
     currency: (json['currency'] as String?) ?? '',
@@ -470,7 +482,10 @@ class AlternativeSlot {
   factory AlternativeSlot.fromJson(Map<String, dynamic> json) =>
       AlternativeSlot(
         slotId: '${json['slot_id'] ?? json['id'] ?? ''}',
-        startsAt: parseApiInstant('${json['starts_at']}'),
+        startsAt: parseApiInstantIn(
+          '${json['starts_at']}',
+          (json['branch_timezone'] as String?)?.trim(),
+        ),
         offeringId: (json['offering_id'] as String?)?.trim(),
         doctorProfileId: (json['doctor_profile_id'] as String?)?.trim(),
         doctorName: (json['doctor_name'] as String?)?.trim(),
@@ -716,7 +731,10 @@ class PlanVisit {
 
   factory PlanVisit.fromJson(Map<String, dynamic> json) => PlanVisit(
     id: '${json['id']}',
-    startsAt: parseApiInstant('${json['starts_at']}'),
+    startsAt: parseApiInstantIn(
+      '${json['starts_at']}',
+      (json['branch_timezone'] as String?)?.trim(),
+    ),
     status: (json['status'] as String?)?.trim(),
   );
 }
