@@ -29,6 +29,9 @@ dependencies:
   # A push that arrives while the app is open is handed to the app, not drawn by
   # Android: without this the notification exists and the phone shows nothing.
   flutter_local_notifications: ^19.4.2
+  # A PDF opens inside the app, the way a picture does: a lab result or a report
+  # must not throw the patient out to another application to be read.
+  flutter_pdfviewer: ^2.2.0
 
 dev_dependencies:
   flutter_test:

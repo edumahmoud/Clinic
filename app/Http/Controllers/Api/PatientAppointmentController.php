@@ -404,6 +404,9 @@ final class PatientAppointmentController extends Controller
             // visit that has not happened yet: booked, confirmed, not_confirmed or
             // cancelled. The status above is the booking's life inside the clinic.
             'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
+            // The branch's own zone, beside the instant: the app shows the clinic's
+            // clock, not the phone's, and it must not have to guess it.
+            'branch_timezone' => $this->zoneFor((string) $row['provider_id'], (string) $row['branch_id']),
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'duration_minutes' => (int) $row['duration_minutes'],
@@ -513,6 +516,22 @@ final class PatientAppointmentController extends Controller
      * card must not be shown an identifier. Which visit replaced which is a field of its
      * own (`replaced_by_id`), so the sentence is the person's words or nothing.
      */
+    /** @var array<string, string> */
+    private array $zones = [];
+
+    /**
+     * A branch's zone, read once per branch per request.
+     *
+     * The list carries the zone on every row, and a statement per row on the
+     * busiest patient screen is a cost with nothing to show for it.
+     */
+    private function zoneFor(string $providerId, string $branchId): string
+    {
+        $key = $providerId.'|'.$branchId;
+
+        return $this->zones[$key] ??= BranchTime::timezone($providerId, $branchId);
+    }
+
     private function humanReason(mixed $reason): ?string
     {
         if (! is_string($reason)) {

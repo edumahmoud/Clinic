@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_pdfviewer/flutter_pdfviewer.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/i18n/l10n.dart';
@@ -157,12 +161,9 @@ class AttachmentViewerPage extends StatelessWidget {
                   ),
                 ),
               )
-            : _explain(
-                context,
-                attachment.isPdf
-                    ? l10n.t('medicalFile.pdfHint')
-                    : l10n.t('medicalFile.fileUnavailable'),
-              ),
+            : attachment.isPdf && url != null
+            ? _PdfView(url: url, filename: attachment.filename)
+            : _explain(context, l10n.t('medicalFile.fileUnavailable')),
       ),
     );
   }
@@ -205,6 +206,81 @@ class AttachmentViewerPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// A PDF, read inside the app.
+///
+/// The file is fetched once and shown page by page in the app's own viewer, so a
+/// lab result or a report never sends the patient out to another application to
+/// be read. A file that will not load says so and keeps the download beside it.
+class _PdfView extends StatefulWidget {
+  const _PdfView({required this.url, required this.filename});
+
+  final String url;
+  final String filename;
+
+  @override
+  State<_PdfView> createState() => _PdfViewState();
+}
+
+class _PdfViewState extends State<_PdfView> {
+  String? _path;
+  String? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final response = await http.get(Uri.parse(widget.url));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('${response.statusCode}');
+      }
+      final safe = widget.filename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final file = File(
+        '${Directory.systemTemp.path}/${safe.isEmpty ? 'document' : safe}.pdf',
+      );
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      if (!mounted) return;
+      setState(() => _path = file.path);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _failure = L10n.of(context).t('medicalFile.fileUnavailable'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failure != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            _failure!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
+        ),
+      );
+    }
+
+    if (_path == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return PDFViewer(
+      filePath: _path!,
+      enableSwipe: true,
+      swipeHorizontal: false,
+      autoSpacing: true,
+      pageFling: true,
+      onViewCreated: (PDFViewController controller) {},
     );
   }
 }

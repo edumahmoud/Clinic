@@ -554,10 +554,12 @@ class Slot {
   bool get isAvailable => status == SlotStatus.available;
   bool get isBooked => status == SlotStatus.booked;
 
-  factory Slot.fromJson(Map<String, dynamic> json) => Slot(
+  /// [zone] is the branch's own zone, sent beside the slots: a phone in another
+  /// country must read the clinic's 10:00, not its own 08:00.
+  factory Slot.fromJson(Map<String, dynamic> json, {String? zone}) => Slot(
     id: '${json['id']}',
-    startsAt: parseApiInstant('${json['starts_at']}'),
-    endsAt: parseApiInstant('${json['ends_at']}'),
+    startsAt: parseApiInstantIn('${json['starts_at']}', zone),
+    endsAt: parseApiInstantIn('${json['ends_at']}', zone),
     status: SlotStatus.parse(json['status'] ?? json['state']),
     reason: SlotReason.parse(json['reason'] ?? json['unavailable_reason']),
   );
@@ -618,21 +620,29 @@ class Availability {
     // and a time the doctor is not working are different things. Both are read
     // here; the screen decides which of them it draws.
     slots: <Slot>[
-      ..._list(json['slots']).map(Slot.fromJson),
+      ..._list(json['slots']).map(
+        (Map<String, dynamic> row) => Slot.fromJson(
+          row,
+          zone: (json['timezone'] as String?) ?? 'Africa/Cairo',
+        ),
+      ),
       // The times somebody already has: the API lists them apart from the free
       // ones, and the screen draws them marked instead of dropping them.
       ..._list(json['taken']).map(
-        (Map<String, dynamic> row) => Slot.fromJson(<String, dynamic>{
-          ...row,
-          'status': 'booked',
-        }),
+        (Map<String, dynamic> row) => Slot.fromJson(
+          <String, dynamic>{...row, 'status': 'booked'},
+          zone: (json['timezone'] as String?) ?? 'Africa/Cairo',
+        ),
       ),
       ..._list(json['unavailable_slots']).map(
-        (Map<String, dynamic> row) => Slot.fromJson(<String, dynamic>{
-          ...row,
-          if (!row.containsKey('status') && row.containsKey('state'))
-            'status': row['state'],
-        }),
+        (Map<String, dynamic> row) => Slot.fromJson(
+          <String, dynamic>{
+            ...row,
+            if (!row.containsKey('status') && row.containsKey('state'))
+              'status': row['state'],
+          },
+          zone: (json['timezone'] as String?) ?? 'Africa/Cairo',
+        ),
       ),
     ],
   );
