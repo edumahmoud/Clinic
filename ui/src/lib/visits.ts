@@ -207,6 +207,31 @@ const STATUSES: AppointmentStatus[] = [
   "expired",
 ];
 
+/** The statuses a visit has left behind: nothing more is written on it. */
+const CLOSED: string[] = [
+  "completed",
+  "no_show",
+  "cancelled_by_patient",
+  "cancelled_by_provider",
+  "cancelled_by_platform",
+  "rescheduled",
+];
+
+/** Whether the visit is still open for its doctor to write in. */
+export const visitIsOpen = (status: string): boolean => !CLOSED.includes(status);
+
+/**
+ * Whether the visit has begun.
+ *
+ * The API writes UTC without a marker, so a bare timestamp is read as UTC rather than
+ * as the browser's own zone - the same rule the visit sheet has always used.
+ */
+export const visitHasStarted = (startsAt: string | null | undefined, now: number = Date.now()): boolean => {
+  if (startsAt === null || startsAt === undefined || startsAt === "") return false;
+
+  return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(startsAt) ? startsAt : `${startsAt.replace(" ", "T")}Z`).getTime() <= now;
+};
+
 const statusOf = (value: string): AppointmentStatus =>
   (STATUSES as string[]).includes(value) ? (value as AppointmentStatus) : "unknown";
 

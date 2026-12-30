@@ -22,7 +22,7 @@ import {
   type Prescription,
   type PrescriptionBody,
 } from "@/lib/centre";
-import { useProviderPatient, type Visit } from "@/lib/visits";
+import { useProviderPatient, visitHasStarted, visitIsOpen, type Visit } from "@/lib/visits";
 import { FOLLOW_UP_LABEL, setFollowUpDay, useVisitFollowUp } from "@/lib/follow-ups";
 
 const ORDER_LABEL: Record<string, string> = {
@@ -76,18 +76,12 @@ export function VisitRecord({
   // A visit that is over is a record, not a draft. Its doctor reads it and writes nothing:
   // not his own earlier visit, and not a colleague's. A change to it is a correction, made
   // from the visit being worked on, and the old words stay as they were.
-  const visitOpen =
-    visit !== undefined &&
-    !["completed", "no_show", "cancelled_by_patient", "cancelled_by_provider", "rescheduled"].includes(visit.status);
+  const visitOpen = visit !== undefined && visitIsOpen(visit.status);
   // A visit that has not started is not a visit yet: the note, the prescription and the
   // files are written in the room, and the API refuses them until the visit begins. The
   // screen says so and draws no form, instead of offering a save that ends in a 409 - a
   // dead button is worse than no button (owner, 2026-12-30).
-  const visitStarted =
-    visit !== undefined &&
-    new Date(
-      /[zZ]|[+-]\d\d:\d\d$/.test(visit.startsAt) ? visit.startsAt : `${visit.startsAt.replace(" ", "T")}Z`,
-    ).getTime() <= Date.now();
+  const visitStarted = visit !== undefined && visitHasStarted(visit.startsAt);
   const mayWrite = ownVisit && visitOpen && visitStarted;
 
   // The end of the visit is the doctor's own act, on the doctor's own route: the API
