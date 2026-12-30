@@ -33,3 +33,9 @@ test("anything else says the booking did not happen, never the reason code", () 
 test("an empty message is no message", () => {
   assert.equal(bookingRefusal("doctor_busy", "   "), "تعذّر الحجز. راجع الاختيارات والصلاحية.");
 });
+
+test("a second visit on the same day says what it is", () => {
+  // The desk cannot fix this by picking another time today, so a generic
+  // "check the choices" sentence sent them round the same loop.
+  assert.equal(bookingRefusal("already_booked_that_day", null), "له موعد آخر في اليوم نفسه. راجع مواعيده قبل الحجز.");
+});

@@ -16,5 +16,12 @@ export function bookingRefusal(reason, spoken) {
     return "الموعد اتاخد من حد تاني. اختر وقتًا غيره.";
   }
 
+  // One visit a day is the centre's rule, and the server refuses a second one with the
+  // appointment it found. The desk cannot fix that by picking another time today, so the
+  // sentence has to say what the refusal is about.
+  if (reason === "already_booked_that_day") {
+    return "له موعد آخر في اليوم نفسه. راجع مواعيده قبل الحجز.";
+  }
+
   return "تعذّر الحجز. راجع الاختيارات والصلاحية.";
 }
