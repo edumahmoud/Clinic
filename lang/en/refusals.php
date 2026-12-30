@@ -73,6 +73,7 @@ return [
     'attachment_too_large' => 'The file is larger than 50 MB. Reduce it and upload it again.',
     'unsupported_attachment_type' => 'An attachment must be an image or a PDF. Change the format and upload it again.',
     'not_the_record_author' => 'Files are added to a note you wrote, or to a note on your own visit.',
+    'visit_not_started' => 'The visit has not started: nothing is written on it before its time.',
     'not_allowed_to_read_record' => 'You cannot read this file: you have no treating relationship with this patient.',
     'medical_record_needs_content' => 'A record needs a diagnosis, notes, or both.',
     'clinical_access_refused' => 'Only the centre\'s doctors and the patient can read this.',

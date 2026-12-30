@@ -7,6 +7,7 @@ namespace App\Medical;
 use App\Authorization\ClinicalAccess;
 use App\Media\UploadedImage;
 use App\Support\ProviderSlug;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +28,18 @@ use Illuminate\Support\Str;
  */
 final class MedicalRecordAttachments
 {
+    /** The states a visit is finished in: nothing is written onto one of these. */
+    private const CLOSED_VISIT = [
+        'completed',
+        'no_show',
+        'cancelled',
+        'cancelled_by_patient',
+        'cancelled_by_provider',
+        'cancelled_by_platform',
+        'rescheduled',
+        'expired',
+    ];
+
     // The ceiling for a direct-to-storage upload: 50 MB.
     //
     // The number is no longer Vercel's. The browser sends the bytes straight to the
@@ -748,6 +761,24 @@ final class MedicalRecordAttachments
             || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
         ) {
             throw new MedicalRefused('not_the_record_author', 403);
+        }
+
+        // A file belongs to a visit that is open: a finished visit takes no new
+        // attachment - a lab result that arrives later is recorded on the next visit, not
+        // back-filled onto a closed one (owner, 2026-12-30) - and a visit that has not
+        // started yet has nothing to attach to.
+        $visit = DB::table('appointments')
+            ->where('id', (string) $record['appointment_id'])
+            ->first(['status', 'starts_at']);
+
+        $status = $visit === null ? '' : (string) $visit->status;
+
+        if (in_array($status, self::CLOSED_VISIT, true)) {
+            throw new MedicalRefused('visit_closed', 409);
+        }
+
+        if ($visit !== null && CarbonImmutable::parse((string) $visit->starts_at, 'UTC')->isFuture()) {
+            throw new MedicalRefused('visit_not_started', 409);
         }
 
         return $record;

@@ -41,6 +41,8 @@ export interface Visit {
   timezone: string;
   date: string;
   time: string;
+  /** The instant the visit starts, as the API stores it (UTC, `Y-m-d H:i:s`). */
+  startsAt: string;
   duration: number;
   status: AppointmentStatus;
   /**
@@ -227,6 +229,7 @@ const mapVisit = (row: ApiVisit): Visit => {
     timezone,
     date: visitDay(row.starts_at, timezone),
     time: clockIn(row.starts_at, timezone),
+    startsAt: row.starts_at,
     duration: row.duration_minutes,
     status: statusOf(row.status),
     confirmation: (row.confirmation_state === "confirmed" || row.confirmation_state === "confirmed_in_person" || row.confirmation_state === "not_confirmed" || row.confirmation_state === "cancelled"

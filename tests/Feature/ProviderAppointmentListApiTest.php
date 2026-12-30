@@ -137,7 +137,7 @@ final class ProviderAppointmentListApiTest extends TestCase
     /**
      * @return array{provider: string, branch: string, doctor: string, offering: string, patient: string, user: string}
      */
-    public function test_a_doctor_reads_only_their_own_visits_whatever_the_parameter_says(): void
+    public function test_a_doctor_reads_the_centres_visits_and_may_name_a_colleague(): void
     {
         $context = $this->context();
 
@@ -166,7 +166,9 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments');
 
         $response->assertOk();
-        $response->assertJsonCount(1, 'data');
+        // The centre's day is the centre's: the colleague's visit is on the list too,
+        // because a doctor reads every visit in the centre (owner, 2026-12-30).
+        $response->assertJsonCount(2, 'data');
         // The row carries the doctor's name; the profile id stays server-side, so the
         // row the doctor reads is the doctor's own by its name.
         $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
@@ -178,10 +180,11 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response->assertJsonPath('data.0.can.start', false);
         $response->assertJsonPath('data.0.can.complete', false);
 
-        // Naming the other doctor is refused, not quietly ignored.
+        // Naming a doctor is a filter, not a refusal: asking for the colleague's day
+        // answers with the colleague's visits.
         $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?doctor='.$otherDoctor)
-            ->assertForbidden()
-            ->assertJsonPath('reason', 'doctor_scope_forbidden');
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     }
 
     private function context(): array

@@ -56,6 +56,26 @@ final class MedicalRecordAttachmentApiTest extends TestCase
         $download->assertOk();
     }
 
+    public function test_a_completed_visit_takes_no_new_attachment(): void
+    {
+        $context = $this->context();
+
+        // The visit is closed: a lab result that arrives later belongs to the next visit,
+        // not back-filled onto this one (owner, 2026-12-30). The screen hides the button;
+        // this is the server refusing the write the button would have made.
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'completed']);
+
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 120, 'application/pdf'),
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'visit_closed');
+
+        $this->assertSame(0, DB::table('medical_record_attachments')->count());
+    }
+
     public function test_a_file_says_what_it_is_and_says_other_when_it_does_not(): void
     {
         $context = $this->context();
@@ -364,8 +384,10 @@ final class MedicalRecordAttachmentApiTest extends TestCase
             $doctor,
             $patient,
             null,
-            '2027-03-01 09:00:00',
-            '2027-03-01 09:30:00',
+            // A visit that has begun and is open: nothing is attached to a booking that
+            // has not happened, and nothing to a visit already closed.
+            '2026-12-01 09:00:00',
+            '2026-12-01 09:30:00',
         );
 
         $record = (string) Str::uuid();
