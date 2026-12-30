@@ -343,12 +343,23 @@ final class ProviderAppointmentController extends Controller
         $visit = (array) $row;
 
         // The branch that matters is the visit's, exactly as on the list.
+        //
+        // Reading one visit is the same question the list already answers: the desk and
+        // the phone line hold `operations`, the supervisor holds the provider, and a
+        // doctor reads a visit that is theirs. Requiring `operations` alone shut the
+        // doctor out of their own cancelled visit - a visit no live list carries - and
+        // the record then opened somebody else's. This is a read: what a person may do
+        // to the visit is still decided per action in `can`.
+        $access = new ProviderAccess((string) $user->id);
+        $actor = $this->actor($request);
+        $branchId = isset($visit['branch_id']) ? (string) $visit['branch_id'] : null;
+        $ownVisit = $actor['doctor_profile_id'] !== null
+            && (string) $actor['doctor_profile_id'] === (string) ($visit['doctor_profile_id'] ?? '');
+
         abort_unless(
-            (new ProviderAccess((string) $user->id))->mayActOnBranch(
-                $provider,
-                'operations',
-                isset($visit['branch_id']) ? (string) $visit['branch_id'] : null,
-            ),
+            $ownVisit
+                || $access->hasRole($provider, 'provider_supervisor')
+                || $access->mayActOnBranch($provider, 'operations', $branchId),
             403,
             'branch_scope_forbidden',
         );
