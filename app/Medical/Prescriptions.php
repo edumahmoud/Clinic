@@ -312,14 +312,6 @@ final class Prescriptions
         if (in_array((string) ($appointment['status'] ?? ''), ['completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_provider', 'rescheduled'], true)) {
             throw new MedicalRefused('visit_closed', 403);
         }
-
-        // A visit that has not begun takes no clinical write at all (owner, 2026-12-30):
-        // the note, the prescription and the files belong to a visit that is happening,
-        // not to a booking that is still ahead. A note prepared in advance is a note
-        // written on a visit that has not happened.
-        if (CarbonImmutable::parse((string) ($appointment['starts_at'] ?? 'now'), 'UTC')->isFuture()) {
-            throw new MedicalRefused('visit_not_started', 409);
-        }
     }
 
     /**
