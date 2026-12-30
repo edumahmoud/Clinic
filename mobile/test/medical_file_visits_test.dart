@@ -1,4 +1,3 @@
-import 'package:clinicflow/features/medical_file/ui/medical_file_visit_page.dart';
 import 'package:clinicflow/features/medical_file/ui/patient_file_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,11 +176,17 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
+    // The newest visit is open on arrival: the row opens where it stands, and the
+    // patient reads the prescription without leaving the file (owner, 2026-12-30).
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
+
+    // Tapping the row closes it, and tapping again opens it: one row at a time.
     await tester.tap(find.text('د. محمود جميل'));
     await settle(tester);
+    expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
 
-    expect(find.byType(MedicalFileVisitPage), findsOneWidget);
-    // The visit is on its own page, with the honest line about the note.
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
     expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsOneWidget);
     // The prescription is a table: headers, the drug, its numbers, its sentence.
     expect(find.text('الدواء'), findsOneWidget);
@@ -227,10 +232,7 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
-    await tester.tap(find.text('د. محمود جميل'));
-    await settle(tester);
-
-    expect(find.byType(MedicalFileVisitPage), findsOneWidget);
+    // Open on arrival, in place: the note and the file are both on the file's screen.
     expect(find.text('تسوس ضرس'), findsOneWidget);
     expect(find.text('حشو ومراجعة بعد أسبوع'), findsOneWidget);
     expect(find.text('xray.jpg'), findsOneWidget);
