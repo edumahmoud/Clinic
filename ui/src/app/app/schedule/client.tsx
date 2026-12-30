@@ -4,7 +4,7 @@ import { CalendarRange, Clock3, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Avatar, EmptyState, PageHeader, ToneBadge } from "@/components/ui";
+import { Avatar, EmptyState, Modal, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useCatalogue, useDoctorWeek } from "@/lib/centre";
 import { DayGrid } from "@/components/day-grid";
@@ -68,16 +68,15 @@ export default function SchedulePage() {
   // stays booked; what was on sale stops being on sale.
   const [retiring, setRetiring] = useState(false);
   const [retireNote, setRetireNote] = useState<string | null>(null);
+  // Withdrawing a published week is asked in the console's own words, not the browser's:
+  // a native confirm cannot be styled, cannot be read in Arabic, and looks like a page
+  // error rather than the centre's own decision.
+  const [askingRetire, setAskingRetire] = useState(false);
 
   const retireWeek = async (): Promise<void> => {
     if (selected === null || providerId === null) return;
 
-    const sure = window.confirm(
-      "سحب الأسبوع يعني ألا يُحجز للطبيب وقت جديد من الآن. المواعيد المحجوزة تبقى كما هي. أسحب؟",
-    );
-
-    if (!sure) return;
-
+    setAskingRetire(false);
     setRetiring(true);
     setRetireNote(null);
 
@@ -214,7 +213,7 @@ export default function SchedulePage() {
             ) : (
               <button
                 type="button"
-                onClick={() => void retireWeek()}
+                onClick={() => setAskingRetire(true)}
                 disabled={retiring || week === null || week.branches.length === 0}
                 className="ms-auto rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted-strong)] disabled:opacity-40"
               >
@@ -284,6 +283,27 @@ export default function SchedulePage() {
           )}
         </div>
       )}
+
+      <Modal
+        open={askingRetire}
+        onClose={() => setAskingRetire(false)}
+        title="سحب الأسبوع"
+        subtitle={doctor === undefined ? undefined : `${doctor.name} · ${doctor.specialty}`}
+        footer={
+          <>
+            <button type="button" onClick={() => setAskingRetire(false)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={retiring} onClick={() => void retireWeek()} className="btn btn-primary btn-sm">
+              {retiring ? "جارٍ السحب…" : "اسحب الأسبوع"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-[13px] leading-6 text-[var(--ink-soft)]">
+          سحب الأسبوع يعني ألا يُحجز للطبيب وقت جديد من الآن. المواعيد المحجوزة تبقى كما هي.
+        </p>
+      </Modal>
 
       <p className="mt-4">
         <Link
