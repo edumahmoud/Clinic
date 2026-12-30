@@ -244,10 +244,12 @@ final class MedicalRecordDirectUploadApiTest extends TestCase
             $patient,
             null,
             // A visit that has begun and is open: nothing is attached to a booking that
-            // has not happened, and nothing to a visit already closed.
+            // has not happened, and nothing to a visit already closed. The patient
+            // arrived, so the visit is in the record as well as open for its files.
             '2026-12-01 09:00:00',
             '2026-12-01 09:30:00',
         );
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
 
         $record = (string) Str::uuid();
         DB::table('medical_records')->insert([
