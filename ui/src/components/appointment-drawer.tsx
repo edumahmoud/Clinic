@@ -11,7 +11,7 @@ import { RecordMoney } from "@/components/money";
 import { dayHeading, dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { canCollectMoney } from "@/lib/permissions";
 import { transition, type Visit } from "@/lib/visits";
-import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
+import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, confirmInPerson, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
 import { clockWords, confirmationMessage, noShowMessage, rescheduleMessage } from "@/lib/whatsapp.js";
@@ -50,6 +50,11 @@ const CANCEL_REASONS: Record<Exclude<CancelChoice, "other">, string> = {
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
   booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#8a6524" },
   confirmed: { label: "مؤكد هاتفيًا", note: "المريض أكد حضوره في المكالمة.", tone: "var(--brand)" },
+  confirmed_in_person: {
+    label: "مؤكد في المركز",
+    note: "سجّل الاستقبال حضوره في المركز. لم تُجرَ مكالمة.",
+    tone: "var(--brand)",
+  },
   not_confirmed: { label: "لم يتم التأكيد", note: "تمت المكالمة ولم يؤكد المريض حضوره.", tone: "#a8432f" },
   cancelled: { label: "أُلغي هاتفيًا", note: "المريض ألغى الموعد في المكالمة.", tone: "#a8432f" },
 };
@@ -602,6 +607,11 @@ export function AppointmentDrawer({
   const canConfirm = allow("confirm_booking", openCall);
   const canNotConfirmed = allow("not_confirmed", openCall);
 
+  // The desk's own confirmation: the person is here, so no call is recorded. The API
+  // answers it per row - the desk's grants (`booking`/`operations`), a live visit, and
+  // not one already recorded in person.
+  const canConfirmInPerson = allow("confirm_in_person", false);
+
   // The API answers this per row: the centre's manager, on any visit still cancellable.
   const canManagerCancel = allow("cancel_booking_manager", false);
 
@@ -651,6 +661,24 @@ export function AppointmentDrawer({
     }
   };
 
+  // Recording that the person is here. It is not the call centre's answer: nothing is
+  // claimed, nobody is called, and the row keeps the name of whoever pressed this.
+  const confirmAtDesk = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    setCalling(true);
+    setFailure(null);
+
+    try {
+      await confirmInPerson(providerId, appointment.id);
+      onMove();
+    } catch (error) {
+      setFailure(refusalMessage(error) ?? "تعذّر تسجيل التأكيد في المركز. حدّث الصفحة وحاول مرة أخرى.");
+    } finally {
+      setCalling(false);
+    }
+  };
+
   // A claim held by someone else is not this person's to press: the sheet names the
   // holder and how long he has had it, and offers one action - the takeover - to whoever
   // manages the team. Everyone else sees the name and nothing to press.
@@ -674,6 +702,26 @@ export function AppointmentDrawer({
     : heldByOther
       ? `${appointment.ownerName === "" ? "موظف آخر" : appointment.ownerName}${heldFor === null ? "" : `، ${heldFor}`}`
       : "لم يُسند إلى أحد";
+
+  // The in-person state has no call and no claim: the honest line is who recorded it and
+  // how long ago, not who holds a call nobody made.
+  const recordedAgo = ((): string | null => {
+    if (appointment.recordedAt === null) return null;
+
+    const at = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(appointment.recordedAt) ? appointment.recordedAt : `${appointment.recordedAt.replace(" ", "T")}Z`);
+    const minutes = Math.max(0, Math.round((Date.now() - at.getTime()) / 60_000));
+
+    if (minutes < 1) return "منذ لحظات";
+    if (minutes < 60) return `منذ ${minutes} دقيقة`;
+
+    const hours = Math.round(minutes / 60);
+
+    return hours < 24 ? `منذ ${hours} ساعة` : `منذ ${Math.round(hours / 24)} يوم`;
+  })();
+  const recordedBy =
+    appointment.confirmation === "confirmed_in_person"
+      ? `${appointment.recordedByName === "" ? "موظف" : appointment.recordedByName}${recordedAgo === null ? "" : `، ${recordedAgo}`}`
+      : owner;
 
   const takeOver = async (): Promise<void> => {
     if (providerId === null) return;
@@ -769,6 +817,23 @@ export function AppointmentDrawer({
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[var(--ink)]/45 backdrop-blur-[2px]" onClick={onClose} />
 
       <aside className="absolute inset-y-0 left-0 flex w-full max-w-[520px] flex-col overflow-hidden bg-[var(--surface)] shadow-[0_0_70px_-25px_rgba(11,35,33,.45)]">
+        {canConfirmInPerson ? (
+          <section className="shrink-0 border-b border-[var(--line-soft)] px-5 py-3">
+            <p className="mb-2 text-[14px] font-semibold text-[var(--ink)]">الحضور في المركز</p>
+            <p className="mb-2 text-[12px] leading-5 text-[var(--muted)]">
+              المريض حاضر في المركز. يُسجَّل التأكيد باسمك ووقته، ولا يُقال إن مكالمة جرت.
+            </p>
+            <button
+              type="button"
+              disabled={calling}
+              onClick={() => void confirmAtDesk()}
+              className="rounded-[4px] bg-[var(--brand)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--alert)] disabled:opacity-40"
+            >
+              {calling ? "جارٍ التسجيل…" : "مؤكد في المركز"}
+            </button>
+          </section>
+        ) : null}
+
         {canCall && openCall && (canConfirm || canNotConfirmed) ? (
           <section className="shrink-0 border-b border-[var(--line-soft)] px-5 py-3">
             <p className="mb-2 text-[14px] font-semibold text-[var(--ink)]">المكالمة</p>
@@ -1007,7 +1072,7 @@ export function AppointmentDrawer({
           </div>
 
           <div className="py-4">
-            <p className="text-[14px] font-semibold text-[var(--ink)]">تأكيد المكالمة</p>
+            <p className="text-[14px] font-semibold text-[var(--ink)]">تأكيد الحضور</p>
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="text-[12px] text-[var(--muted)]">حالة الحجز</span>
               <span className="text-[12px] font-semibold" style={{ color: confirmation.tone }}>
@@ -1016,8 +1081,10 @@ export function AppointmentDrawer({
             </div>
             <p className="mt-1.5 text-[12px] leading-5 text-[var(--muted)]">{confirmation.note}</p>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--line-soft)] pt-2">
-              <span className="text-[12px] text-[var(--muted)]">المسؤول عن المكالمة</span>
-              <span className="text-[12px] font-semibold text-[var(--ink-soft)]">{owner}</span>
+              <span className="text-[12px] text-[var(--muted)]">
+                {appointment.confirmation === "confirmed_in_person" ? "سجّل التأكيد" : "المسؤول عن المكالمة"}
+              </span>
+              <span className="text-[12px] font-semibold text-[var(--ink-soft)]">{recordedBy}</span>
             </div>
           </div>
 

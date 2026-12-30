@@ -1263,6 +1263,19 @@ export const correctMedicalRecord = async (
   body: { diagnosis: string; notes: string },
 ): Promise<unknown> => send(`providers/${providerId}/medical-records/${recordId}/corrections`, "POST", body);
 
+/**
+ * Records a confirmation without a call: the person is at the centre.
+ *
+ * The call centre's route is the phone's, and it refuses a booking the desk took in
+ * person because no call was ever made. This one says what actually happened, and the
+ * record keeps the name of whoever pressed it.
+ */
+export const confirmInPerson = async (
+  providerId: string,
+  appointmentId: string,
+): Promise<{ confirmation_state?: string; previous?: string }> =>
+  send(`providers/${providerId}/appointments/${appointmentId}/confirmed-in-person`, "POST");
+
 export const confirmBooking = async (
   providerId: string,
   appointmentId: string,

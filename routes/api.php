@@ -489,6 +489,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/appointments/{appointment}/not-confirmed', [ProviderAppointmentController::class, 'markNotConfirmed'])
                 ->middleware('throttle:30,1')
                 ->name('providers.appointments.not-confirmed');
+            // Confirmed at the door, not on the phone: the desk's own answer, recorded as
+            // itself so the row never says a call happened when none did.
+            Route::post('providers/{provider}/appointments/{appointment}/confirmed-in-person', [ProviderAppointmentController::class, 'confirmInPerson'])
+                ->middleware(['provider.capability:booking,operations', 'throttle:30,1'])
+                ->name('providers.appointments.confirmed-in-person');
             // Moving a visit is the desk's act, and this is the desk's door: the grant
             // is the one on the visit's own branch, and the move lands مؤكد because a
             // person on the phone already agreed the new time.

@@ -33,8 +33,15 @@ export interface Visit {
   time: string;
   duration: number;
   status: AppointmentStatus;
-  /** The confirmation call's answer: booked until the call centre decides. */
-  confirmation: "booked" | "confirmed" | "not_confirmed" | "cancelled";
+  /**
+   * How the visit was confirmed: `booked` until somebody says so, `confirmed` for a
+   * phone call, `confirmed_in_person` for a person who was at the desk - a record that
+   * never claims a call that did not happen.
+   */
+  confirmation: "booked" | "confirmed" | "confirmed_in_person" | "not_confirmed" | "cancelled";
+  /** Who recorded that confirmation, and when: the desk for an in-person one. */
+  recordedByName: string;
+  recordedAt: string | null;
   /** The employee who took this call, and whether that is the signed-in one. */
   claimedByMe: boolean;
   hasOwner: boolean;
@@ -107,6 +114,9 @@ interface ApiVisit {
   /** Who holds the call, and since when: the API's own fields, null when unheld. */
   confirmation_owner_name?: string | null;
   confirmation_claimed_at?: string | null;
+  /** Who recorded the confirmation itself, and when: the desk for an in-person one. */
+  confirmation_updated_by_name?: string | null;
+  confirmation_updated_at?: string | null;
   checked_in_at?: string | null;
   needs_outcome?: boolean;
   started_at?: string | null;
@@ -190,9 +200,11 @@ const mapVisit = (row: ApiVisit): Visit => {
     time: clockIn(row.starts_at, timezone),
     duration: row.duration_minutes,
     status: statusOf(row.status),
-    confirmation: (row.confirmation_state === "confirmed" || row.confirmation_state === "not_confirmed" || row.confirmation_state === "cancelled"
+    confirmation: (row.confirmation_state === "confirmed" || row.confirmation_state === "confirmed_in_person" || row.confirmation_state === "not_confirmed" || row.confirmation_state === "cancelled"
       ? row.confirmation_state
-      : "booked") as "booked" | "confirmed" | "not_confirmed" | "cancelled",
+      : "booked") as "booked" | "confirmed" | "confirmed_in_person" | "not_confirmed" | "cancelled",
+    recordedByName: row.confirmation_updated_by_name ?? "",
+    recordedAt: row.confirmation_updated_at ?? null,
     claimedByMe: row.confirmation_claimed_by_me === true,
     hasOwner: typeof row.confirmation_owner_user_id === "string" && row.confirmation_owner_user_id !== "",
     ownerName: row.confirmation_owner_name ?? "",
