@@ -4,7 +4,7 @@
 
 const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
   'en': <String, String>{
-    "app.name": "ClinicFlow",
+    "app.name": "Clinic",
     "app.tagline": "Healthcare platform · Egypt",
     "auth.signIn": "Sign in",
     "auth.signInSubtitle": "Sign in with your mobile number and password",
@@ -543,7 +543,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "profile.photoTitle": "Your photo",
   },
   'ar': <String, String>{
-    "app.name": "ClinicFlow",
+    "app.name": "Clinic",
     "app.tagline": "منصة الرعاية الصحية · مصر",
     "auth.signIn": "تسجيل الدخول",
     "auth.signInSubtitle": "سجّل الدخول برقم هاتفك وكلمة المرور",
@@ -1079,7 +1079,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "profile.photoTitle": "صورتك",
   },
   'ar-EG': <String, String>{
-    "app.name": "ClinicFlow",
+    "app.name": "Clinic",
     "app.tagline": "منصة الرعاية الصحية · مصر",
     "auth.signIn": "تسجيل الدخول",
     "auth.signInSubtitle": "ادخل برقم موبايلك وكلمة المرور",

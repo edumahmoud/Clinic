@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The name under the icon. Arabic is the app's own name; the values-ar
-         copy below keeps an English phone from showing Arabic text it cannot
-         shape. -->
-    <string name="app_name">ClinicFlow</string>
+    <!-- The name under the icon, and the only place it is written: the neutral
+         app names no centre and carries no product name of its own until the
+         owner picks one. Change this line and the label follows on every phone. -->
+    <string name="app_name">Clinic</string>
 </resources>
