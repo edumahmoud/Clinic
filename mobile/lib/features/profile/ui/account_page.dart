@@ -103,14 +103,14 @@ class _AccountPageState extends State<AccountPage> {
                 SliverToBoxAdapter(
                   child: _AccountHeaderStill(
                     name: user?.name ?? '',
-                    photoUrl: user?.photoUrl ?? patient?.photoUrl,
+                    photoUrl: patient?.photoUrl ?? user?.photoUrl,
                     title: l10n.t('account.title'),
                   ),
                 ),
               if (_canCollapse)
                 _AccountHeaderSliver(
                   name: user?.name ?? '',
-                  photoUrl: user?.photoUrl ?? patient?.photoUrl,
+                  photoUrl: patient?.photoUrl ?? user?.photoUrl,
                   title: l10n.t('account.title'),
                 ),
               SliverPadding(
@@ -526,7 +526,7 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
     final l10n = L10n.of(context);
     final session = AppScope.of(context).session;
     final messenger = ScaffoldMessenger.of(context);
-    final bool hasPhoto = ((_session?.user?.photoUrl ?? widget.photoUrl) ?? '')
+    final bool hasPhoto = ((widget.photoUrl ?? _session?.user?.photoUrl) ?? '')
         .trim()
         .isNotEmpty;
 
@@ -660,7 +660,10 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final String? photo = _session?.user?.photoUrl ?? widget.photoUrl;
+    // What the page worked out, first: the patient's own picture. The account's
+    // address is one an image widget cannot authenticate against, so it is the
+    // second answer and not the first.
+    final String? photo = widget.photoUrl ?? _session?.user?.photoUrl;
     return Semantics(
       button: true,
       label: l10n.t('profile.changePhoto'),
