@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Internal;
 
 use App\Http\Controllers\Controller;
+use App\Notifications\AppointmentReminders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -38,10 +39,22 @@ final class ScheduleRunController extends Controller
         $exitCode = Artisan::call('schedule:run');
         $output = trim(Artisan::output());
 
+        // The scheduler runs its commands as separate processes with their output
+        // discarded, so a run that queued nothing and a run that died look the same
+        // from outside. The door answers with what the reminder pass itself saw.
+        $reminders = null;
+
+        try {
+            $reminders = app(AppointmentReminders::class)->sendDue();
+        } catch (\Throwable $failure) {
+            $reminders = ['error' => $failure::class.': '.$failure->getMessage()];
+        }
+
         return response()->json([
             'ran' => true,
             'exit_code' => $exitCode,
             'output' => $output === '' ? [] : preg_split('/\r\n|\r|\n/', $output),
+            'reminders' => $reminders,
         ]);
     }
 }
