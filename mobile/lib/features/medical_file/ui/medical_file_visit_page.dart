@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../appointments/models/appointment.dart';
 import '../../appointments/models/prescription.dart';
 import '../data/medical_file.dart';
+import 'attachment_viewer.dart';
 
 /// One visit of the patient's file, on a page of its own.
 ///
@@ -135,33 +136,12 @@ class MedicalFileVisitPage extends StatelessWidget {
                     l10n.t('medicalFile.noAttachments'),
                     style: const TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
+                // The same tile the file used before the visit had a page of
+                // its own: the kind, the name, its own first picture, and a tap
+                // that opens it - the picture with zoom and pan, a PDF in the
+                // app's reader.
                 for (final MedicalRecordAttachment file in visit.attachments)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      children: <Widget>[
-                        const Icon(
-                          Icons.attach_file,
-                          size: 15,
-                          color: AppColors.muted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            file.filename,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        Text(
-                          l10n.t(file.kindKey),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  AttachmentTile(attachment: file),
               ],
             ),
           ],

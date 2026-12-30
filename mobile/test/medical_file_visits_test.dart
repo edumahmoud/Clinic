@@ -1,3 +1,4 @@
+import 'package:clinicflow/features/medical_file/ui/attachment_viewer.dart';
 import 'package:clinicflow/features/medical_file/ui/patient_file_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -136,6 +137,7 @@ void main() {
                   'mime_type': 'image/jpeg',
                   'byte_size': 1200,
                   'kind': 'imaging',
+                  'download_url': 'https://files.test/f1.jpg',
                 },
               ],
             },
@@ -253,6 +255,7 @@ void main() {
                   'mime_type': 'image/jpeg',
                   'byte_size': 1200,
                   'kind': 'imaging',
+                  'download_url': 'https://files.test/f1.jpg',
                 },
               ],
             },
@@ -277,5 +280,70 @@ void main() {
     expect(find.text('xray.jpg'), findsOneWidget);
     expect(find.text('أشعة'), findsOneWidget);
     expect(find.text('لم تُكتب ملاحظة لهذه الزيارة.'), findsNothing);
+
+    // The file is a control, not a line: the page it opens is the viewer the
+    // file had before the visit moved onto a page of its own.
+    expect(find.byType(AttachmentTile), findsOneWidget);
+    await tester.tap(find.byType(AttachmentTile));
+    await settle(tester);
+
+    expect(find.byType(AttachmentViewerPage), findsOneWidget);
+    // A picture opens with zoom and pan, and the download beside it.
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AttachmentViewerPage),
+        matching: find.byIcon(Icons.download_outlined),
+      ),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('a PDF on the visit page is a control too', (tester) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final FakeBackend backend = FakeBackend()
+      ..medicalVisits = <Map<String, dynamic>>[
+        visit(
+          id: 'a3',
+          startsAt: '2026-12-27T10:00:00+02:00',
+          records: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'r3',
+              'diagnosis': 'التهاب',
+              'notes': 'راحة ومضاد',
+              'attachments': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'f3',
+                  'filename': 'lab.pdf',
+                  'mime_type': 'application/pdf',
+                  'byte_size': 4200,
+                  'kind': 'lab',
+                  'download_url': 'https://files.test/f3.pdf',
+                },
+              ],
+            },
+          ],
+        ),
+      ];
+
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(harness.screen(const PatientFilePage()));
+    await settle(tester);
+
+    await tester.tap(find.text('د. محمود جميل'));
+    await settle(tester);
+
+    expect(find.text('lab.pdf'), findsOneWidget);
+    expect(find.text('تحاليل'), findsOneWidget);
+    expect(
+      tester.widget<InkWell>(
+        find.ancestor(of: find.text('lab.pdf'), matching: find.byType(InkWell)),
+      ).onTap,
+      isNotNull,
+    );
   });
 }
