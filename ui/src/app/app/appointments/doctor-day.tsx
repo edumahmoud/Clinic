@@ -41,7 +41,9 @@ export default function DoctorDay() {
       // The visit has begun, so the reason the doctor pressed the button is the note he
       // is about to write: the record opens on this visit, not on the first row of a
       // list he then has to find it in.
-      router.push(`/app/records?visit=${encodeURIComponent(row.id)}`);
+      // The visit's own day travels with it: the record reads that day's visits, and a
+      // start that dropped the day landed the doctor on whichever row today had.
+      router.push(`/app/records?visit=${encodeURIComponent(row.id)}&date=${encodeURIComponent(row.date)}`);
     } catch (problem) {
       setFailure(problem instanceof Error ? problem.message : "تعذر بدء الزيارة");
     } finally {
