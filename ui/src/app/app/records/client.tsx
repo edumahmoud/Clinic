@@ -4,9 +4,10 @@ import { VISIT_COUNT, counted, visitState } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { useSession } from "@/components/session";
+import { todayInBranch } from "@/lib/days";
 import { time12 } from "@/lib/format";
 import { VisitRecord } from "@/components/visit-record";
-import { useTodayVisits, type Visit } from "@/lib/visits";
+import { useDayVisits, useTodayVisits, type Visit } from "@/lib/visits";
 import { recordTarget, recordsScope } from "@/lib/records-scope";
 
 /**
@@ -21,6 +22,11 @@ export default function RecordsPage() {
   const { providerId, branchId, profile } = useSession();
   const { visits, state, staleSince, reload } = useTodayVisits(providerId, branchId);
   const [selected, setSelected] = useState<string | null>(null);
+  // The day the requested visit belongs to, when the screen was sent to one that is not
+  // today's: a visit checked in early, or one being written up after the fact, is still
+  // the doctor's own visit and the record is where it is read.
+  const [day, setDay] = useState<string | null>(null);
+  const other = useDayVisits(providerId, day ?? todayInBranch(), branchId, day !== null);
 
   // A screen that was sent to a visit opens that visit: the doctor pressed start on it,
   // so the note, the files and the prescription are about that visit and not about
@@ -30,8 +36,12 @@ export default function RecordsPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const wanted = new URLSearchParams(window.location.search).get("visit");
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("visit");
     if (wanted === null || wanted === "") return;
+
+    const wantedDay = params.get("date");
+    if (wantedDay !== null && wantedDay !== "" && wantedDay !== todayInBranch()) setDay(wantedDay);
 
     setSelected(wanted);
     window.history.replaceState(null, "", "/app/records");
@@ -42,7 +52,10 @@ export default function RecordsPage() {
   // else's visit shows a read-only screen to the one person who could have written it.
   const doctorProfileId = profile?.doctorProfileId ?? null;
   // The rule lives in `lib/records-scope.js` so a test can hold it to account.
-  const mine = recordsScope(visits, doctorProfileId) as Visit[];
+  // Today's visits plus, when the screen was sent to another day, that day's: the pool
+  // the requested visit is looked for in.
+  const pool = day === null ? visits : [...visits, ...other.visits];
+  const mine = recordsScope(pool, doctorProfileId) as Visit[];
 
   // The visit the screen was sent to, if it is one this member may see; otherwise the
   // screen's own first choice.

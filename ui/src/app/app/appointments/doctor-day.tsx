@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock3, Play, RefreshCw } from "lucide-react";
+import { Clock3, FileText, Play, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PageHeader, StatusBadge } from "@/components/ui";
@@ -114,18 +114,28 @@ export default function DoctorDay() {
                     <StatusBadge status={row.status} />
                   </td>
                   <td className="px-3 py-2.5">
-                    {row.canStart ? (
+                    <div className="flex items-center gap-1.5">
+                      {/* Any of the doctor's own visits opens, whatever its day: the row
+                          carries the day so the record can read that day's visits and find
+                          it, instead of falling back to whichever row today had. */}
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={busy === row.id}
-                        onClick={() => void start(row)}
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => router.push(`/app/records?visit=${encodeURIComponent(row.id)}&date=${encodeURIComponent(row.date)}`)}
                       >
-                        <Play size={14} /> بدء الزيارة
+                        <FileText size={14} /> فتح الزيارة
                       </button>
-                    ) : (
-                      <span className="text-[12px] text-[var(--muted)]">—</span>
-                    )}
+                      {row.canStart ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={busy === row.id}
+                          onClick={() => void start(row)}
+                        >
+                          <Play size={14} /> بدء الزيارة
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
