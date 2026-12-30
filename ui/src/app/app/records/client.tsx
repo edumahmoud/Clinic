@@ -67,7 +67,12 @@ export default function RecordsPage() {
   // and nobody wrote up, is the same non-event as a missed one. The record lists the
   // visit that began - arrived, in the room, or closed as done (owner, 2026-12-30).
   const BEGAN = ["checked_in", "in_progress", "completed"];
-  const started = (row: Visit): boolean => BEGAN.includes(row.status);
+  const started = (row: Visit): boolean => {
+    if (!BEGAN.includes(row.status)) return false;
+    const at = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(row.startsAt) ? row.startsAt : `${row.startsAt.replace(" ", "T")}Z`).getTime();
+
+    return Number.isNaN(at) || at <= Date.now();
+  };
   // A missed visit has nothing behind it either, and the appointments screens are where
   // that fact is useful (owner, 2026-12-30).
   const listed = (recordsScope(pool, doctorProfileId) as Visit[]).filter(

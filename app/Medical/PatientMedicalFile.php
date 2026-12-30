@@ -55,6 +55,10 @@ final class PatientMedicalFile
             // 2026-12-30). What the record lists is the visit that began: the patient
             // arrived, was seen, or the visit was written up as done.
             ->whereIn('a.status', ['checked_in', 'in_progress', 'completed', 'no_show'])
+            // Both halves are asked, because either one alone lies: a status of arrived on
+            // a visit dated next week is a desk that pressed the wrong button, and a time
+            // that has passed on a visit nobody arrived for is a booking nobody came to.
+            ->where('a.starts_at', '<=', now())
             // The file a doctor opens at their own centre is the centre's whole file: the
             // visits of every colleague, not only their own. Opening it at all is the rule
             // in ClinicalAccess and does not change here - this is what the doctor sees
