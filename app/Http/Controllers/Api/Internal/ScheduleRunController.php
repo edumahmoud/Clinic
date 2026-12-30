@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Internal;
 
+use App\Booking\UnrecordedVisits;
 use App\Http\Controllers\Controller;
 use App\Notifications\AppointmentReminders;
+use App\Notifications\VisitDayNotices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -39,22 +41,35 @@ final class ScheduleRunController extends Controller
         $exitCode = Artisan::call('schedule:run');
         $output = trim(Artisan::output());
 
-        // The scheduler runs its commands as separate processes with their output
-        // discarded, so a run that queued nothing and a run that died look the same
-        // from outside. The door answers with what the reminder pass itself saw.
-        $reminders = null;
+        // The scheduler runs its commands as separate processes, and this host freezes
+        // the invocation once it has answered: the child is cut before it finishes, so
+        // a pass that writes rows writes none and still reads DONE. The three passes
+        // whose work is a row - the reminder, the day notice, the visit nobody recorded
+        // - therefore run here, inside the request, where they are allowed to finish.
+        // Each is safe to run twice: the row it writes is what stops the second one.
+        $ran = [];
+
+        foreach ([
+            'reminders' => AppointmentReminders::class,
+            'day_notices' => VisitDayNotices::class,
+        ] as $name => $pass) {
+            try {
+                $ran[$name] = app($pass)->sendDue();
+            } catch (\Throwable $failure) {
+                $ran[$name] = ['error' => $failure::class.': '.$failure->getMessage()];
+            }
+        }
 
         try {
-            $reminders = app(AppointmentReminders::class)->sendDue();
+            $ran['unrecorded'] = app(UnrecordedVisits::class)->closeDue();
         } catch (\Throwable $failure) {
-            $reminders = ['error' => $failure::class.': '.$failure->getMessage()];
+            $ran['unrecorded'] = ['error' => $failure::class.': '.$failure->getMessage()];
         }
 
         return response()->json([
             'ran' => true,
             'exit_code' => $exitCode,
             'output' => $output === '' ? [] : preg_split('/\r\n|\r|\n/', $output),
-            'reminders' => $reminders,
-        ]);
+        ] + $ran);
     }
 }
