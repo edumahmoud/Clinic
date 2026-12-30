@@ -75,6 +75,7 @@ const TONE: Record<string, "green" | "amber" | "coral" | "sky" | "violet" | "gra
 const CONFIRMATION_LABEL: Record<string, string> = {
   booked: "محجوز",
   confirmed: "مؤكد",
+  confirmed_in_person: "مؤكد في المركز",
   not_confirmed: "لم يرد",
   cancelled: "ملغي",
 };
@@ -82,6 +83,7 @@ const CONFIRMATION_LABEL: Record<string, string> = {
 const CONFIRMATION_TONE: Record<string, "green" | "amber" | "coral" | "gray"> = {
   booked: "gray",
   confirmed: "green",
+  confirmed_in_person: "green",
   not_confirmed: "amber",
   cancelled: "coral",
 };

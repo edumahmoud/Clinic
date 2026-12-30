@@ -258,7 +258,13 @@ export function DayGrid({
                       )}
                       {tall < 76 ? null : (
                         <p className="mt-0.5 text-[12px] text-[var(--muted)]">
-                          {visit.confirmation === "confirmed" ? "مؤكد" : visit.confirmation === "not_confirmed" ? "لم يرد" : "محجوز"}
+                          {visit.confirmation === "confirmed"
+                            ? "مؤكد"
+                            : visit.confirmation === "confirmed_in_person"
+                              ? "في المركز"
+                              : visit.confirmation === "not_confirmed"
+                                ? "لم يرد"
+                                : "محجوز"}
                         </p>
                       )}
                     </button>

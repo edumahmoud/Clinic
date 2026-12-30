@@ -108,7 +108,9 @@ function CentreAppointments() {
   const scoped = useMemo(
     () =>
       (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)).filter(
-        (item) => item.confirmation === "confirmed",
+        // Confirmed either way: a call, or the person standing at the desk. Both are a
+        // confirmed diary entry; only the record of how says which one it was.
+        (item) => item.confirmation === "confirmed" || item.confirmation === "confirmed_in_person",
       ),
     [visits, branchId],
   );
@@ -200,6 +202,11 @@ function CentreAppointments() {
             { id: "all", label: "الكل", count: visits.length },
             { id: "booked", label: "بانتظار مكالمة", count: visits.filter((visit) => visit.confirmation === "booked").length },
             { id: "confirmed", label: "مؤكد", count: visits.filter((visit) => visit.confirmation === "confirmed").length },
+            {
+              id: "confirmed_in_person",
+              label: "مؤكد في المركز",
+              count: visits.filter((visit) => visit.confirmation === "confirmed_in_person").length,
+            },
             { id: "not_confirmed", label: "لم يرد", count: visits.filter((visit) => visit.confirmation === "not_confirmed").length },
           ].map((entry) => (
             <button

@@ -31,6 +31,8 @@ import {
 const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
   booked: "لم يُتصل بعد",
   confirmed: "مؤكد",
+  // A person at the desk, not a call: the queue says so rather than calling it a call.
+  confirmed_in_person: "مؤكد في المركز",
   not_confirmed: "لم يتم التأكيد",
   cancelled: "ملغي",
 };
@@ -38,6 +40,7 @@ const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
 const CONFIRMATION_TONE: Record<Visit["confirmation"], "gray" | "green" | "amber" | "coral"> = {
   booked: "gray",
   confirmed: "green",
+  confirmed_in_person: "green",
   not_confirmed: "amber",
   cancelled: "coral",
 };
