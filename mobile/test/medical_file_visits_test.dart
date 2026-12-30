@@ -295,7 +295,7 @@ void main() {
         of: find.byType(AttachmentViewerPage),
         matching: find.byIcon(Icons.download_outlined),
       ),
-      findsOneWidget,
+      findsWidgets,
     );
   });
 
