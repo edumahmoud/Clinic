@@ -152,6 +152,10 @@ export default function CallsPage() {
   // one list everybody on the phone line shares. «الكل» is gone - it was the same list
   // with the claimed rows left in, which is what the employee chips already answer.
   const [holder, setHolder] = useState<string>("free");
+  // Two jobs share this screen now: the calls themselves, and the days the doctors asked
+  // the patient to come back on. The follow-ups used to be a strip above the list, which
+  // pushed the list down by however many patients were waiting on a ring.
+  const [pane, setPane] = useState<"calls" | "followups">("calls");
   const [selected, setSelected] = useState<Visit | null>(null);
 
   // The capabilities the list names are the API's own strings; the profile holds the
@@ -319,10 +323,36 @@ export default function CallsPage() {
           someone's hands: the queue it is reading was true at the time printed below. */}
       <DataNotice state={state} onRetry={reload} what="مكالمات التأكيد" />
 
+      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
+        {[
+          { key: "calls" as const, label: "تأكيد الحجز", count: visible.length },
+          {
+            key: "followups" as const,
+            label: "متابعات الأطباء",
+            count: followUps.followUps.filter((entry) => entry.state !== "cancelled").length,
+          },
+        ].map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            onClick={() => setPane(entry.key)}
+            aria-pressed={pane === entry.key}
+            className={
+              pane === entry.key
+                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[14px] font-semibold text-[var(--ink)]"
+                : "inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
+            }
+          >
+            {entry.label}
+            <span className="tabular-nums text-[12px]">{entry.count}</span>
+          </button>
+        ))}
+      </div>
+
       {/* A patient asking for another time is work for this desk, not for a screen of its
           own: it sits above the calls, and it disappears when nobody is waiting. The visit
           has not moved while it is here - «موافق» is what moves it. */}
-      {moves.requests.length === 0 ? null : (
+      {pane !== "calls" || moves.requests.length === 0 ? null : (
         <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-[var(--ink)]">طلبات تغيير الموعد</h2>
@@ -371,7 +401,7 @@ export default function CallsPage() {
       {/* The doctor's follow-up days. The doctor asked the patient to come back on a day;
           nobody has booked it, so it is the phone line's work: ring, then book, or say why
           the patient is not coming. */}
-      {followUps.followUps.length === 0 && !followUps.failed ? null : (
+      {pane !== "followups" || (followUps.followUps.length === 0 && !followUps.failed) ? null : (
         <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-[var(--ink)]">متابعات الأطباء</h2>
@@ -483,6 +513,7 @@ export default function CallsPage() {
         </section>
       )}
 
+      <div className={pane === "calls" ? "" : "hidden"}>
       <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
         {/* One list, told apart by who holds the call: the free queue, everyone, and a
             chip per employee who actually holds something - a filter that offers ten
@@ -671,6 +702,7 @@ export default function CallsPage() {
           ))}
         </div>
       )}
+      </div>
 
       {selected === null ? null : (
         <AppointmentDrawer
