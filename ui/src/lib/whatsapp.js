@@ -107,7 +107,7 @@ export function rescheduleMessage({
 
   const lines = [
     `أهلاً ${firstName(patientName)}،`,
-    `تم تأجيل موعدك في ${centreName}.`,
+    `تم تغيير موعدك في ${centreName}.`,
     "",
     `${day} — الساعة ${clock}${part === "" ? "" : ` ${part}`}`,
     who,
