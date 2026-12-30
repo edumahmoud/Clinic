@@ -72,11 +72,8 @@ final class PushChannel implements Channel
 
         // The row is the answer to "did it reach a phone", so one phone is enough:
         // a second installation that no longer exists does not make the message lost.
-        if ($delivered > 0) {
-            return;
-        }
-
-        if ($failure !== null) {
+        // With none delivered, the first failure is what the row records.
+        if ($delivered === 0 && $failure instanceof \Throwable) {
             throw $failure;
         }
     }
