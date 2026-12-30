@@ -79,6 +79,14 @@ on:
         required: false
         default: '#FFFFFF'
         type: string
+      # The name under the icon, written here and not in the source: the app
+      # names no centre, so a centre build passes its own name and the neutral
+      # build leaves this empty and keeps the placeholder.
+      app_label:
+        description: 'The name under the icon. Empty keeps the neutral placeholder in the source.'
+        required: false
+        default: ''
+        type: string
       # The splash is drawn by the system before any Flutter code runs, so its picture
       # and its colour are build inputs too. Light and dark are separate on purpose:
       # a mark that reads on white does not read on a near-black phone.
@@ -205,6 +213,7 @@ jobs:
           CENTRE_SPLASH_DARK: ${{ inputs.centre_splash_dark }}
           CENTRE_SPLASH_COLOUR: ${{ inputs.centre_splash_colour }}
           CENTRE_SPLASH_COLOUR_DARK: ${{ inputs.centre_splash_colour_dark }}
+          APP_LABEL: ${{ inputs.app_label }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -362,6 +371,15 @@ jobs:
           sed -n '/^flutter_native_splash:/,/^flutter:/p' pubspec.yaml
           dart run flutter_native_splash:create
           defines+=(--dart-define=CENTER_ICON="${ICON_ASSET}")
+
+          # The label under the icon, from the same input as the mark. The source
+          # keeps its neutral placeholder, so one repository builds a centre's app
+          # and the white-label app with no edit to the code.
+          if [ -n "${APP_LABEL}" ]; then
+            sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">${APP_LABEL}</string>|" \
+              android/app/src/main/res/values/strings.xml
+            grep app_name android/app/src/main/res/values/strings.xml
+          fi
 
           # Every release carries a versionCode that goes up with the build, so
           # Android sees an update rather than the same app twice. The pubspec
