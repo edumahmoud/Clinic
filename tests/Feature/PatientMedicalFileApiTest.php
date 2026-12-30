@@ -306,7 +306,9 @@ final class PatientMedicalFileApiTest extends TestCase
             'doctor_user' => $doctorUser,
             'patient' => $patient,
             'patient_user' => $patientUser,
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+            // A visit that has happened: the file is a record of what took place, so a
+            // fixture dated in the future would be a booking and not a visit.
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2026-12-01 09:00:00'),
         ];
     }
 
