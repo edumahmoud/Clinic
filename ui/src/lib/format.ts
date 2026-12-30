@@ -194,6 +194,13 @@ export function visitState(
   if (status === "completed") return { label: "زيارة مكتملة", tone: "green" };
   if (status === "no_show") return { label: "زيارة فائتة", tone: "coral" };
   if (status === "cancelled") return { label: "ملغي", tone: "gray" };
+  // Who ended the visit is part of what happened, so a visit the centre cancelled and one
+  // the patient cancelled do not share a word: the status says which, and the badge reads
+  // it from there rather than collapsing both into «ملغي». The same goes for the states
+  // that are neither live nor finished: an expired booking and a moved one each say so.
+  if (status === "cancelled_by_patient" || status === "cancelled_by_provider" || status === "cancelled_by_platform" || status === "expired" || status === "rescheduled" || status === "needs_reschedule") {
+    return { label: STATUS_LABEL[status], tone: (STATUS_TONE[status] ?? "gray") as "green" | "amber" | "coral" | "gray" | "sky" | "violet" | "dark" };
+  }
   if (status === "checked_in") return { label: "في الانتظار", tone: "violet" };
   if (status === "in_progress") return { label: "في العيادة", tone: "sky" };
   if (status === "awaiting_payment") return { label: "بانتظار الدفع", tone: "amber" };

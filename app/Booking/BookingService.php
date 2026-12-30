@@ -1198,11 +1198,15 @@ final class BookingService
                     .$oldStartsAt->setTimezone($zone)->format('Y-m-d H:i')
                     .' إلى '.$newStartsAt->setTimezone($zone)->format('Y-m-d H:i');
 
+                // The status did not change: the visit is still what it was, at another
+                // time. The row therefore says so - from and to are the same state - and
+                // the move itself is the sentence, so the log never records a transition
+                // that did not happen.
                 AppointmentHistory::record(
                     $providerId,
                     $appointmentId,
                     $status,
-                    'rescheduled',
+                    $status,
                     $actorUserId,
                     $actorRole,
                     $spoken,

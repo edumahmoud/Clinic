@@ -8,9 +8,9 @@ import { StatusBadge } from "@/components/ui";
 import { InitialsAvatar } from "@/components/initials-avatar";
 import { useSession } from "@/components/session";
 import { RecordMoney } from "@/components/money";
-import { dayHeading, dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
+import { STATUS_LABEL, dayHeading, dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { canCollectMoney } from "@/lib/permissions";
-import { transition, type Visit } from "@/lib/visits";
+import { transition, useVisitById, type Visit } from "@/lib/visits";
 import { BookingRefused, bookSlot, cancelBooking, claimCall, confirmBooking, confirmInPerson, releaseCall, rescheduleVisit, takeOverClaim, useCentre, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { addPlanItem, openPlan, PlanRefused, usePatientPlans, type PlanItem } from "@/lib/plans";
 import { whatsappDigits, whatsappLink } from "@/lib/phone";
@@ -234,7 +234,7 @@ const whatsappMessage = (
  * who owns that call, and the account the ledger says is open on the visit.
  */
 export function AppointmentDrawer({
-  appointment,
+  appointment: appointmentProp,
   onClose,
   onMove,
   providerId,
@@ -247,6 +247,29 @@ export function AppointmentDrawer({
   readOnly: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
+  // The sheet's own copy of the visit, read back from the API after a write. The list
+  // behind it is refreshed too, but the sheet is showing a visit, not a row: its header,
+  // its times and its log have to come from the visit as it is now, not from the copy
+  // that was handed to it when it opened.
+  const [reread, setReread] = useState(0);
+  const fresh = useVisitById(providerId, reread === 0 ? null : appointmentProp.id, reread);
+  const appointment = fresh.visit ?? appointmentProp;
+  const rereadVisit = (): void => setReread((value) => value + 1);
+  // A log row's own instant, in the visit's branch clock: the sheet says «٣٠ ديسمبر،
+  // ١٠:٠٦ ص» and never a UTC time the desk has to convert in their head.
+  const historyMoment = (at: string): string => {
+    const instant = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(at) ? at : `${at.replace(" ", "T")}Z`);
+
+    if (Number.isNaN(instant.getTime())) return at;
+
+    return new Intl.DateTimeFormat("ar-EG", {
+      timeZone: appointmentProp.timezone,
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(instant);
+  };
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [reasonOpen, setReasonOpen] = useState(false);
@@ -526,6 +549,7 @@ export function AppointmentDrawer({
           ),
     );
     onMove();
+    rereadVisit();
   };
 
   // The sheet belongs to the window: inside a wrapper it would anchor to the wrapper, so
@@ -1134,7 +1158,33 @@ export function AppointmentDrawer({
 
           <div>
             <p className="mb-1 text-[14px] font-semibold text-[var(--ink)]">سجل الحالة</p>
-            <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
+            {appointment.history.length === 0 ? (
+              <p className="text-[12px] leading-5 text-[var(--muted)]">لا سجل بعد.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {appointment.history.map((entry, index) => (
+                  <li key={`${entry.at}-${index}`} className="text-[12px] leading-5">
+                    <span className="text-[var(--muted)]">{historyMoment(entry.at)}</span>
+                    {" · "}
+                    {entry.moved ? (
+                      // A move is not a transition: the visit kept its state and changed
+                      // its time, so the row says what happened instead of drawing an
+                      // arrow from a state to itself.
+                      <span className="text-[var(--ink)]">{entry.reason ?? "نُقل الموعد."}</span>
+                    ) : (
+                      <span className="text-[var(--ink)]">
+                        {entry.fromStatus === null ? "" : `${(STATUS_LABEL as Record<string, string>)[entry.fromStatus] ?? entry.fromStatus} ← `}
+                        {(STATUS_LABEL as Record<string, string>)[entry.toStatus] ?? entry.toStatus}
+                        {entry.reason === null ? "" : ` · ${entry.reason}`}
+                      </span>
+                    )}
+                    {entry.actorName === "" ? null : (
+                      <span className="text-[var(--muted)]"> — {entry.actorName}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {!showsPlan ? null : plan === null ? (
