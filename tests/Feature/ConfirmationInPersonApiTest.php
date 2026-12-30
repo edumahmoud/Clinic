@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -110,14 +111,42 @@ final class ConfirmationInPersonApiTest extends TestCase
         $this->makeMembership($context['provider'], $user);
         $this->authenticate($user);
 
-        // The route's own capability guard answers first and names no reason of its own;
-        // what matters is that nothing was recorded.
-        $this->postJson($this->url($context))->assertStatus(403);
+        $this->postJson($this->url($context))
+            ->assertStatus(403)
+            ->assertJsonPath('reason', 'booking_capability_required');
 
         $this->assertSame(
             'booked',
             (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'),
         );
+    }
+
+    public function test_a_grant_made_for_one_branch_answers_for_that_branch(): void
+    {
+        $context = $this->context();
+
+        // Reception at this centre holds its grants on one branch, not provider-wide. The
+        // request names no branch: the visit does, and that is the branch the grant is
+        // checked against.
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $user);
+        DB::table('provider_memberships')->where('id', $membership)->update(['post' => 'reception']);
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'capability' => 'booking',
+            'branch_id' => $context['branch'],
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->authenticate($user);
+
+        $this->postJson($this->url($context))
+            ->assertOk()
+            ->assertJsonPath('confirmation_state', 'confirmed_in_person');
     }
 
     public function test_a_visit_that_ended_is_not_confirmed(): void

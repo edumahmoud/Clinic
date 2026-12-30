@@ -491,8 +491,12 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.appointments.not-confirmed');
             // Confirmed at the door, not on the phone: the desk's own answer, recorded as
             // itself so the row never says a call happened when none did.
+            // The grant is checked against the visit's own branch inside the controller, the
+            // way the transition routes check theirs: a route-level capability guard only
+            // reads a branch named in the request, and the desk should not have to name the
+            // branch of the visit it is standing in front of.
             Route::post('providers/{provider}/appointments/{appointment}/confirmed-in-person', [ProviderAppointmentController::class, 'confirmInPerson'])
-                ->middleware(['provider.capability:booking,operations', 'throttle:30,1'])
+                ->middleware('throttle:30,1')
                 ->name('providers.appointments.confirmed-in-person');
             // Moving a visit is the desk's act, and this is the desk's door: the grant
             // is the one on the visit's own branch, and the move lands مؤكد because a
