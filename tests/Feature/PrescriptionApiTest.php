@@ -62,12 +62,9 @@ final class PrescriptionApiTest extends TestCase
     {
         $context = $this->context();
 
-        // Booked for tomorrow: a script written now would reach the patient before the
-        // doctor saw them (owner, 2026-12-30).
-        DB::table('appointments')->where('id', $context['appointment'])->update([
-            'starts_at' => now()->addDay(),
-            'ends_at' => now()->addDay()->addMinutes(30),
-        ]);
+        // The patient arrived but the doctor has not opened the visit: a script written
+        // now would reach the patient before they were seen (owner, 2026-12-30).
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'checked_in']);
 
         $this->authenticate($context['doctor_user']);
 
@@ -243,6 +240,8 @@ final class PrescriptionApiTest extends TestCase
         DB::table('patients')->where('id', $patient)->update(['user_id' => $patientUser]);
 
         $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened());
+        // The doctor has opened the visit: a script belongs to a visit that started.
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'in_progress']);
 
         $otherDoctorUser = $this->makeUser();
         $this->makeDoctorProfile($otherDoctorUser);

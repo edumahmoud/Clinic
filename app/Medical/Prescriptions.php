@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
-use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -316,7 +315,7 @@ final class Prescriptions
         // booking that has not started yet is a script for something that has not
         // happened, and the patient would carry it before the doctor saw them
         // (owner, 2026-12-30). Same line as the files.
-        if (CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->isFuture()) {
+        if ((string) ($appointment['status'] ?? '') !== 'in_progress') {
             throw new MedicalRefused('visit_not_started', 409);
         }
     }

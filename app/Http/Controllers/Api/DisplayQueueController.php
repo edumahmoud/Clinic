@@ -24,6 +24,21 @@ use Illuminate\Support\Facades\DB;
  */
 final class DisplayQueueController extends Controller
 {
+    /**
+     * One instant, in the only form a client can read without guessing: UTC with its Z.
+     *
+     * The column is UTC and the string carried no zone, so a browser parsed it as local
+     * time and the room showed a visit two hours before it happened.
+     */
+    private static function instant(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return CarbonImmutable::parse((string) $value, 'UTC')->toIso8601ZuluString();
+    }
+
     /** The states that are still somebody's day: everything else has left the room. */
     private const IN_THE_ROOM = ['pending_approval', 'confirmed', 'checked_in', 'in_progress', 'completed'];
 
@@ -64,9 +79,12 @@ final class DisplayQueueController extends Controller
                 'reference' => (string) $row->booking_reference,
                 'doctor' => $row->doctor_name === null ? null : (string) $row->doctor_name,
                 'state' => (string) $row->status,
-                'starts_at' => (string) $row->starts_at,
-                'checked_in_at' => $row->checked_in_at === null ? null : (string) $row->checked_in_at,
-                'started_at' => $row->started_at === null ? null : (string) $row->started_at,
+                // Every instant leaves as ISO 8601 in UTC, with its Z. The database holds
+                // UTC without a zone, and a browser reads a bare "2026-12-30 19:59:36" as
+                // its own local time: the room read a visit two hours early because of it.
+                'starts_at' => self::instant($row->starts_at),
+                'checked_in_at' => self::instant($row->checked_in_at),
+                'started_at' => self::instant($row->started_at),
             ])
             ->all();
 

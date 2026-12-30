@@ -7,7 +7,6 @@ namespace App\Medical;
 use App\Authorization\ClinicalAccess;
 use App\Media\UploadedImage;
 use App\Support\ProviderSlug;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
@@ -821,7 +820,7 @@ final class MedicalRecordAttachments
             throw new MedicalRefused('visit_closed', 409);
         }
 
-        if ($visit !== null && CarbonImmutable::parse((string) $visit->starts_at, 'UTC')->isFuture()) {
+        if ($status !== 'in_progress') {
             throw new MedicalRefused('visit_not_started', 409);
         }
 

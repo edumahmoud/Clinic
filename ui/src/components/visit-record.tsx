@@ -182,7 +182,7 @@ export function VisitRecord({
                 <div className="border-b border-[var(--line-soft)] py-6">
                   <p className="text-[14px] font-semibold text-[var(--ink)]">الزيارة لسه مابدأتش</p>
                   <p className="mt-1 text-[12px] text-[var(--muted)]">
-                    الملاحظة والروشتة والمرفقات تُكتب وقت الزيارة. ميعادها {visit.time}، وتفتح للكتابة لما تبدأ.
+                    الملاحظة والروشتة والمرفقات تُكتب بعد ما الدكتور يبدأ الزيارة — مش قبلها.
                   </p>
                 </div>
               ) : recordState === "loading" ? (

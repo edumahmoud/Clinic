@@ -68,12 +68,9 @@ final class MedicalRecordApiTest extends TestCase
     {
         $context = $this->context();
 
-        // The visit is booked for tomorrow: the patient has not come, so there is
-        // nothing to write about yet (owner, 2026-12-30).
-        DB::table('appointments')->where('id', $context['appointment'])->update([
-            'starts_at' => now()->addDay(),
-            'ends_at' => now()->addDay()->addMinutes(30),
-        ]);
+        // The patient is in the building but the doctor has not opened the visit: there
+        // is nothing to write about yet (owner, 2026-12-30).
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'checked_in']);
 
         $this->authenticate($context['doctor_user']);
 
@@ -413,6 +410,11 @@ final class MedicalRecordApiTest extends TestCase
         $patientUser = $this->makeUser();
         $patient = $this->makePatient($patientUser);
 
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened());
+        // The doctor has opened the visit. A note is written on a visit that started, not
+        // on one whose clock happens to have passed.
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'in_progress']);
+
         return [
             'provider' => $provider,
             'branch' => $branch,
@@ -420,7 +422,7 @@ final class MedicalRecordApiTest extends TestCase
             'doctor_user' => $doctorUser,
             'patient' => $patient,
             'patient_user' => $patientUser,
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, $this->justHappened()),
+            'appointment' => $appointment,
         ];
     }
 

@@ -7,7 +7,6 @@ namespace App\Medical;
 use App\Authorization\ClinicalAccess;
 use App\Notifications\Outbox;
 use App\Notifications\Recipients;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -293,7 +292,7 @@ final class MedicalRecords
         // room, on the visit the patient came to, not prepared weeks ahead on a booking
         // that may never happen. The same line the files hold (MedicalRecordAttachments):
         // a record of something that has not happened is not a record (owner, 2026-12-30).
-        if (CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC')->isFuture()) {
+        if ((string) ($appointment['status'] ?? '') !== 'in_progress') {
             throw new MedicalRefused('visit_not_started', 409);
         }
     }
