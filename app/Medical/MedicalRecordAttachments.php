@@ -28,6 +28,18 @@ use Illuminate\Support\Str;
  */
 final class MedicalRecordAttachments
 {
+    /** The states a visit is finished in: nothing is written onto one of these. */
+    private const CLOSED_VISIT = [
+        'completed',
+        'no_show',
+        'cancelled',
+        'cancelled_by_patient',
+        'cancelled_by_provider',
+        'cancelled_by_platform',
+        'rescheduled',
+        'expired',
+    ];
+
     // The ceiling for a direct-to-storage upload: 50 MB.
     //
     // The number is no longer Vercel's. The browser sends the bytes straight to the
@@ -127,18 +139,6 @@ final class MedicalRecordAttachments
      *
      * @return array<string, mixed>
      */
-    /** The states a visit is finished in: nothing is written onto one of these. */
-    private const CLOSED_VISIT = [
-        'completed',
-        'no_show',
-        'cancelled',
-        'cancelled_by_patient',
-        'cancelled_by_provider',
-        'cancelled_by_platform',
-        'rescheduled',
-        'expired',
-    ];
-
     public function sign(string $providerId, string $recordId, string $actorId, string $mimeType, int $byteSize): array
     {
         $this->assertDurableStorage();
