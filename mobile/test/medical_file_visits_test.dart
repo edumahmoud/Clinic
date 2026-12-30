@@ -255,6 +255,7 @@ void main() {
                   'mime_type': 'image/jpeg',
                   'byte_size': 1200,
                   'kind': 'imaging',
+                  'download_url': 'https://files.test/f1.jpg',
                 },
               ],
             },
