@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock3, FileText, Play, RefreshCw } from "lucide-react";
+import { Clock3, Play, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PageHeader, StatusBadge } from "@/components/ui";
@@ -114,28 +114,18 @@ export default function DoctorDay() {
                     <StatusBadge status={row.status} />
                   </td>
                   <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-1.5">
-                      {/* Any of the doctor's own visits opens, whatever its day: a visit
-                          checked in early, or one he is writing up after the fact, is the
-                          same visit, and the record is where he reads and writes it. */}
+                    {row.canStart ? (
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => router.push(`/app/records?visit=${encodeURIComponent(row.id)}`)}
+                        className="btn btn-primary btn-sm"
+                        disabled={busy === row.id}
+                        onClick={() => void start(row)}
                       >
-                        <FileText size={14} /> فتح الزيارة
+                        <Play size={14} /> بدء الزيارة
                       </button>
-                      {row.canStart ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={busy === row.id}
-                          onClick={() => void start(row)}
-                        >
-                          <Play size={14} /> بدء الزيارة
-                        </button>
-                      ) : null}
-                    </div>
+                    ) : (
+                      <span className="text-[12px] text-[var(--muted)]">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
