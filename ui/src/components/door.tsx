@@ -100,12 +100,15 @@ export function DoorShell({
 
       <div className="relative z-10 grid min-h-screen lg:grid-cols-[1.02fr_.98fr]">
         <section className="relative flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-16 xl:px-24">
-          {/* The exit sits in the corner of the screen, not under the form: a person who
-              opened the wrong account looks for the way out first, not after reading. */}
-          <div className="absolute start-5 top-5 sm:start-10 sm:top-8">
-            <SignOutOfTheDoor />
-          </div>
           <div className="mx-auto w-full max-w-[460px]">
+            {/* The exit is the card's own header row, on the same edge as the form: pinned
+                to the corner of the screen it straddled the card's border and read as
+                floating over the layout instead of belonging to it. A person who opened
+                the wrong account still finds it first, above everything they have to
+                read, but inside the card rather than over its edge. */}
+            <div className="mb-6 flex justify-start">
+              <SignOutOfTheDoor />
+            </div>
             <BrandMark />
             <h1 className="text-[27px] font-bold leading-[1.25] tracking-[-0.02em] text-[var(--ink)]">{title}</h1>
             <p className="mt-2 text-[13.5px] leading-6 text-[var(--muted)]">{body}</p>
