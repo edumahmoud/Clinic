@@ -208,15 +208,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          # The id this branch exists to publish. It is the only thing that differs
-          # from a main-branch build: same source, same assets, same key, same label.
-          # `appPackageId` is the property build_center.sh already uses to give a
-          # centre its own id; ORG_GRADLE_PROJECT_ hands it to Gradle, and the
-          # dart-define keeps the app's own idea of its id in step with the package.
-          # The Google Services plugin needs a client for this id in
-          # android/app/google-services.json, which is why the file carries one.
-          APP_PACKAGE_ID: com.clinicflow.itqan.b
-          ORG_GRADLE_PROJECT_appPackageId: com.clinicflow.itqan.b
+          # The package is the app's real one. It carried a `.b` suffix from a
+          # diagnostic build on 28 December that had outlived its purpose, and a
+          # package Firebase does not know cannot receive a push: every message was
+          # refused with 404. The default in build.gradle.kts is that real id, and
+          # nothing overrides it here (owner, 2026-12-30).
+          APP_PACKAGE_ID: com.clinicflow.itqan
         run: |
           set -euo pipefail
           signing=(-PreleaseKeyStorePath="${RUNNER_TEMP}/release.jks"
