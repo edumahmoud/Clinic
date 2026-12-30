@@ -7,9 +7,10 @@ import { useSession } from "@/components/session";
 import { dayLabel } from "@/lib/format";
 import { todayInBranch } from "@/lib/days";
 import { time12 } from "@/lib/format";
-import { VisitRecord } from "@/components/visit-record";
-import { useDayVisits, useTodayVisits, useVisitById, type Visit } from "@/lib/visits";
-import { recordTarget, recordsScope } from "@/lib/records-scope";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useDayVisits, useTodayVisits, type Visit } from "@/lib/visits";
+import { recordsScope } from "@/lib/records-scope";
 
 /**
  * Today's clinical notes, one visit at a time.
@@ -21,8 +22,8 @@ import { recordTarget, recordsScope } from "@/lib/records-scope";
  */
 export default function RecordsPage() {
   const { providerId, branchId, profile } = useSession();
+  const router = useRouter();
   const { visits, state, staleSince, reload } = useTodayVisits(providerId, branchId);
-  const [selected, setSelected] = useState<string | null>(null);
   // The day the requested visit belongs to, when the screen was sent to one that is not
   // today's: a visit checked in early, or one being written up after the fact, is still
   // the doctor's own visit and the record is where it is read.
@@ -44,9 +45,8 @@ export default function RecordsPage() {
     const wantedDay = params.get("date");
     if (wantedDay !== null && wantedDay !== "" && wantedDay !== todayInBranch()) setDay(wantedDay);
 
-    setSelected(wanted);
-    window.history.replaceState(null, "", "/app/records");
-  }, []);
+    router.replace(`/app/records/${encodeURIComponent(wanted)}`);
+  }, [router]);
 
   // A doctor's screen is their own visits, and nothing else: the note is the visit's own
   // doctor's to write, the server refuses anyone else, and a list that opens on somebody
@@ -83,17 +83,7 @@ export default function RecordsPage() {
   // work, so it is not in the pool the door's visit is looked for in. Read by id, the
   // visit that was asked for is shown as itself - a cancelled visit opened from its own
   // door reads «ألغى المركز», not whichever completed row the list happened to hold.
-  const missing = selected !== null && !listed.some((row) => row.id === selected);
-  const direct = useVisitById(providerId, missing ? selected : null);
-  const mine =
-    direct.visit === null || listed.some((row) => row.id === direct.visit?.id)
-      ? listed
-      : [...listed, direct.visit];
-
-  // The visit the screen was sent to, if it is one this member may see; otherwise the
-  // most recent one, open, so the screen is never blank on arrival.
-  const newest = [...mine].sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0]?.id ?? null;
-  const current = recordTarget(mine, selected) ?? newest;
+  const mine = listed;
 
   return (
     <div className="page-enter">
@@ -110,10 +100,9 @@ export default function RecordsPage() {
 
       <DataNotice state={state} staleSince={staleSince} onRetry={reload} what="زيارات اليوم" />
 
-      {/* One column of rows, each opening in place: the visit that is open is the one the
-          doctor is reading, and the rest stay closed so a day of ten visits is a list and
-          not ten documents. The first row is open on arrival so the screen is not blank
-          (owner, 2026-12-30). */}
+      {/* One column of rows: the list is a list, and a row opens the visit on its own
+          page, the way the app reads it - a day of ten visits is ten lines, not ten
+          documents (owner, 2026-12-30). */}
       <div className="[&>*]:min-w-0">
         <section>
           {mine.length === 0 ? (
@@ -122,14 +111,9 @@ export default function RecordsPage() {
             <ul>
               {mine.map((row) => (
                 <li key={row.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(row.id)}
-                    aria-expanded={row.id === current}
-                    aria-current={row.id === current ? "true" : undefined}
-                    className={`flex min-h-11 w-full flex-col justify-center gap-0.5 border-b border-[var(--line-soft)] px-2 py-1.5 text-start ${
-                      row.id === current ? "border-s-2 border-s-[var(--ink)] bg-[var(--wash)]" : "border-s-2 border-s-transparent hover:bg-[var(--wash)]"
-                    }`}
+                  <Link
+                    href={`/app/records/${encodeURIComponent(row.id)}`}
+                    className="flex min-h-11 w-full flex-col justify-center gap-0.5 border-b border-[var(--line-soft)] border-s-2 border-s-transparent px-2 py-1.5 text-start hover:bg-[var(--wash)]"
                   >
                     <span className="flex items-baseline gap-2">
                       <span className="w-[52px] shrink-0 whitespace-nowrap text-[12px] tabular-nums text-[var(--muted)]">
@@ -148,17 +132,7 @@ export default function RecordsPage() {
                       <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--muted)]">{row.doctorName}</span>
                       <span className="shrink-0 text-[12px] text-[var(--muted)]">{visitState(row.status).label}</span>
                     </span>
-                  </button>
-                  {row.id === current ? (
-                    <div className="border-b border-[var(--line-soft)] pb-3">
-                      <VisitRecord
-                        visit={row}
-                        providerId={providerId}
-                        doctorProfileId={doctorProfileId}
-                        onEnded={reload}
-                      />
-                    </div>
-                  ) : null}
+                  </Link>
                 </li>
               ))}
             </ul>
