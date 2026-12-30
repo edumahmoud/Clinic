@@ -277,7 +277,7 @@ class _PdfViewState extends State<_PdfView> {
 
     return PDFView(
       source: PdfSource.file(_path!),
-      onError: (Object error) {
+      onError: (dynamic error) {
         if (!mounted) return;
         setState(
           () => _failure = L10n.of(context).t('medicalFile.fileUnavailable'),

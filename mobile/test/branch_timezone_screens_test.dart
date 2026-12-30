@@ -23,7 +23,7 @@ void main() {
     'duration_minutes': 30,
     'price_minor': 30000,
     'currency': 'EGP',
-    if (zone != null) 'branch_timezone': zone,
+    'branch_timezone': ?zone,
   };
 
   test('a Cairo branch reads 10:00 for an 08:00 UTC visit', () {
