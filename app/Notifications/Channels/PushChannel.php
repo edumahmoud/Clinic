@@ -73,8 +73,17 @@ final class PushChannel implements Channel
         // The row is the answer to "did it reach a phone", so one phone is enough:
         // a second installation that no longer exists does not make the message lost.
         // With none delivered, the first failure is what the row records.
-        if ($delivered === 0 && $failure instanceof \Throwable) {
-            throw $failure;
+        if ($delivered === 0) {
+            throw $this->undelivered($failure);
         }
+    }
+
+    /**
+     * What the row records when no phone took the message: the first refusal, or a
+     * plain one when there was nothing to refuse.
+     */
+    private function undelivered(?\Throwable $failure): \Throwable
+    {
+        return $failure ?? new \RuntimeException('fcm_undelivered');
     }
 }
