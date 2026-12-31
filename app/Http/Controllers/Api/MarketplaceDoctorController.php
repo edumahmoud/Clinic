@@ -334,13 +334,16 @@ final class MarketplaceDoctorController extends Controller
             $visible,
         );
 
-        // A branch with nothing free is not a choice the patient has: it is the centre's
-        // own arrangement, and showing it would send someone to a door with no hours
-        // behind it. The catalogue copies a doctor into every branch; the week is what
-        // decides which of them he is actually in.
+        // Two questions, both of them the patient's: is the doctor placed in this branch
+        // at all, and is there an hour free there. The catalogue is the centre's and
+        // reaches every branch, so the row alone proves nothing - the assignment says
+        // where he works and the week says when.
+        $placed = $this->doctorBranches($providerId, $doctorId);
+
         $open = array_values(array_filter(
             $branches,
-            static fn (array $branch): bool => (int) $branch['available_count'] > 0,
+            static fn (array $branch): bool => (int) $branch['available_count'] > 0
+                && ($placed === null || in_array((string) ($branch['branch_id'] ?? ''), $placed, true)),
         ));
 
         return [
@@ -351,6 +354,62 @@ final class MarketplaceDoctorController extends Controller
             'week' => $visible,
             'omitted' => $omitted,
         ];
+    }
+
+    /**
+     * The branches a doctor is assigned to, or null when he works in all of them.
+     *
+     * The assignment is the one the centre typed in the doctor's settings, held as the
+     * membership's branch-scoped grants: a provider-wide grant means every branch, a set
+     * of branch grants means those, and no grant at all means nowhere.
+     *
+     * @return array<int, string>|null
+     */
+    private function doctorBranches(string $providerId, string $doctorProfileId): ?array
+    {
+        $userId = DB::table('doctor_profiles')->where('id', $doctorProfileId)->value('user_id');
+
+        if (! is_string($userId) || $userId === '') {
+            return [];
+        }
+
+        $memberships = DB::table('provider_memberships')
+            ->where('provider_id', $providerId)
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->pluck('id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        if ($memberships === []) {
+            return [];
+        }
+
+        $wide = false;
+        $scoped = [];
+
+        foreach (['provider_capability_assignments', 'provider_role_assignments'] as $table) {
+            $rows = DB::table($table)
+                ->where('provider_id', $providerId)
+                ->whereIn('membership_id', $memberships)
+                ->where('status', 'active')
+                ->whereNull('revoked_at')
+                ->get(['branch_id']);
+
+            foreach ($rows as $row) {
+                $branchId = ((array) $row)['branch_id'];
+
+                if ($branchId === null) {
+                    $wide = true;
+
+                    continue;
+                }
+
+                $scoped[(string) $branchId] = true;
+            }
+        }
+
+        return $wide ? null : array_keys($scoped);
     }
 
     /**

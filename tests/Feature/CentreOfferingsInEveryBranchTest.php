@@ -31,6 +31,7 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $this->makeOffering($provider, $main, $doctor, $service);
+        $this->assignDoctor($provider, $doctor, null);
 
         $this->authenticate($this->supervisor($provider));
 
@@ -61,6 +62,10 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $second = $this->makeBranch($provider, 'SECOND');
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
+
+        // Placed in both branches: the centre's own assignment is what makes the row
+        // travel, and a doctor placed in one branch stays there.
+        $this->assignDoctor($provider, $doctor, [$main, $second]);
 
         $this->authenticate($this->supervisor($provider));
 
@@ -109,6 +114,37 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         }
     }
 
+    public function test_a_new_branch_does_not_hire_a_doctor_who_works_somewhere_else(): void
+    {
+        $provider = $this->makeProvider();
+        $main = $this->makeBranch($provider, 'MAIN');
+        $service = $this->makeService($provider);
+        $mine = $this->makeDoctorProfile();
+        $elsewhere = $this->makeDoctorProfile();
+        $this->makeOffering($provider, $main, $mine, $service);
+        $this->makeOffering($provider, $main, $elsewhere, $service);
+
+        $this->assignDoctor($provider, $mine, null);
+        $this->assignDoctor($provider, $elsewhere, [$main]);
+
+        $this->authenticate($this->supervisor($provider));
+
+        $branchId = (string) $this->postJson('/api/v1/providers/'.$provider.'/branches', [
+            'code' => 'THIRD',
+            'name' => 'الفرع الثالث',
+            'city' => 'الفيوم',
+        ])->assertCreated()->json('branch_id');
+
+        $doctors = DB::table('doctor_service_branches')
+            ->where('provider_id', $provider)
+            ->where('branch_id', $branchId)
+            ->pluck('doctor_profile_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        $this->assertSame([$mine], $doctors);
+    }
+
     public function test_the_patient_is_not_offered_a_branch_with_no_free_hour(): void
     {
         $provider = $this->makeProvider();
@@ -117,6 +153,7 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $main, $doctor, $service);
+        $this->assignDoctor($provider, $doctor, [$main]);
         $this->makeSchedule($provider, $offering, 1);
         $this->makeSlot($provider, $main, $offering, 1, '2027-06-01 09:00:00');
 
@@ -171,6 +208,42 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $console = $this->getJson('/api/v1/providers/'.$provider.'/services?include_hidden=1')->assertOk();
         $this->assertCount(1, (array) $console->json('offerings'));
         $console->assertJsonPath('offerings.0.status', 'paused');
+    }
+
+    /**
+     * The centre's own assignment: the boxes in the doctor's settings, held as the
+     * membership's branch-scoped grants.
+     *
+     * @param  array<int, string>|null  $branchIds  null is the whole centre.
+     */
+    private function assignDoctor(string $providerId, string $doctorProfileId, ?array $branchIds): void
+    {
+        $userId = (string) DB::table('doctor_profiles')->where('id', $doctorProfileId)->value('user_id');
+
+        $membershipId = (string) DB::table('provider_memberships')
+            ->where('provider_id', $providerId)
+            ->where('user_id', $userId)
+            ->value('id');
+
+        if ($membershipId === '') {
+            $membershipId = $this->makeMembership($providerId, $userId);
+            DB::table('provider_memberships')->where('id', $membershipId)->update(['post' => 'doctor']);
+        }
+
+        foreach ($branchIds ?? [null] as $branchId) {
+            DB::table('provider_capability_assignments')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'membership_id' => $membershipId,
+                'capability' => 'clinical',
+                'source' => 'override',
+                'branch_id' => $branchId,
+                'status' => 'active',
+                'starts_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     private function supervisor(string $providerId): string

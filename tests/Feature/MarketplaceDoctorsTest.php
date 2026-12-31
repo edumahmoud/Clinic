@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -162,6 +163,23 @@ final class MarketplaceDoctorsTest extends TestCase
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $this->makeSchedule($provider, $offering, 1);
+
+        // The doctor is placed in the branch, as the centre's settings would say: the
+        // catalogue row alone does not put him there.
+        $userId = (string) DB::table('doctor_profiles')->where('id', $doctor)->value('user_id');
+        $membershipId = $this->makeMembership($provider, $userId);
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membershipId,
+            'capability' => 'clinical',
+            'source' => 'override',
+            'branch_id' => $branch,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         return [
             'provider' => $provider,

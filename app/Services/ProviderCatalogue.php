@@ -100,6 +100,15 @@ final class ProviderCatalogue
             /** @var array<string, mixed> $one */
             $one = (array) $row;
 
+            // A branch is where a doctor is placed, not where the catalogue happens to
+            // reach: a doctor the centre assigned to one branch does not start working in
+            // a new one because it opened.
+            $scope = $this->doctorBranches($providerId, (string) $one['doctor_profile_id']);
+
+            if ($scope !== null && ! in_array($branchId, $scope, true)) {
+                continue;
+            }
+
             $exists = DB::table('doctor_service_branches')
                 ->where('provider_id', $providerId)
                 ->where('branch_id', $branchId)
@@ -132,6 +141,67 @@ final class ProviderCatalogue
     }
 
     /**
+     * The branches a doctor is assigned to, or null when he works in all of them.
+     *
+     * The assignment is the one the centre typed in the doctor's own settings, held as
+     * the membership's branch-scoped grants. A doctor with no branch-scoped grant and a
+     * provider-wide one works everywhere; a doctor with no grant at all is not placed
+     * anywhere, and a new branch is not where he starts working.
+     *
+     * @return array<int, string>|null
+     */
+    private function doctorBranches(string $providerId, string $doctorProfileId): ?array
+    {
+        $userId = DB::table('doctor_profiles')->where('id', $doctorProfileId)->value('user_id');
+
+        if (! is_string($userId) || $userId === '') {
+            return [];
+        }
+
+        $memberships = DB::table('provider_memberships')
+            ->where('provider_id', $providerId)
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->pluck('id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        if ($memberships === []) {
+            return [];
+        }
+
+        $wide = false;
+        $scoped = [];
+
+        foreach (['provider_capability_assignments', 'provider_role_assignments'] as $table) {
+            $rows = DB::table($table)
+                ->where('provider_id', $providerId)
+                ->whereIn('membership_id', $memberships)
+                ->where('status', 'active')
+                ->whereNull('revoked_at')
+                ->get(['branch_id']);
+
+            foreach ($rows as $row) {
+                $branchId = ((array) $row)['branch_id'];
+
+                if ($branchId === null) {
+                    $wide = true;
+
+                    continue;
+                }
+
+                $scoped[(string) $branchId] = true;
+            }
+        }
+
+        if ($wide) {
+            return null;
+        }
+
+        return array_keys($scoped);
+    }
+
+    /**
      * The same doctor and service in the centre's other branches.
      *
      * One price, one duration: the row a manager edits is the centre's, and a second
@@ -160,7 +230,13 @@ final class ProviderCatalogue
             )
             ->pluck('id');
 
+        $scope = $this->doctorBranches($providerId, (string) $source['doctor_profile_id']);
+
         foreach ($branches as $branchId) {
+            if ($scope !== null && ! in_array((string) $branchId, $scope, true)) {
+                continue;
+            }
+
             $exists = DB::table('doctor_service_branches')
                 ->where('provider_id', $providerId)
                 ->where('branch_id', (string) $branchId)
