@@ -522,44 +522,10 @@ export default function CallsPage() {
         </section>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
-        {/* One list, told apart by who holds the call: the free queue, everyone, and a
-            chip per employee who actually holds something - a filter that offers ten
-            names and empties the screen for nine of them is noise. */}
-        {[
-          // «الكل» is the manager's: it is the list with the calls colleagues already hold
-          // left in, and seeing who is calling whom is the manager's question. The phone
-          // line works the pool and its own calls, so the chip that would only add other
-          // people's work to the screen is not offered to it.
-          ...(manager ? [{ key: "all", label: "الكل", count: visible.length }] : []),
-          { key: "free", label: "بلا مستلم", count: queue.length },
-          { key: "mine", label: "قائمتي", count: mine.length },
-          ...holders.map((entry) => ({ key: entry.id, label: entry.name, count: entry.count })),
-        ].map((entry) => (
-          <button
-            key={entry.key}
-            type="button"
-            onClick={() => setHolder(entry.key)}
-            aria-pressed={holder === entry.key}
-            className={
-              holder === entry.key
-                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[14px] font-semibold text-[var(--ink)]"
-                : "inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
-            }
-          >
-            {entry.label}
-            <span className="tabular-nums text-[12px]">{entry.count}</span>
-          </button>
-        ))}
-        {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة</span> : null}
-      </div>
-
-
-      {/* Which day this is, said out loud, with the same control the appointments board
-          uses: a board that does not name its day is a board somebody misreads once a
-          week, and two screens that move between days differently are two screens to
-          learn. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* The day sits above the lists, not inside one of them: it is the same day for
+          «بلا مستلم» and for «قائمتي», and a control under the tabs reads as belonging to
+          whichever tab is open. It stays put while a long day scrolls. */}
+      <div className="sticky top-[53px] z-20 mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--bg)] py-2">
         <button
           type="button"
           onClick={() => setPickedDay(shiftDay(day, -1))}
@@ -593,6 +559,39 @@ export default function CallsPage() {
           <DayPicker day={day} onChange={setPickedDay} />
         </span>
       </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
+        {/* One list, told apart by who holds the call: the free queue, everyone, and a
+            chip per employee who actually holds something - a filter that offers ten
+            names and empties the screen for nine of them is noise. */}
+        {[
+          // «الكل» is the manager's: it is the list with the calls colleagues already hold
+          // left in, and seeing who is calling whom is the manager's question. The phone
+          // line works the pool and its own calls, so the chip that would only add other
+          // people's work to the screen is not offered to it.
+          ...(manager ? [{ key: "all", label: "الكل", count: visible.length }] : []),
+          { key: "free", label: "بلا مستلم", count: queue.length },
+          { key: "mine", label: "قائمتي", count: mine.length },
+          ...holders.map((entry) => ({ key: entry.id, label: entry.name, count: entry.count })),
+        ].map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            onClick={() => setHolder(entry.key)}
+            aria-pressed={holder === entry.key}
+            className={
+              holder === entry.key
+                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[14px] font-semibold text-[var(--ink)]"
+                : "inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
+            }
+          >
+            {entry.label}
+            <span className="tabular-nums text-[12px]">{entry.count}</span>
+          </button>
+        ))}
+        {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة</span> : null}
+      </div>
+
 
       {rowsOfDay.length === 0 && dayFollowUps.length === 0 ? (
         <Empty

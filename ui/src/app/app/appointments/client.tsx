@@ -156,7 +156,7 @@ function CentreAppointments() {
         <>
       {/* Which day this is, said out loud: the screen is read all morning, and a board
           that does not name its day is a board somebody misreads once a week. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--line)] pb-2">
         <button
           type="button"
           onClick={() => setAnchor(shiftDay(anchor, -1))}
