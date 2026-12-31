@@ -29,17 +29,6 @@ final class ProviderStaff
     private const PROVIDER_WIDE = '00000000-0000-0000-0000-000000000000';
 
     /**
-     * What each role can actually open, when the caller names no grants of its own.
-     *
-     * A membership alone opens nothing: the desk asks for `operations` on the branch and
-     * the money inside it asks for `finance`, so a receptionist created without those
-     * grants holds an account that cannot sign in to any screen. The screen that hires
-     * somebody is about the person, not about a list of strings, so the defaults live
-     * here, where both doors (the screen and the API) meet.
-     *
-     * @var array<string, array<int, string>>
-     */
-    /**
      * The two posts a clinic hires for most often, as the grants they carry.
      *
      * A preset, not a rule: it fills the capability list the manager would have ticked,
@@ -109,6 +98,9 @@ final class ProviderStaff
         // not theirs. This is the set a hire takes when nobody names one - the preset the
         // screen sends carries its own list, which is the manager's choice, not this one.
         'accountant' => ['finance', 'collection', 'reports'],
+        // The branch manager's set until the centre says otherwise. It is also what the
+        // screen shows for the post, so a stored set and the code never disagree.
+        'branch_manager' => ['booking', 'calls', 'collection', 'reports'],
     ];
 
     /** What the centre calls each post, in the order the screen lists them. */

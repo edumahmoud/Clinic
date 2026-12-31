@@ -208,6 +208,11 @@ final class BranchManagerScopeTest extends TestCase
     {
         $user = User::query()->findOrFail($userId);
 
+        // The guard keeps the user it resolved for the previous token, so a test that
+        // signs in twice would keep acting as the first one - which is how a supervisor's
+        // 200 was read as the branch manager's.
+        $this->app['auth']->forgetGuards();
+
         $this->withToken((string) $user->createToken('branch-manager-test')->plainTextToken);
     }
 }
