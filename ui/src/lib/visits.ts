@@ -1369,7 +1369,11 @@ export function useArchive(providerId: string | null, from: string, to: string):
             doctorName: row.doctor?.name ?? null,
             branchName: row.branch?.name ?? null,
             date: visitDay(row.starts_at),
-            time: row.starts_at.slice(11, 16),
+            // The archive answers with the same UTC column as every other list, so the
+            // hour is converted the same way: slicing the string showed 8:30 م for a
+            // 10:30 م visit, and a record that is two hours off is a record somebody
+            // argues with at the door.
+            time: clockIn(row.starts_at, FALLBACK_TIMEZONE),
             bookedOn: row.booked_at === null ? null : visitDay(row.booked_at),
             outcome: row.outcome,
             called: row.called,

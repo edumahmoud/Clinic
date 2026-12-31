@@ -610,7 +610,14 @@ export function AppointmentDrawer({
   // jobs, and a screen that draws all three for everyone makes the doctor the one person
   // who cannot do their own: starting a visit used to need the operations capability,
   // which a doctor does not hold. Each act is gated on what it belongs to.
-  const canDesk = profile !== null && profile.capabilities.includes("operations");
+  // Arriving a patient and recording a no-show are the desk's: the `operations` grant,
+  // and the centre's owner beside it, exactly as the API's own rule answers
+  // (`ProviderAccess::mayActOnBranch` lets a supervisor through every capability). A
+  // member without it does not get the button on any screen, whatever a row's `can` map
+  // says - a call centre that can press check-in is a button that answers 403.
+  const canDesk =
+    profile !== null &&
+    (profile.capabilities.includes("operations") || profile.roles.includes("provider_supervisor"));
   const isOwner = profile !== null && profile.roles.includes("provider_supervisor");
   const isOwnVisit =
     profile !== null &&
@@ -1471,7 +1478,7 @@ export function AppointmentDrawer({
             </div>
           ) : (
             <>
-              {offersCheckIn && allow("check_in", canDesk) && appointment.status === "confirmed" ? (
+              {offersCheckIn && canDesk && allow("check_in", canDesk) && appointment.status === "confirmed" ? (
                 <button type="button" disabled={busy} onClick={() => void act("check-in")} className={callFirst ? "btn btn-ghost w-full" : "btn btn-primary w-full"}>
                   <UserCheck size={15} /> تسجيل الحضور
                 </button>
@@ -1495,7 +1502,7 @@ export function AppointmentDrawer({
                 </button>
               ) : null}
 
-              {allow("no_show", canDesk) && appointment.status === "confirmed" && !reasonOpen ? (
+              {canDesk && allow("no_show", canDesk) && appointment.status === "confirmed" && !reasonOpen ? (
                 <button type="button" disabled={busy} onClick={() => setReasonOpen(true)} className="btn btn-ghost w-full">
                   <X size={15} /> لم يحضر
                 </button>
