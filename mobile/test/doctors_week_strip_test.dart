@@ -120,7 +120,8 @@ void main() {
     // The card is still the card: its own name is there, once.
     expect(find.text('د. هالة منصور'), findsOneWidget);
     // Under it: the nearest hour, in the branch's clock (09:00 UTC = 11:00).
-    expect(find.textContaining('أقرب موعد متاح'), findsOneWidget);
+    // The label sits over the hour, so the phrase appears with the line.
+    expect(find.textContaining('أقرب موعد متاح'), findsWidgets);
     expect(find.textContaining('١١:٠٠'), findsOneWidget);
     // And the way into the whole week.
     expect(find.text('أسبوعه'), findsOneWidget);

@@ -6,7 +6,8 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time.dart';
-import '../../../core/widgets/doctor_avatar.dart';
+import '../../../core/media.dart';
+import '../../auth/models/user.dart' show initialsOf;
 import '../../../core/widgets/state_views.dart';
 import '../../booking/ui/confirm_booking_page.dart';
 import '../../marketplace/models/marketplace.dart';
@@ -253,6 +254,15 @@ class _DoctorSchedulePageState extends State<DoctorSchedulePage> {
                     ],
                     const SizedBox(height: AppSpacing.md),
                     ..._dayRows(week, locale),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      l10n.t('doctors.weekLegend'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        height: 1.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -331,7 +341,7 @@ class _Head extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        DoctorAvatar(name: week.name, photoUrl: week.photoUrl, size: 48),
+        _Initials(name: week.name, photoUrl: week.photoUrl),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
@@ -356,6 +366,18 @@ class _Head extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (week.branches.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${week.branches.first.branchName} · '
+                    '${l10n.t('doctors.weekBookable')}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ),
               if (next != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -374,6 +396,52 @@ class _Head extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The doctor's mark: their face when the centre uploaded one, their two
+/// initials on the app's colour when it did not - the same mark the list card
+/// draws, so the page a card opens looks like the card.
+class _Initials extends StatelessWidget {
+  const _Initials({required this.name, this.photoUrl});
+
+  final String name;
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? url = mediaUrl(photoUrl);
+    if (url != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          url,
+          width: 44,
+          height: 44,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _mark(context),
+        ),
+      );
+    }
+    return _mark(context);
+  }
+
+  Widget _mark(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: AppColors.primary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      initialsOf(name),
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: AppColors.primary,
+      ),
+    ),
+  );
 }
 
 /// The branches the doctor works at, as one row of chips. A doctor at one
