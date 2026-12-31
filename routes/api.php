@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\NotificationPreferenceController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PatientAuthController;
+use App\Http\Controllers\Api\PatientFollowUpController;
 use App\Http\Controllers\Api\PatientMedicalFileConsentController;
 use App\Http\Controllers\Api\PatientMedicalFileController;
 use App\Http\Controllers\Api\PatientProfileController;
@@ -910,6 +911,10 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('me/notifications', [NotificationController::class, 'clear'])
             ->name('me.notifications.clear');
 
+        // The patient's own follow-ups, read as their own list: a follow-up belongs to the
+        // patient, not to the visit that asked for it, so a cancelled visit no longer
+        // takes the row out of their sight.
+        Route::get('me/follow-ups', [PatientFollowUpController::class, 'index'])->name('me.follow-ups.index');
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
