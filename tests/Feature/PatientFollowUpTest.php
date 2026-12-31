@@ -34,7 +34,8 @@ final class PatientFollowUpTest extends TestCase
             'patient_id' => $patient,
             'appointment_id' => $appointment,
             'doctor_profile_id' => $doctor,
-            'requested_by_user_id' => null,
+            // The visit's own doctor is the one who asked.
+            'requested_by_user_id' => DB::table('doctor_profiles')->where('id', $doctor)->value('user_id'),
             'due_on' => '2027-05-20',
             'note' => 'الجلسة التانية',
             'state' => 'pending',
@@ -59,7 +60,8 @@ final class PatientFollowUpTest extends TestCase
             'patient_id' => $patient,
             'appointment_id' => $appointment,
             'doctor_profile_id' => $doctor,
-            'requested_by_user_id' => null,
+            // The visit's own doctor is the one who asked.
+            'requested_by_user_id' => DB::table('doctor_profiles')->where('id', $doctor)->value('user_id'),
             'due_on' => '2027-05-20',
             'note' => 'مراجعة',
             'state' => 'cancelled',
