@@ -1151,10 +1151,12 @@ class FakeBackend {
       }
       return _json(<String, dynamic>{
         'data': <Map<String, dynamic>>[
+          // The follow-up rides on the upcoming visit only: a real API puts a
+          // visit in one scope, so the same ask cannot answer twice.
           appointment(
             past: past,
-            followUpDueOn: followUpDueOn,
-            followUpNote: followUpNote,
+            followUpDueOn: past ? null : followUpDueOn,
+            followUpNote: past ? null : followUpNote,
           ),
         ],
         'meta': <String, dynamic>{

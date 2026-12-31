@@ -53,10 +53,16 @@ class _MyPlanPageState extends State<MyPlanPage> {
       if (!mounted) {
         return;
       }
-      final asked = <Appointment>[
-        ...upcoming.value.where((visit) => visit.followUp != null),
-        ...past.value.where((visit) => visit.followUp != null),
-      ]..sort((a, b) => a.followUp!.dueOn.compareTo(b.followUp!.dueOn));
+      // Keyed by the visit: the two lists are two scopes of one endpoint, so a
+      // visit that answered in both is one visit, not two rows.
+      final asked = <String, Appointment>{
+        for (final visit in <Appointment>[
+          ...upcoming.value,
+          ...past.value,
+        ])
+          if (visit.followUp != null) visit.id: visit,
+      }.values.toList()
+        ..sort((a, b) => a.followUp!.dueOn.compareTo(b.followUp!.dueOn));
       setState(() {
         _visits = asked;
         _loading = false;
