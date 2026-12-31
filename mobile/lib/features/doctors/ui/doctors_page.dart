@@ -903,6 +903,11 @@ class _DoctorPageState extends State<DoctorPage> {
     }
   }
 
+  /// A branch's identity on an offering: its id when the API sends one, its
+  /// name otherwise. Two offerings in one branch answer the same key.
+  static String _branchKey(Offering offering) =>
+      (offering.branchId ?? offering.branchName ?? '').trim();
+
   Future<void> _loadCalendar() async {
     final offerings = distinctOfferings(widget.doctor.offerings);
     if (offerings.isEmpty) {
@@ -914,7 +919,7 @@ class _DoctorPageState extends State<DoctorPage> {
     // and each is asked on its own.
     final Map<String, List<Offering>> byBranch = <String, List<Offering>>{};
     for (final Offering offering in offerings) {
-      final String key = (offering.branchId ?? offering.branchName ?? '').trim();
+      final String key = _branchKey(offering);
       byBranch.putIfAbsent(key, () => <Offering>[]).add(offering);
     }
 
@@ -989,30 +994,6 @@ class _DoctorPageState extends State<DoctorPage> {
     return _BranchWeek(name: name, offering: offering, availability: answer);
   }
 
-  /// The same service at every branch the doctor gives it at, so the booking
-  /// screen can offer the branch and show that branch's own hours. One branch
-  /// (or none named) and there is nothing to choose: the screen stays as it is.
-  List<Offering> _branchOptions(Offering chosen) {
-    final List<Offering> same = <Offering>[];
-    for (final Offering offering in distinctOfferings(widget.doctor.offerings)) {
-      if (offering.serviceId != chosen.serviceId) {
-        continue;
-      }
-      final String branch = (offering.branchName ?? '').trim();
-      if (branch.isEmpty) {
-        continue;
-      }
-      if (!same.any(
-        (Offering one) =>
-            (one.branchId ?? one.branchName) ==
-            (offering.branchId ?? offering.branchName),
-      )) {
-        same.add(offering);
-      }
-    }
-    return same.length > 1 ? same : const <Offering>[];
-  }
-
   List<String> _openDays(Availability availability) {
     final grouped = <String, List<Slot>>{};
     final now = DateTime.now();
@@ -1054,6 +1035,26 @@ class _DoctorPageState extends State<DoctorPage> {
     final today = DateTime.now();
     final openDays = daysWithSlots(grouped);
 
+    // The branch the patient is looking at decides the services. A service the
+    // doctor gives at another branch is not one they can book here, so it does
+    // not sit on this page while that branch is chosen; a doctor in one branch
+    // has no branch to choose and keeps the whole list.
+    final List<Offering> allServices = distinctOfferings(doctor.offerings);
+    final bool branchChosen = _weeks.length > 1 && _calendarOffering != null;
+    final String chosenBranch =
+        branchChosen ? _branchKey(_calendarOffering!) : '';
+    final List<Offering> servicesHere = branchChosen
+        ? allServices
+              .where(
+                (Offering offering) =>
+                    offering.active && _branchKey(offering) == chosenBranch,
+              )
+              .toList(growable: false)
+        : allServices;
+    // A branch with nothing of this doctor's: no days to offer and no service
+    // to book. The page says so once instead of drawing two empty sections.
+    final bool nothingHere = branchChosen && servicesHere.isEmpty;
+
     return Scaffold(
       body: CustomScrollView(
         slivers: <Widget>[
@@ -1080,9 +1081,23 @@ class _DoctorPageState extends State<DoctorPage> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
-                Text(l10n.t('booking.freeDays'), style: _sectionTitle),
-            const SizedBox(height: AppSpacing.sm),
-            if (_loading)
+                if (nothingHere)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text(
+                      l10n.t('doctors.noServicesHere'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                if (!nothingHere)
+                  Text(l10n.t('booking.freeDays'), style: _sectionTitle),
+            if (!nothingHere) const SizedBox(height: AppSpacing.sm),
+            if (nothingHere)
+              const SizedBox.shrink()
+            else if (_loading)
               const SizedBox(height: 66, child: LoadingView(rows: 1))
             else if (_error != null)
               _InlineError(
@@ -1110,7 +1125,6 @@ class _DoctorPageState extends State<DoctorPage> {
                   MaterialPageRoute<void>(
                     builder: (_) => SlotPickerPage(
                       offering: _calendarOffering!,
-                      branchOptions: _branchOptions(_calendarOffering!),
                       providerName: widget.providerName,
                       serviceName:
                           widget.catalogue
@@ -1122,10 +1136,11 @@ class _DoctorPageState extends State<DoctorPage> {
                   ),
                 ),
               ),
-            const SizedBox(height: AppSpacing.xl),
-            Text(l10n.t('doctors.services'), style: _sectionTitle),
-            const SizedBox(height: AppSpacing.sm),
-            ...distinctOfferings(doctor.offerings).map((Offering offering) {
+            if (!nothingHere) const SizedBox(height: AppSpacing.xl),
+            if (!nothingHere)
+              Text(l10n.t('doctors.services'), style: _sectionTitle),
+            if (!nothingHere) const SizedBox(height: AppSpacing.sm),
+            ...servicesHere.map((Offering offering) {
               final service = widget.catalogue.serviceFor(offering);
               final serviceName =
                   service?.name(locale) ?? l10n.t('clinics.offering');
@@ -1194,7 +1209,6 @@ class _DoctorPageState extends State<DoctorPage> {
                             MaterialPageRoute<void>(
                               builder: (_) => SlotPickerPage(
                                 offering: offering,
-                                branchOptions: _branchOptions(offering),
                                 providerName: widget.providerName,
                                 serviceName: serviceName,
                               ),

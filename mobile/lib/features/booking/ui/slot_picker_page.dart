@@ -27,16 +27,10 @@ class SlotPickerPage extends StatefulWidget {
     required this.serviceName,
     this.rescheduleFor,
     this.initialDay,
-    this.branchOptions = const <Offering>[],
     super.key,
   });
 
   final Offering offering;
-
-  /// The same service at the other branches the doctor gives it at. More than
-  /// one and the screen offers the branch: the hours below are the chosen
-  /// branch's hours, so a patient books the place they can get to.
-  final List<Offering> branchOptions;
   final String providerName;
   final String serviceName;
   final Appointment? rescheduleFor;
@@ -120,12 +114,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         // The day the patient picked on the doctor's page is the day on screen,
         // even when it has no free time left: swapping it for another day in
         // silence is how a booking landed on a date nobody chose.
-        _selectedDay =
-            _keepInitialDay &&
-                widget.initialDay != null &&
-                widget.initialDay!.isNotEmpty
-            ? widget.initialDay
-            : (days.isEmpty ? null : days.first);
+        // The screen is the day the patient came in on, and only that day: the
+        // other days are on the doctor's page, where he picked this one. Without
+        // a day to open on the first free one is the day.
+        _selectedDay = _fixedDay ?? (days.isEmpty ? null : days.first);
         _selected = null;
         _loading = false;
       });
@@ -144,23 +136,11 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
   /// How many days the rule took off the row, so the screen can say why.
   int _hiddenDays = 0;
 
-  /// Whether the day the patient picked on the doctor's page still leads the
-  /// screen. It does until they change branch: the other branch may not work
-  /// on that day at all, and a day it does not keep is not a day to show.
-  bool _keepInitialDay = true;
-
-  /// Another branch of the same service: its own calendar, on the first day it
-  /// has, and nothing chosen yet.
-  void _switchBranch(Offering offering) {
-    if (offering.id == _offering.id) {
-      return;
-    }
-    setState(() {
-      _offering = offering;
-      _selected = null;
-      _keepInitialDay = false;
-    });
-    _load();
+  /// The day the patient came in on, when he came from a day on the doctor's
+  /// page. The screen then shows that day alone, with no strip of the others.
+  String? get _fixedDay {
+    final String? day = widget.initialDay;
+    return day == null || day.isEmpty ? null : day;
   }
 
   /// The day the patient picked on the doctor's page, as a date, or null when
@@ -329,7 +309,12 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final int dayRows = (days.length / DayCards.columns).ceil();
+        // No strip when the day is already chosen: the row of cards is the
+        // doctor's page's job, and one day here is a date and its times.
+        final bool oneDay = _fixedDay != null;
+        final int dayRows = oneDay
+            ? 0
+            : (days.length / DayCards.columns).ceil();
         const double headerHeight = 18 + AppSpacing.lg;
         const double rowGap = AppSpacing.sm;
         const EdgeInsets padding = EdgeInsets.fromLTRB(
@@ -348,9 +333,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
         // The cards keep a compact height and the times take everything that is
         // left, so the page is full without a band of white under the last row.
-        double cardsHeight =
-            dayRows * DayCards.defaultCardHeight + (dayRows - 1) * rowGap;
-        if (timeline.isNotEmpty) {
+        double cardsHeight = dayRows == 0
+            ? 0
+            : dayRows * DayCards.defaultCardHeight + (dayRows - 1) * rowGap;
+        if (timeline.isNotEmpty && dayRows > 0) {
           final double cardRoom = dayRows * 24.0;
           final double slack = room - cardsHeight;
           if (slack > 0) {
@@ -360,8 +346,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
             cardsHeight += slack > -cardGive ? slack : -cardGive;
           }
         }
-        final double cardHeight =
-            (cardsHeight - (dayRows - 1) * rowGap) / dayRows;
+        final double cardHeight = dayRows == 0
+            ? 0
+            : (cardsHeight - (dayRows - 1) * rowGap) / dayRows;
 
         // On a phone the two blocks fill the height exactly. On a short
         // screen they keep their minimum sizes and the page scrolls, rather
@@ -382,14 +369,6 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
-                if (widget.branchOptions.length > 1) ...<Widget>[
-                  const SizedBox(height: AppSpacing.sm),
-                  _BranchChoice(
-                    offerings: widget.branchOptions,
-                    chosen: _offering,
-                    onPick: _switchBranch,
-                  ),
-                ],
                 if (_hiddenDays > 0) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -398,24 +377,36 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.lg),
-                DayCards(
-                  days: days,
-                  // The chosen day carries an entry even when it has no time
-                  // left, so its card can say so.
-                  grouped: <String, List<Slot>>{
-                    ...grouped,
-                    if (_selectedDay != null && !grouped.containsKey(_selectedDay))
-                      _selectedDay!: const <Slot>[],
-                  },
-                  selectedDay: _selectedDay,
-                  today: today,
-                  locale: locale,
-                  l10n: l10n,
-                  cardHeight: cardHeight,
-                  onPick: (String key) => setState(() {
-                    _selectedDay = key;
-                    _selected = null;
-                  }),
+                if (oneDay)
+                  // The one day, named: the branch was decided by the day the
+                  // patient picked, so there is no branch to choose here.
+                  Text(
+                    formatFullDate(DateTime.parse(_fixedDay!), locale),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
+                  )
+                else
+                  DayCards(
+                    days: days,
+                    // The chosen day carries an entry even when it has no time
+                    // left, so its card can say so.
+                    grouped: <String, List<Slot>>{
+                      ...grouped,
+                      if (_selectedDay != null && !grouped.containsKey(_selectedDay))
+                        _selectedDay!: const <Slot>[],
+                    },
+                    selectedDay: _selectedDay,
+                    today: today,
+                    locale: locale,
+                    l10n: l10n,
+                    cardHeight: cardHeight,
+                    onPick: (String key) => setState(() {
+                      _selectedDay = key;
+                      _selected = null;
+                    }),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 // The day's own schedule: the times the doctor is free in the
@@ -734,76 +725,3 @@ class _TimeCell {
 /// The branches a service is given at, as pills above the hours: the one the
 /// patient came in on is chosen, and picking another asks for that branch's
 /// calendar.
-class _BranchChoice extends StatelessWidget {
-  const _BranchChoice({
-    required this.offerings,
-    required this.chosen,
-    required this.onPick,
-  });
-
-  final List<Offering> offerings;
-  final Offering chosen;
-  final ValueChanged<Offering> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 34,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
-        children: <Widget>[
-          for (final Offering offering in offerings) ...<Widget>[
-            if (offering.id != offerings.first.id) const SizedBox(width: 6),
-            _BranchPill(
-              label: (offering.branchName ?? '').trim(),
-              selected: offering.id == chosen.id,
-              onTap: () => onPick(offering),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _BranchPill extends StatelessWidget {
-  const _BranchPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.primary : AppColors.background,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? Colors.white : AppColors.text,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

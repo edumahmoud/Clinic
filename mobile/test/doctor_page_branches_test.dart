@@ -109,7 +109,9 @@ void main() {
   setUp(() => appNow = () => DateTime(2027, 1, 2, 8));
   tearDown(() => appNow = DateTime.now);
 
-  testWidgets('the doctor page carries no branch of its own', (tester) async {
+  testWidgets('the branches sit under the name and the days follow them', (
+    tester,
+  ) async {
     final Harness harness = Harness(backend: _backend());
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
@@ -145,7 +147,7 @@ void main() {
     );
   });
 
-  testWidgets('the branch is chosen in the booking screen, and it switches', (
+  testWidgets('the booking screen carries the one day, and no branch', (
     tester,
   ) async {
     final Harness harness = Harness(backend: _backend());
@@ -175,24 +177,21 @@ void main() {
     expect(find.textContaining('٤ يناير'), findsWidgets);
     expect(find.textContaining('٣ يناير'), findsNothing);
 
-    // Back to Tamiya, then the day opens the booking screen on that branch.
+    // Back to Tamiya, then the day opens the booking screen on that day and
+    // that branch: no branch to choose in here, and no strip of other days.
     await tester.tap(find.text('مركز طامية').first);
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('يناير').first);
     await tester.pumpAndSettle();
-    expect(find.text('مركز طامية'), findsWidgets);
-    expect(find.text('مركز المسلة'), findsWidgets);
+    expect(find.text('مركز طامية'), findsNothing);
+    expect(find.text('مركز المسلة'), findsNothing);
+    expect(find.byType(DayCards), findsNothing);
+    expect(find.textContaining('٣ يناير'), findsWidgets);
     expect(find.textContaining('١١:٠٠'), findsWidgets);
 
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/booking_branch_filter_ar.png'),
+      matchesGoldenFile('goldens/booking_one_day_ar.png'),
     );
-
-    // Another branch: its own hours, and the first branch's are gone.
-    await tester.tap(find.text('مركز المسلة').first);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('١٢:٠٠'), findsWidgets);
-    expect(find.textContaining('١١:٠٠'), findsNothing);
   });
 }

@@ -135,8 +135,9 @@ void main() {
     expect(find.text('د. رانيا محمود'), findsOneWidget);
     expect(find.text('مركز إتقان لطب الأسنان'), findsNothing);
 
-    // Each service once, though the catalogue holds each of them twice. The
-    // header takes the top of the page now, so the later rows are read after
+    // The services are the chosen branch's: «متابعة» is given at مدينة نصر and
+    // «استشارة باطنة» at الزمالك, so the page carries the first one only, once.
+    // The header takes the top of the page, so the rows are read after
     // scrolling to them rather than assumed to be on screen already.
     await tester.scrollUntilVisible(
       find.text('متابعة'),
@@ -145,6 +146,18 @@ void main() {
     );
     await settle(tester);
     expect(find.text('متابعة'), findsOneWidget);
+    expect(find.text('استشارة باطنة'), findsNothing);
+    expect(find.text('حجز موعد'), findsWidgets);
+
+    // The other branch, chosen under the name, brings its own service.
+    await tester.scrollUntilVisible(
+      find.text('فرع الزمالك'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
+    await tester.tap(find.text('فرع الزمالك').first);
+    await settle(tester);
     await tester.scrollUntilVisible(
       find.text('استشارة باطنة'),
       200,
@@ -152,7 +165,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('استشارة باطنة'), findsOneWidget);
-    expect(find.text('حجز موعد'), findsWidgets);
+    expect(find.text('متابعة'), findsNothing);
   });
 
   testWidgets('a calendar that cannot be read says so, and retries', (

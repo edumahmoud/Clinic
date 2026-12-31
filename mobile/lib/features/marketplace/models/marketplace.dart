@@ -92,6 +92,7 @@ class Offering {
     this.priceKnown = true,
     required this.currency,
     required this.collectionPolicy,
+    this.status = 'active',
     this.category,
     this.branchId,
     this.doctorName,
@@ -127,6 +128,14 @@ class Offering {
 
   final String currency;
   final String collectionPolicy;
+
+  /// Whether the branch still shows this service to a patient. The API sends
+  /// `active` for a service the branch sells and `paused` for one it has hidden;
+  /// an offering that carries no status is one an older API sent, and it is
+  /// shown. A hidden service is not one a patient can book at that branch.
+  final String status;
+
+  bool get active => status.isEmpty || status == 'active';
   final String? doctorName;
   final String? branchName;
 
@@ -183,6 +192,7 @@ class Offering {
     priceKnown: json['price_minor'] != null,
     currency: (json['currency'] as String?) ?? '',
     collectionPolicy: (json['collection_policy'] as String?) ?? '',
+    status: ((json['status'] as String?) ?? '').trim().toLowerCase(),
     doctorName:
         (json['doctor_name'] as String?) ?? _nestedText(json, 'doctor', 'name'),
     branchName:
