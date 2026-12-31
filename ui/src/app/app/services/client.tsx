@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, ImagePlus, Pencil, Plus, Tag } from "lucide-react";
+import { ClipboardList, Eye, EyeOff, ImagePlus, Pencil, Plus, Tag } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -436,6 +436,29 @@ export default function ServicesPage() {
   };
 
   const doctorName = (id: string) => data.doctors.find((doctor) => doctor.id === id)?.name ?? "طبيب";
+  /**
+   * Shown in this branch, or hidden from it.
+   *
+   * One switch per row, because a branch is what the switch is about: the centre may sell
+   * a service everywhere and this branch may not offer it. The row stays on the screen
+   * when it is hidden - greyed, with the switch the other way - so a service that was
+   * turned off is found again instead of becoming invisible.
+   */
+  const toggleShown = async (offering: CatalogueOffering): Promise<void> => {
+    const shown = offering.status === "active";
+    try {
+      await updateOffering(providerId ?? "", offering.id, { status: shown ? "paused" : "active" });
+      reload();
+      toast(
+        shown ? "أُخفيت الخدمة" : "أُظهرت الخدمة",
+        shown ? "لم تعد تظهر في هذا الفرع." : "تظهر الآن في هذا الفرع.",
+        "success",
+      );
+    } catch {
+      toast("لم تُحفظ", "تعذّر تغيير ظهور الخدمة في الفرع.", "warning");
+    }
+  };
+
   const branchName = (id: string | null) =>
     id === null ? "كل الفروع" : data.branches.find((branch) => branch.id === id)?.name ?? "فرع";
 
@@ -603,7 +626,9 @@ export default function ServicesPage() {
                         return (
                           <div
                             key={offering.id}
-                            className="flex items-center justify-between gap-3 border-b border-[var(--wash)] py-2 last:border-b-0"
+                            className={`flex items-center justify-between gap-3 border-b border-[var(--wash)] py-2 last:border-b-0 ${
+                              offering.status === "active" ? "" : "opacity-55"
+                            }`}
                           >
                             <div className="flex min-w-0 items-baseline gap-2">
                               <p className="shrink-0 text-[12px] font-semibold text-[var(--ink-soft)]">
@@ -611,6 +636,11 @@ export default function ServicesPage() {
                               </p>
                               {own.length === 0 ? null : (
                                 <p className="truncate text-[12px] text-[var(--muted)]">{own.join(" · ")}</p>
+                              )}
+                              {offering.status === "active" ? null : (
+                                <span className="shrink-0 rounded border border-[var(--line-soft)] px-1 text-[10px] font-semibold leading-4 text-[var(--muted)]">
+                                  مخفي
+                                </span>
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
@@ -640,6 +670,21 @@ export default function ServicesPage() {
                                   </span>
                                 </span>
                               )}
+                              {canPrice ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void toggleShown(offering)}
+                                  aria-label={
+                                    offering.status === "active"
+                                      ? `إخفاء ${service.nameAr} في هذا الفرع`
+                                      : `إظهار ${service.nameAr} في هذا الفرع`
+                                  }
+                                  title={offering.status === "active" ? "ظاهرة في هذا الفرع" : "مخفية في هذا الفرع"}
+                                  className="grid size-6 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--brand)]"
+                                >
+                                  {offering.status === "active" ? <Eye size={12} /> : <EyeOff size={12} />}
+                                </button>
+                              ) : null}
                               {canPrice ? (
                                 <button
                                   type="button"
