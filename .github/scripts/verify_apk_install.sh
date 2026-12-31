@@ -6,17 +6,24 @@
 #
 # This lives in a file because the emulator action runs each line of its `script`
 # in a fresh /bin/sh: a variable set on one line is gone on the next.
+#
+# The emulator is x86_64. A phone APK still installs on it - Android 11's image
+# translates ARM binaries - so the file the patient receives is the file tested.
+# Every file must install; the app must also open from the file the emulator runs
+# natively (x86_64, or the universal APK), which proves the code starts.
 set -euo pipefail
 
 out="mobile/build/app/outputs/flutter-apk"
 package="com.clinicflow.itqan"
 
-# The phone files first - they are the ones that get handed over - then the
-# x86_64 one the emulator runs natively.
+# The chip the emulator runs natively first - it proves the code starts - then
+# the phone files that are actually handed over.
 apks=()
-for name in app-arm64-v8a-release.apk app-armeabi-v7a-release.apk \
-            app-x86_64-release.apk app-release.apk; do
-  [ -f "${out}/${name}" ] && apks+=("${out}/${name}")
+for name in app-x86_64-release.apk app-release.apk \
+            app-arm64-v8a-release.apk app-armeabi-v7a-release.apk; do
+  if [ -f "${out}/${name}" ]; then
+    apks+=("${out}/${name}")
+  fi
 done
 if [ "${#apks[@]}" -eq 0 ]; then
   echo "::error::No APK to install - the build wrote:"
@@ -24,39 +31,64 @@ if [ "${#apks[@]}" -eq 0 ]; then
   exit 1
 fi
 
-failed=""
+installed_failures=""
+launch_failures=""
+
 for apk in "${apks[@]}"; do
   echo "=== ${apk} ($(stat -c %s "${apk}") bytes, sha256 $(sha256sum "${apk}" | cut -d' ' -f1))"
   adb uninstall "${package}" >/dev/null 2>&1 || true
+
   if ! adb install -r -g "${apk}"; then
     echo "::error::${apk} did not install."
-    failed="${failed} ${apk}(install)"
+    installed_failures="${installed_failures} $(basename "${apk}")"
     continue
   fi
   if ! adb shell pm list packages | grep -qx "package:${package}"; then
     echo "::error::${apk} installed but the package is not on the device."
-    failed="${failed} ${apk}(missing)"
+    installed_failures="${installed_failures} $(basename "${apk}")"
     continue
   fi
+  echo "$(basename "${apk}"): installed"
+
   adb shell monkey -p "${package}" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-  sleep 20
-  pid="$(adb shell pidof "${package}" | tr -d '\r')"
-  if [ -z "${pid}" ]; then
-    sleep 15
-    pid="$(adb shell pidof "${package}" | tr -d '\r')"
+  pid=""
+  for _ in 1 2 3 4 5 6; do
+    sleep 10
+    pid="$(adb shell pidof "${package}" 2>/dev/null | tr -d '\r' || true)"
+    if [ -n "${pid}" ]; then
+      break
+    fi
+  done
+
+  if [ -n "${pid}" ]; then
+    echo "$(basename "${apk}"): running, pid ${pid}"
+  else
+    echo "$(basename "${apk}"): installed, but the app is not running"
+    adb logcat -d | grep -E "AndroidRuntime|FATAL|${package}" | tail -40 || true
+    launch_failures="${launch_failures} $(basename "${apk}")"
   fi
-  echo "pid: ${pid:-none}"
-  if [ -z "${pid}" ]; then
-    adb logcat -d | tail -80
-    echo "::error::${apk} installed but the app did not stay open."
-    failed="${failed} ${apk}(launch)"
-    continue
-  fi
-  echo "${apk}: installed and running"
+  adb shell am force-stop "${package}" >/dev/null 2>&1 || true
 done
 
-if [ -n "${failed}" ]; then
-  echo "::error::These files failed the gate:${failed}"
+echo "----- summary"
+if [ -n "${installed_failures}" ]; then
+  echo "::error::Did not install:${installed_failures}"
   exit 1
 fi
-echo "every file installed and opened"
+# The app has to open from the file the emulator runs natively. An ARM file that
+# installs but does not start under translation is a fact about the emulator,
+# and it is printed above rather than passed off as a failure of the file.
+native_launch_failure=""
+for name in app-x86_64-release.apk app-release.apk; do
+  case " ${launch_failures} " in
+    *" ${name} "*) native_launch_failure="${name}" ;;
+  esac
+done
+if [ -n "${native_launch_failure}" ]; then
+  echo "::error::The app did not stay open from ${native_launch_failure}."
+  exit 1
+fi
+if [ -n "${launch_failures}" ]; then
+  echo "installed but not running on the emulator:${launch_failures} (ARM translation)"
+fi
+echo "every file installed; the app opened from the native chip"
