@@ -111,21 +111,24 @@ final class DoctorAppointmentApiTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-    public function test_a_doctor_confirms_arrival_on_their_own_visit(): void
+    public function test_a_doctor_does_not_confirm_arrival_on_their_own_visit(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
 
+        // Arriving a patient is the desk's act: the reception, the branch manager, the
+        // centre's manager. The doctor starts a visit the desk has already arrived and
+        // the desk has already collected for, so this route refuses the word rather than
+        // writing the same fact the door writes.
         $this->postJson('/api/v1/me/doctor/appointments/'.$context['mine'].'/confirm', ['action' => 'check-in'])
-            ->assertOk()
-            ->assertJsonPath('appointment.status', 'checked_in');
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'check_in_at_the_desk');
 
-        $this->assertSame('checked_in', DB::table('appointments')->where('id', $context['mine'])->value('status'));
-
-        $history = DB::table('appointment_status_history')->where('appointment_id', $context['mine'])->first();
-        $this->assertNotNull($history);
-        $this->assertSame('confirmed', $history->from_status);
-        $this->assertSame('checked_in', $history->to_status);
+        $this->assertSame('confirmed', DB::table('appointments')->where('id', $context['mine'])->value('status'));
+        $this->assertSame(
+            0,
+            DB::table('appointment_status_history')->where('appointment_id', $context['mine'])->count(),
+        );
     }
 
     public function test_a_doctor_marks_a_past_visit_as_a_no_show(): void
@@ -204,7 +207,7 @@ final class DoctorAppointmentApiTest extends TestCase
             ->assertJsonValidationErrors('action');
     }
 
-    public function test_the_confirm_route_works_with_the_public_transition_gate_closed(): void
+    public function test_the_arrival_refusal_is_not_the_public_transition_gate(): void
     {
         $context = $this->context();
 
@@ -212,9 +215,11 @@ final class DoctorAppointmentApiTest extends TestCase
 
         $this->authenticate($context['doctor_user']);
 
+        // The gate is closed and the answer is still the arrival's own refusal, not the
+        // gate's 503: a doctor who presses «حاضر» is told where it belongs.
         $this->postJson('/api/v1/me/doctor/appointments/'.$context['mine'].'/confirm', ['action' => 'check-in'])
-            ->assertOk()
-            ->assertJsonPath('appointment.status', 'checked_in');
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'check_in_at_the_desk');
     }
 
     public function test_a_guest_and_an_unknown_appointment_are_refused(): void

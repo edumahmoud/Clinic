@@ -32,6 +32,11 @@ final class VisitOutcomeApiTest extends TestCase
         $context = $this->context();
         $appointment = $this->book($context);
 
+        // The door arrives the patient first: arriving is the desk's, and the doctor's
+        // «حاضر» starts and finishes a visit that is already in the waiting room.
+        $this->actingAsMember($context);
+        $this->postJson($this->base($context, $appointment).'/check-in')->assertOk();
+
         // G-06 is collection first: a visit does not start until the desk has recorded
         // the money, and «حاضر» walks the visit through start as well.
         (new ObligationService)->record(
@@ -59,7 +64,23 @@ final class VisitOutcomeApiTest extends TestCase
 
         sort($steps);
 
+        // confirmed is the booking, checked_in is the desk, and the doctor's one request
+        // wrote the two that move the visit.
         $this->assertSame(['checked_in', 'completed', 'confirmed', 'in_progress'], $steps);
+    }
+
+    public function test_the_visits_doctor_cannot_arrive_a_visit_that_has_not_been_arrived(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+
+        $this->actingAsDoctor($context);
+
+        $this->postJson($this->base($context, $appointment).'/outcome', ['outcome' => 'attended'])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'check_in_at_the_desk');
+
+        $this->assertSame('confirmed', DB::table('appointments')->where('id', $appointment)->value('status'));
     }
 
     public function test_the_desk_records_a_no_show_in_one_request(): void
