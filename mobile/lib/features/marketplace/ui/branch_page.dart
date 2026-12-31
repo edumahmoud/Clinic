@@ -302,20 +302,23 @@ class _Hours extends StatelessWidget {
                         vertical: 7,
                         horizontal: 6,
                       ),
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          row.hours,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: row.day == today
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: row.subtle
-                                ? AppColors.subtle
-                                : AppColors.text,
-                          ),
+                      // The window reads start then end in the app's own
+                      // direction. Forcing the cell left-to-right put the
+                      // closing hour where an Arabic reader starts: a Saturday
+                      // kept 09:00 to 23:00 read «١١:٠٠ م – ٩:٠٠ ص». Each end is
+                      // still its own isolated run (formatClock), so the clock
+                      // itself never reorders; only the pair follows the text.
+                      child: Text(
+                        row.hours,
+                        textAlign: TextAlign.start,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: row.day == today
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: row.subtle
+                              ? AppColors.subtle
+                              : AppColors.text,
                         ),
                       ),
                     ),
