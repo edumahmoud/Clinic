@@ -2,7 +2,7 @@
 
 import { Check, ChevronLeft, ChevronRight, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { Empty, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { DayGrid } from "@/components/day-grid";
@@ -18,14 +18,11 @@ import { shiftDay, todayInBranch } from "@/lib/days";
 import { useCallWorklist, type Visit } from "@/lib/visits";
 import { decideMove, moveTimes, useMoveRequests } from "@/lib/reschedule";
 import {
-  FOLLOW_UP_LABEL,
-  FOLLOW_UP_TONE,
   bookingHref,
   cancelFollowUp,
-  markContacted,
   telHref,
   useFollowUps,
-  type FollowUpState,
+  type FollowUp,
 } from "@/lib/follow-ups";
 
 const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
@@ -94,26 +91,10 @@ export default function CallsPage() {
   // The doctor's follow-up days, as the phone line works them: the doctor decided the day
   // inside his visit and it is not a booking, so somebody here has to ring the patient and
   // make the visit. The row stays until it is booked or dropped with a reason.
-  const [followUpState, setFollowUpState] = useState<FollowUpState | "open">("open");
-  const followUps = useFollowUps(providerId, branchId, followUpState);
+  const followUps = useFollowUps(providerId, branchId, "open");
   const [followUpBusy, setFollowUpBusy] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
-
-  const recordCall = async (id: string) => {
-    if (providerId === null) return;
-
-    setFollowUpBusy(id);
-    try {
-      await markContacted(providerId, id);
-      toast("اتسجّل الاتصال", "المتابعة بقت «اتكلمنا» — الحجز هو الخطوة اللي بعدها.", "success");
-      followUps.reload();
-    } catch {
-      toast("لم يُسجَّل", "تعذّر تسجيل الاتصال. جرّب تاني.", "warning");
-    } finally {
-      setFollowUpBusy(null);
-    }
-  };
 
   const dropFollowUp = async (id: string) => {
     if (providerId === null) return;
@@ -152,10 +133,6 @@ export default function CallsPage() {
   // one list everybody on the phone line shares. «الكل» is gone - it was the same list
   // with the claimed rows left in, which is what the employee chips already answer.
   const [holder, setHolder] = useState<string>("free");
-  // Two jobs share this screen now: the calls themselves, and the days the doctors asked
-  // the patient to come back on. The follow-ups used to be a strip above the list, which
-  // pushed the list down by however many patients were waiting on a ring.
-  const [pane, setPane] = useState<"calls" | "followups">("calls");
   const [selected, setSelected] = useState<Visit | null>(null);
 
   // The capabilities the list names are the API's own strings; the profile holds the
@@ -267,6 +244,112 @@ export default function CallsPage() {
       }));
   }, [rows]);
 
+  // One queue, two kinds of row. A follow-up is a booking request the doctor made at the
+  // end of a visit: it arrives here like any other row, carries a «متابعة» tag, and leaves
+  // the queue as a visit or as a cancellation. Nothing about it is worked differently.
+  const queueGroups = useMemo(() => {
+    type QueueRow =
+      | { kind: "visit"; date: string; time: string; visit: Visit }
+      | { kind: "followUp"; date: string; time: string; followUp: FollowUp };
+
+    const merged: QueueRow[] = [
+      ...rows.map((visit) => ({ kind: "visit" as const, date: visit.date, time: visit.time, visit })),
+      ...followUps.followUps.map((followUp) => ({
+        kind: "followUp" as const,
+        // A follow-up is owed for a day, not a time: it opens its day.
+        date: followUp.dueOn,
+        time: "00:00",
+        followUp,
+      })),
+    ].sort((left, right) => `${left.date} ${left.time}`.localeCompare(`${right.date} ${right.time}`));
+
+    const byDay = new Map<string, QueueRow[]>();
+
+    for (const row of merged) {
+      const held = byDay.get(row.date);
+
+      if (held === undefined) byDay.set(row.date, [row]);
+      else held.push(row);
+    }
+
+    return [...byDay.entries()]
+      .sort((left, right) => left[0].localeCompare(right[0]))
+      .map(([date, entries]) => ({ date, entries }));
+  }, [rows, followUps.followUps]);
+
+  // A follow-up row: the same list, the same day headings, the same first stage a fresh
+  // booking shows. The tag is the only thing that says where it came from - the doctor set
+  // the day at the end of a visit, and from here on it is worked like any other row.
+  const followUpRow = (followUp: FollowUp): ReactElement => {
+    const phone = telHref(followUp.patientPhone);
+
+    return (
+      <div key={followUp.id} className="flex min-h-11 flex-wrap items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
+        <span className="w-[64px] shrink-0 text-[12px] text-[var(--muted)]">—</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[14px] font-semibold text-[var(--ink)]">{followUp.patientName}</span>
+            <span className="shrink-0 rounded-[3px] bg-[var(--wash)] px-1 py-px text-[11px] font-semibold text-[var(--muted-strong)]">
+              متابعة
+            </span>
+          </span>
+          <span className="block truncate text-[12px] text-[var(--muted)]">
+            {phone === null ? null : (
+              <a href={phone} dir="ltr" className="tabular-nums text-[var(--brand)] hover:underline">
+                {followUp.patientPhone}
+              </a>
+            )}
+            {phone === null ? "" : " · "}د. {followUp.doctorName}
+          </span>
+          {followUp.note === null ? null : (
+            <span className="block truncate text-[12px] text-[var(--muted-light)]">{followUp.note}</span>
+          )}
+        </span>
+        {/* The queue's own first stage, in the queue's own words: the word a booking
+            nobody has rung yet carries. The tag above is what says it is a follow-up. */}
+        <span className="w-[96px] shrink-0 text-[12px] text-[var(--muted)]">{CONFIRMATION_LABEL.booked}</span>
+        <span className="w-[112px] shrink-0 text-[12px] text-[var(--muted)]">—</span>
+        <span className="flex w-[188px] shrink-0 items-center justify-end gap-3">
+          <Link
+            href={bookingHref(followUp)}
+            className="whitespace-nowrap text-[12px] font-semibold text-[var(--brand)] hover:underline"
+          >
+            احجز
+          </Link>
+          <button
+            type="button"
+            disabled={followUpBusy === followUp.id}
+            onClick={() => {
+              setCancelling(cancelling === followUp.id ? null : followUp.id);
+              setCancelReason("");
+            }}
+            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+          >
+            إلغاء
+          </button>
+        </span>
+        {cancelling !== followUp.id ? null : (
+          <div className="flex w-full flex-wrap items-center gap-2 pb-1">
+            <input
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+              placeholder="ليه المتابعة اتلغت؟"
+              className="min-h-9 min-w-48 flex-1 border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]"
+            />
+            <button
+              type="button"
+              disabled={followUpBusy === followUp.id}
+              onClick={() => void dropFollowUp(followUp.id)}
+              className="text-[12px] font-semibold text-[var(--coral)] hover:underline disabled:opacity-50"
+            >
+              تأكيد الإلغاء
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const take = async (visit: Visit) => {
     if (providerId === null) return;
 
@@ -323,36 +406,10 @@ export default function CallsPage() {
           someone's hands: the queue it is reading was true at the time printed below. */}
       <DataNotice state={state} onRetry={reload} what="مكالمات التأكيد" />
 
-      <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
-        {[
-          { key: "calls" as const, label: "تأكيد الحجز", count: visible.length },
-          {
-            key: "followups" as const,
-            label: "متابعات الأطباء",
-            count: followUps.followUps.filter((entry) => entry.state !== "cancelled").length,
-          },
-        ].map((entry) => (
-          <button
-            key={entry.key}
-            type="button"
-            onClick={() => setPane(entry.key)}
-            aria-pressed={pane === entry.key}
-            className={
-              pane === entry.key
-                ? "inline-flex items-center gap-1.5 border-b-2 border-[var(--brand)] pb-2 text-[14px] font-semibold text-[var(--ink)]"
-                : "inline-flex items-center gap-1.5 pb-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)]"
-            }
-          >
-            {entry.label}
-            <span className="tabular-nums text-[12px]">{entry.count}</span>
-          </button>
-        ))}
-      </div>
-
       {/* A patient asking for another time is work for this desk, not for a screen of its
           own: it sits above the calls, and it disappears when nobody is waiting. The visit
           has not moved while it is here - «موافق» is what moves it. */}
-      {pane !== "calls" || moves.requests.length === 0 ? null : (
+      {moves.requests.length === 0 ? null : (
         <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-[var(--ink)]">طلبات تغيير الموعد</h2>
@@ -398,122 +455,6 @@ export default function CallsPage() {
         </section>
       )}
 
-      {/* The doctor's follow-up days. The doctor asked the patient to come back on a day;
-          nobody has booked it, so it is the phone line's work: ring, then book, or say why
-          the patient is not coming. */}
-      {pane !== "followups" || (followUps.followUps.length === 0 && !followUps.failed) ? null : (
-        <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-[var(--ink)]">متابعات الأطباء</h2>
-            <span className="flex items-center gap-3 text-[12px] text-[var(--muted)]">
-              <span>الدكتور حدد اليوم، والاتصال علينا</span>
-              <button
-                type="button"
-                onClick={() => setFollowUpState(followUpState === "cancelled" ? "open" : "cancelled")}
-                aria-pressed={followUpState === "cancelled"}
-                className={
-                  followUpState === "cancelled"
-                    ? "font-semibold text-[var(--brand)] underline"
-                    : "text-[var(--muted-strong)] hover:underline"
-                }
-              >
-                الملغاة
-              </button>
-            </span>
-          </div>
-          {followUps.followUps.map((followUp) => {
-            const phone = telHref(followUp.patientPhone);
-
-            return (
-              <div key={followUp.id} className="border-t border-[var(--line-soft)] py-2">
-                <div className="flex min-h-11 flex-wrap items-center gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">
-                      {followUp.patientName}
-                    </span>
-                    <span className="block truncate text-[12px] text-[var(--muted)]">
-                      {phone === null ? (
-                        <span dir="ltr">لا يوجد رقم على الملف</span>
-                      ) : (
-                        <a href={phone} dir="ltr" className="tabular-nums text-[var(--brand)] hover:underline">
-                          {followUp.patientPhone}
-                        </a>
-                      )}
-                      {followUp.reference === null ? "" : ` · ${followUp.reference}`}
-                    </span>
-                  </span>
-                  <span className="text-[12px] text-[var(--muted)]">
-                    {followUp.doctorName} · يوم{" "}
-                    <span className="tabular-nums text-[var(--ink)]" dir="ltr">
-                      {followUp.dueOn}
-                    </span>
-                  </span>
-                  <ToneBadge tone={FOLLOW_UP_TONE[followUp.state]}>{FOLLOW_UP_LABEL[followUp.state]}</ToneBadge>
-                  <span className="ms-auto flex items-center gap-3">
-                    {followUp.state === "pending" ? (
-                      <button
-                        type="button"
-                        disabled={followUpBusy === followUp.id}
-                        onClick={() => void recordCall(followUp.id)}
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--brand)] hover:underline disabled:opacity-50"
-                      >
-                        <PhoneCall size={12} /> اتكلمنا
-                      </button>
-                    ) : null}
-                    {followUp.state === "booked" ? null : (
-                      <Link
-                        href={bookingHref(followUp)}
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ink)] hover:underline"
-                      >
-                        <Check size={12} /> احجز
-                      </Link>
-                    )}
-                    {followUp.state === "booked" ? null : (
-                      <button
-                        type="button"
-                        disabled={followUpBusy === followUp.id}
-                        onClick={() => {
-                          setCancelling(cancelling === followUp.id ? null : followUp.id);
-                          setCancelReason("");
-                        }}
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-50"
-                      >
-                        <PhoneOff size={12} /> إلغاء
-                      </button>
-                    )}
-                  </span>
-                </div>
-                {followUp.note === null ? null : (
-                  <p className="mt-1 text-[12px] text-[var(--muted)]">{followUp.note}</p>
-                )}
-                {followUp.state === "cancelled" && followUp.cancelReason !== null ? (
-                  <p className="mt-1 text-[12px] text-[var(--muted-strong)]">سبب الإلغاء: {followUp.cancelReason}</p>
-                ) : null}
-                {cancelling === followUp.id ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <input
-                      value={cancelReason}
-                      onChange={(event) => setCancelReason(event.target.value)}
-                      placeholder="ليه المتابعة اتلغت؟"
-                      className="min-h-9 min-w-48 flex-1 border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]"
-                    />
-                    <button
-                      type="button"
-                      disabled={followUpBusy === followUp.id}
-                      onClick={() => void dropFollowUp(followUp.id)}
-                      className="text-[12px] font-semibold text-[var(--coral)] hover:underline disabled:opacity-50"
-                    >
-                      تأكيد الإلغاء
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      <div className={pane === "calls" ? "" : "hidden"}>
       <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
         {/* One list, told apart by who holds the call: the free queue, everyone, and a
             chip per employee who actually holds something - a filter that offers ten
@@ -590,7 +531,7 @@ export default function CallsPage() {
             <span className="w-[112px] shrink-0">المكالمة</span>
             <span className="w-[188px] shrink-0 text-end">إجراء</span>
           </div>
-          {dayGroups.map((group) => (
+          {queueGroups.map((group) => (
             <section key={group.date}>
               {/* The day is the section: every booking under its own heading, with how
                   many calls it holds, so a reader knows where one day ends and the next
@@ -602,10 +543,12 @@ export default function CallsPage() {
                   {dayHeading(group.date)}
                 </span>
                 <span className="text-[12px] font-normal text-[var(--muted)]">
-                  {group.visits.length === 1 ? "حجز واحد" : `${group.visits.length} حجوزات`}
+                  {group.entries.length === 1 ? "صف واحد" : `${group.entries.length} صفوف`}
                 </span>
               </h3>
-              {group.visits.map((visit) => {
+              {group.entries.map((entry) => {
+                if (entry.kind === "followUp") return followUpRow(entry.followUp);
+                const visit = entry.visit;
                     const heldByOther = visit.hasOwner && !visit.claimedByMe;
                 // The row's own answer, not the state: a booking the desk took cannot be
                 // confirmed over the phone, and the API says so per row.
@@ -702,7 +645,6 @@ export default function CallsPage() {
           ))}
         </div>
       )}
-      </div>
 
       {selected === null ? null : (
         <AppointmentDrawer
