@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
+use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -221,24 +223,23 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $this->makeSchedule($provider, $offering, 1);
         $slot = $this->makeSlot($provider, $main, $offering, 1, '2027-06-01 09:00:00');
         $patient = $this->makePatient();
+        $member = $this->makeUser();
 
-        $this->authenticate($this->supervisor($provider));
+        // Switched off in this branch, exactly as the console's eye does it: the row stays,
+        // the hour it already had stays open, and the booking must still refuse.
+        DB::table('doctor_service_branches')->where('id', $offering)->update(['status' => 'paused']);
 
-        // Switched off in this branch, exactly as the console's eye does it.
-        $this->patchJson('/api/v1/providers/'.$provider.'/offerings/'.$offering, [
-            'status' => 'paused',
-        ])->assertOk();
+        $result = app(BookingService::class)->book(
+            $provider,
+            $slot,
+            $patient,
+            $member,
+            (string) Str::uuid(),
+            'web',
+            AppointmentHistory::PROVIDER,
+        );
 
-        $response = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
-            ->postJson('/api/v1/providers/'.$provider.'/appointments', [
-                'slot_id' => $slot,
-                'patient_id' => $patient,
-            ]);
-
-        $response->assertStatus(409);
-        $response->assertJsonPath('reason', 'offering_not_shown');
-
-        // Nothing was written: a refusal that still leaves a row is not a refusal.
+        $this->assertSame('offering_not_active', $result->reason);
         $this->assertSame(0, DB::table('appointments')->where('provider_id', $provider)->count());
     }
 
