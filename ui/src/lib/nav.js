@@ -27,6 +27,9 @@ export const NAV_ITEMS = [
   { key: "branches", label: "الفروع", href: "/app/branches", group: "clinical" },
   { key: "finance", label: "المالية والتحصيل", href: "/app/finance", group: "admin" },
   { key: "reports", label: "التقارير", href: "/app/reports", group: "admin" },
+  // Who changed what. The API keeps the log for the supervisor alone, so the rail
+  // offers it to the same person and to nobody the API would refuse.
+  { key: "audit", label: "سجل النشاط", href: "/app/audit", group: "admin" },
   { key: "team", label: "الموظفين", href: "/app/team", group: "admin" },
   { key: "messages", label: "رسالة للمرضى", href: "/app/messages", group: "admin" },
   { key: "settings", label: "إعدادات المركز", href: "/app/settings", group: "admin" },
@@ -162,6 +165,11 @@ export function canScreen(profile, screen) {
       return supervisor || has("finance");
     case "reports":
       return supervisor || has("reports");
+    // The activity log is the supervisor's own, exactly as the API's `provider.audit`
+    // gate answers: no capability opens it, and a member who cannot read it is not
+    // offered an entry that would refuse them.
+    case "audit":
+      return supervisor;
     case "team":
       return supervisor || has("staff");
     // The centre's own settings are the owner's alone: no capability opens them.

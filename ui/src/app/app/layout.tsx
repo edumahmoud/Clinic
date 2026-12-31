@@ -117,6 +117,7 @@ function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
     branches: "الفروع",
     finance: "المالية والتحصيل",
     reports: "التقارير",
+    audit: "سجل النشاط",
     team: "فريق العمل",
     settings: "إعدادات المركز",
     notifications: "الإشعارات",
