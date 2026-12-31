@@ -80,9 +80,9 @@ void main() {
     expect(find.text('موعد العودة'), findsOneWidget);
     expect(find.text('ملاحظات الطبيب'), findsOneWidget);
     expect(find.text('الجلسة التانية'), findsOneWidget);
-    // The booking's own word for a request nobody has worked yet: a follow-up is a
-    // booking request, and it reads exactly like one.
-    expect(find.text('محجوز'), findsOneWidget);
+    // Not booked, because there is no appointment behind it yet: the doctor named a day
+    // and nobody has made the visit.
+    expect(find.text('لم يُحجز بعد'), findsOneWidget);
     // Nothing here is a control: the clinic makes the booking.
     expect(find.byType(FilledButton), findsNothing);
   });

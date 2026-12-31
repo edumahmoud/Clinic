@@ -192,12 +192,14 @@ class _FollowUpCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              // The booking's own word, not a word of its own: a follow-up is worked
-              // like any other booking request, and the patient reads the same stage a
-              // booking shows.
+              // What is true for this patient, not what the queue calls the stage. A
+              // follow-up with no appointment behind it is not booked, so it cannot say
+              // «محجوز»: the doctor named a day and nobody has made the visit yet.
               _Pill(
                 label: l10n.t(
-                  ask.state == 'booked' ? 'status.confirmed' : 'status.booked',
+                  ask.state == 'booked'
+                      ? 'status.confirmed'
+                      : 'followUp.notBooked',
                 ),
               ),
             ],
