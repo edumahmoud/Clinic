@@ -103,4 +103,7 @@ return [
     'follow_up_other_patient' => 'That appointment belongs to another patient, so it cannot answer this follow-up.',
     'follow_up_day_in_the_past' => 'That day has already passed. Choose a day ahead.',
     'follow_up_cancel_reason_required' => 'A cancellation needs a written reason: say why the follow-up was dropped.',
+    'follow_up_closed' => 'This follow-up is closed: it was booked or cancelled, so it cannot be taken.',
+    'follow_up_already_claimed' => 'This follow-up is with another employee, so it is not taken from them.',
+    'not_the_holder' => 'This follow-up is not in your list, so it cannot be given back by you.',
 ];
