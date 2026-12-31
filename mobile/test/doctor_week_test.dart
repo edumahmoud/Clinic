@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clinicflow/core/clock.dart';
+import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
 import 'package:clinicflow/features/doctors/ui/doctor_schedule_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -237,6 +238,54 @@ void main() {
     // Narrowed to Zamalek: the Tamiya day is gone, with the head that named it.
     expect(find.textContaining('٢ يناير'), findsNothing);
     expect(find.textContaining('٥ يناير'), findsNWidgets(2));
+  });
+
+  testWidgets('a published hour opens the booking for that service and time', (
+    tester,
+  ) async {
+    final FakeBackend backend = FakeBackend()
+      ..availabilitySlots = <Map<String, dynamic>>[
+        <String, dynamic>{
+          // The calendar answers the same instant the week published: the API
+          // writes UTC without a suffix, and the zone is for the clock only.
+          'id': 'slot-1100',
+          'starts_at': '2027-01-02 09:00:00',
+          'ends_at': '2027-01-02 09:30:00',
+          'status': 'available',
+        },
+      ]
+      ..doctorWeekJson = _week(
+        days: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'date': '2027-01-02',
+            'branch_id': 'br1',
+            'branch_name': 'مركز طامية',
+            'timezone': 'Africa/Cairo',
+            'state': 'open',
+            'available_count': 1,
+            'slots': <Map<String, dynamic>>[_slot('2027-01-02 09:00:00.000000')],
+          },
+        ],
+      );
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      harness.screen(
+        const DoctorSchedulePage(doctorId: 'doc1', providerName: 'مركز إتقان'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('١١:٠٠').last);
+    await tester.pumpAndSettle();
+
+    // The confirmation screen for that hour, not a second booking path.
+    expect(find.byType(ConfirmBookingPage), findsOneWidget);
+    expect(find.textContaining('كشف'), findsWidgets);
   });
 
   testWidgets('golden: the doctor week, one day open and one full', (

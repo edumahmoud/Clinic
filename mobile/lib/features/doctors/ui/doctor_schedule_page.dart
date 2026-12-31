@@ -8,6 +8,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/time.dart';
 import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../booking/ui/confirm_booking_page.dart';
+import '../../marketplace/models/marketplace.dart';
 import '../models/doctor_week.dart';
 
 /// «مواعيد الطبيب»: one doctor's published week, one row a day.
@@ -25,10 +27,12 @@ class DoctorSchedulePage extends StatefulWidget {
   const DoctorSchedulePage({
     required this.doctorId,
     this.doctorName,
+    this.providerName,
     super.key,
   });
 
   final String doctorId;
+  final String? providerName;
 
   /// The name the card already showed, so the title is never empty while the
   /// week loads.
@@ -49,6 +53,10 @@ class _DoctorSchedulePageState extends State<DoctorSchedulePage> {
 
   /// The day rows that are open, by date. One at a time.
   String? _openDay;
+
+  /// The offering whose hour is being opened, so one chip spins and the rest
+  /// stay still.
+  String? _booking;
 
   @override
   void didChangeDependencies() {
@@ -123,6 +131,80 @@ class _DoctorSchedulePageState extends State<DoctorSchedulePage> {
 
   void _toggleDay(String key) {
     setState(() => _openDay = _openDay == key ? null : key);
+  }
+
+  /// A published hour is booked from here, on the service and the time the
+  /// chip shows. The app already has that path - the offering's calendar, then
+  /// the confirmation page - so nothing new is invented: the catalogue names
+  /// the offering, the calendar names the slot, and the two must still agree
+  /// when the patient taps, because a slot can go while the page is open.
+  Future<void> _book(DoctorDay day, DoctorSlot slot) async {
+    final week = _week;
+    if (week == null || _booking != null) {
+      return;
+    }
+    final l10n = L10n.of(context);
+    final scope = AppScope.of(context);
+    setState(() => _booking = slot.offeringId);
+    try {
+      final catalogue = await scope.marketplace.catalogue(week.providerId);
+      final Offering? offering = catalogue.value.offerings
+          .where((Offering one) => one.id == slot.offeringId)
+          .firstOrNull;
+      final Availability calendar = await scope.marketplace.availability(
+        slot.offeringId,
+        from: day.date,
+        to: day.date,
+      );
+      // The same instant, compared as an instant: the calendar's own times are
+      // zone-aware, and two DateTimes that print the same can still fail `==`.
+      final int wanted = slot.startsAt.millisecondsSinceEpoch;
+      final Slot? match = calendar.slots
+          .where(
+            (Slot one) => one.startsAt.millisecondsSinceEpoch == wanted,
+          )
+          .firstOrNull;
+      if (!mounted) {
+        return;
+      }
+      if (offering == null || match == null) {
+        setState(() => _booking = null);
+        await _reloadAfterLoss(l10n.t('doctors.slotGone'));
+        return;
+      }
+      setState(() => _booking = null);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ConfirmBookingPage(
+            offering: offering,
+            slot: match,
+            providerName: (widget.providerName ?? '').trim().isEmpty
+                ? (week.branches.isEmpty ? '' : week.branches.first.branchName)
+                : widget.providerName!,
+            serviceName: slot.serviceName,
+          ),
+        ),
+      );
+      if (mounted) {
+        await _load();
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _booking = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.t('doctors.slotOpenFailed'))),
+      );
+    }
+  }
+
+  Future<void> _reloadAfterLoss(String message) async {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    await _load();
   }
 
   @override
@@ -225,7 +307,9 @@ class _DoctorSchedulePageState extends State<DoctorSchedulePage> {
             locale: locale,
             isToday: _key(day.date) == today,
             open: _openDay == _key(day.date),
+            booking: _booking,
             onTap: () => _toggleDay(_key(day.date)),
+            onBook: (DoctorSlot slot) => _book(day, slot),
           ),
         ),
     ];
@@ -377,6 +461,8 @@ class _DayCard extends StatelessWidget {
     required this.isToday,
     required this.open,
     required this.onTap,
+    required this.onBook,
+    this.booking,
   });
 
   final DoctorDay day;
@@ -384,6 +470,8 @@ class _DayCard extends StatelessWidget {
   final bool isToday;
   final bool open;
   final VoidCallback onTap;
+  final ValueChanged<DoctorSlot> onBook;
+  final String? booking;
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +548,13 @@ class _DayCard extends StatelessWidget {
                       runSpacing: AppSpacing.sm,
                       children: <Widget>[
                         for (final DoctorSlot slot in day.slots)
-                          _SlotChip(slot: slot, timezone: day.timezone, locale: locale),
+                          _SlotChip(
+                            slot: slot,
+                            timezone: day.timezone,
+                            locale: locale,
+                            busy: booking == slot.offeringId,
+                            onTap: () => onBook(slot),
+                          ),
                       ],
                     ),
             ),
@@ -476,28 +570,54 @@ class _SlotChip extends StatelessWidget {
     required this.slot,
     required this.timezone,
     required this.locale,
+    required this.onTap,
+    this.busy = false,
   });
 
   final DoctorSlot slot;
   final String? timezone;
   final String locale;
+  final VoidCallback onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final DateTime at = inZone(slot.startsAt, timezone);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
+    return Material(
+      color: AppColors.surfaceAlt,
+      borderRadius: BorderRadius.circular(AppRadius.field),
+      child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Text(
-        formatTime(at, locale),
-        style: const TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: AppColors.text,
+        onTap: busy ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: busy
+              ? SizedBox(
+                  width: 34,
+                  height: 14,
+                  child: Center(
+                    child: SizedBox(
+                      width: 11,
+                      height: 11,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.6,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
+                  formatTime(at, locale),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
+                ),
         ),
       ),
     );

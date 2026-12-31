@@ -139,6 +139,10 @@ class FakeBackend {
   /// `GET /marketplace/doctors/{id}` - one doctor's own week.
   Map<String, dynamic>? doctorWeekJson;
 
+  /// When set, the availability route answers these slots instead of its own
+  /// week: a test that books a specific published hour says which hour exists.
+  List<Map<String, dynamic>>? availabilitySlots;
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -1036,6 +1040,19 @@ class FakeBackend {
       }
       final offeringId = path.split('/')[3];
       final start = slotDay;
+      if (availabilitySlots != null) {
+        return _json(<String, dynamic>{
+          'offering_id': offeringId,
+          'doctor_name': 'د. سارة سعيد',
+          'branch_id': 'br1',
+          'branch_name': 'مركز طامية',
+          'timezone': 'Africa/Cairo',
+          'from': request.url.queryParameters['from'],
+          'to': request.url.queryParameters['to'],
+          'has_schedule': true,
+          'slots': availabilitySlots,
+        });
+      }
       if (emptyOfferings.contains(offeringId)) {
         return _json(<String, dynamic>{
           'offering_id': offeringId,

@@ -241,6 +241,7 @@ class DoctorWeek {
   const DoctorWeek({
     required this.id,
     required this.name,
+    this.providerId = '',
     this.specialty,
     this.photoUrl,
     this.hasSchedule = false,
@@ -251,6 +252,7 @@ class DoctorWeek {
 
   factory DoctorWeek.fromJson(Map<String, dynamic> json) => DoctorWeek(
     id: '${json['id'] ?? ''}',
+    providerId: '${json['provider_id'] ?? ''}',
     name: '${json['name'] ?? ''}'.trim(),
     specialty: (json['specialty'] as String?)?.trim(),
     photoUrl: (json['photo_url'] as String?)?.trim(),
@@ -269,6 +271,7 @@ class DoctorWeek {
   );
 
   final String id;
+  final String providerId;
   final String name;
   final String? specialty;
   final String? photoUrl;
