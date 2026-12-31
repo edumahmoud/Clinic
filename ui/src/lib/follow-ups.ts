@@ -71,9 +71,9 @@ interface ApiRow {
   booking_reference: string | null;
   visit_starts_at: string | null;
   contacted_at: string | null;
-  claimed_by_user_id: string | null;
-  claimed_by_name: string | null;
-  claimed_by_me: boolean;
+  claimed_by_user_id?: string | null;
+  claimed_by_name?: string | null;
+  claimed_by_me?: boolean;
   booked_appointment_id: string | null;
   cancel_reason: string | null;
 }
@@ -93,8 +93,8 @@ const toFollowUp = (row: ApiRow): FollowUp => ({
   reference: row.booking_reference,
   visitAt: row.visit_starts_at,
   contactedAt: row.contacted_at,
-  claimedByUserId: row.claimed_by_user_id,
-  claimedByName: row.claimed_by_name,
+  claimedByUserId: row.claimed_by_user_id ?? null,
+  claimedByName: row.claimed_by_name ?? null,
   claimedByMe: row.claimed_by_me === true,
   bookedAppointmentId: row.booked_appointment_id,
   cancelReason: row.cancel_reason,
