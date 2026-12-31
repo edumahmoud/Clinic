@@ -107,7 +107,10 @@ class AppServiceProvider extends ServiceProvider
             $access = new ProviderAccess($user->id);
 
             return $access->hasRole($providerId, 'provider_supervisor')
-                || $access->hasCapability($providerId, 'staff');
+                // On any branch, not only provider-wide: the branch manager's `staff`
+                // grant is written on the branch he runs, and a gate that asked for a
+                // provider-wide grant would refuse the very person the grant was made for.
+                || $access->hasCapabilityOnAnyBranch($providerId, 'staff');
         });
 
         // Credential attempts are limited per client address; the controller

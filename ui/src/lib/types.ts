@@ -3,6 +3,7 @@ export type RoleId =
   | "doctor"
   | "booking_employee"
   | "accountant"
+  | "branch_manager"
   | "patient";
 
 export type Capability =

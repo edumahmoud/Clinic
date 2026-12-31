@@ -29,17 +29,6 @@ final class ProviderStaff
     private const PROVIDER_WIDE = '00000000-0000-0000-0000-000000000000';
 
     /**
-     * What each role can actually open, when the caller names no grants of its own.
-     *
-     * A membership alone opens nothing: the desk asks for `operations` on the branch and
-     * the money inside it asks for `finance`, so a receptionist created without those
-     * grants holds an account that cannot sign in to any screen. The screen that hires
-     * somebody is about the person, not about a list of strings, so the defaults live
-     * here, where both doors (the screen and the API) meet.
-     *
-     * @var array<string, array<int, string>>
-     */
-    /**
      * The two posts a clinic hires for most often, as the grants they carry.
      *
      * A preset, not a rule: it fills the capability list the manager would have ticked,
@@ -57,6 +46,11 @@ final class ProviderStaff
         'call_center' => ['booking', 'calls'],
         'doctor' => ['clinical'],
         'accountant' => ['finance', 'collection', 'reports'],
+        // The person who runs one branch: he books, answers the phone, arrives the patient,
+        // takes the money, reads the reports and manages his own team and his own doctors'
+        // week - all of it written on his branch. Not finance, so no refund and no void;
+        // the catalogue, the prices and the centre's settings are refused by post.
+        'branch_manager' => ['booking', 'calls', 'operations', 'collection', 'reports', 'staff'],
     ];
 
     /**
@@ -75,6 +69,10 @@ final class ProviderStaff
         'call_center' => 'booking_employee',
         'doctor' => 'doctor',
         'accountant' => 'accountant',
+        // The person who runs one branch: the role the centre asked for beside its own
+        // manager. What it opens is the owner's decision; the post exists so a branch
+        // manager can be named and scoped while that decision is made.
+        'branch_manager' => 'branch_manager',
     ];
 
     /**
@@ -101,6 +99,9 @@ final class ProviderStaff
         // not theirs. This is the set a hire takes when nobody names one - the preset the
         // screen sends carries its own list, which is the manager's choice, not this one.
         'accountant' => ['finance', 'collection', 'reports'],
+        // The branch manager's set until the centre says otherwise. It is also what the
+        // screen shows for the post, so a stored set and the code never disagree.
+        'branch_manager' => ['booking', 'calls', 'collection', 'reports'],
     ];
 
     /** What the centre calls each post, in the order the screen lists them. */
@@ -110,6 +111,7 @@ final class ProviderStaff
         'call_center' => 'كول سنتر',
         'doctor' => 'طبيب',
         'accountant' => 'محاسب',
+        'branch_manager' => 'مدير الفرع',
     ];
 
     /**
@@ -120,8 +122,12 @@ final class ProviderStaff
      *
      * @return array<int, array<string, mixed>>
      */
-    public function members(string $providerId, bool $includeRevoked = false): array
+    public function members(string $providerId, bool $includeRevoked = false, ?string $actorId = null): array
     {
+        // The team a manager sees is the team he manages: a branch manager reads his own
+        // branch's members, and the centre's manager reads all of them.
+        $scope = $actorId === null ? null : $this->staffBranchScope($providerId, $actorId);
+
         $memberships = DB::table('provider_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
             ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
@@ -136,6 +142,23 @@ final class ProviderStaff
             // A removed member is off the team: the row is revoked, and the list is the
             // team, not the archive. Their work keeps their name; this list does not.
             ->when(! $includeRevoked, static fn (Builder $query): Builder => $query->where('m.status', '<>', 'revoked'))
+            ->when($scope !== null, static fn (Builder $query): Builder => $query->whereIn(
+                'm.id',
+                array_values(array_unique(array_merge(
+                    DB::table('provider_capability_assignments')
+                        ->where('provider_id', $providerId)
+                        ->where('branch_id', $scope)
+                        ->pluck('membership_id')
+                        ->map(static fn ($id): string => (string) $id)
+                        ->all(),
+                    DB::table('provider_role_assignments')
+                        ->where('provider_id', $providerId)
+                        ->where('branch_id', $scope)
+                        ->pluck('membership_id')
+                        ->map(static fn ($id): string => (string) $id)
+                        ->all(),
+                ))),
+            ))
             ->orderBy('u.name')
             ->get([
                 'm.id',
@@ -323,6 +346,25 @@ final class ProviderStaff
         // says which of the two booking jobs they were hired into, and it is the post
         // whose grants they take.
         $post = $this->postFor($role, $attributes['preset'] ?? null, (string) ($attributes['job_title'] ?? ''));
+
+        // A branch manager without a branch would be a centre manager by accident: the
+        // grant lands provider-wide, which is the one thing this role is not.
+        if ($post === 'branch_manager' && $branchId === null) {
+            throw new StaffRefused('branch_manager_needs_branch', 422, 'مدير الفرع يُعيَّن على فرع واحد، فاختر الفرع.');
+        }
+
+        // A manager of one branch hires into that branch. Naming another one is refused
+        // rather than silently rewritten, because a hire that lands somewhere other than
+        // where it was asked for is a person given the wrong door.
+        $scope = $this->staffBranchScope($providerId, $actorId);
+
+        if ($scope !== null) {
+            if ($branchId !== null && $branchId !== $scope) {
+                throw new StaffRefused('branch_scope_forbidden', 403, 'لا تدعو أحدًا إلى فرع ليس فرعك.');
+            }
+
+            $branchId = $scope;
+        }
 
         $jobTitle = $role === 'booking_employee'
             ? trim((string) ($attributes['job_title'] ?? ''))
@@ -646,6 +688,12 @@ final class ProviderStaff
             throw new StaffRefused('supervisor_holds_every_capability', 422);
         }
 
+        // A job's set is written for every member of that post across the centre, which
+        // is wider than one branch: the branch manager edits his own members, one by one.
+        if ($this->staffBranchScope($providerId, $actorId) !== null) {
+            throw new StaffRefused('branch_scope_forbidden', 403, 'صلاحيات الوظائف لكل المركز، وليست من صلاحيات مدير الفرع.');
+        }
+
         // The job's set is the member's set, written for everyone in it at once, so the
         // same rule holds here: a delegate hands out only what it holds, and the job is
         // not a way around that.
@@ -816,6 +864,7 @@ final class ProviderStaff
             'provider_supervisor' => 'supervisor',
             'doctor' => 'doctor',
             'accountant' => 'accountant',
+            'branch_manager' => 'branch_manager',
             default => 'reception',
         };
     }
@@ -1517,8 +1566,12 @@ final class ProviderStaff
             return;
         }
 
+        // A manager of one branch holds his grants on that branch, so asking for them
+        // provider-wide would refuse him the very grants he is passing on.
+        $scope = $this->staffBranchScope($providerId, $actorId);
+
         foreach ($capabilities as $capability) {
-            if (! $access->hasCapability($providerId, $capability)) {
+            if (! $access->hasCapability($providerId, $capability, $scope)) {
                 throw new StaffRefused('capability_not_held', 403);
             }
         }
@@ -1565,6 +1618,67 @@ final class ProviderStaff
 
         if ($targetIsSupervisor) {
             throw new StaffRefused('supervisor_required', 403);
+        }
+
+        $this->assertTargetWithinScope($providerId, $actorId, $membershipId);
+    }
+
+    /**
+     * The branch a member manages, or null when they manage the whole centre.
+     *
+     * Read from the `staff` grant, which is written on a branch when the manager is hired
+     * for one: a grant with no branch is the centre's team, and a grant on a branch is
+     * that branch's team and no other.
+     */
+    private function staffBranchScope(string $providerId, string $actorId): ?string
+    {
+        if ((new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor')) {
+            return null;
+        }
+
+        $branchId = DB::table('provider_capability_assignments as c')
+            ->join('provider_memberships as m', 'm.id', '=', 'c.membership_id')
+            ->where('c.provider_id', $providerId)
+            ->where('m.provider_id', $providerId)
+            ->where('m.user_id', $actorId)
+            ->where('m.status', 'active')
+            ->where('c.capability', 'staff')
+            ->where('c.status', 'active')
+            ->whereNull('c.revoked_at')
+            ->whereNotNull('c.branch_id')
+            ->value('c.branch_id');
+
+        return is_string($branchId) && $branchId !== '' ? $branchId : null;
+    }
+
+    /**
+     * A manager of one branch touches the team of that branch, never another's.
+     *
+     * Membership is the centre's; where a member works is the grants. So the test is
+     * whether the member holds anything in the manager's branch at all - a post, a grant,
+     * a scoped row - and a member whose grants all sit in another branch is out of reach.
+     */
+    private function assertTargetWithinScope(string $providerId, string $actorId, string $membershipId): void
+    {
+        $scope = $this->staffBranchScope($providerId, $actorId);
+
+        if ($scope === null) {
+            return;
+        }
+
+        $inScope = DB::table('provider_capability_assignments')
+            ->where('provider_id', $providerId)
+            ->where('membership_id', $membershipId)
+            ->where('branch_id', $scope)
+            ->exists()
+            || DB::table('provider_role_assignments')
+                ->where('provider_id', $providerId)
+                ->where('membership_id', $membershipId)
+                ->where('branch_id', $scope)
+                ->exists();
+
+        if (! $inScope) {
+            throw new StaffRefused('branch_scope_forbidden', 403, 'هذا العضو ليس في فرعك.');
         }
     }
 
@@ -1780,6 +1894,12 @@ final class ProviderStaff
      */
     public function setBranches(string $providerId, string $membershipId, string $actorId, array $branchIds): array
     {
+        // Where a member works is the centre's arrangement, not one branch's: moving
+        // somebody in or out of a branch is the manager's decision.
+        if ($this->staffBranchScope($providerId, $actorId) !== null) {
+            throw new StaffRefused('branch_scope_forbidden', 403, 'نقل الأعضاء بين الفروع ليس من صلاحيات مدير الفرع.');
+        }
+
         $wanted = [];
 
         foreach (array_values(array_unique($branchIds)) as $branchId) {

@@ -646,9 +646,6 @@ Route::prefix('v1')->group(function (): void {
             // Leaves and single-slot edits: the two scheduling changes made by hand.
             Route::get('providers/{provider}/offerings/{offering}/leaves', [ScheduleEditController::class, 'indexLeaves'])
                 ->name('providers.leaves.index');
-            Route::patch('providers/{provider}/slots/{slot}', [ScheduleEditController::class, 'updateSlot'])
-                ->middleware('provider.staff')
-                ->name('providers.slots.update');
 
             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
                 ->name('providers.branches.index');
@@ -667,7 +664,12 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.audit-log');
             });
 
-            Route::middleware('provider.staff')->group(function (): void {
+            // The `staff` grant opens staff management and the catalogue together, so the
+            // branch manager - who is hired to run one branch, not the centre - is refused
+            // the whole group by post: prices, services, categories, specialities, branches,
+            // display tokens and staff assignments. His own branch's schedule and his own
+            // team are a scoped write that this route group does not yet carry.
+            Route::middleware(['provider.staff', 'provider.post.deny:branch_manager'])->group(function (): void {
                 Route::post('providers/{provider}/branches', [ProviderCatalogueController::class, 'storeBranch'])
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])
@@ -706,6 +708,12 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.offerings.store');
                 Route::patch('providers/{provider}/offerings/{offering}', [ProviderCatalogueController::class, 'updateOffering'])
                     ->name('providers.offerings.update');
+            });
+
+            // The doctor's week: the manager publishes it for the whole centre, and the
+            // branch manager for his own branch. The branch comes from the path or from
+            // the row, never from the request, so the same route answers both.
+            Route::middleware(['provider.staff', 'provider.branch.scope'])->group(function (): void {
                 Route::post('providers/{provider}/doctors/{doctor}/branches/{branch}/schedule', [ProviderCatalogueController::class, 'publishDoctorWeek'])
                     ->name('providers.doctors.schedule.publish');
                 Route::post('providers/{provider}/offerings/{offering}/schedule', [ProviderCatalogueController::class, 'publishSchedule'])
@@ -716,6 +724,9 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.leaves.store');
                 Route::delete('providers/{provider}/leaves/{leave}', [ScheduleEditController::class, 'destroyLeave'])
                     ->name('providers.leaves.destroy');
+                // One slot by hand: the same branch rule, read from the slot's own row.
+                Route::patch('providers/{provider}/slots/{slot}', [ScheduleEditController::class, 'updateSlot'])
+                    ->name('providers.slots.update');
             });
 
             // The provider's own patients, derived from its own appointments. Who reaches
