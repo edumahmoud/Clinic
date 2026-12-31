@@ -29,6 +29,7 @@ class DayCards extends StatelessWidget {
     required this.l10n,
     required this.cardHeight,
     required this.onPick,
+    this.fullDays = const <String>{},
     super.key,
   });
 
@@ -44,6 +45,10 @@ class DayCards extends StatelessWidget {
   final L10n l10n;
   final double cardHeight;
   final ValueChanged<String> onPick;
+
+  /// Days the clinic published and filled: the card stays, and says so instead
+  /// of counting hours that are all taken.
+  final Set<String> fullDays;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +210,9 @@ class DayCards extends StatelessWidget {
           ),
           const SizedBox(height: 1),
           _line(
-            slots.length == 1
+            fullDays.contains(key)
+                ? l10n.t('doctors.dayFullShort')
+                : slots.length == 1
                 ? l10n.t('booking.slotCountOne')
                 : l10n.t('booking.slotsCount', <String, Object?>{
                     'count': slots.length,

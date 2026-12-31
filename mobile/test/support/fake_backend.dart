@@ -146,6 +146,9 @@ class FakeBackend {
   /// week: a test that books a specific published hour says which hour exists.
   List<Map<String, dynamic>>? availabilitySlots;
 
+  /// The times somebody already has, answered under `taken`.
+  List<Map<String, dynamic>> availabilityTaken = <Map<String, dynamic>>[];
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -1071,6 +1074,7 @@ class FakeBackend {
           'to': request.url.queryParameters['to'],
           'has_schedule': true,
           'slots': availabilitySlots,
+          'taken': availabilityTaken,
         });
       }
       if (emptyOfferings.contains(offeringId)) {

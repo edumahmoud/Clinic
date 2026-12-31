@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:clinicflow/core/clock.dart';
-import 'package:clinicflow/features/doctors/ui/doctor_schedule_page.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -128,7 +127,8 @@ void main() {
 
     await tester.tap(find.text('أسبوعه'));
     await tester.pumpAndSettle();
-    expect(find.byType(DoctorSchedulePage), findsOneWidget);
+    // The doctor's own page, the one the app already has.
+    expect(find.byType(DoctorPage), findsOneWidget);
   });
 
   testWidgets('golden: three doctors, each with its week', (tester) async {
