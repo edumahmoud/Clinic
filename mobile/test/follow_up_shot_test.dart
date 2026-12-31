@@ -47,8 +47,13 @@ void main() {
     // Both states on one screen, each saying what is true for the patient.
     expect(find.text('لم يُحجز بعد'), findsOneWidget);
     expect(find.text('تم التأكيد'), findsOneWidget);
-    // The booked visit's hour, on the branch's clock.
-    expect(find.textContaining('١٠:٣٠'), findsOneWidget);
+    // The booked visit's hour, on the branch's clock. The line is pinned as a
+    // whole string, not just a fragment, so the picture and the fixture cannot
+    // drift apart: 07:30 UTC at Asia/Riyadh is 10:30 there, twelve-hour clock.
+    final Text line = tester.widget<Text>(find.textContaining('١٠:٣٠'));
+    expect(line.data, contains('١٠:٣٠'));
+    expect(line.data, isNot(contains('٠٧:٣٠')));
+    expect(line.data, isNot(contains('١:٣٠ م')));
     expect(find.textContaining('٠٧:٣٠'), findsNothing);
 
     await expectLater(
