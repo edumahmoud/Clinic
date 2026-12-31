@@ -47,9 +47,12 @@ const when = (iso: string): string =>
 
 /** What the person was told, and what they want to be told. */
 export default function NotificationsPage() {
-  const { items, unread, state, markRead, markAll } = useInbox();
+  const { items, unread, state, markRead, markAll, remove, clear } = useInbox();
   const { preferences, state: prefState, save } = useNotificationPreferences();
   const [busy, setBusy] = useState(false);
+  // Clearing the whole list is asked once, on the screen itself: a browser dialog is not
+  // this console's voice (tests/no-native-dialogs.test.mjs).
+  const [clearing, setClearing] = useState(false);
 
   const toggle = async (row: Preference) => {
     setBusy(true);
@@ -82,15 +85,43 @@ export default function NotificationsPage() {
                 : `${unread} غير مقروء من ${counted(items.length, NOTICE_COUNT)}`}
           </span>
         </div>
-        {unread > 0 ? (
-          <button
-            type="button"
-            onClick={() => void markAll()}
-            className="btn btn-primary btn-sm"
-          >
-            تعليم الكل كمقروء
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {unread > 0 ? (
+            <button
+              type="button"
+              onClick={() => void markAll()}
+              className="btn btn-primary btn-sm"
+            >
+              تعليم الكل كمقروء
+            </button>
+          ) : null}
+          {/* Clearing the list is the person's own copy, not the centre's record: the
+              event that sent it stays in the outbox, so a campaign still knows what it
+              sent and to whom. */}
+          {items.length > 0 && !clearing ? (
+            <button type="button" onClick={() => setClearing(true)} className="btn btn-ghost btn-sm">
+              حذف الكل
+            </button>
+          ) : null}
+          {clearing ? (
+            <span className="flex items-center gap-2 text-[12px] text-[var(--muted)]">
+              تحذف كل الإشعارات من قائمتك؟
+              <button
+                type="button"
+                onClick={() => {
+                  setClearing(false);
+                  void clear();
+                }}
+                className="font-semibold text-[var(--coral)] hover:underline"
+              >
+                تأكيد الحذف
+              </button>
+              <button type="button" onClick={() => setClearing(false)} className="font-semibold hover:underline">
+                إلغاء
+              </button>
+            </span>
+          ) : null}
+        </div>
       </header>
 
       <section className="border-b border-[var(--line)]">
@@ -136,15 +167,27 @@ export default function NotificationsPage() {
                     </div>
                     <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{words.body}</p>
                   </div>
-                  {unreadItem ? (
+                  <span className="flex shrink-0 items-baseline gap-2">
+                    {unreadItem ? (
+                      <button
+                        type="button"
+                        onClick={() => void markRead(item.id)}
+                        className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] hover:underline"
+                      >
+                        تعليم كمقروء
+                      </button>
+                    ) : null}
+                    {/* One row at a time, and no confirmation: the list is the person's
+                        own, and a notification they do not want is a click, not a form. */}
                     <button
                       type="button"
-                      onClick={() => void markRead(item.id)}
-                      className="shrink-0 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] hover:underline"
+                      onClick={() => void remove(item.id)}
+                      aria-label="حذف الإشعار"
+                      className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--coral)] hover:underline"
                     >
-                      تعليم كمقروء
+                      حذف
                     </button>
-                  ) : null}
+                  </span>
                 </li>
               );
             })}

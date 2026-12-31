@@ -173,16 +173,19 @@ final class PushChannelTest extends TestCase
         $this->assertArrayNotHasKey('push_excluded', $desk);
     }
 
-    public function test_a_move_the_centre_made_reaches_the_desk_too(): void
+    public function test_a_move_the_centre_made_reaches_the_visit_it_moved_and_nobody_else(): void
     {
         config(['notifications.channels.push' => true]);
 
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
-        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
         $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
         $patientUser = $this->makeUser();
         $patient = $this->makePatient($patientUser);
+        // A delegate who holds `staff` and has nothing to do with this visit: he is not
+        // the doctor whose diary moved and he does not hold the call.
         $staff = $this->makeUser();
         $membership = $this->makeMembership($provider, $staff);
         $this->makeCapabilityGrant($provider, $membership, 'staff');
@@ -192,15 +195,16 @@ final class PushChannelTest extends TestCase
 
         app(OutboxDispatcher::class)->dispatch();
 
-        // The patient is told the visit moved, and so is the desk: a visit that moves
-        // without the patient on the phone is a change the centre has to see in its own
-        // list, not only in the patient's.
+        // The patient is told the visit moved, and so is the visit's own doctor: his
+        // diary is the thing that changed. The console's inbox is a person's own work,
+        // so a delegate who answers for nothing here is not told about it.
         $this->assertSame(1, DB::table('notifications')->where('user_id', $patientUser)->count());
-        $this->assertSame(1, DB::table('notifications')->where('user_id', $staff)->count());
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $doctorUser)->count());
         $this->assertSame(
             'appointment.rescheduled',
-            (string) DB::table('notifications')->where('user_id', $staff)->value('event_type'),
+            (string) DB::table('notifications')->where('user_id', $doctorUser)->value('event_type'),
         );
+        $this->assertSame(0, DB::table('notifications')->where('user_id', $staff)->count());
     }
 
     public function test_what_the_patient_does_himself_is_in_his_list_and_not_on_his_phone(): void

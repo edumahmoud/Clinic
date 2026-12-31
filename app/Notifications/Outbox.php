@@ -161,8 +161,12 @@ final class Outbox
      * the person who took the booking has to be able to tell them, and an event with no
      * recipient is an event the outbox drops.
      */
-    public static function recordConfirmation(string $providerId, string $appointmentId, string $actorRole = 'staff'): void
-    {
+    public static function recordConfirmation(
+        string $providerId,
+        string $appointmentId,
+        string $actorRole = 'staff',
+        ?string $actorUserId = null,
+    ): void {
         $row = self::visitRow($providerId, $appointmentId);
 
         if ($row === null) {
@@ -171,7 +175,17 @@ final class Outbox
 
         $patient = Recipients::patientUser((string) $row['patient_id']);
 
-        $recipients = $patient === null ? Recipients::desk($providerId) : [$patient];
+        // A patient with no account is nobody to tell, so the people the visit answers to
+        // are told instead - and the employee who made the call is not one of them when
+        // he is the one being spared his own press.
+        $recipients = [$patient];
+
+        if ($patient === null) {
+            $concerned = Recipients::visit($providerId, $appointmentId);
+            $recipients = $actorUserId === null || $actorUserId === ''
+                ? $concerned
+                : array_values(array_diff($concerned, [$actorUserId]));
+        }
 
         self::record(
             self::APPROVED,
@@ -284,6 +298,7 @@ final class Outbox
         string $toStatus,
         string $actorRole,
         ?string $previousStartsAt = null,
+        ?string $actorUserId = null,
     ): void {
         $eventType = self::eventForTransition($fromStatus, $toStatus);
 
@@ -304,22 +319,27 @@ final class Outbox
         // The push is what is withheld below, not the message.
         $recipients = [Recipients::patientUser((string) $row['patient_id'])];
 
-        // The desk hears about what the patient did, and about a no-show it has to act
-        // on. Its own actions are already in front of it, and a booking it just watched
-        // being made is not news either: the confirmation is the patient's.
-        // A move reaches the desk too, whoever made it. When the patient has no app
-        // account the patient's own entry is absent, and the desk is the only channel that
-        // can tell them at all: an empty list there would be a lost message rather than a
-        // quiet one.
-        // A no-show is not one of these: the patient is told when they have an account,
-        // and when they do not there is nobody to tell - the centre's own record is not
-        // news to the centre, and a notice to the desk in the patient's place would be
-        // exactly that.
-        if ($eventType !== self::BOOKED && $eventType !== self::NO_SHOW && (
-            $actorRole === 'patient'
-            || $eventType === self::RESCHEDULED
-        )) {
-            $recipients = array_merge($recipients, Recipients::desk($providerId));
+        // What the patient did with their own visit is the patient's: the console's inbox
+        // is the centre's own work, and a copy of «the patient moved their appointment»
+        // in a manager's list is a message about somebody else's diary. The patient's own
+        // copy, and their push, are written below as they always were.
+        //
+        // What the centre did is different: the patient is told, and so is the person the
+        // visit answers to - its own doctor, and the employee holding its call. Not the
+        // desk, and not the centre's owner: a notification is work somebody has to do.
+        if ($actorRole !== AppointmentHistory::PATIENT
+            && $eventType !== self::BOOKED
+            && $eventType !== self::NO_SHOW) {
+            // Nobody is told about their own act: a doctor who finished a visit does not
+            // need a notification that he finished it. The patient's own copy is not his
+            // act to be spared - it is his record.
+            $concerned = Recipients::visit($providerId, $appointmentId);
+
+            if ($actorUserId !== null && $actorUserId !== '') {
+                $concerned = array_values(array_diff($concerned, [$actorUserId]));
+            }
+
+            $recipients = array_merge($recipients, $concerned);
         }
 
         $payload = self::wordsFor($row, $toStatus, $fromStatus, $actorRole);
