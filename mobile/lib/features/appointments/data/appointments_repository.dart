@@ -5,6 +5,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
 import '../../marketplace/data/marketplace_repository.dart' show Cached;
 import '../models/appointment.dart';
+import '../models/follow_up_item.dart';
 import '../models/prescription.dart';
 import '../models/queue_place.dart';
 
@@ -14,6 +15,15 @@ class AppointmentsRepository {
 
   final ApiClient _api;
   final CacheStore _cache;
+
+  /// `GET /me/follow-ups` - every follow-up the clinic asked this patient for.
+  ///
+  /// The patient's own token, so the list is theirs: the asks stand on their own
+  /// and do not depend on the visit that wrote them still being on the books.
+  Future<List<FollowUpItem>> followUps() async {
+    final json = await _api.get('/me/follow-ups');
+    return _mapList(json['data']).map(FollowUpItem.fromJson).toList();
+  }
 
   /// `scope=upcoming` is what the API calls the future; anything else is history.
   Future<Cached<List<Appointment>>> list({bool past = false}) async {

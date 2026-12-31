@@ -399,6 +399,11 @@ class FakeBackend {
   String? followUpDueOn;
   String? followUpNote;
 
+  /// `GET /me/follow-ups` fixtures: a booked follow-up, as the API writes it
+  /// (UTC, no zone suffix), and the zone of the branch it was booked at.
+  String? followUpBookedAt;
+  String followUpZone = 'Africa/Cairo';
+
   /// When true the patient already has a live visit on the first day the
   /// availability offers: the one-visit-a-day rule's own case, so a test can
   /// check that the day is not offered at all. Off by default, so the picker's
@@ -1110,6 +1115,43 @@ class FakeBackend {
             : <Map<String, dynamic>>[treatmentPlan()],
       });
     }
+    if (path == '/me/follow-ups') {
+      final String? due = followUpDueOn;
+      final String? bookedAt = followUpBookedAt;
+      final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[
+        if (due != null)
+          <String, dynamic>{
+            'id': 'fu-pending',
+            'state': 'pending',
+            'due_on': due,
+            'note': followUpNote,
+            'doctor_name': 'د. منى فؤاد',
+            'provider_name': 'مركز إتقان لطب الأسنان',
+            'asked_appointment_id': 'appt1',
+            'booked_appointment_id': null,
+            'booked_starts_at': null,
+            'branch_timezone': followUpZone,
+          },
+        if (bookedAt != null)
+          <String, dynamic>{
+            'id': 'fu-booked',
+            'state': 'booked',
+            'due_on': bookedAt.split(' ').first,
+            'note': null,
+            'doctor_name': 'د. عمر فتحي',
+            'provider_name': 'مركز إتقان لطب الأسنان',
+            'asked_appointment_id': 'appt-past',
+            'booked_appointment_id': 'appt-booked',
+            'booked_starts_at': bookedAt,
+            'branch_timezone': followUpZone,
+          },
+      ];
+      return _json(<String, dynamic>{
+        'data': rows,
+        'meta': <String, dynamic>{'total': rows.length},
+      });
+    }
+
     if (path == '/me/appointments') {
       final past = request.url.queryParameters['scope'] == 'past';
       if (emptyBookings) {

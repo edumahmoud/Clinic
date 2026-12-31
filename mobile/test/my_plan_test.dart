@@ -87,6 +87,28 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
   });
 
+  testWidgets('a booked follow-up says so and names the visit on the branch clock', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..followUpDueOn = '2027-05-20'
+      ..followUpBookedAt = '2027-05-27 07:30:00'
+      ..followUpZone = 'Asia/Riyadh';
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(harness.screen(const MyPlanPage()));
+    await tester.pumpAndSettle();
+
+    // The ask nobody has booked yet keeps saying so, next to the one that was.
+    expect(find.text('لم يُحجز بعد'), findsOneWidget);
+    expect(find.text('تم التأكيد'), findsOneWidget);
+    expect(find.text('الموعد المؤكد'), findsOneWidget);
+    // 07:30 UTC read at a Riyadh branch is 10:30 there, not the test box's 07:30.
+    expect(find.textContaining('١٠:٣٠'), findsOneWidget);
+    expect(find.textContaining('٠٧:٣٠'), findsNothing);
+  });
+
   testWidgets('the account carries the way to the follow-up', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
