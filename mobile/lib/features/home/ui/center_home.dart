@@ -627,6 +627,12 @@ class _HomeHeaderSliver extends StatelessWidget {
           // The greeting is the first thing to go: a pinned bar has room for
           // the name and the lockup, not for three lines of text.
           final double greeting = (1 - t * 2.4).clamp(0.0, 1.0);
+          // The greeting sits above the name, so the name's own line is below the
+          // middle of the bar: the lockup drops by that half-line to sit level with
+          // it, and comes back to the middle when the bar pins and the greeting
+          // steps out. A number of its own, not a nudge: it follows the line the
+          // name is drawn on.
+          final double markShift = 10 * greeting;
 
           return Container(
             decoration: const BoxDecoration(
@@ -682,7 +688,7 @@ class _HomeHeaderSliver extends StatelessWidget {
                 // no plate, no recolouring, both words, only its height is ours.
                 PositionedDirectional(
                   end: AppSpacing.lg,
-                  top: status + (barHeight - mark) / 2,
+                  top: status + (barHeight - mark) / 2 + markShift,
                   width: mark,
                   height: mark,
                   child: BrandMark(size: mark, bare: true),
