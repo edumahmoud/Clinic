@@ -73,10 +73,19 @@ final class CatalogueController extends Controller
                 $join->on('c.id', '=', 's.category_id')->where('c.provider_id', '=', $provider);
             })
             ->where('o.provider_id', $provider)
-            ->where('o.status', 'active')
+            // A branch may hide a service the centre still sells. The console asks for
+            // those too, so a hidden row is a switch someone can find again; every other
+            // reader - the desk, the booking screen, the patient - asks without the flag
+            // and is offered only what is shown.
+            ->when(
+                request()->boolean('include_hidden'),
+                static fn ($query) => $query->whereIn('o.status', ['active', 'paused']),
+                static fn ($query) => $query->where('o.status', 'active'),
+            )
             ->orderBy('o.created_at')
             ->get([
                 'o.id',
+                'o.status',
                 'o.provider_service_id',
                 'o.doctor_profile_id',
                 'o.branch_id',
@@ -121,6 +130,9 @@ final class CatalogueController extends Controller
                         : null,
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
+                    // Shown here or hidden from this branch. The console draws the switch
+                    // from this, and the patient never sees the row at all.
+                    'status' => (string) $offering['status'],
                 ];
             });
 

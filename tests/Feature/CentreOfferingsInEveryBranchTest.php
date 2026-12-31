@@ -40,7 +40,7 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
             'city' => 'الفيوم',
         ])->assertCreated();
 
-        $branchId = (string) $created->json('id');
+        $branchId = (string) $created->json('branch_id');
 
         $copied = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
@@ -64,6 +64,18 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
 
         $this->authenticate($this->supervisor($provider));
 
+        // The doctor is the centre's before he can be sold there: an offering for a doctor
+        // with no affiliation is refused, and the affiliation is what the hire writes.
+        DB::table('doctor_affiliations')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'doctor_profile_id' => $doctor,
+            'status' => 'active',
+            'verification_status' => 'verified',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $offering = (string) $this->postJson('/api/v1/providers/'.$provider.'/offerings', [
             'doctor_profile_id' => $doctor,
             'provider_service_id' => $service,
@@ -71,7 +83,7 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
             'duration_minutes' => 30,
             'price_minor' => 30000,
             'currency' => 'EGP',
-        ])->assertCreated()->json('id');
+        ])->assertCreated()->json('offering_id');
 
         $this->assertSame(1, DB::table('doctor_service_branches')->where('provider_id', $provider)->where('branch_id', $second)->count());
 
@@ -135,6 +147,30 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $response->assertOk();
         $response->assertJsonCount(1, 'branches');
         $response->assertJsonPath('branches.0.branch_id', $main);
+    }
+
+    public function test_a_branch_can_hide_a_service_and_the_console_still_finds_it(): void
+    {
+        $provider = $this->makeProvider();
+        $main = $this->makeBranch($provider, 'MAIN');
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $main, $doctor, $service);
+
+        $this->authenticate($this->supervisor($provider));
+
+        $this->patchJson('/api/v1/providers/'.$provider.'/offerings/'.$offering, [
+            'status' => 'paused',
+        ])->assertOk();
+
+        // What the desk and the patient read: the row is gone.
+        $shown = $this->getJson('/api/v1/providers/'.$provider.'/services')->assertOk();
+        $this->assertCount(0, (array) $shown->json('offerings'));
+
+        // What the console reads: the row is there, greyed, with the switch to bring it back.
+        $console = $this->getJson('/api/v1/providers/'.$provider.'/services?include_hidden=1')->assertOk();
+        $this->assertCount(1, (array) $console->json('offerings'));
+        $console->assertJsonPath('offerings.0.status', 'paused');
     }
 
     private function supervisor(string $providerId): string

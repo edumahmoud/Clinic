@@ -102,6 +102,8 @@ function useOne<T>(path: string | null): { data: T | null; state: LoadState; for
 export interface OfferingChange {
   // Null is "not decided yet"; the API keeps it distinct from a zero.
   price_minor?: number | null;
+  /** Shown in this branch or hidden from it: one switch per row, per branch. */
+  status?: "active" | "paused" | "retired";
   duration_minutes?: number;
   booking_mode?: string;
   collection_policy?: string;
@@ -138,6 +140,8 @@ export interface CatalogueOffering {
   priceMinor: number | null;
   currency: string;
   collectionPolicy: string;
+  /** `active` is shown in this branch; `paused` is hidden from it. */
+  status: string;
   // An offer is shown as an offer: the published price stays, and this is what
   // comes off it and what the patient pays instead.
   offer: PriceOffer | null;
@@ -203,6 +207,7 @@ interface ApiCatalogue {
     price_minor: number | null;
     currency: string;
     collection_policy: string;
+    status?: string;
     offer?: {
       label: string;
       discount_minor: number;
@@ -240,7 +245,11 @@ export function useCatalogue(providerId: string | null): {
   forbidden: boolean;
   reload: () => void;
 } {
-  const { data, state, forbidden, reload } = useOne<ApiCatalogue>(providerId === null ? null : `providers/${providerId}/catalogue`);
+  const { data, state, forbidden, reload } = useOne<ApiCatalogue>(
+    // The console reads the hidden rows too: a service a branch switched off has to be
+    // findable again, and a switch nobody can see is a service nobody remembers.
+    providerId === null ? null : `providers/${providerId}/catalogue?include_hidden=1`,
+  );
 
   return {
     data: {
@@ -263,6 +272,7 @@ export function useCatalogue(providerId: string | null): {
         priceMinor: row.price_minor,
         currency: row.currency,
         collectionPolicy: row.collection_policy,
+        status: row.status ?? "active",
         offer: row.offer
           ? {
               label: row.offer.label,
