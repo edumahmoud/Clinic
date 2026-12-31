@@ -26,6 +26,13 @@ final class FollowUps
 {
     public const PENDING = 'pending';
 
+    /**
+     * Where a row sat after somebody rang the patient, before the desk booked it.
+     *
+     * The call centre works one queue, so this is no longer a stage of its own: a
+     * follow-up enters the same list a booking does and leaves it as a visit. Rows
+     * written before that change are still waiting to be booked, so they stay open.
+     */
     public const CONTACTED = 'contacted';
 
     public const BOOKED = 'booked';
@@ -214,37 +221,6 @@ final class FollowUps
 
             return $out;
         })->values()->all();
-    }
-
-    /**
-     * Somebody rang the patient. The day is not settled by the call, only that it happened.
-     *
-     * @return array<string, mixed>
-     */
-    public function contact(string $providerId, string $followUpId, string $actorId): array
-    {
-        return DB::transaction(function () use ($providerId, $followUpId, $actorId): array {
-            $row = $this->lock($providerId, $followUpId);
-
-            // Ringing twice is the same fact: the second call changes nothing and does
-            // not overwrite who rang first.
-            if ((string) $row['state'] === self::CONTACTED) {
-                return $row;
-            }
-
-            if ((string) $row['state'] !== self::PENDING) {
-                throw new MedicalRefused('follow_up_not_waiting', 409);
-            }
-
-            DB::table('follow_ups')->where('id', $followUpId)->update([
-                'state' => self::CONTACTED,
-                'contacted_at' => now(),
-                'contacted_by_user_id' => $actorId,
-                'updated_at' => now(),
-            ]);
-
-            return $this->row($providerId, $followUpId);
-        });
     }
 
     /**

@@ -583,14 +583,12 @@ Route::prefix('v1')->group(function (): void {
             // its patient, the same rule the note is read by.
             Route::get('providers/{provider}/appointments/{appointment}/follow-up', [ProviderFollowUpController::class, 'show'])
                 ->name('providers.follow-ups.show');
-            // The queue the centre works it from: whoever answers the phone already holds
-            // `calls`, so the queue is theirs and so is saying the patient was rung.
+            // The queue the centre works it from. A follow-up is worked like a booking:
+            // it arrives in the same list and leaves it as a visit or as a cancellation,
+            // so there is no separate «we rang» stage to record.
             Route::get('providers/{provider}/follow-ups', [ProviderFollowUpController::class, 'index'])
                 ->middleware('provider.capability:calls')
                 ->name('providers.follow-ups.index');
-            Route::post('providers/{provider}/follow-ups/{followUp}/contacted', [ProviderFollowUpController::class, 'contacted'])
-                ->middleware(['provider.capability:calls', 'throttle:30,1'])
-                ->name('providers.follow-ups.contacted');
             // Dropping it is the queue's own act too, and whoever carries the queue
             // carries this: the call centre and the desk that books.
             Route::post('providers/{provider}/follow-ups/{followUp}/cancelled', [ProviderFollowUpController::class, 'cancelled'])

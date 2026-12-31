@@ -153,11 +153,8 @@ final class FollowUpApiTest extends TestCase
             ->assertCreated();
         $followUp = (string) $first->json('id');
 
-        $this->authenticate($this->supervisorFor($context['provider']));
-        $this->postJson($this->queuePath($context, $followUp, 'contacted'))->assertOk()->assertJsonPath('state', 'contacted');
-
-        // The doctor moves the day: whoever rang agreed a day that has now changed, so
-        // the row is waiting again - and there is still one row, not two.
+        // The doctor moves the day before anybody books it: the row is waiting again,
+        // and there is still one row, not two.
         $this->authenticate($context['doctor_user']);
         $this->postJson($this->writePath($context), ['due_on' => now()->addDays(21)->format('Y-m-d')])
             ->assertCreated()
@@ -168,7 +165,24 @@ final class FollowUpApiTest extends TestCase
         $this->assertSame(1, DB::table('follow_ups')->where('provider_id', $context['provider'])->count());
     }
 
-    public function test_the_call_then_the_booking_are_recorded_on_the_row(): void
+    public function test_a_row_rung_before_the_queue_was_one_list_still_waits(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $followUp = (string) $this->postJson($this->writePath($context), ['due_on' => now()->addDays(5)->format('Y-m-d')])
+            ->assertCreated()
+            ->json('id');
+
+        // What the old «اتكلمنا» step left behind: a row somebody rang and nobody booked.
+        DB::table('follow_ups')->where('id', $followUp)->update(['state' => 'contacted']);
+
+        $this->authenticate($this->supervisorFor($context['provider']));
+        $queue = $this->getJson('/api/v1/providers/'.$context['provider'].'/follow-ups')->assertOk();
+
+        $this->assertSame($followUp, (string) $queue->json('data.0.id'));
+    }
+
+    public function test_the_booking_is_recorded_on_the_row(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
@@ -178,13 +192,6 @@ final class FollowUpApiTest extends TestCase
 
         $supervisor = $this->supervisorFor($context['provider']);
         $this->authenticate($supervisor);
-
-        $this->postJson($this->queuePath($context, $followUp, 'contacted'))
-            ->assertOk()
-            ->assertJsonPath('state', 'contacted');
-
-        // Ringing again is the same fact, and it does not overwrite who rang first.
-        $this->postJson($this->queuePath($context, $followUp, 'contacted'))->assertOk()->assertJsonPath('state', 'contacted');
 
         // The booking itself is the ordinary booking route; this names the visit it made.
         $booked = $this->makeAppointment(

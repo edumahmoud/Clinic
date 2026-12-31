@@ -63,13 +63,6 @@ final class ProviderFollowUpController extends Controller
         ));
     }
 
-    public function contacted(Request $request, string $provider, string $followUp): JsonResponse
-    {
-        return $this->attempt(fn (): JsonResponse => response()->json(
-            $this->followUps->contact($provider, $followUp, $this->user($request)),
-        ));
-    }
-
     public function cancelled(Request $request, string $provider, string $followUp): JsonResponse
     {
         // «تمام الالغاء بسبب»: a cancellation without a reason is a row nobody can
