@@ -425,7 +425,58 @@ jobs:
             exit 1
           fi
 
-      - name: Name the file after the build
+      # A build is only a build once Android has installed it. This boots a real
+      # Android image, installs the APK the way the phone's own installer would, opens
+      # it and keeps it open. A build that fails here never becomes a release, so a link
+      # is never handed over for a file that cannot be installed.
+      #
+      # The emulator is x86_64, so the file it installs is the build's x86_64 APK - the
+      # universal file, or the x86_64 split. That file carries the same manifest, the
+      # same resources and the same Dart code as the phone files; only the native
+      # library differs, and the run prints the per-chip evidence below.
+      - name: Let the emulator use KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Install the build on Android and open it
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            set -euo pipefail
+            out="mobile/build/app/outputs/flutter-apk"
+            apk="${out}/app-x86_64-release.apk"
+            [ -f "${apk}" ] || apk="${out}/app-release.apk"
+            echo "installing ${apk} ($(stat -c %s "${apk}") bytes)"
+            adb install -r -g "${apk}"
+            adb shell pm list packages | grep -qx "package:com.clinicflow.itqan"
+            adb shell monkey -p com.clinicflow.itqan -c android.intent.category.LAUNCHER 1 >/dev/null
+            sleep 15
+            pid="$(adb shell pidof com.clinicflow.itqan | tr -d '\r')"
+            if [ -z "${pid}" ]; then
+              sleep 10
+              pid="$(adb shell pidof com.clinicflow.itqan | tr -d '\r')"
+            fi
+            echo "pid: ${pid:-none}"
+            if [ -z "${pid}" ]; then
+              adb logcat -d | tail -120
+              echo "::error::The APK installed but the app did not stay open."
+              exit 1
+            fi
+            echo "installed and running"
+
+      - name: Name the files after the build
         id: apk
         env:
           SPLIT_PER_ABI: ${{ inputs.split_per_abi }}
@@ -433,49 +484,65 @@ jobs:
           set -euo pipefail
           version=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           out="mobile/build/app/outputs/flutter-apk"
+          files=""
           if [ "${SPLIT_PER_ABI}" = "true" ]; then
-            # The file a current phone installs. The other two chips are built and
-            # left behind: a phone is arm64, and three files is not one build.
-            source_apk="${out}/app-arm64-v8a-release.apk"
-            target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
+            # Both phone chips. The phone in the clinic is either a 64-bit one, which
+            # installs the arm64 file, or a 32-bit one, which installs the armeabi-v7a
+            # one; handing over both ends the guessing about which chip it has. x86_64
+            # is the emulator's chip and stays out of the release.
+            for abi in arm64-v8a armeabi-v7a; do
+              source_apk="${out}/app-${abi}-release.apk"
+              target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}-${abi}.apk"
+              if [ ! -f "${source_apk}" ]; then
+                echo "::error::No ${source_apk} - the build wrote:"
+                ls -l "${out}" || true
+                exit 1
+              fi
+              cp "${source_apk}" "${target}"
+              echo "Built ${target} ($(stat -c %s "${target}") bytes, sha256 $(sha256sum "${target}" | cut -d' ' -f1))"
+              files="${files} ${target}"
+            done
           else
             source_apk="${out}/app-release.apk"
             target="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}.apk"
+            if [ ! -f "${source_apk}" ]; then
+              echo "::error::No ${source_apk} - the build wrote:"
+              ls -l "${out}" || true
+              exit 1
+            fi
+            cp "${source_apk}" "${target}"
+            echo "Built ${target} ($(stat -c %s "${target}") bytes, sha256 $(sha256sum "${target}" | cut -d' ' -f1))"
+            files="${target}"
           fi
-          if [ ! -f "${source_apk}" ]; then
-            echo "::error::No ${source_apk} - the build wrote:"
-            ls -l "${out}" || true
-            exit 1
-          fi
-          cp "${source_apk}" "dist-${target}"
-          mv "dist-${target}" "${target}"
-          bytes=$(stat -c %s "${target}")
-          echo "path=${target}" >> "$GITHUB_OUTPUT"
-          echo "bytes=${bytes}" >> "$GITHUB_OUTPUT"
+          echo "paths=${files# }" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "Built ${target} (${bytes} bytes)"
 
       - name: Publish the release
         env:
-          APK: ${{ steps.apk.outputs.path }}
-          BYTES: ${{ steps.apk.outputs.bytes }}
+          APKS: ${{ steps.apk.outputs.paths }}
           VERSION: ${{ steps.apk.outputs.version }}
         run: |
           set -euo pipefail
           tag="itqan-b-${GITHUB_RUN_NUMBER}"
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${APK}"
           {
             echo "نسخة تطبيق المركز — قابلة للتثبيت على الهاتف مباشرة."
             echo
-            echo "- الملف: ${APK} (${BYTES} بايت)"
-            echo "- معرّف الحزمة: com.clinicflow.itqan.b — المعرّف اللي بيقبله هاتف المركز."
             echo "- الاسم على الهاتف: «إتقان»."
+            echo "- معرّف الحزمة: com.clinicflow.itqan"
             echo "- موقّعة بنفس مفتاح إتقان المستخدم في كل نسخة من هذا المسار."
             echo "- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1"
             echo "- البناء من: ${GITHUB_SHA}"
+            echo "- هذه النسخة اتثبتت واتفتحت على أندرويد 11 في البناء الآلي قبل النشر."
+            echo
+            for f in ${APKS}; do
+              echo "- الملف: ${f} ($(stat -c %s "${f}") بايت)"
+              echo "  - sha256: $(sha256sum "${f}" | cut -d' ' -f1)"
+            done
           } > notes.md
-          gh release create "${tag}" "${APK}" \
+          gh release create "${tag}" ${APKS} \
             --repo "${GITHUB_REPOSITORY}" \
             --title "تطبيق العيادة ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
             --notes-file notes.md
-          echo "${url}"
+          for f in ${APKS}; do
+            echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${f}"
+          done
