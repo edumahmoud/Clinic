@@ -402,7 +402,7 @@ final class ProviderCatalogueController extends Controller
         $branches = DB::table('branches')
             ->where('provider_id', $provider)
             ->orderBy('code')
-            ->get(['id', 'code', 'name', 'address_line', 'city', 'phone', 'opening_hours', 'latitude', 'longitude', 'timezone', 'status', 'is_primary']);
+            ->get(['id', 'provider_id', 'code', 'name', 'address_line', 'city', 'phone', 'opening_hours', 'latitude', 'longitude', 'timezone', 'status', 'is_primary']);
 
         return response()->json([
             'data' => $branches->map(static fn (object $row): array => BranchProfile::public($row))->all(),
