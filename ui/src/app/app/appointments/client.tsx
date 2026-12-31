@@ -21,6 +21,7 @@ import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from 
 import { useSession } from "@/components/session";
 import { useCatalogue } from "@/lib/centre";
 import { DayGrid } from "@/components/day-grid";
+import { DayPicker } from "@/components/day-picker";
 import DoctorDay from "./doctor-day";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 
@@ -182,15 +183,9 @@ function CentreAppointments() {
             اليوم
           </button>
         )}
-        <input
-          type="date"
-          value={anchor}
-          onChange={(event) => {
-            if (event.target.value !== "") setAnchor(event.target.value);
-          }}
-          aria-label="اختر اليوم"
-          className="ms-auto rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] tabular-nums text-[var(--muted-strong)]"
-        />
+        <span className="ms-auto">
+          <DayPicker day={anchor} onChange={setAnchor} />
+        </span>
       </div>
 
       {/* The day, and the question the day does not answer by itself: which of these

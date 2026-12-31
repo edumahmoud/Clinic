@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { DataNotice } from "@/components/data-notice";
 import { Empty, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { DayGrid } from "@/components/day-grid";
+import { DayPicker } from "@/components/day-picker";
 import { AppointmentDrawer } from "@/components/appointment-drawer";
 import { canTransition } from "@/lib/permissions";
 import { useSession } from "@/components/session";
@@ -588,15 +589,9 @@ export default function CallsPage() {
         <span className="text-[12px] text-[var(--muted)] tabular-nums">
           {rowsOfDay.length + dayFollowUps.length === 1 ? "صف واحد" : `${rowsOfDay.length + dayFollowUps.length} صفوف`}
         </span>
-        <input
-          type="date"
-          value={day}
-          onChange={(event) => {
-            if (event.target.value !== "") setPickedDay(event.target.value);
-          }}
-          aria-label="اختر اليوم"
-          className="ms-auto rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] tabular-nums text-[var(--muted-strong)]"
-        />
+        <span className="ms-auto">
+          <DayPicker day={day} onChange={setPickedDay} />
+        </span>
       </div>
 
       {rowsOfDay.length === 0 && dayFollowUps.length === 0 ? (
