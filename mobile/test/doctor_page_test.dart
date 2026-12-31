@@ -1,3 +1,4 @@
+import 'package:clinicflow/features/booking/ui/day_cards.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:flutter/material.dart';
@@ -122,9 +123,9 @@ void main() {
     await settle(tester);
 
     // Six of the fourteen days in the window hold a free time, so six rows.
-    expect(find.byType(DayRows), findsOneWidget);
-    final DayRows rows = tester.widget<DayRows>(find.byType(DayRows));
-    expect(rows.days, hasLength(6));
+    expect(find.byType(DayCards), findsOneWidget);
+    final DayCards cards = tester.widget<DayCards>(find.byType(DayCards));
+    expect(cards.days, hasLength(6));
 
     // No row for a day with nothing behind it, and no "none" anywhere.
     expect(find.text('لا شيء'), findsNothing);
@@ -177,13 +178,13 @@ void main() {
 
     // Not an empty week: the screen says the calendar could not be read.
     expect(find.text('حدث خطأ. حاول مرة أخرى.'), findsOneWidget);
-    expect(find.byType(DayRows), findsNothing);
+    expect(find.byType(DayCards), findsNothing);
 
     backend.offline = false;
     await tester.tap(find.text('حاول مرة أخرى').last);
     await settle(tester);
 
-    expect(find.byType(DayRows), findsOneWidget);
+    expect(find.byType(DayCards), findsOneWidget);
   });
 
   testWidgets('when the cheapest service has nothing free, the next speaks', (
@@ -209,8 +210,8 @@ void main() {
 
     // The cheaper service is empty; the strip shows the other one's calendar
     // instead of an empty week under a heading that promises free days.
-    final DayRows rows = tester.widget<DayRows>(find.byType(DayRows));
-    expect(rows.days, hasLength(6));
+    final DayCards cards = tester.widget<DayCards>(find.byType(DayCards));
+    expect(cards.days, hasLength(6));
     expect(find.text('لا توجد مواعيد متاحة'), findsNothing);
   });
 }

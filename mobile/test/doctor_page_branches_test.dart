@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clinicflow/core/clock.dart';
+import 'package:clinicflow/features/booking/ui/day_cards.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_backend.dart';
 import 'support/harness.dart';
 
-/// A doctor who works at two centres: the days split by branch, each branch
-/// with its own name over its own hours, never one mixed week.
+/// The doctor's page is the app's own page, with no branch in its days; the
+/// branch is chosen where the patient actually books, in the booking screen.
 Future<void> _loadFonts() async {
   final FontLoader loader = FontLoader('IBMPlexSansArabic');
   for (final String path in <String>[
@@ -91,26 +92,25 @@ Map<String, dynamic> _slot(String id, String startsAt, String endsAt) =>
       'status': 'available',
     };
 
+FakeBackend _backend() => FakeBackend()
+  ..availabilityByOffering = <String, List<Map<String, dynamic>>>{
+    // Tamiya keeps its hours on the 3rd, Masala on the 4th: each branch
+    // answers for itself.
+    'off-tamiya': <Map<String, dynamic>>[
+      _slot('t1', '2027-01-03 09:00:00', '2027-01-03 09:30:00'),
+    ],
+    'off-masala': <Map<String, dynamic>>[
+      _slot('m1', '2027-01-04 10:00:00', '2027-01-04 10:30:00'),
+    ],
+  };
+
 void main() {
   setUpAll(_loadFonts);
   setUp(() => appNow = () => DateTime(2027, 1, 2, 8));
   tearDown(() => appNow = DateTime.now);
 
-  testWidgets('a doctor at two branches reads as two weeks, each named', (
-    tester,
-  ) async {
-    final FakeBackend backend = FakeBackend()
-      ..availabilityByOffering = <String, List<Map<String, dynamic>>>{
-        // Tamiya keeps its hours on the 3rd, Masala on the 4th: each branch
-        // answers for itself.
-        'off-tamiya': <Map<String, dynamic>>[
-          _slot('t1', '2027-01-03 09:00:00', '2027-01-03 09:30:00'),
-        ],
-        'off-masala': <Map<String, dynamic>>[
-          _slot('m1', '2027-01-04 10:00:00', '2027-01-04 10:30:00'),
-        ],
-      };
-    final Harness harness = Harness(backend: backend);
+  testWidgets('the doctor page carries no branch of its own', (tester) async {
+    final Harness harness = Harness(backend: _backend());
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
 
@@ -131,32 +131,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // One section per branch, named, and each with the hour it holds: 09:00
-    // and 10:00 UTC read at a Cairo branch.
-    expect(find.text('مركز طامية'), findsOneWidget);
-    expect(find.text('مركز المسلة'), findsOneWidget);
-    expect(find.textContaining('١١:٠٠'), findsOneWidget);
-    expect(find.textContaining('١٢:٠٠'), findsOneWidget);
+    // The page's own shape: a row of days with the hours inside them, and no
+    // branch heading over them - the branch is chosen in the booking screen.
+    expect(find.text('مركز طامية'), findsNothing);
+    expect(find.text('مركز المسلة'), findsNothing);
+    expect(find.byType(DayCards), findsOneWidget);
 
     await expectLater(
       find.byType(DoctorPage),
-      matchesGoldenFile('goldens/doctor_page_branches_ar.png'),
+      matchesGoldenFile('goldens/doctor_page_no_branch_ar.png'),
     );
   });
 
-  testWidgets('an hour is booked at the branch that published it', (
+  testWidgets('the branch is chosen in the booking screen, and it switches', (
     tester,
   ) async {
-    final FakeBackend backend = FakeBackend()
-      ..availabilityByOffering = <String, List<Map<String, dynamic>>>{
-        'off-tamiya': <Map<String, dynamic>>[
-          _slot('t1', '2027-01-03 09:00:00', '2027-01-03 09:30:00'),
-        ],
-        'off-masala': <Map<String, dynamic>>[
-          _slot('m1', '2027-01-04 10:00:00', '2027-01-04 10:30:00'),
-        ],
-      };
-    final Harness harness = Harness(backend: backend);
+    final Harness harness = Harness(backend: _backend());
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
 
@@ -177,12 +167,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Masala's hour, not Tamiya's: the booking sheet opens on the offering the
-    // branch published, which is the branch the patient is looking at.
-    await tester.tap(find.textContaining('١٢:٠٠'));
+    // Pressing the day opens the booking screen on that day's branch.
+    await tester.tap(find.textContaining('يناير').first);
     await tester.pumpAndSettle();
-    // The sheet says which place the hour is at, and offers that hour.
-    expect(find.textContaining('مركز المسلة'), findsWidgets);
+    expect(find.text('مركز طامية'), findsWidgets);
+    expect(find.text('مركز المسلة'), findsWidgets);
+    expect(find.textContaining('١١:٠٠'), findsWidgets);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/booking_branch_filter_ar.png'),
+    );
+
+    // Another branch: its own hours, and the first branch's are gone.
+    await tester.tap(find.text('مركز المسلة').first);
+    await tester.pumpAndSettle();
     expect(find.textContaining('١٢:٠٠'), findsWidgets);
+    expect(find.textContaining('١١:٠٠'), findsNothing);
   });
 }

@@ -879,7 +879,8 @@ class DoctorPage extends StatefulWidget {
 class _DoctorPageState extends State<DoctorPage> {
   bool _started = false;
   bool _loading = false;
-  List<_BranchCalendar> _calendars = const <_BranchCalendar>[];
+  Availability? _availability;
+  Offering? _calendarOffering;
   Object? _error;
 
   @override
@@ -896,51 +897,18 @@ class _DoctorPageState extends State<DoctorPage> {
     if (offerings.isEmpty) {
       return;
     }
-
-    // The doctor's work, split by the place it happens at. The API answers
-    // availability per offering, and an offering belongs to one branch, so the
-    // branches come from the offerings and each one is asked on its own: a
-    // doctor who works at two centres reads as two weeks, never one mixed week.
-    final Map<String, List<Offering>> byBranch = <String, List<Offering>>{};
-    for (final Offering offering in offerings) {
-      final String key = (offering.branchId ?? offering.branchName ?? '').trim();
-      byBranch.putIfAbsent(key, () => <Offering>[]).add(offering);
-    }
-
+    final sorted = <Offering>[...offerings]
+      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
     setState(() {
       _loading = true;
       _error = null;
     });
 
-    final List<_BranchCalendar?> answers = await Future.wait(
-      <Future<_BranchCalendar?>>[
-        for (final MapEntry<String, List<Offering>> entry in byBranch.entries)
-          _readBranch(entry.value),
-      ],
-    );
-    if (!mounted) {
-      return;
-    }
-    final List<_BranchCalendar> found = answers
-        .whereType<_BranchCalendar>()
-        .toList(growable: false);
-
-    setState(() {
-      _calendars = found;
-      // Nothing came back at all: the screen says so instead of pretending the
-      // doctor is fully booked.
-      _error = found.isEmpty ? StateError('availability') : null;
-      _loading = false;
-    });
-  }
-
-  /// One branch's week. The cheapest service there speaks for the branch; when
-  /// it has nothing free the next one does, rather than showing an empty week
-  /// under a heading that promises free days. The services are asked at once -
-  /// one round trip instead of three in a row.
-  Future<_BranchCalendar?> _readBranch(List<Offering> offerings) async {
-    final sorted = <Offering>[...offerings]
-      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
+    // The API answers per offering, so the strip is one offering's calendar.
+    // The cheapest speaks first; when it has nothing free the next one does,
+    // rather than showing an empty week under a heading that promises free
+    // days. The three are asked at once: one round trip instead of three in a
+    // row, and the cheapest with a free day is the one shown.
     final List<Offering> asked = sorted.take(3).toList(growable: false);
     final List<Availability?> answers = await Future.wait(
       <Future<Availability?>>[
@@ -951,6 +919,9 @@ class _DoctorPageState extends State<DoctorPage> {
               .catchError((Object _) => null),
       ],
     );
+    if (!mounted) {
+      return;
+    }
 
     Availability? first;
     Availability? chosen;
@@ -966,30 +937,61 @@ class _DoctorPageState extends State<DoctorPage> {
         chosenOffering = asked[i];
       }
     }
-    final Availability? answer = chosen ?? first;
-    if (answer == null) {
-      return null;
-    }
-    final Offering offering = chosenOffering ?? asked.first;
-    // The branch is on the offering and, for the calendar, on the answer too:
-    // whichever one the API fills in names the section.
-    final String name = (offering.branchName ?? '').trim().isNotEmpty
-        ? offering.branchName!.trim()
-        : (answer.branchName ?? '').trim();
-    return _BranchCalendar.of(
-      name: name,
-      offering: offering,
-      availability: answer,
-    );
+
+    setState(() {
+      _availability = chosen ?? first;
+      _calendarOffering = chosenOffering ?? asked.first;
+      // Nothing came back at all: the screen says so instead of pretending the
+      // doctor is fully booked.
+      _error = first == null ? StateError('availability') : null;
+      _loading = false;
+    });
   }
 
-  List<String> _openDays(Availability availability) =>
-      daysWithSlots(_byDay(availability));
+  /// The same service at every branch the doctor gives it at, so the booking
+  /// screen can offer the branch and show that branch's own hours. One branch
+  /// (or none named) and there is nothing to choose: the screen stays as it is.
+  List<Offering> _branchOptions(Offering chosen) {
+    final List<Offering> same = <Offering>[];
+    for (final Offering offering in distinctOfferings(widget.doctor.offerings)) {
+      if (offering.serviceId != chosen.serviceId) {
+        continue;
+      }
+      final String branch = (offering.branchName ?? '').trim();
+      if (branch.isEmpty) {
+        continue;
+      }
+      if (!same.any(
+        (Offering one) =>
+            (one.branchId ?? one.branchName) ==
+            (offering.branchId ?? offering.branchName),
+      )) {
+        same.add(offering);
+      }
+    }
+    return same.length > 1 ? same : const <Offering>[];
+  }
 
-  Map<String, List<Slot>> _byDay(Availability availability) {
+  List<String> _openDays(Availability availability) {
     final grouped = <String, List<Slot>>{};
     final now = DateTime.now();
     for (final Slot slot in availability.slots) {
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
+      final day = slot.startsAt;
+      final key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    return daysWithSlots(grouped);
+  }
+
+  Map<String, List<Slot>> _byDay() {
+    final grouped = <String, List<Slot>>{};
+    final now = DateTime.now();
+    for (final Slot slot in _availability?.slots ?? const <Slot>[]) {
       if (!slot.startsAt.isAfter(now)) {
         continue;
       }
@@ -1007,7 +1009,9 @@ class _DoctorPageState extends State<DoctorPage> {
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final doctor = widget.doctor;
+    final grouped = _byDay();
     final today = DateTime.now();
+    final openDays = daysWithSlots(grouped);
 
     return Scaffold(
       body: CustomScrollView(
@@ -1034,74 +1038,39 @@ class _DoctorPageState extends State<DoctorPage> {
                 message: l10n.t('common.somethingWrong'),
                 onRetry: _loadCalendar,
               )
-            else if (_calendars.isEmpty)
+            else if (openDays.isEmpty)
               Text(
                 l10n.t('booking.noFreeTime'),
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               )
             else
-              // The days as rows, the way the week reads: a day, its date, and
-              // the hours inside it, today open on arrival. A day the clinic
-              // published and filled keeps its row and says so; a day it never
-              // published is not in the answer at all. A doctor who works at
-              // more than one place gets a section per place, named, so an hour
-              // in one branch is never mistaken for an hour in the other.
-              for (final _BranchCalendar calendar in _calendars) ...<Widget>[
-                if (_calendars.length > 1) ...<Widget>[
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      top: AppSpacing.sm,
-                      bottom: AppSpacing.xs,
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        const Icon(
-                          Icons.place_outlined,
-                          size: 16,
-                          color: AppColors.mutedStrong,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            calendar.name,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.text,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                DayRows(
-                  days: calendar.days,
-                  grouped: calendar.grouped,
-                  fullDays: calendar.fullDays,
-                  timezone: calendar.availability.timezone,
-                  today: today,
-                  locale: locale,
-                  l10n: l10n,
-                  branchName: _calendars.length > 1 ? null : calendar.name,
-                  onBook: (String key, Slot slot) =>
-                      Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SlotPickerPage(
-                        offering: calendar.offering,
-                        providerName: widget.providerName,
-                        serviceName:
-                            widget.catalogue
-                                .serviceFor(calendar.offering)
-                                ?.name(locale) ??
-                            l10n.t('clinics.offering'),
-                        initialDay: key,
-                      ),
+              // The days the doctor is actually free on, as cards: the same rule
+              // as the booking screen, so no day is a card with nothing behind
+              // it, and no card is cut off at the edge of the screen.
+              DayCards(
+                days: openDays,
+                grouped: grouped,
+                selectedDay: null,
+                today: today,
+                locale: locale,
+                l10n: l10n,
+                cardHeight: DayCards.defaultCardHeight,
+                onPick: (String key) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SlotPickerPage(
+                      offering: _calendarOffering!,
+                      branchOptions: _branchOptions(_calendarOffering!),
+                      providerName: widget.providerName,
+                      serviceName:
+                          widget.catalogue
+                              .serviceFor(_calendarOffering!)
+                              ?.name(locale) ??
+                          l10n.t('clinics.offering'),
+                      initialDay: key,
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
+              ),
             const SizedBox(height: AppSpacing.xl),
             Text(l10n.t('doctors.services'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
@@ -1174,6 +1143,7 @@ class _DoctorPageState extends State<DoctorPage> {
                             MaterialPageRoute<void>(
                               builder: (_) => SlotPickerPage(
                                 offering: offering,
+                                branchOptions: _branchOptions(offering),
                                 providerName: widget.providerName,
                                 serviceName: serviceName,
                               ),
@@ -1336,252 +1306,6 @@ class _SearchBox extends StatelessWidget {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.pill),
           borderSide: BorderSide.none,
-        ),
-      ),
-    );
-  }
-}
-
-/// One branch's week on a doctor's page: the place, the offering whose
-/// calendar speaks for it, and the days themselves.
-class _BranchCalendar {
-  const _BranchCalendar({
-    required this.name,
-    required this.offering,
-    required this.availability,
-    required this.grouped,
-    required this.fullDays,
-  });
-
-  factory _BranchCalendar.of({
-    required String name,
-    required Offering offering,
-    required Availability availability,
-  }) {
-    final Map<String, List<Slot>> grouped = <String, List<Slot>>{};
-    final DateTime now = DateTime.now();
-    for (final Slot slot in availability.slots) {
-      if (!slot.startsAt.isAfter(now)) {
-        continue;
-      }
-      final DateTime day = slot.startsAt;
-      final String key =
-          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
-          '${day.day.toString().padLeft(2, '0')}';
-      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
-    }
-    return _BranchCalendar(
-      name: name,
-      offering: offering,
-      availability: availability,
-      grouped: grouped,
-      // A day the clinic published and filled is a day, not a gap: its row
-      // stays and says it is taken.
-      fullDays: <String>{
-        for (final MapEntry<String, List<Slot>> entry in grouped.entries)
-          if (!entry.value.any((Slot slot) => slot.isAvailable)) entry.key,
-      },
-    );
-  }
-
-  final String name;
-  final Offering offering;
-  final Availability availability;
-  final Map<String, List<Slot>> grouped;
-  final Set<String> fullDays;
-
-  List<String> get days => daysWithSlots(grouped);
-}
-
-class DayRows extends StatefulWidget {
-  const DayRows({
-    required this.days,
-    required this.grouped,
-    required this.fullDays,
-    required this.today,
-    required this.locale,
-    required this.l10n,
-    required this.onBook,
-    this.timezone,
-    this.branchName,
-  });
-
-  final List<String> days;
-  final Map<String, List<Slot>> grouped;
-  final Set<String> fullDays;
-  final DateTime today;
-  final String locale;
-  final L10n l10n;
-  final void Function(String dayKey, Slot slot) onBook;
-  final String? timezone;
-  final String? branchName;
-
-  @override
-  State<DayRows> createState() => DayRowsState();
-}
-
-class DayRowsState extends State<DayRows> {
-  String? _open;
-
-  @override
-  void initState() {
-    super.initState();
-    _open = _defaultOpen();
-  }
-
-  /// Today when the week has it, otherwise the first day it does have.
-  String? _defaultOpen() {
-    if (widget.days.isEmpty) {
-      return null;
-    }
-    final String todayKey = _key(widget.today);
-    return widget.days.contains(todayKey) ? todayKey : widget.days.first;
-  }
-
-  static String _key(DateTime value) =>
-      '${value.year.toString().padLeft(4, '0')}-'
-      '${value.month.toString().padLeft(2, '0')}-'
-      '${value.day.toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = widget.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (final String key in widget.days)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: _row(key, l10n),
-          ),
-      ],
-    );
-  }
-
-  Widget _row(String key, L10n l10n) {
-    final List<Slot> slots = widget.grouped[key] ?? const <Slot>[];
-    final DateTime date = slots.isEmpty
-        ? (DateTime.tryParse(key) ?? widget.today)
-        : slots.first.startsAt;
-    final bool open = _open == key;
-    final bool full = widget.fullDays.contains(key);
-    final bool isToday = _key(widget.today) == key;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            onTap: () => setState(() => _open = open ? null : key),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: 12,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    size: 20,
-                    color: AppColors.muted,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      isToday
-                          ? '${l10n.t('common.today')} · '
-                                '${formatDay(date, widget.locale)}'
-                          : formatDay(date, widget.locale),
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                        color: isToday ? AppColors.primary : AppColors.text,
-                      ),
-                    ),
-                  ),
-                  if ((widget.branchName ?? '').isNotEmpty)
-                    Text(
-                      widget.branchName!,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: full
-                  ? Text(
-                      l10n.t('doctors.fullyBooked'),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.mutedStrong,
-                      ),
-                    )
-                  : Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: <Widget>[
-                        for (final Slot slot in slots)
-                          if (slot.isAvailable)
-                            _Hour(
-                              label: formatTime(slot.startsAt, widget.locale),
-                              onTap: () => widget.onBook(key, slot),
-                            ),
-                      ],
-                    ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One free hour inside a day row.
-class _Hour extends StatelessWidget {
-  const _Hour({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surfaceAlt,
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.field),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-            ),
-          ),
         ),
       ),
     );

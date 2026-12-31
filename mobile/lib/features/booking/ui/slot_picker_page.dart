@@ -27,10 +27,16 @@ class SlotPickerPage extends StatefulWidget {
     required this.serviceName,
     this.rescheduleFor,
     this.initialDay,
+    this.branchOptions = const <Offering>[],
     super.key,
   });
 
   final Offering offering;
+
+  /// The same service at the other branches the doctor gives it at. More than
+  /// one and the screen offers the branch: the hours below are the chosen
+  /// branch's hours, so a patient books the place they can get to.
+  final List<Offering> branchOptions;
   final String providerName;
   final String serviceName;
   final Appointment? rescheduleFor;
@@ -50,6 +56,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
   Availability? _availability;
   String? _selectedDay;
   Slot? _selected;
+
+  /// The branch the hours on screen belong to. It starts as the branch the
+  /// patient pressed a time in, and moves when they pick another.
+  late Offering _offering = widget.offering;
 
   @override
   void didChangeDependencies() {
@@ -95,7 +105,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       // The window starts at the day the patient picked on the doctor's page, so
       // that day is in the answer even when it sits past the default two weeks.
       final availability = await AppScope.of(context).marketplace
-          .availability(widget.offering.id, from: _chosenDay());
+          .availability(_offering.id, from: _chosenDay());
       final Set<String> booked = await _daysAlreadyBooked();
       if (!mounted) {
         return;
@@ -111,7 +121,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         // even when it has no free time left: swapping it for another day in
         // silence is how a booking landed on a date nobody chose.
         _selectedDay =
-            widget.initialDay != null && widget.initialDay!.isNotEmpty
+            _keepInitialDay &&
+                widget.initialDay != null &&
+                widget.initialDay!.isNotEmpty
             ? widget.initialDay
             : (days.isEmpty ? null : days.first);
         _selected = null;
@@ -131,6 +143,25 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
   /// How many days the rule took off the row, so the screen can say why.
   int _hiddenDays = 0;
+
+  /// Whether the day the patient picked on the doctor's page still leads the
+  /// screen. It does until they change branch: the other branch may not work
+  /// on that day at all, and a day it does not keep is not a day to show.
+  bool _keepInitialDay = true;
+
+  /// Another branch of the same service: its own calendar, on the first day it
+  /// has, and nothing chosen yet.
+  void _switchBranch(Offering offering) {
+    if (offering.id == _offering.id) {
+      return;
+    }
+    setState(() {
+      _offering = offering;
+      _selected = null;
+      _keepInitialDay = false;
+    });
+    _load();
+  }
 
   /// The day the patient picked on the doctor's page, as a date, or null when
   /// the page opened without one.
@@ -346,16 +377,19 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
               children: <Widget>[
                 Text(
                   <String>[
-                    if (widget.offering.doctorName != null)
-                      widget.offering.doctorName!,
+                    if (_offering.doctorName != null) _offering.doctorName!,
                     l10n.centreName(widget.providerName),
-                    // Where the hour is: a doctor who works at two centres must
-                    // not leave the patient guessing which one they booked.
-                    if ((widget.offering.branchName ?? '').isNotEmpty)
-                      widget.offering.branchName!,
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
+                if (widget.branchOptions.length > 1) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  _BranchChoice(
+                    offerings: widget.branchOptions,
+                    chosen: _offering,
+                    onPick: _switchBranch,
+                  ),
+                ],
                 if (_hiddenDays > 0) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -438,7 +472,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ConfirmBookingPage(
-            offering: widget.offering,
+            offering: _offering,
             slot: slot,
             providerName: widget.providerName,
             serviceName: widget.serviceName,
@@ -695,4 +729,81 @@ class _TimeCell {
 
   final DateTime time;
   final Slot? slot;
+}
+
+/// The branches a service is given at, as pills above the hours: the one the
+/// patient came in on is chosen, and picking another asks for that branch's
+/// calendar.
+class _BranchChoice extends StatelessWidget {
+  const _BranchChoice({
+    required this.offerings,
+    required this.chosen,
+    required this.onPick,
+  });
+
+  final List<Offering> offerings;
+  final Offering chosen;
+  final ValueChanged<Offering> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        children: <Widget>[
+          for (final Offering offering in offerings) ...<Widget>[
+            if (offering.id != offerings.first.id) const SizedBox(width: 6),
+            _BranchPill(
+              label: (offering.branchName ?? '').trim(),
+              selected: offering.id == chosen.id,
+              onTap: () => onPick(offering),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BranchPill extends StatelessWidget {
+  const _BranchPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.background,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? Colors.white : AppColors.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
