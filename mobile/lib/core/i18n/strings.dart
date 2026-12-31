@@ -607,7 +607,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "followUp.state.pending": "لم يُتصل بعد",
     "followUp.state.contacted": "تم الاتصال",
     "followUp.state.booked": "محجوز",
-    "plan.readOnly": "الطبيب هو اللي يحدد يوم الرجوع، والعيادة بتتصل بيك.",
+    "plan.readOnly": "الطبيب هو الذي يحدد يوم الرجوع، والعيادة تتصل بك.",
     "plan.empty": "لا توجد متابعة بعد",
     "plan.emptyBody": "لما الدكتور يطلب منك ترجع، اليوم وكلامه يظهروا هنا.",
     "plan.opened": "تاريخ الفتح",

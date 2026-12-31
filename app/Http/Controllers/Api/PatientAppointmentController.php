@@ -419,6 +419,15 @@ final class PatientAppointmentController extends Controller
         return $byVisit;
     }
 
+    /**
+     * One visit, as the patient's app reads it.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $withRecord
+     * @param  array<string, mixed>  $history
+     * @param  array<string, array<string, mixed>>  $followUps
+     * @return array<string, mixed>
+     */
     private function present(array $row, array $withRecord = [], array $history = [], array $followUps = []): array
     {
         $id = (string) $row['id'];
