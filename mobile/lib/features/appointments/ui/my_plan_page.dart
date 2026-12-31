@@ -192,7 +192,14 @@ class _FollowUpCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              _Pill(label: l10n.t('followUp.state.${ask.state}')),
+              // The booking's own word, not a word of its own: a follow-up is worked
+              // like any other booking request, and the patient reads the same stage a
+              // booking shows.
+              _Pill(
+                label: l10n.t(
+                  ask.state == 'booked' ? 'status.confirmed' : 'status.booked',
+                ),
+              ),
             ],
           ),
           if ((visit.doctorName ?? '').isNotEmpty) ...<Widget>[
