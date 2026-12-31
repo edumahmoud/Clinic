@@ -10,6 +10,7 @@ export const ROLE_LABEL: Record<RoleId, string> = {
   // account labelled "receptionist" contradicts the job it was hired into.
   booking_employee: "استقبال وكول سنتر",
   accountant: "محاسب",
+  branch_manager: "مدير الفرع",
   patient: "مريض",
 };
 

@@ -39,7 +39,7 @@ final class AddProviderMemberRequest extends FormRequest
             // The number the member will confirm on their first sign-in. Optional: an
             // account hired with an address alone owes only the password.
             'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/', 'unique:users,phone'],
-            'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])],
+            'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee', 'accountant', 'branch_manager'])],
             // A convenience for the person hiring: the two posts the clinic hires for
             // most often, as the grants they carry. The grants are still the rule; the
             // preset only saves the manager from ticking four boxes.
