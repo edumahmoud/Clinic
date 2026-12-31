@@ -103,10 +103,11 @@ final class PatientAppointmentController extends Controller
 
         $withRecord = $this->appointmentsWithRecord($ids);
         $history = $this->rescheduleHistory($ids);
+        $followUps = $this->followUpsFor($ids);
 
         return response()->json([
             'data' => array_map(
-                fn (array $row): array => $this->present($row, $withRecord, $history),
+                fn (array $row): array => $this->present($row, $withRecord, $history, $followUps),
                 $rows,
             ),
             'meta' => [
@@ -380,7 +381,45 @@ final class PatientAppointmentController extends Controller
      * @param  array<string, array{at: string, reason: string|null, previous_starts_at?: string}>  $history
      * @return array<string, mixed>
      */
-    private function present(array $row, array $withRecord = [], array $history = []): array
+    /**
+     * The doctor's follow-up for each of these visits, as the patient reads it.
+     *
+     * A follow-up the desk cancelled is not sent: the ask was withdrawn, and a card that
+     * still said "come back on the 4th" would send a patient to a day nobody expects them
+     * on. Waiting, spoken to and booked are all still an answer to "when did he tell me to
+     * come back", so they all travel.
+     *
+     * @param  array<int, string>  $ids
+     * @return array<string, array<string, mixed>>
+     */
+    private function followUpsFor(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = DB::table('follow_ups')
+            ->whereIn('appointment_id', $ids)
+            ->where('state', '!=', 'cancelled')
+            ->orderBy('created_at')
+            ->get(['appointment_id', 'due_on', 'note', 'state']);
+
+        $byVisit = [];
+
+        foreach ($rows as $row) {
+            // A visit carries one answer, not a list to choose from: a doctor correcting
+            // his own day replaces the ask, so the newest row is the one the patient read.
+            $byVisit[(string) $row->appointment_id] = [
+                'due_on' => (string) $row->due_on,
+                'note' => $row->note === null ? null : (string) $row->note,
+                'state' => (string) $row->state,
+            ];
+        }
+
+        return $byVisit;
+    }
+
+    private function present(array $row, array $withRecord = [], array $history = [], array $followUps = []): array
     {
         $id = (string) $row['id'];
         $grace = (int) config('clinic.no_show_grace_minutes', 15);
@@ -438,6 +477,11 @@ final class PatientAppointmentController extends Controller
             // A visit that was moved is still the patient's record of it, so the history
             // says what became of it and which visit took its place.
             'status_note' => __('app.appointment_status.'.(string) $row['status']),
+            // The day the doctor asked the patient to come back, with the reason he gave
+            // for it. The app's «المتابعة» is this row and nothing else: the doctor is
+            // already on the card, so the day and the doctor's own words are what the
+            // patient came to read.
+            'follow_up' => $followUps[$id] ?? null,
             'replaced_by_id' => $this->replacedBy((string) $row['status'], $id),
             // A visit that was moved says when, and why, in the patient's own words: the
             // app shows it on the card instead of leaving an unexplained new time.
