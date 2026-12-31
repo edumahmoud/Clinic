@@ -8,6 +8,7 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { BookingRefused, bookSlot, createPatient, useMarketCatalogue, useOfferingSlots } from "@/lib/centre";
 import { bookingRefusal } from "@/lib/booking-refusal";
+import { markBooked } from "@/lib/follow-ups";
 import { price, time12 } from "@/lib/format";
 import { normalisePhone } from "@/lib/phone";
 import { refusalMessage } from "@/lib/validation";
@@ -158,6 +159,9 @@ export default function BookPage() {
   // person gets booked.
   const router = useRouter();
   const carriedId = useSearchParams().get("patient") ?? "";
+  // A booking opened from a follow-up says so in the address: the visit this screen makes
+  // is the answer to that row, and the row is told about it below.
+  const carriedFollowUp = useSearchParams().get("follow_up") ?? "";
   const { patient: carried } = useProviderPatient(providerId, carriedId, sessionBranch === "" ? null : sessionBranch);
 
   useEffect(() => {
@@ -374,6 +378,33 @@ export default function BookPage() {
       // they can look up later, and a raw status token (`confirmed`) is not a sentence.
       // A booking that still wants money says so in Arabic instead of showing its state.
       const waitingForMoney = answer.status === "awaiting_payment";
+      // The visit answers the follow-up it was made for. The API's own route does the
+      // linking (state, the appointment it produced, who made it), and it is safe to
+      // repeat: the same appointment again is the same fact. A booking that cannot be
+      // linked is still a booking, so the desk is told plainly instead of the row being
+      // left to look unbooked for ever.
+      const appointmentId = typeof answer.appointment_id === "string" ? answer.appointment_id : "";
+      if (carriedFollowUp !== "" && appointmentId !== "") {
+        let linked = false;
+
+        for (let attempt = 0; attempt < 2 && !linked; attempt += 1) {
+          try {
+            await markBooked(providerId, carriedFollowUp, appointmentId);
+            linked = true;
+          } catch {
+            linked = false;
+          }
+        }
+
+        if (!linked) {
+          toast(
+            "الحجز تم، والمتابعة لم تُربط به",
+            "الموعد موجود في اليوم، لكن صف المتابعة لم يُعلَّم به. أبلغ المدير لربطه من جديد.",
+            "warning",
+          );
+        }
+      }
+
       toast(
         "تم الحجز",
         [patient.name, chosen?.serviceName ?? null, answer.booking_reference ?? null, waitingForMoney ? "بانتظار الدفع" : null]

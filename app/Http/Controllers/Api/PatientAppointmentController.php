@@ -402,17 +402,28 @@ final class PatientAppointmentController extends Controller
             ->whereIn('appointment_id', $ids)
             ->where('state', '!=', 'cancelled')
             ->orderBy('created_at')
-            ->get(['appointment_id', 'due_on', 'note', 'state']);
+            ->get(['appointment_id', 'due_on', 'note', 'state', 'booked_appointment_id']);
+
+        // The visit a follow-up became, when one was made: the patient's screen reads the
+        // day the doctor asked for, and once it is booked it can read the hour it landed
+        // on instead of guessing from «لم يُحجز بعد».
+        $booked = $rows->pluck('booked_appointment_id')->filter()->unique()->values()->all();
+        $startsAt = $booked === []
+            ? []
+            : DB::table('appointments')->whereIn('id', $booked)->pluck('starts_at', 'id')->all();
 
         $byVisit = [];
 
         foreach ($rows as $row) {
             // A visit carries one answer, not a list to choose from: a doctor correcting
             // his own day replaces the ask, so the newest row is the one the patient read.
+            $made = $row->booked_appointment_id === null ? null : (string) $row->booked_appointment_id;
             $byVisit[(string) $row->appointment_id] = [
                 'due_on' => (string) $row->due_on,
                 'note' => $row->note === null ? null : (string) $row->note,
                 'state' => (string) $row->state,
+                'booked_appointment_id' => $made,
+                'booked_starts_at' => $made === null ? null : ($startsAt[$made] ?? null),
             ];
         }
 
