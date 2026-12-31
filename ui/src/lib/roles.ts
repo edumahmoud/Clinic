@@ -50,6 +50,14 @@ const SHAPES: Record<RoleId, RoleShape> = {
     patient: false,
     accent: "#5b4b7e",
   },
+  branch_manager: {
+    title: "مدير الفرع",
+    description: "فرع واحد: مواعيده، فريقه، جدول أطبائه، وتحصيله - دون أسعار أو إعدادات المركز.",
+    capabilities: ["booking", "calls", "collection", "reports"],
+    readOnly: false,
+    patient: false,
+    accent: "#3f6b8f",
+  },
   patient: {
     title: "مريض",
     description: "مواعيده، سجله الطبي، ومدفوعاته.",

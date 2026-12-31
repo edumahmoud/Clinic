@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\DenyProviderPost;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsurePasswordIsFresh;
@@ -10,7 +11,6 @@ use App\Http\Middleware\EnsureProviderAccess;
 use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
-use App\Http\Middleware\DenyProviderPost;
 use App\Http\Middleware\EnsureProviderStaff;
 use App\Http\Middleware\FlushPendingDeliveries;
 use App\Http\Middleware\OpportunisticSchedule;
