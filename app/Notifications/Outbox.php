@@ -175,11 +175,16 @@ final class Outbox
 
         $patient = Recipients::patientUser((string) $row['patient_id']);
 
-        $recipients = $patient === null ? Recipients::visit($providerId, $appointmentId) : [$patient];
+        // A patient with no account is nobody to tell, so the people the visit answers to
+        // are told instead - and the employee who made the call is not one of them when
+        // he is the one being spared his own press.
+        $recipients = [$patient];
 
-        // The employee who made the call is not told about his own call.
-        if ($actorUserId !== null && $actorUserId !== '') {
-            $recipients = array_values(array_diff($recipients, [$actorUserId]));
+        if ($patient === null) {
+            $concerned = Recipients::visit($providerId, $appointmentId);
+            $recipients = $actorUserId === null || $actorUserId === ''
+                ? $concerned
+                : array_values(array_diff($concerned, [$actorUserId]));
         }
 
         self::record(
@@ -325,13 +330,16 @@ final class Outbox
         if ($actorRole !== AppointmentHistory::PATIENT
             && $eventType !== self::BOOKED
             && $eventType !== self::NO_SHOW) {
-            $recipients = array_merge($recipients, Recipients::visit($providerId, $appointmentId));
-        }
+            // Nobody is told about their own act: a doctor who finished a visit does not
+            // need a notification that he finished it. The patient's own copy is not his
+            // act to be spared - it is his record.
+            $concerned = Recipients::visit($providerId, $appointmentId);
 
-        // Nobody is told about their own act: a doctor who finished a visit does not need
-        // a notification that he finished it.
-        if ($actorUserId !== null && $actorUserId !== '') {
-            $recipients = array_values(array_diff($recipients, [$actorUserId]));
+            if ($actorUserId !== null && $actorUserId !== '') {
+                $concerned = array_values(array_diff($concerned, [$actorUserId]));
+            }
+
+            $recipients = array_merge($recipients, $concerned);
         }
 
         $payload = self::wordsFor($row, $toStatus, $fromStatus, $actorRole);

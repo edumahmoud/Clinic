@@ -111,7 +111,7 @@ final class NotificationApiTest extends TestCase
         $this->assertGreaterThan(0, $patient);
     }
 
-    public function test_a_cancellation_reaches_the_patient_and_the_desk(): void
+    public function test_a_cancellation_the_patient_made_is_the_patients_and_not_the_managers(): void
     {
         $context = $this->context();
         $this->authenticate($context['patient_user']);
@@ -131,11 +131,14 @@ final class NotificationApiTest extends TestCase
         $patient->assertJsonPath('data.0.event_type', 'appointment.cancelled');
         $patient->assertJsonPath('data.0.payload.status', 'cancelled_by_patient');
 
+        // The centre's own inbox is the centre's work: a patient who called off their
+        // own visit is not news to the manager, and a copy of it in his list is a message
+        // about somebody else's diary.
         $this->authenticate($context['supervisor']);
 
         $desk = $this->getJson('/api/v1/me/notifications?unread=1');
         $desk->assertOk();
-        $this->assertContains('appointment.cancelled', array_column($desk->json('data'), 'event_type'));
+        $this->assertNotContains('appointment.cancelled', array_column($desk->json('data'), 'event_type'));
     }
 
     public function test_the_inbox_is_the_callers_own_and_reading_it_is_private(): void

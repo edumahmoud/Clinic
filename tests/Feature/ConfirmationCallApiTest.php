@@ -84,12 +84,15 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertNotSame('', (string) ($payload['when'] ?? ''));
     }
 
-    public function test_a_confirmation_for_a_patient_with_no_account_lands_on_the_desk(): void
+    public function test_a_confirmation_for_a_patient_with_no_account_lands_on_the_visits_doctor(): void
     {
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
-        $doctor = $this->makeDoctorProfile();
+        // The doctor is the person the visit answers to, so the confirmation reaches him
+        // when there is no patient account to tell.
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-12-07 09:00:00');
 
@@ -124,7 +127,8 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertNotNull($event, 'a confirmation with nobody to tell is not dropped');
 
         $recipients = json_decode((string) $event->recipients, true);
-        $this->assertContains($supervisor, $recipients, 'the desk is told, so it can ring the patient back');
+        $this->assertContains($doctorUser, $recipients, 'the visit’s own doctor is told when the patient has no account');
+        $this->assertNotContains($supervisor, $recipients, 'the manager’s inbox is his own work, not the centre’s activity');
     }
 
     public function test_not_confirmed_ends_the_booking_and_frees_the_slot(): void
