@@ -1,0 +1,57 @@
+name: arm64-install
+
+# Proves one APK installs and opens on a real arm64 Android.
+#
+# The release workflow's emulator is x86_64, and Android's x86_64 images translate
+# 32-bit ARM only: a 32-bit phone file runs there, a 64-bit one does not, whatever
+# the file says. The phone in the clinic is 64-bit, so its file needs an arm64
+# machine - GitHub's macOS runners are Apple Silicon, where an arm64 system image
+# runs natively.
+#
+# It is a separate workflow on purpose: it never blocks a release, and it can be
+# pointed at any published APK link.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'The APK to install, as a link to the release asset'
+        required: true
+        type: string
+      api_level:
+        description: 'Android API level to install on'
+        required: false
+        default: '34'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install the APK on an arm64 Android and open it
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the APK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          set -euo pipefail
+          curl -sSL -o build.apk "${APK_URL}"
+          ls -l build.apk
+          shasum -a 256 build.apk
+
+      - name: Install it and open it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 1800
+          script: |
+            bash .github/scripts/verify_one_apk.sh build.apk
