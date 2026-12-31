@@ -219,6 +219,49 @@ export default function CallsPage() {
       .sort((left, right) => right.count - left.count);
   }, [visible, manager, profile]);
 
+  // The chips speak for the day on screen. A number that counts the whole backlog over a
+  // list drawn for one day is a number the reader cannot reconcile with the rows under it:
+  // «بلا مستلم 2» above an empty day is not a backlog he can reach from here, it is a
+  // claim about this list that this list does not support. So a chip counts this day's
+  // rows, follow-ups included, and nothing else.
+  const dayVisits = useMemo(() => visible.filter((visit) => visit.date === day), [visible, day]);
+  const followUpsOfDay = useMemo(
+    () => followUps.followUps.filter((entry) => entry.dueOn === day),
+    [followUps, day],
+  );
+
+  // One question per chip, asked of the day's rows: the pool, my own, or one employee's.
+  const countFor = (key: string): number => {
+    const holdsVisit = (visit: Visit): boolean => {
+      if (key === "all") return true;
+      if (key === "free") return !visit.hasOwner;
+      if (key === "mine") return visit.claimedByMe;
+
+      return visit.ownerName === key;
+    };
+
+    const holdsFollowUp = (entry: FollowUp): boolean => {
+      if (key === "all") return true;
+      if (key === "free") return entry.claimedByUserId === null;
+      if (key === "mine") return entry.claimedByMe;
+
+      return entry.claimedByName === key;
+    };
+
+    return dayVisits.filter(holdsVisit).length + followUpsOfDay.filter(holdsFollowUp).length;
+  };
+
+  // The chips themselves: the three the screen always carries, then a name per employee
+  // who holds something in this list. The set comes from the whole list, not from the day,
+  // so a name does not appear and vanish as the reader walks the calendar; its number is
+  // the day's, so it reads 0 on a day that employee holds nothing.
+  const chips = [
+    ...(manager ? [{ key: "all", label: "الكل" }] : []),
+    { key: "free", label: "بلا مستلم" },
+    { key: "mine", label: "قائمتي" },
+    ...holders.map((entry) => ({ key: entry.id, label: entry.name })),
+  ].map((entry) => ({ ...entry, count: countFor(entry.key) }));
+
   const rowsOfDay = (
     holder === "all"
       ? visible
@@ -563,17 +606,10 @@ export default function CallsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-5 border-b border-[var(--line)]">
         {/* One list, told apart by who holds the call: the free queue, everyone, and a
             chip per employee who actually holds something - a filter that offers ten
-            names and empties the screen for nine of them is noise. */}
-        {[
-          // «الكل» is the manager's: it is the list with the calls colleagues already hold
-          // left in, and seeing who is calling whom is the manager's question. The phone
-          // line works the pool and its own calls, so the chip that would only add other
-          // people's work to the screen is not offered to it.
-          ...(manager ? [{ key: "all", label: "الكل", count: visible.length }] : []),
-          { key: "free", label: "بلا مستلم", count: queue.length },
-          { key: "mine", label: "قائمتي", count: mine.length },
-          ...holders.map((entry) => ({ key: entry.id, label: entry.name, count: entry.count })),
-        ].map((entry) => (
+            names and empties the screen for nine of them is noise. «الكل» is the
+            manager's: it keeps the calls colleagues already hold, and seeing who is
+            calling whom is his question; the phone line works the pool and its own. */}
+        {chips.map((entry) => (
           <button
             key={entry.key}
             type="button"
