@@ -57,9 +57,10 @@ final class ProviderStaff
         'call_center' => ['booking', 'calls'],
         'doctor' => ['clinical'],
         'accountant' => ['finance', 'collection', 'reports'],
-        // Nothing yet, on purpose: the branch manager's grants are the owner's decision.
-        // An empty set opens only what every active member opens.
-        'branch_manager' => [],
+        // The person who runs one branch: he books, answers the phone, takes the money
+        // and reads the reports - for his branch. Not finance, so no refund and no void;
+        // the catalogue, the prices and the centre's settings are refused by post.
+        'branch_manager' => ['booking', 'calls', 'collection', 'reports'],
     ];
 
     /**
@@ -335,7 +336,7 @@ final class ProviderStaff
         // A branch manager without a branch would be a centre manager by accident: the
         // grant lands provider-wide, which is the one thing this role is not.
         if ($post === 'branch_manager' && $branchId === null) {
-            throw new StaffRefused('branch_manager_needs_branch', 422, 'مدير الفرع بيتعين على فرع واحد، فاختار الفرع.');
+            throw new StaffRefused('branch_manager_needs_branch', 422, 'مدير الفرع يُعيَّن على فرع واحد، فاختر الفرع.');
         }
 
         $jobTitle = $role === 'booking_employee'

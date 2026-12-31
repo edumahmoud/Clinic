@@ -667,7 +667,12 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.audit-log');
             });
 
-            Route::middleware('provider.staff')->group(function (): void {
+            // The `staff` grant opens staff management and the catalogue together, so the
+            // branch manager - who is hired to run one branch, not the centre - is refused
+            // the whole group by post: prices, services, categories, specialities, branches,
+            // display tokens and staff assignments. His own branch's schedule and his own
+            // team are a scoped write that this route group does not yet carry.
+            Route::middleware(['provider.staff', 'provider.post.deny:branch_manager'])->group(function (): void {
                 Route::post('providers/{provider}/branches', [ProviderCatalogueController::class, 'storeBranch'])
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])

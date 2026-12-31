@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureProviderAccess;
 use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
+use App\Http\Middleware\DenyProviderPost;
 use App\Http\Middleware\EnsureProviderStaff;
 use App\Http\Middleware\FlushPendingDeliveries;
 use App\Http\Middleware\OpportunisticSchedule;
@@ -82,6 +83,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.fresh' => EnsurePasswordIsFresh::class,
             'provider.access' => EnsureProviderAccess::class,
             'provider.staff' => EnsureProviderStaff::class,
+            // A post that may not reach a route whatever its grants: the branch manager
+            // runs one branch, and the catalogue, its prices and the settings are not his.
+            'provider.post.deny' => DenyProviderPost::class,
             'provider.capability' => EnsureProviderCapability::class,
             'provider.reports' => EnsureProviderReports::class,
             'provider.audit' => EnsureProviderAudit::class,
