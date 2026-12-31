@@ -26,7 +26,6 @@ Slot _slot() => Slot.fromJson(<String, dynamic>{
 void main() {
   for (final (String tag, String sentence) in <(String, String)>[
     ('ar', 'لديك بالفعل موعداً في هذا اليوم - اختر موعداً آخر'),
-    ('ar-EG', 'لديك بالفعل موعداً في هذا اليوم - اختر موعداً آخر'),
     (
       'en',
       'You already have an appointment on this day - choose another time.',
@@ -39,11 +38,7 @@ void main() {
       final harness = Harness(backend: backend);
       await harness.signIn();
       await harness.locale.setLocale(
-        tag == 'en'
-            ? const Locale('en')
-            : tag == 'ar-EG'
-            ? const Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG')
-            : const Locale('ar'),
+        tag == 'en' ? const Locale('en') : const Locale('ar'),
       );
 
       await tester.pumpWidget(

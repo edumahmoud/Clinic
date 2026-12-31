@@ -37,7 +37,7 @@ void main() {
     expect(used, isNotEmpty, reason: 'no keys were found in lib at all');
 
     final List<String> missing = <String>[];
-    for (final String tag in <String>['en', 'ar', 'ar-EG']) {
+    for (final String tag in <String>['en', 'ar']) {
       final Map<String, String> table = L10n.strings[tag]!;
       for (final String key in used) {
         if (!table.containsKey(key)) {

@@ -1957,7 +1957,7 @@ void main() {
   });
 
   testWidgets('golden: a booking card on the day', (tester) async {
-    final harness = await harnessFor(tester, locale: 'ar-EG');
+    final harness = await harnessFor(tester, locale: 'ar');
     await _countdownCard(
       tester,
       harness,

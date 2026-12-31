@@ -3,8 +3,8 @@ import 'package:clinicflow/core/i18n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The words a card shows for the time left before a visit, read in one of the
-/// three written sets.
+/// The words a card shows for the time left before a visit, in the app's two
+/// written sets: فصحى and English.
 String? _label(DateTime when, DateTime now, {Locale locale = const Locale('ar')}) =>
     countdownLabel(when, now, L10n(locale));
 
@@ -43,13 +43,10 @@ void main() {
     expect(_label(DateTime(2027, 2, 20, 12), now), isNull);
   });
 
-  test('the colloquial set has its own words', () {
+  test('a phone set to ar-EG reads فصحى, not a second register', () {
     const Locale eg = Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG');
-    expect(_label(DateTime(2027, 3, 1, 7), now, locale: eg), 'النهاردة');
-    expect(_label(DateTime(2027, 2, 28, 12), now, locale: eg), 'امبارح');
-    // Twenty is past ten, so the colloquial set takes the singular too.
-    expect(_label(DateTime(2027, 3, 1, 9, 20), now, locale: eg), 'بعد ٢٠ دقيقة');
-    expect(_label(DateTime(2027, 3, 1, 9, 5), now, locale: eg), 'بعد ٥ دقايق');
+    expect(_label(DateTime(2027, 3, 1, 7), now, locale: eg), 'اليوم');
+    expect(_label(DateTime(2027, 2, 28, 12), now, locale: eg), 'أمس');
   });
 
   test('English', () {
