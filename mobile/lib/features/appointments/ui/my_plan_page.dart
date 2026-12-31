@@ -5,7 +5,7 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../models/appointment.dart';
+import '../models/follow_up_item.dart';
 
 /// «المتابعة»: the day the doctor asked the patient to come back.
 ///
@@ -13,10 +13,11 @@ import '../models/appointment.dart';
 /// booking. The patient reads it here - the day, the doctor and the doctor's own
 /// words - and nothing is edited from this side.
 ///
-/// This screen used to draw the treatment plan, which the patient could not act
-/// on and the clinic could not see them read. The follow-up is the thing the
-/// doctor actually asks for at the end of a visit, so this is what the screen
-/// carries now.
+/// The list comes from `GET /me/follow-ups`, the patient's own endpoint, so a
+/// follow-up shows up even when the visit that asked for it is gone. The state
+/// is the patient's truth, not the queue's: nothing booked yet says «لم يُحجز
+/// بعد», and a booked one says «تم التأكيد» and names the hour it was booked
+/// for, read on the branch's clock rather than the phone's.
 class MyPlanPage extends StatefulWidget {
   const MyPlanPage({super.key});
 
@@ -28,7 +29,7 @@ class _MyPlanPageState extends State<MyPlanPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
-  List<Appointment> _visits = const <Appointment>[];
+  List<FollowUpItem> _items = const <FollowUpItem>[];
 
   @override
   void didChangeDependencies() {
@@ -46,25 +47,12 @@ class _MyPlanPageState extends State<MyPlanPage> {
     });
     final scope = AppScope.of(context);
     try {
-      // Both lists: the doctor's ask rides on the visit it was written at, and
-      // that visit is history the moment it is over.
-      final upcoming = await scope.appointments.list();
-      final past = await scope.appointments.list(past: true);
+      final list = await scope.appointments.followUps();
       if (!mounted) {
         return;
       }
-      // Keyed by the visit: the two lists are two scopes of one endpoint, so a
-      // visit that answered in both is one visit, not two rows.
-      final asked = <String, Appointment>{
-        for (final visit in <Appointment>[
-          ...upcoming.value,
-          ...past.value,
-        ])
-          if (visit.followUp != null) visit.id: visit,
-      }.values.toList()
-        ..sort((a, b) => a.followUp!.dueOn.compareTo(b.followUp!.dueOn));
       setState(() {
-        _visits = asked;
+        _items = list..sort((a, b) => a.dueOn.compareTo(b.dueOn));
         _loading = false;
       });
     } catch (error) {
@@ -91,7 +79,7 @@ class _MyPlanPageState extends State<MyPlanPage> {
             ? const LoadingView(rows: 3)
             : _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : _visits.isEmpty
+            : _items.isEmpty
             ? _Empty(onRefresh: _load)
             : RefreshIndicator(
                 onRefresh: _load,
@@ -112,9 +100,9 @@ class _MyPlanPageState extends State<MyPlanPage> {
                         color: AppColors.muted,
                       ),
                     ),
-                    for (final Appointment visit in _visits) ...<Widget>[
+                    for (final FollowUpItem item in _items) ...<Widget>[
                       const SizedBox(height: AppSpacing.lg),
-                      _FollowUpCard(visit: visit, locale: locale),
+                      _FollowUpCard(item: item, locale: locale),
                     ],
                   ],
                 ),
@@ -151,17 +139,17 @@ class _Empty extends StatelessWidget {
   }
 }
 
-/// One ask: the day, who asked, and what he said about it.
+/// One ask: the day, who asked, what he said, and the visit it became.
 class _FollowUpCard extends StatelessWidget {
-  const _FollowUpCard({required this.visit, required this.locale});
+  const _FollowUpCard({required this.item, required this.locale});
 
-  final Appointment visit;
+  final FollowUpItem item;
   final String locale;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final FollowUp ask = visit.followUp!;
+    final DateTime? booked = item.bookedInBranch;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -184,7 +172,7 @@ class _FollowUpCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                formatDay(ask.dueOn, locale),
+                formatDay(item.dueOn, locale),
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -197,25 +185,31 @@ class _FollowUpCard extends StatelessWidget {
               // «محجوز»: the doctor named a day and nobody has made the visit yet.
               _Pill(
                 label: l10n.t(
-                  ask.state == 'booked'
-                      ? 'status.confirmed'
-                      : 'followUp.notBooked',
+                  item.isBooked ? 'status.confirmed' : 'followUp.notBooked',
                 ),
               ),
             ],
           ),
-          if ((visit.doctorName ?? '').isNotEmpty) ...<Widget>[
+          if ((item.doctorName ?? '').isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
-            _Line(label: l10n.t('plan.doctor'), value: visit.doctorName!),
+            _Line(label: l10n.t('plan.doctor'), value: item.doctorName!),
           ],
-          if ((ask.note ?? '').isNotEmpty) ...<Widget>[
+          if (booked != null) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
-            _Line(label: l10n.t('followUp.note'), value: ask.note!),
+            _Line(
+              label: l10n.t('followUp.confirmedOn'),
+              value: formatDayTime(booked, locale),
+            ),
+          ],
+          if ((item.note ?? '').isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _Line(label: l10n.t('followUp.note'), value: item.note!),
           ],
         ],
       ),
     );
   }
+
 }
 
 class _Pill extends StatelessWidget {
