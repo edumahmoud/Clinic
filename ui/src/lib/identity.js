@@ -14,6 +14,7 @@ export const POST_LABEL = {
   call_center: "كول سنتر",
   doctor: "طبيب",
   accountant: "محاسب",
+  branch_manager: "مدير الفرع",
 };
 
 /**

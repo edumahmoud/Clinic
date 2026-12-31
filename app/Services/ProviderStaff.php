@@ -57,6 +57,9 @@ final class ProviderStaff
         'call_center' => ['booking', 'calls'],
         'doctor' => ['clinical'],
         'accountant' => ['finance', 'collection', 'reports'],
+        // Nothing yet, on purpose: the branch manager's grants are the owner's decision.
+        // An empty set opens only what every active member opens.
+        'branch_manager' => [],
     ];
 
     /**
@@ -75,6 +78,10 @@ final class ProviderStaff
         'call_center' => 'booking_employee',
         'doctor' => 'doctor',
         'accountant' => 'accountant',
+        // The person who runs one branch: the role the centre asked for beside its own
+        // manager. What it opens is the owner's decision; the post exists so a branch
+        // manager can be named and scoped while that decision is made.
+        'branch_manager' => 'branch_manager',
     ];
 
     /**
@@ -110,6 +117,7 @@ final class ProviderStaff
         'call_center' => 'كول سنتر',
         'doctor' => 'طبيب',
         'accountant' => 'محاسب',
+        'branch_manager' => 'مدير الفرع',
     ];
 
     /**
@@ -323,6 +331,12 @@ final class ProviderStaff
         // says which of the two booking jobs they were hired into, and it is the post
         // whose grants they take.
         $post = $this->postFor($role, $attributes['preset'] ?? null, (string) ($attributes['job_title'] ?? ''));
+
+        // A branch manager without a branch would be a centre manager by accident: the
+        // grant lands provider-wide, which is the one thing this role is not.
+        if ($post === 'branch_manager' && $branchId === null) {
+            throw new StaffRefused('branch_manager_needs_branch', 422, 'مدير الفرع بيتعين على فرع واحد، فاختار الفرع.');
+        }
 
         $jobTitle = $role === 'booking_employee'
             ? trim((string) ($attributes['job_title'] ?? ''))
@@ -816,6 +830,7 @@ final class ProviderStaff
             'provider_supervisor' => 'supervisor',
             'doctor' => 'doctor',
             'accountant' => 'accountant',
+            'branch_manager' => 'branch_manager',
             default => 'reception',
         };
     }
