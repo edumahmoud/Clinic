@@ -59,6 +59,6 @@ final class AppointmentHistory
 
         // The event that tells people about the transition is written here, in the
         // same transaction: an appointment that did not move produces no event.
-        Outbox::recordTransition($providerId, $appointmentId, $fromStatus, $eventToStatus ?? $toStatus, $actorRole, $previousStartsAt);
+        Outbox::recordTransition($providerId, $appointmentId, $fromStatus, $eventToStatus ?? $toStatus, $actorRole, $previousStartsAt, $actorUserId);
     }
 }

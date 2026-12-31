@@ -815,7 +815,7 @@ final class ProviderAppointmentController extends Controller
             // Only the yes is a message. «لم يرد» is not something to push at somebody who
             // did not answer the phone; what it does is end the booking, below.
             if ($to === 'confirmed') {
-                Outbox::recordConfirmation($provider, $appointment);
+                Outbox::recordConfirmation($provider, $appointment, 'staff', (string) $user->id);
             }
         });
 

@@ -74,4 +74,30 @@ final class Recipients
             array_merge($supervisors, $delegates)
         )));
     }
+
+    /**
+     * The people one visit concerns: its own doctor, and the employee holding its call.
+     *
+     * Not the desk, and not the centre's owner. A person is told about the visits they
+     * answer for - the one whose diary moved, the one whose call this is - because a
+     * notification is about work somebody has to do, not about the centre's activity.
+     *
+     * @return array<int, string>
+     */
+    public static function visit(string $providerId, string $appointmentId): array
+    {
+        $row = DB::table('appointments as a')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.id', $appointmentId)
+            ->first(['d.user_id as doctor_user_id', 'a.confirmation_owner_user_id']);
+
+        return array_values(array_unique(array_filter(
+            [
+                $row->doctor_user_id ?? null,
+                $row->confirmation_owner_user_id ?? null,
+            ],
+            static fn ($id): bool => is_string($id) && $id !== '',
+        )));
+    }
 }
