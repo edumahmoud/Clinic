@@ -77,7 +77,7 @@ export default function AuditPage() {
       <PageHeader title="سجل النشاط" />
 
       <p className="mb-4 max-w-[70ch] text-[14px] leading-6 text-[var(--muted)]">
-        كل تغيير في المركز بيتسجل هنا: مين عمله، وامتى، وعلى إيه. الأحدث فوق. السجل نفسه ما بيتمسحش ولا بيعدّل.
+        كل تغيير في المركز يُسجَّل هنا: من قام به، ومتى، وعلى ماذا. الأحدث أولًا. السجل نفسه لا يُمسح ولا يُعدَّل.
       </p>
 
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--line)]">
@@ -138,8 +138,8 @@ export default function AuditPage() {
           icon={<History size={13} />}
           title={
             search !== "" || entityType !== ""
-              ? "مفيش نشاط مطابق للفلتر ده."
-              : "لا نشاط مسجّل بعد — أول تغيير في المركز هيظهر هنا."
+              ? "لا يوجد نشاط مطابق لهذا الفلتر."
+              : "لا نشاط مسجَّل بعد — سيظهر هنا أول تغيير في المركز."
           }
         />
       ) : (

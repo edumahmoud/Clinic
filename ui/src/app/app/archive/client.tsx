@@ -72,7 +72,7 @@ export default function ArchivePage() {
       ) : null}
 
       {visits.length === 0 && state === "ready" ? (
-        <Empty icon={<Archive size={13} />} title="مفيش زيارات في الأرشيف في الفترة دي" />
+        <Empty icon={<Archive size={13} />} title="لا توجد زيارات في الأرشيف في هذه الفترة" />
       ) : (
         <div>
           <div className="hidden items-center gap-3 border-b border-[var(--line)] pb-1.5 text-[12px] text-[var(--muted)] sm:flex">
@@ -133,7 +133,7 @@ export default function ArchivePage() {
               onClick={loadMore}
               className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--brand)] hover:underline"
             >
-              <PhoneCall size={13} /> هات اللي قبله
+              <PhoneCall size={13} /> أحضر ما قبله
             </button>
           ) : null}
         </div>

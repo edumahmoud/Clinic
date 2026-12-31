@@ -791,7 +791,7 @@ export default function TeamPage() {
         <div className="grid gap-3">
           {removeArmed !== null && removeArmed === editing?.membershipId ? (
             <p className="text-[12px] leading-6 text-[var(--muted)]">
-              الإزالة تقفل عليه المركز: مش هيشوفه ولا يدخله، وصلاحياته بتسقط، والمكالمات اللي في إيده بترجع للقائمة. شغله اللي فات باقي باسمه.
+              الإزالة تغلق عليه المركز: لن يراه ولن يدخله، وتُسحب صلاحياته، وتعود المكالمات التي بيده إلى القائمة. ويبقى عملُه السابق باسمه.
             </p>
           ) : null}
           <div className="border-b border-[var(--line-soft)] pb-2">

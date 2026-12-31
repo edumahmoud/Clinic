@@ -19,11 +19,11 @@ import { refusalMessage } from "@/lib/validation";
 
 /** Why a session could not be booked, in the operator's words. */
 const SESSION_REFUSAL: Record<string, string> = {
-  already_booked_that_day: "للمريض زيارة في اليوم ده بالفعل. اختر يومًا آخر.",
+  already_booked_that_day: "للمريض زيارة في هذا اليوم بالفعل. اختر يومًا آخر.",
   plan_item_full: "هذا البند استوفى عدد جلساته.",
   plan_item_not_for_this_patient: "هذا البند ليس من خطة هذا المريض.",
   service_needs_a_plan: "هذه الخدمة تُحجز كجلسة من خطة فقط.",
-  slot_taken: "الوقت ده اتحجز. اختر وقتًا آخر.",
+  slot_taken: "هذا الوقت محجوز. اختر وقتًا آخر.",
 };
 
 /**

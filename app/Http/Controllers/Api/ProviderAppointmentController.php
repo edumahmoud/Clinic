@@ -289,6 +289,16 @@ final class ProviderAppointmentController extends Controller
             'not_the_appointment_doctor',
         );
 
+        // Arriving a patient is the door's act, and this route is the visit's doctor's.
+        // A visit still `confirmed` has not been arrived, so there is nothing here to
+        // start: the doctor is sent to the desk rather than walked through the arrival.
+        if ((string) $visit['status'] === 'confirmed') {
+            return response()->json([
+                'reason' => 'check_in_at_the_desk',
+                'message' => 'الزيارة لسه ما اتعملهاش حضور. الاستقبال بيسجل الحضور والتحصيل، وبعدها الطبيب يبدأ.',
+            ], 409);
+        }
+
         // Where the visit stands decides which of the three are still owed: a patient the
         // desk already arrived is not arrived again.
         $steps = match ((string) $visit['status']) {

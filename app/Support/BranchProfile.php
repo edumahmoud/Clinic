@@ -100,7 +100,13 @@ final class BranchProfile
             // it is closed and the windows it is open for. A midday break is simply two
             // windows, which a single string cannot say. Both are returned so a caller
             // reading the string keeps working while the console reads this one.
-            'hours' => $mergedWeek ?? OpeningHours::normalised($own),
+            //
+            // A branch that has set no week of its own answers null here, and that is a
+            // fact the console needs: null means "this branch keeps the centre's hours",
+            // and the editor shows the centre's week read-only until the branch takes
+            // over. Sending the centre's week in its place told the console the branch had
+            // hours of its own and showed it seven open days with no windows.
+            'hours' => $own === null || $own === '' || $own === [] ? null : ($mergedWeek ?? OpeningHours::normalised($own)),
             'latitude' => isset($branch['latitude']) ? (float) $branch['latitude'] : null,
             'longitude' => isset($branch['longitude']) ? (float) $branch['longitude'] : null,
             'timezone' => $branch['timezone'] ?? null,

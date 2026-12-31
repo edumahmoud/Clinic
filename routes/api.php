@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\Internal\OutboxDispatchController;
 use App\Http\Controllers\Api\Internal\ScheduleRunController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MarketplaceDoctorController;
 use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
@@ -825,6 +826,12 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.branches');
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
+            // Where the centre's doctors work and when they are free: the two questions a
+            // patient asks before choosing a name, answered from the published weeks.
+            Route::get('providers/{provider}/doctors', [MarketplaceDoctorController::class, 'index'])
+                ->name('marketplace.doctors');
+            Route::get('doctors/{doctor}', [MarketplaceDoctorController::class, 'show'])
+                ->name('marketplace.doctor');
         });
 
         // These clinical read routes deliberately sit outside provider.access:

@@ -447,7 +447,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto mb-3 grid size-11 place-items-center rounded-[8px] bg-[var(--brand-tint)] text-[var(--brand)]">
             <ShieldCheck size={20} />
           </div>
-          <p className="text-[15px] font-bold text-[var(--ink)]">حسابك لسه ما اتفعّلش</p>
+          <p className="text-[15px] font-bold text-[var(--ink)]">حسابك لم يُفعَّل بعد</p>
           <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
             أنت على قائمة موظفي المركز، وينتظر تفعيل مدير المركز. كلّم مدير المركز ليُفعّل حسابك، وبعدها ادخل تاني.
           </p>
@@ -467,7 +467,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="grid min-h-screen place-items-center bg-[var(--bg)]">
         <div className="max-w-[320px] px-4 text-center">
           <p className="text-[14px] font-bold text-[var(--ink)]">تعذّر تحميل حسابك</p>
-          <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">الاتصال انقطع في النص. بياناتك زي ما هي — جرّب تاني.</p>
+          <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">انقطع الاتصال في المنتصف. بياناتك كما هي — أعد المحاولة.</p>
           <button type="button" className="btn btn-primary mt-3" onClick={() => void reloadAccount()}>
             حاول تاني
           </button>

@@ -374,17 +374,45 @@ body {
   height: 1px;
   background: var(--line);
 }
-.scroll-thin {
+/* ---------- the scrollbar ---------- */
+/*
+ * A hairline of sand, not the system's grey trough.
+ *
+ * The console is paper: the ground is warm off-white and the hairlines are sand, so a
+ * grey scrollbar with a raised trough is the one piece of chrome that reads as another
+ * program. This is the rail's own colour, thin enough to disappear until it is needed,
+ * and it darkens when the pointer is on it.
+ *
+ * It is drawn from the palette's variables rather than fixed colours, so a centre that
+ * replaces the accent, or a dark ground added later, carries the scrollbar with it. The
+ * thumb keeps its width on hover - only its colour moves - so nothing beside it shifts.
+ */
+* {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
-.scroll-thin::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-.scroll-thin::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 8px;
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-light);
+}
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--muted);
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .avatar-ring {

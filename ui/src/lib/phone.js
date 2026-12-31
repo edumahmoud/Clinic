@@ -56,14 +56,14 @@ export function normalisePhone(raw, country = DEFAULT_COUNTRY) {
   if (compact.startsWith('+')) {
     const digits = compact.slice(1);
 
-    if (!/^\d+$/.test(digits)) return { error: 'الرقم فيه حروف. اكتب الأرقام فقط، مثل 01012345678.' };
+    if (!/^\d+$/.test(digits)) return { error: 'الرقم يحتوي على حروف. اكتب الأرقام فقط، مثل 01012345678.' };
 
     if (digits.length < 8 || digits.length > 15) return { error: 'طول الرقم غير صحيح. راجع عدد الأرقام.' };
 
     return { value: `+${digits}` };
   }
 
-  if (!/^\d+$/.test(compact)) return { error: 'الرقم فيه حروف. اكتب الأرقام فقط، مثل 01012345678.' };
+  if (!/^\d+$/.test(compact)) return { error: 'الرقم يحتوي على حروف. اكتب الأرقام فقط، مثل 01012345678.' };
 
   // 00 is the international prefix a landline habit adds; it means the same as +.
   if (compact.startsWith('00')) {

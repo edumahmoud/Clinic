@@ -154,10 +154,19 @@ final class DoctorAppointmentController extends Controller
             abort(403);
         }
 
-        // Arrival and no-show stay ungated on purpose: they were open before this
-        // route could start a visit, and closing the desk's transitions should not
-        // take them away. Starting and completing move the visit itself, so they
-        // keep the same launch gate the desk's transition route carries.
+        // Arrival is the desk's, not the doctor's: a doctor who arrives their own
+        // patient writes the same fact the door writes, and the centre's rule is that
+        // the door does it. The doctor starts a visit the desk has already arrived and
+        // the desk has already collected for.
+        if ($action === 'check-in') {
+            return response()->json([
+                'reason' => 'check_in_at_the_desk',
+                'message' => 'تسجيل الحضور في الاستقبال. الطبيب بيبدأ الزيارة بعد الحضور والتحصيل.',
+            ], 409);
+        }
+
+        // No-show and the two that move the visit keep the launch gate the desk's
+        // transition route carries. Starting and completing are the visit's own.
         if (in_array($action, ['start', 'complete'], true)) {
             abort_unless(FeatureGate::enabled('G-06'), 503, FeatureGate::message('G-06'));
         }
