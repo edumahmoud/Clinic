@@ -170,7 +170,7 @@ void main() {
     await tester.pumpWidget(harness.screen(const PatientFilePage()));
     await settle(tester);
 
-    expect(find.text('لا يوجد شيء مسجَّل بعد'), findsOneWidget);
+    expect(find.text('لا يوجد سجل طبي بعد'), findsOneWidget);
   });
 
   testWidgets('tapping a visit opens it: prescription table and instructions', (

@@ -141,13 +141,20 @@ class _PatientFilePageState extends State<PatientFilePage> {
             ? const LoadingView(rows: 4)
             : _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : !hasProfile && visits.isEmpty
+            // No visits is an empty record, whether or not the health file has
+            // been filled in. This used to fall through to the list whenever the
+            // profile had anything in it, and the list drew nothing: a patient
+            // with a blood type and no visits got a white screen under the title.
+            : visits.isEmpty
             ? EmptyView(
                 title: l10n.t('medicalFile.empty'),
                 body: l10n.t('medicalFile.emptyBody'),
                 icon: Icons.folder_open_rounded,
-                actionLabel: l10n.t('medicalFile.editTitle'),
-                onAction: _edit,
+                // The health file is the only thing to do from here, and only
+                // while it is still empty: a patient who already answered is
+                // not asked again from an empty record.
+                actionLabel: hasProfile ? null : l10n.t('medicalFile.editTitle'),
+                onAction: hasProfile ? null : _edit,
               )
             : RefreshIndicator(
                 onRefresh: _load,
