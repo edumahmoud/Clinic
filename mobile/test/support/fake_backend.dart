@@ -135,6 +135,10 @@ class FakeBackend {
   /// A third doctor in the catalogue, for the lists that need a full row.
   bool thirdDoctor = false;
 
+  /// A second branch for the centre: the sibling doctor works at «مركز المسلة»
+  /// instead of «فرع مدينة نصر», so a test can filter by branch.
+  bool secondBranch = false;
+
   /// `GET /marketplace/providers/{id}/doctors` - the centre's doctors over a
   /// window. Empty unless a test says what the week holds.
   List<Map<String, dynamic>> doctorsList = <Map<String, dynamic>>[];
@@ -186,6 +190,53 @@ class FakeBackend {
     },
   ];
 
+  /// The catalogue's offerings, read as the doctors list the API sends: one
+  /// entry per doctor, with the branch they work at. No week is published in
+  /// this shape, which is exactly what a centre whose week is not stubbed has.
+  List<Map<String, dynamic>> _doctorsFromCatalogue(String providerId) {
+    final Map<String, Map<String, dynamic>> byDoctor =
+        <String, Map<String, dynamic>>{};
+    final Map<String, dynamic> book = providerId == departmentProviderId
+        ? departmentCatalogue(providerId)
+        : catalogue(providerId);
+    for (final Map<String, dynamic> offering
+        in (book['offerings'] as List).cast<Map<String, dynamic>>()) {
+      final String id = '${offering['doctor_profile_id'] ?? ''}';
+      if (id.isEmpty) {
+        continue;
+      }
+      final Map<String, dynamic> doctor = byDoctor.putIfAbsent(
+        id,
+        () => <String, dynamic>{
+          'id': id,
+          'name': offering['doctor_name'],
+          'specialty': offering['doctor_specialty'],
+          'photo_url': offering['photo_url'],
+          'has_schedule': false,
+          'branches': <Map<String, dynamic>>[],
+          'next_slot': null,
+          'days': <Map<String, dynamic>>[],
+          'services': <Map<String, dynamic>>[],
+        },
+      );
+      final List<Map<String, dynamic>> branches =
+          doctor['branches'] as List<Map<String, dynamic>>;
+      final String branchId = '${offering['branch_id'] ?? ''}';
+      if (branchId.isNotEmpty &&
+          !branches.any(
+            (Map<String, dynamic> one) => one['branch_id'] == branchId,
+          )) {
+        branches.add(<String, dynamic>{
+          'branch_id': branchId,
+          'branch_name': offering['branch_name'],
+          'timezone': 'Africa/Cairo',
+          'available_count': 0,
+        });
+      }
+    }
+    return byDoctor.values.toList(growable: false);
+  }
+
   Map<String, dynamic> catalogue(String providerId) => <String, dynamic>{
     'provider_id': providerId,
     'services': <Map<String, dynamic>>[
@@ -236,12 +287,12 @@ class FakeBackend {
           'category': 'كشف',
           'branch_name': 'فرع مدينة نصر',
         },
-      if (siblingDoctor)
+      if (siblingDoctor || secondBranch)
         <String, dynamic>{
           'id': 'off2',
           'service_id': 'svc1',
           'doctor_profile_id': 'doc2',
-          'branch_id': 'br1',
+          'branch_id': secondBranch ? 'br2' : 'br1',
           'booking_mode': 'instant',
           'duration_minutes': 30,
           'price_minor': 40000,
@@ -251,7 +302,7 @@ class FakeBackend {
           'doctor_gender': 'male',
           'doctor_specialty': 'علاج جذور',
           'category': 'كشف',
-          'branch_name': 'فرع مدينة نصر',
+          'branch_name': secondBranch ? 'مركز المسلة' : 'فرع مدينة نصر',
         },
     ],
   };
@@ -924,11 +975,17 @@ class FakeBackend {
     }
     if (path.startsWith('/marketplace/providers/') &&
         path.endsWith('/doctors')) {
+      final String providerId = path.split('/')[3];
       return _json(<String, dynamic>{
-        'provider_id': path.split('/')[3],
+        'provider_id': providerId,
         'from': request.url.queryParameters['from'],
         'to': request.url.queryParameters['to'],
-        'doctors': doctorsList,
+        // A test that cares about the week stubs the list; one that does not
+        // gets the centre's own catalogue as its doctors, which is the same
+        // set the app has always drawn them from.
+        'doctors': doctorsList.isEmpty
+            ? _doctorsFromCatalogue(providerId)
+            : doctorsList,
       });
     }
     if (path.startsWith('/marketplace/doctors/')) {

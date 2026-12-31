@@ -108,7 +108,15 @@ void main() {
 
     expect(find.byType(DoctorPage), findsOneWidget);
     // The centre's own name for its own service, printed whole. The card used
-    // to drop the word «كشف» from the front and show «أسنان» instead.
+    // to drop the word «كشف» from the front and show «أسنان» instead. The days
+    // take the top of the page now, so the services are read after scrolling
+    // to them.
+    await tester.scrollUntilVisible(
+      find.text('كشف أسنان'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     expect(find.text('كشف أسنان'), findsWidgets);
     expect(find.text('حجز موعد'), findsWidgets);
   });
