@@ -132,6 +132,13 @@ class FakeBackend {
   /// test that wants history says what history it wants.
   List<Map<String, dynamic>> medicalVisits = <Map<String, dynamic>>[];
 
+  /// `GET /marketplace/providers/{id}/doctors` - the centre's doctors over a
+  /// window. Empty unless a test says what the week holds.
+  List<Map<String, dynamic>> doctorsList = <Map<String, dynamic>>[];
+
+  /// `GET /marketplace/doctors/{id}` - one doctor's own week.
+  Map<String, dynamic>? doctorWeekJson;
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -882,6 +889,20 @@ class FakeBackend {
     }
     if (path == '/me/patient') {
       return _json(<String, dynamic>{'patient': patient});
+    }
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/doctors')) {
+      return _json(<String, dynamic>{
+        'provider_id': path.split('/')[3],
+        'from': request.url.queryParameters['from'],
+        'to': request.url.queryParameters['to'],
+        'doctors': doctorsList,
+      });
+    }
+    if (path.startsWith('/marketplace/doctors/')) {
+      return _json(
+        doctorWeekJson ?? <String, dynamic>{'id': path.split('/').last},
+      );
     }
     if (path == '/marketplace/providers') {
       return _json(<String, dynamic>{
