@@ -5,9 +5,9 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import 'auth_frame.dart';
 
-/// The language door on an auth screen: the same three sets the account page
+/// The language door on an auth screen: the same two choices the account page
 /// offers, in a sheet, so the very first screen can be read in the patient's own
-/// register.
+/// language.
 class AuthLanguageSwitch extends StatelessWidget {
   const AuthLanguageSwitch({super.key});
 
@@ -52,11 +52,10 @@ class AuthLanguageSwitch extends StatelessWidget {
             ),
             for (final MapEntry<String, String> option
                 in <MapEntry<String, String>>[
+                  // One Arabic: فصحى. A second register here was a door that
+                  // led nowhere - the controller refused the tag and the sheet
+                  // closed with the screen unchanged.
                   MapEntry<String, String>('ar', l10n.t('account.arabicFusha')),
-                  MapEntry<String, String>(
-                    'ar-EG',
-                    l10n.t('account.arabicEgyptian'),
-                  ),
                   MapEntry<String, String>('en', l10n.t('account.english')),
                 ])
               ListTile(

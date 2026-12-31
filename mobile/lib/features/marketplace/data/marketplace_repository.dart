@@ -2,6 +2,7 @@ import '../../../core/config.dart';
 import '../../../core/net/api_client.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
+import '../../doctors/models/doctor_week.dart';
 import '../models/branch.dart';
 import '../models/marketplace.dart';
 import 'provider_specialty.dart';
@@ -30,6 +31,43 @@ class MarketplaceRepository {
 
   final ApiClient _api;
   final CacheStore _cache;
+
+  /// `GET /marketplace/providers/{provider}/doctors` - the centre's doctors
+  /// over a window, each with their branches, their nearest free slot and the
+  /// days the API published.
+  Future<List<DoctorSummary>> doctors({
+    required String providerId,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final json = await _api.get(
+      '/marketplace/providers/$providerId/doctors',
+      query: <String, String>{'from': _day(from), 'to': _day(to)},
+    );
+    return <DoctorSummary>[
+      for (final Object? row in (json['doctors'] as List?) ?? const <Object?>[])
+        if (row is Map<String, dynamic>) DoctorSummary.fromJson(row),
+    ];
+  }
+
+  /// `GET /marketplace/doctors/{doctor}` - one doctor's own week, with a slot
+  /// list per day.
+  Future<DoctorWeek> doctorWeek(
+    String doctorId, {
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final json = await _api.get(
+      '/marketplace/doctors/$doctorId',
+      query: <String, String>{'from': _day(from), 'to': _day(to)},
+    );
+    return DoctorWeek.fromJson(json);
+  }
+
+  static String _day(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   Future<Cached<List<ClinicProvider>>> providers({String? search}) async {
     try {

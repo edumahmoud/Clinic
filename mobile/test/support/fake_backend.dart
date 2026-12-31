@@ -132,6 +132,28 @@ class FakeBackend {
   /// test that wants history says what history it wants.
   List<Map<String, dynamic>> medicalVisits = <Map<String, dynamic>>[];
 
+  /// A third doctor in the catalogue, for the lists that need a full row.
+  bool thirdDoctor = false;
+
+  /// `GET /marketplace/providers/{id}/doctors` - the centre's doctors over a
+  /// window. Empty unless a test says what the week holds.
+  List<Map<String, dynamic>> doctorsList = <Map<String, dynamic>>[];
+
+  /// `GET /marketplace/doctors/{id}` - one doctor's own week.
+  Map<String, dynamic>? doctorWeekJson;
+
+  /// When set, the availability route answers these slots instead of its own
+  /// week: a test that books a specific published hour says which hour exists.
+  List<Map<String, dynamic>>? availabilitySlots;
+
+  /// The times somebody already has, answered under `taken`.
+  List<Map<String, dynamic>> availabilityTaken = <Map<String, dynamic>>[];
+
+  /// A week per offering, when a test needs two branches to answer with their
+  /// own hours: offering id to the slots that offering holds.
+  Map<String, List<Map<String, dynamic>>> availabilityByOffering =
+      <String, List<Map<String, dynamic>>>{};
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -197,6 +219,23 @@ class FakeBackend {
           'service_photo_url': 'services/svc1/photo?v=abc123',
         'branch_name': 'فرع مدينة نصر',
       },
+      if (thirdDoctor)
+        <String, dynamic>{
+          'id': 'off3',
+          'service_id': 'svc1',
+          'doctor_profile_id': 'doc3',
+          'branch_id': 'br1',
+          'booking_mode': 'instant',
+          'duration_minutes': 30,
+          'price_minor': 35000,
+          'currency': 'EGP',
+          'collection_policy': 'at_clinic',
+          'doctor_name': 'د. كريم عطية',
+          'doctor_gender': 'male',
+          'doctor_specialty': 'علاج الجذور',
+          'category': 'كشف',
+          'branch_name': 'فرع مدينة نصر',
+        },
       if (siblingDoctor)
         <String, dynamic>{
           'id': 'off2',
@@ -883,6 +922,20 @@ class FakeBackend {
     if (path == '/me/patient') {
       return _json(<String, dynamic>{'patient': patient});
     }
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/doctors')) {
+      return _json(<String, dynamic>{
+        'provider_id': path.split('/')[3],
+        'from': request.url.queryParameters['from'],
+        'to': request.url.queryParameters['to'],
+        'doctors': doctorsList,
+      });
+    }
+    if (path.startsWith('/marketplace/doctors/')) {
+      return _json(
+        doctorWeekJson ?? <String, dynamic>{'id': path.split('/').last},
+      );
+    }
     if (path == '/marketplace/providers') {
       return _json(<String, dynamic>{
         'data': providers,
@@ -1015,6 +1068,32 @@ class FakeBackend {
       }
       final offeringId = path.split('/')[3];
       final start = slotDay;
+      if (availabilityByOffering.containsKey(offeringId)) {
+        return _json(<String, dynamic>{
+          'offering_id': offeringId,
+          'doctor_name': 'د. هالة منصور',
+          'timezone': 'Africa/Cairo',
+          'from': request.url.queryParameters['from'],
+          'to': request.url.queryParameters['to'],
+          'has_schedule': true,
+          'slots': availabilityByOffering[offeringId],
+          'taken': <Map<String, dynamic>>[],
+        });
+      }
+      if (availabilitySlots != null) {
+        return _json(<String, dynamic>{
+          'offering_id': offeringId,
+          'doctor_name': 'د. سارة سعيد',
+          'branch_id': 'br1',
+          'branch_name': 'مركز طامية',
+          'timezone': 'Africa/Cairo',
+          'from': request.url.queryParameters['from'],
+          'to': request.url.queryParameters['to'],
+          'has_schedule': true,
+          'slots': availabilitySlots,
+          'taken': availabilityTaken,
+        });
+      }
       if (emptyOfferings.contains(offeringId)) {
         return _json(<String, dynamic>{
           'offering_id': offeringId,

@@ -2,7 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-import '../../../app.dart';
+import '../../../core/clock.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/format.dart';
@@ -17,6 +17,7 @@ import '../../booking/ui/day_cards.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/models/marketplace.dart';
+import '../models/doctor_week.dart';
 
 /// One doctor of the centre, as the catalogue describes them: the services they
 /// give, where, and for how much.
@@ -130,63 +131,20 @@ class DoctorsPage extends StatefulWidget {
   State<DoctorsPage> createState() => _DoctorsPageState();
 }
 
-class _DoctorsPageState extends State<DoctorsPage>
-    with SingleTickerProviderStateMixin, RouteAware {
-  /// The list comes in rather than appearing: a short fade with a small rise,
-  /// played every time the screen is shown, including the way back from a
-  /// doctor's own page.
-  late final AnimationController _entrance = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  );
-  late final Animation<double> _fade = CurvedAnimation(
-    parent: _entrance,
-    curve: Curves.easeOut,
-  );
-  late final Animation<Offset> _rise = Tween<Offset>(
-    begin: const Offset(0, 0.035),
-    end: Offset.zero,
-  ).animate(_fade);
-
+class _DoctorsPageState extends State<DoctorsPage> with RouteAware {
   bool _started = false;
   bool _loading = true;
   Object? _error;
+  List<DoctorSummary> _doctors = const <DoctorSummary>[];
   Cached<ClinicCatalogue>? _catalogue;
 
-  /// What the patient typed in the search box: a name, or the work a doctor
-  /// does, so "تقويم" finds the orthodontist too.
-  final TextEditingController _query = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _query.addListener(() => setState(() {}));
-    _entrance.forward();
-  }
-
-  /// Back from a doctor's page: the list is shown again, so it comes in again.
-  @override
-  void didPopNext() {
-    if (mounted) {
-      _entrance.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    appRouteObserver.unsubscribe(this);
-    _entrance.dispose();
-    _query.dispose();
-    super.dispose();
-  }
+  /// The branch and the specialty the patient narrowed the list to.
+  String? _branchId;
+  String? _specialty;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ModalRoute<void>? route = ModalRoute.of(context);
-    if (route != null) {
-      appRouteObserver.subscribe(this, route);
-    }
     if (!_started) {
       _started = true;
       _load();
@@ -198,13 +156,27 @@ class _DoctorsPageState extends State<DoctorsPage>
       _loading = true;
       _error = null;
     });
+    final scope = AppScope.of(context);
+    final DateTime today = DateTime(
+      appNow().year,
+      appNow().month,
+      appNow().day,
+    );
     try {
-      final catalogue = await AppScope.of(context).marketplace
-          .catalogue(widget.providerId);
+      final List<DoctorSummary> doctors = await scope.marketplace.doctors(
+        providerId: widget.providerId,
+        from: today,
+        to: today.add(const Duration(days: 6)),
+      );
+      // The doctor's own page is built from the catalogue, as it always was:
+      // the list carries the week, the catalogue carries the services.
+      final Cached<ClinicCatalogue> catalogue =
+          await scope.marketplace.catalogue(widget.providerId);
       if (!mounted) {
         return;
       }
       setState(() {
+        _doctors = doctors;
         _catalogue = catalogue;
         _loading = false;
       });
@@ -219,99 +191,186 @@ class _DoctorsPageState extends State<DoctorsPage>
     }
   }
 
-  List<CenterDoctor> _search(List<CenterDoctor> doctors) {
-    final text = _query.text.trim().toLowerCase();
-    if (text.isEmpty) {
-      return doctors;
+  /// Every branch the doctors on this page work at, once each.
+  List<DoctorBranch> get _branches {
+    final Map<String, DoctorBranch> byId = <String, DoctorBranch>{};
+    for (final DoctorSummary doctor in _doctors) {
+      for (final DoctorBranch branch in doctor.branches) {
+        byId.putIfAbsent(branch.branchId, () => branch);
+      }
     }
-    return doctors
-        .where(
-          (CenterDoctor doctor) =>
-              doctor.name.toLowerCase().contains(text) ||
-              doctor.subtitle.toLowerCase().contains(text) ||
-              doctor.serviceNames.any(
-                (String name) => name.toLowerCase().contains(text),
+    return byId.values.toList(growable: false);
+  }
+
+  /// Every specialty the centre named, once each, in the order it named them.
+  List<String> get _specialties {
+    final List<String> seen = <String>[];
+    for (final DoctorSummary doctor in _doctors) {
+      final String word = (doctor.specialty ?? '').trim();
+      if (word.isNotEmpty && !seen.contains(word)) {
+        seen.add(word);
+      }
+    }
+    return seen;
+  }
+
+  List<DoctorSummary> get _shown {
+    return _doctors.where((DoctorSummary doctor) {
+      final bool branchOk = _branchId == null ||
+          doctor.branches.any(
+            (DoctorBranch branch) => branch.branchId == _branchId,
+          );
+      final bool specialtyOk = _specialty == null ||
+          (doctor.specialty ?? '').trim() == _specialty;
+      return branchOk && specialtyOk;
+    }).toList(growable: false);
+  }
+
+  Future<void> _pickSpecialty() async {
+    final List<String> words = _specialties;
+    if (words.isEmpty) {
+      return;
+    }
+    final String? chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+      ),
+      builder: (BuildContext sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            ListTile(
+              title: Text(L10n.of(context).t('doctors.allSpecialties')),
+              trailing: _specialty == null
+                  ? Icon(Icons.check_rounded, color: AppColors.primary)
+                  : null,
+              onTap: () => Navigator.of(sheet).pop(''),
+            ),
+            for (final String word in words)
+              ListTile(
+                title: Text(word),
+                trailing: _specialty == word
+                    ? Icon(Icons.check_rounded, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.of(sheet).pop(word),
               ),
-        )
-        .toList(growable: false);
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) {
+      return;
+    }
+    setState(() => _specialty = chosen.isEmpty ? null : chosen);
+  }
+
+  /// Opens the doctor's own page - the one the app already has, with the face,
+  /// the days and the services - built from the catalogue this page holds.
+  void _openDoctor(DoctorSummary doctor) {
+    final ClinicCatalogue? catalogue = _catalogue?.value;
+    if (catalogue == null) {
+      return;
+    }
+    final String locale = Localizations.localeOf(context).languageCode;
+    final CenterDoctor? match = groupDoctors(catalogue, locale)
+        .where((CenterDoctor one) => one.id == doctor.id)
+        .firstOrNull;
+    if (match == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).t('doctors.noServices'))),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorPage(
+          doctor: match,
+          providerName: widget.providerName ?? AppConfig.brandName,
+          catalogue: catalogue,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final catalogue = _catalogue?.value;
+    final List<DoctorSummary> shown = _shown;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.t('doctors.title'))),
       body: SafeArea(
         child: _loading
-            ? const LoadingView()
+            ? const LoadingView(rows: 3)
             : _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : catalogue == null || catalogue.offerings.isEmpty
+            : _doctors.isEmpty
             ? EmptyView(
                 title: l10n.t('doctors.empty'),
                 body: l10n.t('clinics.emptyBody'),
                 icon: Icons.groups_outlined,
               )
-            : Builder(
-                builder: (BuildContext context) {
-                  final all = groupDoctors(catalogue, locale);
-                  final found = _search(all);
-                  return FadeTransition(
-                    opacity: _fade,
-                    child: SlideTransition(
-                      position: _rise,
-                      child: RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                        AppSpacing.lg,
-                        AppSpacing.xxxl,
-                      ),
-                      children: <Widget>[
-                        if (_catalogue?.isStale ?? false) const CachedBanner(),
-                        _SearchBox(controller: _query),
-                        const SizedBox(height: AppSpacing.md),
-                        if (found.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xxl),
-                            child: EmptyView(
-                              title: l10n.t('doctors.searchEmpty'),
-                              body: l10n.t('clinics.emptyBody'),
-                              icon: Icons.search_off_rounded,
-                            ),
-                          ),
-                        if (found.isNotEmpty)
-                          DoctorGrid(
-                            cards: <Widget>[
-                              for (final CenterDoctor doctor in found)
-                                DoctorCard(
-                                  doctor: doctor,
-                                  cardColor: doctor.cardColor,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => DoctorPage(
-                                        doctor: doctor,
-                                        providerName:
-                                            widget.providerName ??
-                                            AppConfig.brandName,
-                                        catalogue: catalogue,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
+            : RefreshIndicator(
+                onRefresh: _load,
+                color: AppColors.primary,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    Text(
+                      l10n.t('doctors.listTitle'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
                       ),
                     ),
-                  );
-                },
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.t('doctors.listSubtitle'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        height: 1.6,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _FilterRow(
+                      branches: _branches,
+                      chosenBranch: _branchId,
+                      specialty: _specialty,
+                      onBranch: (String? id) => setState(() => _branchId = id),
+                      onSpecialty: _pickSpecialty,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (shown.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xxl),
+                        child: EmptyView(
+                          title: l10n.t('doctors.filterEmpty'),
+                          body: l10n.t('clinics.emptyBody'),
+                          icon: Icons.filter_alt_off_outlined,
+                        ),
+                      ),
+                    for (final DoctorSummary doctor in shown)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: DoctorWeekCard(
+                          doctor: doctor,
+                          providerName: widget.providerName ?? '',
+                          onOpen: () => _openDoctor(doctor),
+                        ),
+                      ),
+                  ],
+                ),
               ),
       ),
     );
@@ -374,11 +433,17 @@ class DoctorCard extends StatefulWidget {
     required this.onTap,
     this.cardColor,
     this.width,
+    this.footer,
     super.key,
   });
 
   final CenterDoctor doctor;
   final VoidCallback onTap;
+
+  /// What the card carries under the name: the doctor's nearest free hour, the
+  /// week's days and the way into the week. It sits inside the same card, on
+  /// the same wash, so a doctor is one card and not a card with a box under it.
+  final Widget? footer;
 
   /// The centre's colour for this doctor's card. Null wears the palette's
   /// colour for this id.
@@ -530,6 +595,10 @@ class _DoctorCardState extends State<DoctorCard> {
                               color: AppColors.muted,
                             ),
                           ),
+                        ],
+                        if (widget.footer != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.sm),
+                          widget.footer!,
                         ],
                       ],
                     ),
@@ -812,8 +881,7 @@ class DoctorPage extends StatefulWidget {
 class _DoctorPageState extends State<DoctorPage> {
   bool _started = false;
   bool _loading = false;
-  Availability? _availability;
-  Offering? _calendarOffering;
+  List<_BranchCalendar> _calendars = const <_BranchCalendar>[];
   Object? _error;
 
   @override
@@ -830,18 +898,51 @@ class _DoctorPageState extends State<DoctorPage> {
     if (offerings.isEmpty) {
       return;
     }
-    final sorted = <Offering>[...offerings]
-      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
+
+    // The doctor's work, split by the place it happens at. The API answers
+    // availability per offering, and an offering belongs to one branch, so the
+    // branches come from the offerings and each one is asked on its own: a
+    // doctor who works at two centres reads as two weeks, never one mixed week.
+    final Map<String, List<Offering>> byBranch = <String, List<Offering>>{};
+    for (final Offering offering in offerings) {
+      final String key = (offering.branchId ?? offering.branchName ?? '').trim();
+      byBranch.putIfAbsent(key, () => <Offering>[]).add(offering);
+    }
+
     setState(() {
       _loading = true;
       _error = null;
     });
 
-    // The API answers per offering, so the strip is one offering's calendar.
-    // The cheapest speaks first; when it has nothing free the next one does,
-    // rather than showing an empty week under a heading that promises free
-    // days. The three are asked at once: one round trip instead of three in a
-    // row, and the cheapest with a free day is the one shown.
+    final List<_BranchCalendar?> answers = await Future.wait(
+      <Future<_BranchCalendar?>>[
+        for (final MapEntry<String, List<Offering>> entry in byBranch.entries)
+          _readBranch(entry.value),
+      ],
+    );
+    if (!mounted) {
+      return;
+    }
+    final List<_BranchCalendar> found = answers
+        .whereType<_BranchCalendar>()
+        .toList(growable: false);
+
+    setState(() {
+      _calendars = found;
+      // Nothing came back at all: the screen says so instead of pretending the
+      // doctor is fully booked.
+      _error = found.isEmpty ? StateError('availability') : null;
+      _loading = false;
+    });
+  }
+
+  /// One branch's week. The cheapest service there speaks for the branch; when
+  /// it has nothing free the next one does, rather than showing an empty week
+  /// under a heading that promises free days. The services are asked at once -
+  /// one round trip instead of three in a row.
+  Future<_BranchCalendar?> _readBranch(List<Offering> offerings) async {
+    final sorted = <Offering>[...offerings]
+      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
     final List<Offering> asked = sorted.take(3).toList(growable: false);
     final List<Availability?> answers = await Future.wait(
       <Future<Availability?>>[
@@ -852,9 +953,6 @@ class _DoctorPageState extends State<DoctorPage> {
               .catchError((Object _) => null),
       ],
     );
-    if (!mounted) {
-      return;
-    }
 
     Availability? first;
     Availability? chosen;
@@ -870,37 +968,30 @@ class _DoctorPageState extends State<DoctorPage> {
         chosenOffering = asked[i];
       }
     }
-
-    setState(() {
-      _availability = chosen ?? first;
-      _calendarOffering = chosenOffering ?? asked.first;
-      // Nothing came back at all: the screen says so instead of pretending the
-      // doctor is fully booked.
-      _error = first == null ? StateError('availability') : null;
-      _loading = false;
-    });
+    final Availability? answer = chosen ?? first;
+    if (answer == null) {
+      return null;
+    }
+    final Offering offering = chosenOffering ?? asked.first;
+    // The branch is on the offering and, for the calendar, on the answer too:
+    // whichever one the API fills in names the section.
+    final String name = (offering.branchName ?? '').trim().isNotEmpty
+        ? offering.branchName!.trim()
+        : (answer.branchName ?? '').trim();
+    return _BranchCalendar.of(
+      name: name,
+      offering: offering,
+      availability: answer,
+    );
   }
 
-  List<String> _openDays(Availability availability) {
+  List<String> _openDays(Availability availability) =>
+      daysWithSlots(_byDay(availability));
+
+  Map<String, List<Slot>> _byDay(Availability availability) {
     final grouped = <String, List<Slot>>{};
     final now = DateTime.now();
     for (final Slot slot in availability.slots) {
-      if (!slot.startsAt.isAfter(now)) {
-        continue;
-      }
-      final day = slot.startsAt;
-      final key =
-          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
-          '${day.day.toString().padLeft(2, '0')}';
-      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
-    }
-    return daysWithSlots(grouped);
-  }
-
-  Map<String, List<Slot>> _byDay() {
-    final grouped = <String, List<Slot>>{};
-    final now = DateTime.now();
-    for (final Slot slot in _availability?.slots ?? const <Slot>[]) {
       if (!slot.startsAt.isAfter(now)) {
         continue;
       }
@@ -918,9 +1009,7 @@ class _DoctorPageState extends State<DoctorPage> {
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final doctor = widget.doctor;
-    final grouped = _byDay();
     final today = DateTime.now();
-    final openDays = daysWithSlots(grouped);
 
     return Scaffold(
       body: CustomScrollView(
@@ -947,38 +1036,74 @@ class _DoctorPageState extends State<DoctorPage> {
                 message: l10n.t('common.somethingWrong'),
                 onRetry: _loadCalendar,
               )
-            else if (openDays.isEmpty)
+            else if (_calendars.isEmpty)
               Text(
                 l10n.t('booking.noFreeTime'),
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               )
             else
-              // The days the doctor is actually free on, as cards: the same rule
-              // as the booking screen, so no day is a card with nothing behind
-              // it, and no card is cut off at the edge of the screen.
-              DayCards(
-                days: openDays,
-                grouped: grouped,
-                selectedDay: null,
-                today: today,
-                locale: locale,
-                l10n: l10n,
-                cardHeight: DayCards.defaultCardHeight,
-                onPick: (String key) => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SlotPickerPage(
-                      offering: _calendarOffering!,
-                      providerName: widget.providerName,
-                      serviceName:
-                          widget.catalogue
-                              .serviceFor(_calendarOffering!)
-                              ?.name(locale) ??
-                          l10n.t('clinics.offering'),
-                      initialDay: key,
+              // The days as rows, the way the week reads: a day, its date, and
+              // the hours inside it, today open on arrival. A day the clinic
+              // published and filled keeps its row and says so; a day it never
+              // published is not in the answer at all. A doctor who works at
+              // more than one place gets a section per place, named, so an hour
+              // in one branch is never mistaken for an hour in the other.
+              for (final _BranchCalendar calendar in _calendars) ...<Widget>[
+                if (_calendars.length > 1) ...<Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: AppSpacing.sm,
+                      bottom: AppSpacing.xs,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.place_outlined,
+                          size: 16,
+                          color: AppColors.mutedStrong,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            calendar.name,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                DayRows(
+                  days: calendar.days,
+                  grouped: calendar.grouped,
+                  fullDays: calendar.fullDays,
+                  timezone: calendar.availability.timezone,
+                  today: today,
+                  locale: locale,
+                  l10n: l10n,
+                  branchName: _calendars.length > 1 ? null : calendar.name,
+                  onBook: (String key, Slot slot) =>
+                      Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SlotPickerPage(
+                        offering: calendar.offering,
+                        providerName: widget.providerName,
+                        serviceName:
+                            widget.catalogue
+                                .serviceFor(calendar.offering)
+                                ?.name(locale) ??
+                            l10n.t('clinics.offering'),
+                        initialDay: key,
+                      ),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
             const SizedBox(height: AppSpacing.xl),
             Text(l10n.t('doctors.services'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
@@ -1108,29 +1233,615 @@ class _InlineError extends StatelessWidget {
 }
 
 /// The search box above the doctors: type a name, or the work they do.
-class _SearchBox extends StatelessWidget {
-  const _SearchBox({required this.controller});
 
-  final TextEditingController controller;
+/// The two filters the mockup puts above the list: the branch, and the work.
+class _FilterRow extends StatelessWidget {
+  const _FilterRow({
+    required this.branches,
+    required this.chosenBranch,
+    required this.specialty,
+    required this.onBranch,
+    required this.onSpecialty,
+  });
+
+  final List<DoctorBranch> branches;
+  final String? chosenBranch;
+  final String? specialty;
+  final ValueChanged<String?> onBranch;
+  final VoidCallback onSpecialty;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return TextField(
-      key: const Key('doctors-search'),
-      controller: controller,
-      textInputAction: TextInputAction.search,
-      style: const TextStyle(fontSize: 14, color: AppColors.text),
-      decoration: InputDecoration(
-        hintText: l10n.t('doctors.searchHint'),
-        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-        isDense: true,
-        filled: true,
-        fillColor: AppColors.surfaceAlt,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          borderSide: BorderSide.none,
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: <Widget>[
+        _FilterChip(
+          label: l10n.t('doctors.allBranches'),
+          selected: chosenBranch == null,
+          onTap: () => onBranch(null),
+        ),
+        for (final DoctorBranch branch in branches)
+          _FilterChip(
+            label: branch.branchName,
+            selected: chosenBranch == branch.branchId,
+            onTap: () => onBranch(branch.branchId),
+          ),
+        _FilterChip(
+          label: specialty ?? l10n.t('doctors.allSpecialties'),
+          selected: specialty != null,
+          onTap: onSpecialty,
+        ),
+      ],
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.background,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selected ? AppColors.background : AppColors.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One doctor in the list, drawn the way the mockup draws them: two initials,
+/// the name and the work, the branch, the nearest hour, the week, and the way
+/// into the whole week.
+class DoctorWeekCard extends StatelessWidget {
+  const DoctorWeekCard({
+    required this.doctor,
+    required this.providerName,
+    required this.onOpen,
+    super.key,
+  });
+
+  final DoctorSummary doctor;
+  final String providerName;
+  final VoidCallback onOpen;
+
+  static const List<String> _order = <String>[
+    'sat',
+    'sun',
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+  ];
+
+  static const Map<String, String> _arabicInitial = <String, String>{
+    'sat': 'س',
+    'sun': 'ح',
+    'mon': 'ن',
+    'tue': 'ث',
+    'wed': 'ر',
+    'thu': 'خ',
+    'fri': 'ج',
+  };
+
+  static String _code(DateTime date) {
+    const Map<int, String> byWeekday = <int, String>{
+      DateTime.monday: 'mon',
+      DateTime.tuesday: 'tue',
+      DateTime.wednesday: 'wed',
+      DateTime.thursday: 'thu',
+      DateTime.friday: 'fri',
+      DateTime.saturday: 'sat',
+      DateTime.sunday: 'sun',
+    };
+    return byWeekday[date.weekday] ?? 'sat';
+  }
+
+  void _openWeek(BuildContext context) => onOpen();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final bool arabic = locale.startsWith('ar');
+    final DoctorSummarySlot? next = doctor.nextSlot;
+
+    return Material(
+      color: AppColors.background,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: () => _openWeek(context),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      doctor.initials,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          doctor.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        if ((doctor.specialty ?? '').isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              doctor.specialty!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (doctor.branches.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (final DoctorBranch branch in doctor.branches)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceAlt,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          branch.branchName,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.mutedStrong,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          l10n.t('doctors.nextSlot'),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          next == null
+                              ? l10n.t('doctors.noSchedule')
+                              : formatDayTime(next.inBranch, locale),
+                          maxLines: 2,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            fontWeight: next == null
+                                ? FontWeight.w500
+                                : FontWeight.w700,
+                            color: next == null
+                                ? AppColors.muted
+                                : AppColors.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: () => _openWeek(context),
+                    style: OutlinedButton.styleFrom(
+                      // The app's buttons are full width by default; this one
+                      // sits at the end of a row, so it sizes to its word.
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      side: BorderSide(
+                        color: AppColors.primary.withValues(alpha: 0.6),
+                      ),
+                      foregroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.t('doctors.week'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (doctor.days.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    for (final String code in _order)
+                      _WeekDay(
+                        label: arabic ? _arabicInitial[code]! : l10n.t('day.$code'),
+                        free: doctor.days.any(
+                          (DoctorDay day) =>
+                              _code(day.date) == code &&
+                              day.state == DoctorDayState.open &&
+                              day.availableCount > 0,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.t('doctors.weekHint'),
+                  style: const TextStyle(fontSize: 9.5, color: AppColors.muted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One day of the strip: its letter, and a dot filled when the day has hours.
+class _WeekDay extends StatelessWidget {
+  const _WeekDay({required this.label, required this.free});
+
+  final String label;
+  final bool free;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(label, style: const TextStyle(fontSize: 9, color: AppColors.muted)),
+        const SizedBox(height: 4),
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: free ? AppColors.primary : Colors.transparent,
+            border: Border.all(
+              color: free ? AppColors.primary : AppColors.border,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The doctor's week as rows, inside the doctor's own page.
+///
+/// The page keeps its face and its services; this is the days section, drawn
+/// in the page's own fonts, borders and spacing. A row is a day: its weekday
+/// and date on the reading side, its branch on the other, and the hours inside
+/// it once it opens. Today opens on arrival and opening a day closes the one
+/// before it.
+/// One branch's week on a doctor's page: the place, the offering whose
+/// calendar speaks for it, and the days themselves.
+class _BranchCalendar {
+  const _BranchCalendar({
+    required this.name,
+    required this.offering,
+    required this.availability,
+    required this.grouped,
+    required this.fullDays,
+  });
+
+  factory _BranchCalendar.of({
+    required String name,
+    required Offering offering,
+    required Availability availability,
+  }) {
+    final Map<String, List<Slot>> grouped = <String, List<Slot>>{};
+    final DateTime now = DateTime.now();
+    for (final Slot slot in availability.slots) {
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
+      final DateTime day = slot.startsAt;
+      final String key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    return _BranchCalendar(
+      name: name,
+      offering: offering,
+      availability: availability,
+      grouped: grouped,
+      // A day the clinic published and filled is a day, not a gap: its row
+      // stays and says it is taken.
+      fullDays: <String>{
+        for (final MapEntry<String, List<Slot>> entry in grouped.entries)
+          if (!entry.value.any((Slot slot) => slot.isAvailable)) entry.key,
+      },
+    );
+  }
+
+  final String name;
+  final Offering offering;
+  final Availability availability;
+  final Map<String, List<Slot>> grouped;
+  final Set<String> fullDays;
+
+  List<String> get days => daysWithSlots(grouped);
+}
+
+class DayRows extends StatefulWidget {
+  const DayRows({
+    required this.days,
+    required this.grouped,
+    required this.fullDays,
+    required this.today,
+    required this.locale,
+    required this.l10n,
+    required this.onBook,
+    this.timezone,
+    this.branchName,
+  });
+
+  final List<String> days;
+  final Map<String, List<Slot>> grouped;
+  final Set<String> fullDays;
+  final DateTime today;
+  final String locale;
+  final L10n l10n;
+  final void Function(String dayKey, Slot slot) onBook;
+  final String? timezone;
+  final String? branchName;
+
+  @override
+  State<DayRows> createState() => DayRowsState();
+}
+
+class DayRowsState extends State<DayRows> {
+  String? _open;
+
+  @override
+  void initState() {
+    super.initState();
+    _open = _defaultOpen();
+  }
+
+  /// Today when the week has it, otherwise the first day it does have.
+  String? _defaultOpen() {
+    if (widget.days.isEmpty) {
+      return null;
+    }
+    final String todayKey = _key(widget.today);
+    return widget.days.contains(todayKey) ? todayKey : widget.days.first;
+  }
+
+  static String _key(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final String key in widget.days)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: _row(key, l10n),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(String key, L10n l10n) {
+    final List<Slot> slots = widget.grouped[key] ?? const <Slot>[];
+    final DateTime date = slots.isEmpty
+        ? (DateTime.tryParse(key) ?? widget.today)
+        : slots.first.startsAt;
+    final bool open = _open == key;
+    final bool full = widget.fullDays.contains(key);
+    final bool isToday = _key(widget.today) == key;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            onTap: () => setState(() => _open = open ? null : key),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 12,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    size: 20,
+                    color: AppColors.muted,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isToday
+                          ? '${l10n.t('common.today')} · '
+                                '${formatDay(date, widget.locale)}'
+                          : formatDay(date, widget.locale),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
+                        color: isToday ? AppColors.primary : AppColors.text,
+                      ),
+                    ),
+                  ),
+                  if ((widget.branchName ?? '').isNotEmpty)
+                    Text(
+                      widget.branchName!,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
+              child: full
+                  ? Text(
+                      l10n.t('doctors.fullyBooked'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.mutedStrong,
+                      ),
+                    )
+                  : Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: <Widget>[
+                        for (final Slot slot in slots)
+                          if (slot.isAvailable)
+                            _Hour(
+                              label: formatTime(slot.startsAt, widget.locale),
+                              onTap: () => widget.onBook(key, slot),
+                            ),
+                      ],
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One free hour inside a day row.
+class _Hour extends StatelessWidget {
+  const _Hour({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceAlt,
+      borderRadius: BorderRadius.circular(AppRadius.field),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
+          ),
         ),
       ),
     );

@@ -7,15 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'strings.dart';
 
-/// Three written sets: فصحى, العامية المصرية and English, all spelled out in
-/// `strings.dart`.
+/// Two written sets: فصحى and English, both spelled out in `strings.dart`.
 ///
-/// A patient reads one of them; the choice is theirs and it is remembered. The
-/// two Arabic sets share a script, a direction and a set of digits, so they
-/// differ only in wording: فصحى is the standard register the platform writes
-/// in, and العامية is there because a patient may prefer to read the app in the
-/// words they speak. A test fails if one set is missing a key another has, so
-/// nothing ever falls back to a raw key.
+/// Arabic is written in فصحى, one register, everywhere in the app: the platform
+/// writes to a patient the way a clinic writes, and a second Arabic set that a
+/// screen might reach would be a way for the app to speak differently from the
+/// centre it belongs to. A saved colloquial choice from an older build still
+/// reads as فصحى rather than as English, because the person chose Arabic. A test
+/// fails if one set is missing a key the other has, so nothing ever falls back
+/// to a raw key.
 class L10n {
   const L10n(this.locale);
 
@@ -31,27 +31,23 @@ class L10n {
     return Localizations.of<L10n>(context, L10n) ?? const L10n(Locale('ar'));
   }
 
-  // فصحى and English. The colloquial set is still in the repository, but nothing reaches
-  // it: the picker does not offer it and a saved choice of it reads as فصحى, so a patient
-  // who once chose عامية is not dropped into English by the change.
+  // فصحى and English. Arabic has one register: a saved colloquial choice reads as
+  // فصحى, so a patient who once chose عامية is not dropped into English.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
     Locale('en'),
   ];
 
-  /// Which written set a locale reads. The two Arabic registers are told apart
-  /// by region: plain `ar` is فصحى, `ar-EG` is عامية.
+  /// Which written set a locale reads. Every Arabic locale reads فصحى: a phone
+  /// set to `ar-EG` is an Arabic phone, not a request for a second register.
   static String tagOf(Locale locale) {
     if (locale.languageCode != 'ar') {
       return locale.languageCode;
     }
-    return locale.countryCode == 'EG' ? 'ar-EG' : 'ar';
+    return 'ar';
   }
 
   String get tag => tagOf(locale);
-
-  /// Egyptian colloquial, as opposed to the standard Arabic.
-  bool get isColloquial => tag == 'ar-EG';
 
   static const LocalizationsDelegate<L10n> delegate = _L10nDelegate();
 
@@ -139,7 +135,7 @@ class LocaleController extends ChangeNotifier {
 
   Locale get locale => _locale;
 
-  /// 'ar' (فصحى), 'ar-EG' (عامية) or 'en'.
+  /// 'ar' (فصحى) or 'en'.
   String get tag => L10n.tagOf(_locale);
 
   bool get isArabic => _locale.languageCode == 'ar';
