@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../../../app.dart';
+import '../../../core/clock.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/format.dart';
@@ -17,6 +18,8 @@ import '../../booking/ui/day_cards.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/models/marketplace.dart';
+import '../models/doctor_week.dart';
+import 'doctor_schedule_page.dart';
 
 /// One doctor of the centre, as the catalogue describes them: the services they
 /// give, where, and for how much.
@@ -153,6 +156,12 @@ class _DoctorsPageState extends State<DoctorsPage>
   Object? _error;
   Cached<ClinicCatalogue>? _catalogue;
 
+  /// The week each doctor published, by doctor id: the nearest free hour and
+  /// the days that have one. It is additive - the list still draws from the
+  /// catalogue, and a doctor the week route did not answer for simply has no
+  /// strip under the card.
+  Map<String, DoctorSummary> _weeks = const <String, DoctorSummary>{};
+
   /// What the patient typed in the search box: a name, or the work a doctor
   /// does, so "تقويم" finds the orthodontist too.
   final TextEditingController _query = TextEditingController();
@@ -199,13 +208,15 @@ class _DoctorsPageState extends State<DoctorsPage>
       _error = null;
     });
     try {
-      final catalogue = await AppScope.of(context).marketplace
-          .catalogue(widget.providerId);
+      final scope = AppScope.of(context);
+      final catalogue = await scope.marketplace.catalogue(widget.providerId);
+      final Map<String, DoctorSummary> weeks = await _loadWeeks(scope);
       if (!mounted) {
         return;
       }
       setState(() {
         _catalogue = catalogue;
+        _weeks = weeks;
         _loading = false;
       });
     } catch (error) {
@@ -216,6 +227,29 @@ class _DoctorsPageState extends State<DoctorsPage>
         _error = error;
         _loading = false;
       });
+    }
+  }
+
+  /// The doctors' published weeks over the coming seven days. A failure here
+  /// leaves the list exactly as it was: the strip under a card is an extra,
+  /// and losing it must not cost the patient the doctors.
+  Future<Map<String, DoctorSummary>> _loadWeeks(AppScope scope) async {
+    final DateTime today = DateTime(
+      appNow().year,
+      appNow().month,
+      appNow().day,
+    );
+    try {
+      final List<DoctorSummary> doctors = await scope.marketplace.doctors(
+        providerId: widget.providerId,
+        from: today,
+        to: today.add(const Duration(days: 6)),
+      );
+      return <String, DoctorSummary>{
+        for (final DoctorSummary doctor in doctors) doctor.id: doctor,
+      };
+    } catch (_) {
+      return const <String, DoctorSummary>{};
     }
   }
 
@@ -289,7 +323,10 @@ class _DoctorsPageState extends State<DoctorsPage>
                           DoctorGrid(
                             cards: <Widget>[
                               for (final CenterDoctor doctor in found)
-                                DoctorCard(
+                                _DoctorCell(
+                                  summary: _weeks[doctor.id],
+                                  providerName: widget.providerName ?? '',
+                                  card: DoctorCard(
                                   doctor: doctor,
                                   cardColor: doctor.cardColor,
                                   onTap: () => Navigator.of(context).push(
@@ -303,6 +340,7 @@ class _DoctorsPageState extends State<DoctorsPage>
                                       ),
                                     ),
                                   ),
+                                ),
                                 ),
                             ],
                           ),
@@ -1133,6 +1171,216 @@ class _SearchBox extends StatelessWidget {
           borderSide: BorderSide.none,
         ),
       ),
+    );
+  }
+}
+
+/// A doctor's tile exactly as it was, with the week's three lines under it.
+///
+/// The card itself is untouched: same picture, same height, same order. What is
+/// added under it is what the patient asked to see without opening anything -
+/// the nearest free hour, the days that have one, and the way into the whole
+/// week.
+class _DoctorCell extends StatelessWidget {
+  const _DoctorCell({
+    required this.card,
+    required this.providerName,
+    this.summary,
+  });
+
+  final Widget card;
+  final String providerName;
+  final DoctorSummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final DoctorSummary? week = summary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        card,
+        if (week != null) _WeekUnder(summary: week, providerName: providerName),
+      ],
+    );
+  }
+}
+
+class _WeekUnder extends StatelessWidget {
+  const _WeekUnder({required this.summary, required this.providerName});
+
+  final DoctorSummary summary;
+  final String providerName;
+
+  static const List<String> _order = <String>[
+    'sat',
+    'sun',
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+  ];
+
+  /// One letter a day, the way an Arabic calendar strip writes them: the full
+  /// names do not fit across half a phone, and a row shrunk to fit is a row
+  /// nobody reads. English keeps its own three-letter keys.
+  static const Map<String, String> _arabicInitial = <String, String>{
+    'sat': 'س',
+    'sun': 'ح',
+    'mon': 'ن',
+    'tue': 'ث',
+    'wed': 'ر',
+    'thu': 'خ',
+    'fri': 'ج',
+  };
+
+  static String _code(DateTime date) {
+    const Map<int, String> byWeekday = <int, String>{
+      DateTime.monday: 'mon',
+      DateTime.tuesday: 'tue',
+      DateTime.wednesday: 'wed',
+      DateTime.thursday: 'thu',
+      DateTime.friday: 'fri',
+      DateTime.saturday: 'sat',
+      DateTime.sunday: 'sun',
+    };
+    return byWeekday[date.weekday] ?? 'sat';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final DoctorSummarySlot? next = summary.nextSlot;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (next != null)
+              Text(
+                '${l10n.t('doctors.nextSlot')} · ${formatDayTime(next.inBranch, locale)}',
+                maxLines: 2,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.35,
+                  color: AppColors.mutedStrong,
+                ),
+              )
+            else
+              Text(
+                l10n.t('doctors.noSchedule'),
+                maxLines: 2,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.35,
+                  color: AppColors.muted,
+                ),
+              ),
+            if (summary.days.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              // Seven day names in a card the width of half a phone: the row
+              // shrinks to fit rather than overflowing its own border.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.center,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final String code in _order)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        child: _DayDot(
+                          label: Localizations.localeOf(context)
+                                  .languageCode
+                                  .startsWith('ar')
+                              ? _arabicInitial[code]!
+                              : l10n.t('day.$code'),
+                          free: summary.days.any(
+                            (DoctorDay day) =>
+                                _code(day.date) == code && !day.isFull,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DoctorSchedulePage(
+                      doctorId: summary.id,
+                      doctorName: summary.name,
+                      providerName: providerName,
+                    ),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  side: const BorderSide(color: AppColors.border),
+                  foregroundColor: AppColors.text,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+                child: Text(
+                  l10n.t('doctors.week'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One weekday: a letter, and a dot filled when that day has a free hour.
+class _DayDot extends StatelessWidget {
+  const _DayDot({required this.label, required this.free});
+
+  final String label;
+  final bool free;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          label,
+          style: const TextStyle(fontSize: 9, color: AppColors.muted),
+        ),
+        const SizedBox(height: 3),
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: free ? AppColors.primary : Colors.transparent,
+            border: Border.all(
+              color: free ? AppColors.primary : AppColors.border,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

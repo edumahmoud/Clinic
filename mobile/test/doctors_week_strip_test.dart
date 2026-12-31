@@ -1,0 +1,152 @@
+import 'dart:io';
+
+import 'package:clinicflow/core/clock.dart';
+import 'package:clinicflow/features/doctors/ui/doctor_schedule_page.dart';
+import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_backend.dart';
+import 'support/harness.dart';
+
+/// The doctors list: the tile exactly as it was, with the week's three lines
+/// under it.
+Future<void> _loadFonts() async {
+  final FontLoader loader = FontLoader('IBMPlexSansArabic');
+  for (final String path in <String>[
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ]) {
+    loader.addFont(rootBundle.load(path));
+  }
+  await loader.load();
+  final String? root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null) {
+    final File file = File(
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (file.existsSync()) {
+      final FontLoader icons = FontLoader('MaterialIcons');
+      icons.addFont(
+        Future<ByteData>.value(ByteData.view(file.readAsBytesSync().buffer)),
+      );
+      await icons.load();
+    }
+  }
+}
+
+Map<String, dynamic> _doctor({
+  required String id,
+  required String name,
+  required String specialty,
+  List<Map<String, dynamic>>? days,
+  bool hasSchedule = true,
+}) => <String, dynamic>{
+  'id': id,
+  'name': name,
+  'specialty': specialty,
+  'photo_url': null,
+  'has_schedule': hasSchedule,
+  'branches': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'branch_id': 'br1',
+      'branch_name': 'مركز طامية',
+      'timezone': 'Africa/Cairo',
+      'available_count': 4,
+    },
+  ],
+  'next_slot': <String, dynamic>{
+    'starts_at': '2027-01-02 09:00:00.000000',
+    'ends_at': '2027-01-02 09:30:00.000000',
+    'branch_id': 'br1',
+    'branch_name': 'مركز طامية',
+    'offering_id': 'off1',
+    'service_name': 'كشف',
+    'timezone': 'Africa/Cairo',
+  },
+  'days':
+      days ??
+      <Map<String, dynamic>>[
+        <String, dynamic>{
+          'date': '2027-01-02',
+          'available_count': 4,
+          'state': 'open',
+        },
+      ],
+  'omitted': <String, dynamic>{'closed': 3, 'no_published_week': 0, 'past': 0},
+  'services': <Map<String, dynamic>>[],
+};
+
+void main() {
+  setUpAll(_loadFonts);
+  setUp(() => appNow = () => DateTime(2027, 1, 2, 8));
+  tearDown(() => appNow = DateTime.now);
+
+  testWidgets('the nearest hour, the week dots and the way in sit under the card', (
+    tester,
+  ) async {
+    final FakeBackend backend = FakeBackend()
+      ..doctorsList = <Map<String, dynamic>>[
+        _doctor(id: 'doc1', name: 'د. هالة منصور', specialty: 'كشف'),
+      ]
+      ..doctorWeekJson = <String, dynamic>{
+        'id': 'doc1',
+        'provider_id': 'prov1',
+        'name': 'د. هالة منصور',
+        'specialty': 'كشف',
+        'has_schedule': true,
+        'branches': <Map<String, dynamic>>[],
+        'days': <Map<String, dynamic>>[],
+        'next_slot': null,
+      };
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      harness.screen(
+        const DoctorsPage(providerId: 'prov1', providerName: 'مركز إتقان'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The card is still the card: its own name is there, once.
+    expect(find.text('د. هالة منصور'), findsOneWidget);
+    // Under it: the nearest hour, in the branch's clock (09:00 UTC = 11:00).
+    expect(find.textContaining('أقرب موعد متاح'), findsOneWidget);
+    expect(find.textContaining('١١:٠٠'), findsOneWidget);
+    // And the way into the whole week.
+    expect(find.text('أسبوعه'), findsOneWidget);
+
+    await tester.tap(find.text('أسبوعه'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DoctorSchedulePage), findsOneWidget);
+  });
+
+  testWidgets('golden: a doctor card with its week strip', (tester) async {
+    final FakeBackend backend = FakeBackend()
+      ..doctorsList = <Map<String, dynamic>>[
+        _doctor(id: 'doc1', name: 'د. هالة منصور', specialty: 'كشف'),
+      ];
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      harness.screen(
+        const DoctorsPage(providerId: 'prov1', providerName: 'مركز إتقان'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(DoctorsPage),
+      matchesGoldenFile('goldens/doctors_week_strip_ar.png'),
+    );
+  });
+}
