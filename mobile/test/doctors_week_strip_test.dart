@@ -56,15 +56,19 @@ Map<String, dynamic> _doctor({
       'available_count': 4,
     },
   ],
-  'next_slot': <String, dynamic>{
-    'starts_at': '2027-01-02 09:00:00.000000',
-    'ends_at': '2027-01-02 09:30:00.000000',
-    'branch_id': 'br1',
-    'branch_name': 'مركز طامية',
-    'offering_id': 'off1',
-    'service_name': 'كشف',
-    'timezone': 'Africa/Cairo',
-  },
+  // A doctor with no published week has no nearest hour either: the API sends
+  // null, and the card says the week is not published.
+  'next_slot': hasSchedule
+      ? <String, dynamic>{
+          'starts_at': '2027-01-02 09:00:00.000000',
+          'ends_at': '2027-01-02 09:30:00.000000',
+          'branch_id': 'br1',
+          'branch_name': 'مركز طامية',
+          'offering_id': 'off1',
+          'service_name': 'كشف',
+          'timezone': 'Africa/Cairo',
+        }
+      : null,
   'days':
       days ??
       <Map<String, dynamic>>[
@@ -126,10 +130,36 @@ void main() {
     expect(find.byType(DoctorSchedulePage), findsOneWidget);
   });
 
-  testWidgets('golden: a doctor card with its week strip', (tester) async {
+  testWidgets('golden: three doctors, each with its week', (tester) async {
     final FakeBackend backend = FakeBackend()
+      ..thirdDoctor = true
+      ..siblingDoctor = true
       ..doctorsList = <Map<String, dynamic>>[
-        _doctor(id: 'doc1', name: 'د. هالة منصور', specialty: 'كشف'),
+        _doctor(
+          id: 'doc1',
+          name: 'د. هالة منصور',
+          specialty: 'تقويم أسنان',
+          days: <Map<String, dynamic>>[
+            <String, dynamic>{'date': '2027-01-02', 'available_count': 4, 'state': 'open'},
+            <String, dynamic>{'date': '2027-01-03', 'available_count': 2, 'state': 'open'},
+            <String, dynamic>{'date': '2027-01-05', 'available_count': 3, 'state': 'open'},
+          ],
+        ),
+        _doctor(
+          id: 'doc2',
+          name: 'د. عمر فتحي',
+          specialty: 'علاج الجذور',
+          days: <Map<String, dynamic>>[
+            <String, dynamic>{'date': '2027-01-04', 'available_count': 0, 'state': 'fully_booked'},
+          ],
+        ),
+        _doctor(
+          id: 'doc3',
+          name: 'د. كريم عطية',
+          specialty: 'زراعة الأسنان',
+          hasSchedule: false,
+          days: <Map<String, dynamic>>[],
+        ),
       ];
     final Harness harness = Harness(backend: backend);
     await harness.signIn();

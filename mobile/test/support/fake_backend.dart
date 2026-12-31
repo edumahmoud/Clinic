@@ -132,6 +132,9 @@ class FakeBackend {
   /// test that wants history says what history it wants.
   List<Map<String, dynamic>> medicalVisits = <Map<String, dynamic>>[];
 
+  /// A third doctor in the catalogue, for the lists that need a full row.
+  bool thirdDoctor = false;
+
   /// `GET /marketplace/providers/{id}/doctors` - the centre's doctors over a
   /// window. Empty unless a test says what the week holds.
   List<Map<String, dynamic>> doctorsList = <Map<String, dynamic>>[];
@@ -208,6 +211,23 @@ class FakeBackend {
           'service_photo_url': 'services/svc1/photo?v=abc123',
         'branch_name': 'فرع مدينة نصر',
       },
+      if (thirdDoctor)
+        <String, dynamic>{
+          'id': 'off3',
+          'service_id': 'svc1',
+          'doctor_profile_id': 'doc3',
+          'branch_id': 'br1',
+          'booking_mode': 'instant',
+          'duration_minutes': 30,
+          'price_minor': 35000,
+          'currency': 'EGP',
+          'collection_policy': 'at_clinic',
+          'doctor_name': 'د. كريم عطية',
+          'doctor_gender': 'male',
+          'doctor_specialty': 'علاج الجذور',
+          'category': 'كشف',
+          'branch_name': 'فرع مدينة نصر',
+        },
       if (siblingDoctor)
         <String, dynamic>{
           'id': 'off2',

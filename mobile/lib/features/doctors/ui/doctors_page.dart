@@ -323,10 +323,14 @@ class _DoctorsPageState extends State<DoctorsPage>
                           DoctorGrid(
                             cards: <Widget>[
                               for (final CenterDoctor doctor in found)
-                                _DoctorCell(
-                                  summary: _weeks[doctor.id],
-                                  providerName: widget.providerName ?? '',
-                                  card: DoctorCard(
+                                DoctorCard(
+                                  footer: _weeks[doctor.id] == null
+                                      ? null
+                                      : _WeekUnder(
+                                          summary: _weeks[doctor.id]!,
+                                          providerName:
+                                              widget.providerName ?? '',
+                                        ),
                                   doctor: doctor,
                                   cardColor: doctor.cardColor,
                                   onTap: () => Navigator.of(context).push(
@@ -340,7 +344,6 @@ class _DoctorsPageState extends State<DoctorsPage>
                                       ),
                                     ),
                                   ),
-                                ),
                                 ),
                             ],
                           ),
@@ -412,11 +415,17 @@ class DoctorCard extends StatefulWidget {
     required this.onTap,
     this.cardColor,
     this.width,
+    this.footer,
     super.key,
   });
 
   final CenterDoctor doctor;
   final VoidCallback onTap;
+
+  /// What the card carries under the name: the doctor's nearest free hour, the
+  /// week's days and the way into the week. It sits inside the same card, on
+  /// the same wash, so a doctor is one card and not a card with a box under it.
+  final Widget? footer;
 
   /// The centre's colour for this doctor's card. Null wears the palette's
   /// colour for this id.
@@ -568,6 +577,10 @@ class _DoctorCardState extends State<DoctorCard> {
                               color: AppColors.muted,
                             ),
                           ),
+                        ],
+                        if (widget.footer != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.sm),
+                          widget.footer!,
                         ],
                       ],
                     ),
@@ -1194,15 +1207,8 @@ class _DoctorCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final DoctorSummary? week = summary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        card,
-        if (week != null) _WeekUnder(summary: week, providerName: providerName),
-      ],
-    );
+    // The card already carries the panel when it has one: see DoctorCard.footer.
+    return card;
   }
 }
 
@@ -1254,18 +1260,10 @@ class _WeekUnder extends StatelessWidget {
     final locale = Localizations.localeOf(context).languageCode;
     final DoctorSummarySlot? next = summary.nextSlot;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
             if (next != null)
               Text(
                 '${l10n.t('doctors.nextSlot')} · ${formatDayTime(next.inBranch, locale)}',
@@ -1346,9 +1344,7 @@ class _WeekUnder extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 }
 
