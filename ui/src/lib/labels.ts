@@ -60,6 +60,31 @@ const ACTION_LABEL: Record<string, string> = {
   "attachment.deleted": "حذف مرفق",
   "message.broadcast": "رسالة جماعية",
   "message.broadcast_sent": "إرسال رسالة جماعية",
+  // The week, the catalogue and the centre's own look: every key the log can hold has a
+  // word here, so the activity screen never prints a key at a person.
+  "slots.withdrawn": "سحب مواعيد من الجدول",
+  "slots.generated": "توليد مواعيد الجدول",
+  "schedule.retired": "إيقاف جدول أسبوعي",
+  "schedule.exception_added": "اعتذار عن يوم عمل",
+  "appointment.confirmation.confirmed_in_person": "تأكيد حضور في المركز",
+  "member.removed": "إزالة عضو",
+  "member.branches_changed": "تعديل فروع عضو",
+  "service.photo_updated": "تغيير صورة خدمة",
+  "specialty.created": "تخصص جديد",
+  "specialty.updated": "تعديل تخصص",
+  "specialty.photo_updated": "تغيير صورة تخصص",
+  "specialty.deleted": "حذف تخصص",
+  "service_category.created": "تصنيف خدمة جديد",
+  "service_category.updated": "تعديل تصنيف خدمة",
+  "doctor.photo_updated": "تغيير صورة طبيب",
+  "doctor.created": "طبيب جديد",
+  "doctor.updated": "تعديل طبيب",
+  "provider.pattern_replaced": "تغيير خلفية المركز",
+  "provider.pattern_removed": "إزالة خلفية المركز",
+  "display_token.issued": "إصدار رابط شاشة الانتظار",
+  "display_token.revoked": "إلغاء رابط شاشة الانتظار",
+  "medical_record.corrected": "تصحيح ملاحظة طبية",
+  "prescription.written": "روشتة جديدة",
 };
 
 /** What a recorded action is called on a screen. */

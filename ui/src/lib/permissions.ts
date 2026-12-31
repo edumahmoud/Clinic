@@ -61,6 +61,7 @@ export type ScreenKey =
   | "branches"
   | "finance"
   | "reports"
+  | "audit"
   | "team"
   | "messages"
   | "settings"

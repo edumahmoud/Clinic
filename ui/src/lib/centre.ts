@@ -749,6 +749,65 @@ export function useAuditLog(providerId: string | null): {
   };
 }
 
+/** One row of the activity screen, with the names the API resolved for it. */
+export interface AuditRow {
+  id: string;
+  action: string;
+  entityType: string;
+  entityLabel: string | null;
+  branchName: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  occurredAt: string;
+}
+
+/**
+ * A page of the activity log.
+ *
+ * The screen builds the path (which day, which type, which page) and this reads it, so
+ * the filters are a URL rather than state the hook has to keep in step.
+ */
+export function useAuditPage(path: string | null): {
+  rows: AuditRow[];
+  total: number;
+  lastPage: number;
+  state: LoadState;
+  forbidden: boolean;
+  reload: () => void;
+} {
+  const { data, state, forbidden, reload } = useOne<{
+    data?: {
+      id: string;
+      action: string;
+      entity_type: string;
+      entity_label: string | null;
+      branch_name: string | null;
+      actor_name: string | null;
+      actor_role: string | null;
+      occurred_at: string;
+    }[];
+    meta?: { total?: number; last_page?: number };
+  }>(path);
+
+  return {
+    rows: (data?.data ?? []).map((row) => ({
+      id: row.id,
+      action: row.action,
+      entityType: row.entity_type,
+      entityLabel: row.entity_label ?? null,
+      branchName: row.branch_name ?? null,
+      actorName: row.actor_name ?? null,
+      actorRole: row.actor_role ?? null,
+      occurredAt: row.occurred_at,
+    })),
+    total: data?.meta?.total ?? 0,
+    lastPage: data?.meta?.last_page ?? 1,
+    state,
+    forbidden,
+    reload,
+  };
+}
+
 /* ── what one visit still owes, and recording what was paid ────────────────── */
 
 export interface Obligation {

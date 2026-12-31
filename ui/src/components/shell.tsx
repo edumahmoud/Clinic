@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, BadgeCheck, Bell, CalendarCheck, CalendarDays, CalendarPlus, ChartNoAxesCombined, ChevronDown, ClipboardList, FileHeart, Hourglass, Hospital, LayoutDashboard, LogOut, MapPin, Megaphone, Menu, PhoneCall, Search, Settings, ShieldCheck, Sparkles, Stethoscope, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
+import { Archive, BadgeCheck, History, Bell, CalendarCheck, CalendarDays, CalendarPlus, ChartNoAxesCombined, ChevronDown, ClipboardList, FileHeart, Hourglass, Hospital, LayoutDashboard, LogOut, MapPin, Megaphone, Menu, PhoneCall, Search, Settings, ShieldCheck, Sparkles, Stethoscope, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +32,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
   branches: MapPin,
   finance: Wallet,
   reports: ChartNoAxesCombined,
+  audit: History,
   team: UsersRound,
   messages: Megaphone,
   settings: Settings,
@@ -68,7 +69,7 @@ const GROUPS: { label: string; keys: ScreenKey[] }[] = [
   { label: "الحجز والمواعيد", keys: ["book", "calls", "appointments", "waiting"] },
   { label: "المرضى والسجلات", keys: ["patients", "records"] },
   { label: "العيادة", keys: ["doctors", "schedule", "services", "specialties", "branches"] },
-  { label: "الإدارة", keys: ["finance", "reports", "team", "messages", "settings"] },
+  { label: "الإدارة", keys: ["finance", "reports", "audit", "team", "messages", "settings"] },
 ];
 
 function SearchPalette({
