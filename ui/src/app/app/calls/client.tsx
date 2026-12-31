@@ -374,7 +374,7 @@ export default function CallsPage() {
             a time, so it opens the day. The row sorts on 00:00 (`queueGroups`) and this is
             the reader being told what that means - it is a fact about the clock, not about
             the call, which is why the stage («لم يُتصل بعد») stays in its own column. */}
-        <span className="w-[64px] shrink-0 text-[12px] leading-4 text-[var(--muted)]">بلا وقت</span>
+        <span className="w-[72px] shrink-0 whitespace-nowrap text-[12px] leading-4 text-[var(--muted)]">بلا وقت</span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[14px] font-semibold text-[var(--ink)]">{followUp.patientName}</span>
@@ -662,7 +662,7 @@ export default function CallsPage() {
         // call was already taken is one click the caller does not have.
         <div>
           <div className="hidden items-center gap-3 border-b border-[var(--line)] pb-1.5 text-[12px] text-[var(--muted)] sm:flex">
-            <span className="w-[64px] shrink-0">الوقت</span>
+            <span className="w-[72px] shrink-0">الوقت</span>
             <span className="min-w-0 flex-1">المريض</span>
             <span className="w-[96px] shrink-0">الحالة</span>
             <span className="w-[112px] shrink-0">المكالمة</span>
@@ -689,7 +689,7 @@ export default function CallsPage() {
 
                 return (
                   <div key={visit.id} className="flex min-h-11 items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
-                    <span className="w-[64px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
+                    <span className="w-[72px] shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[var(--ink)]">
                       {time12(visit.time)}
                       {/* A call owed for another day says which day: the worklist is not a
                           day, and two rows reading «٠٩:٠٠» for today and tomorrow are the
