@@ -490,6 +490,8 @@ export function useInbox(): {
   reload: () => void;
   markRead: (id: string) => Promise<void>;
   markAll: () => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  clear: () => Promise<void>;
 } {
   const [items, setItems] = useState<InboxItem[]>([]);
   const [unread, setUnread] = useState(0);
@@ -548,7 +550,22 @@ export function useInbox(): {
     reload();
   }, [reload]);
 
-  return { items, unread, state, reload, markRead, markAll };
+  // A notification leaves the account's own inbox: the row here is the copy the centre
+  // delivered, and the outbox event behind it stays the centre's record of what it sent.
+  const remove = useCallback(
+    async (id: string) => {
+      await send(`me/notifications/${id}`, "DELETE");
+      reload();
+    },
+    [reload],
+  );
+
+  const clear = useCallback(async () => {
+    await send("me/notifications", "DELETE");
+    reload();
+  }, [reload]);
+
+  return { items, unread, state, reload, markRead, markAll, remove, clear };
 }
 
 export interface Preference {
