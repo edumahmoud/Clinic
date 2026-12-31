@@ -334,9 +334,18 @@ final class MarketplaceDoctorController extends Controller
             $visible,
         );
 
+        // A branch with nothing free is not a choice the patient has: it is the centre's
+        // own arrangement, and showing it would send someone to a door with no hours
+        // behind it. The catalogue copies a doctor into every branch; the week is what
+        // decides which of them he is actually in.
+        $open = array_values(array_filter(
+            $branches,
+            static fn (array $branch): bool => (int) $branch['available_count'] > 0,
+        ));
+
         return [
             'has_schedule' => $hasSchedule,
-            'branches' => array_values($branches),
+            'branches' => $open,
             'next_slot' => $nextSlot,
             'days' => $days,
             'week' => $visible,

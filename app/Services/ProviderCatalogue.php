@@ -61,7 +61,135 @@ final class ProviderCatalogue
             $this->makePrimary($providerId, $id);
         }
 
+        // A branch sells what the centre sells. The services are the centre's and the
+        // price is the doctor's, so a new branch opens with the same rows as the main
+        // one instead of an empty catalogue nobody remembers to fill.
+        $this->inheritOfferings($providerId, $id);
+
         return $id;
+    }
+
+    /**
+     * Copy the centre's offerings into a branch that has none.
+     *
+     * The source is the main branch: it is the one the centre keeps complete. The copy
+     * carries the doctor, the service and the numbers, and nothing about the week - a
+     * doctor appears in a branch when he has a published week there, not because a row
+     * exists.
+     */
+    private function inheritOfferings(string $providerId, string $branchId): void
+    {
+        $source = DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('id', '<>', $branchId)
+            ->orderByDesc('is_primary')
+            ->orderBy('created_at')
+            ->value('id');
+
+        if (! is_string($source) || $source === '') {
+            return;
+        }
+
+        $rows = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('branch_id', $source)
+            ->where('status', 'active')
+            ->get(['doctor_profile_id', 'provider_service_id', 'booking_mode', 'duration_minutes', 'price_minor', 'currency', 'collection_policy']);
+
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $one */
+            $one = (array) $row;
+
+            $exists = DB::table('doctor_service_branches')
+                ->where('provider_id', $providerId)
+                ->where('branch_id', $branchId)
+                ->where('doctor_profile_id', (string) $one['doctor_profile_id'])
+                ->where('provider_service_id', (string) $one['provider_service_id'])
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            $now = now();
+
+            DB::table('doctor_service_branches')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'branch_id' => $branchId,
+                'doctor_profile_id' => (string) $one['doctor_profile_id'],
+                'provider_service_id' => (string) $one['provider_service_id'],
+                'booking_mode' => (string) $one['booking_mode'],
+                'duration_minutes' => (int) $one['duration_minutes'],
+                'price_minor' => $one['price_minor'] === null ? null : (int) $one['price_minor'],
+                'currency' => (string) $one['currency'],
+                'collection_policy' => (string) $one['collection_policy'],
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * The same doctor and service in the centre's other branches.
+     *
+     * One price, one duration: the row a manager edits is the centre's, and a second
+     * branch is the same arrangement rather than a second negotiation.
+     */
+    private function mirrorToBranches(string $providerId, string $offeringId): void
+    {
+        $row = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'provider_service_id', 'branch_id', 'booking_mode', 'duration_minutes', 'price_minor', 'currency', 'collection_policy', 'status']);
+
+        if ($row === null) {
+            return;
+        }
+
+        /** @var array<string, mixed> $source */
+        $source = (array) $row;
+
+        $branches = DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('status', 'active')
+            ->when(
+                is_string($source['branch_id'] ?? null),
+                static fn ($query) => $query->where('id', '<>', (string) $source['branch_id']),
+            )
+            ->pluck('id');
+
+        foreach ($branches as $branchId) {
+            $exists = DB::table('doctor_service_branches')
+                ->where('provider_id', $providerId)
+                ->where('branch_id', (string) $branchId)
+                ->where('doctor_profile_id', (string) $source['doctor_profile_id'])
+                ->where('provider_service_id', (string) $source['provider_service_id'])
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            $now = now();
+
+            DB::table('doctor_service_branches')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'branch_id' => (string) $branchId,
+                'doctor_profile_id' => (string) $source['doctor_profile_id'],
+                'provider_service_id' => (string) $source['provider_service_id'],
+                'booking_mode' => (string) $source['booking_mode'],
+                'duration_minutes' => (int) $source['duration_minutes'],
+                'price_minor' => $source['price_minor'] === null ? null : (int) $source['price_minor'],
+                'currency' => (string) $source['currency'],
+                'collection_policy' => (string) $source['collection_policy'],
+                'status' => (string) $source['status'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
     /**
@@ -354,6 +482,10 @@ final class ProviderCatalogue
             'updated_at' => $now,
         ]);
 
+        // The service is the centre's and the price is the doctor's, so the row is not
+        // this branch's private arrangement: it opens in the centre's other branches too.
+        $this->mirrorToBranches($providerId, $id);
+
         if (($attributes['is_primary'] ?? false) === true) {
             $this->makePrimary($providerId, $id);
         }
@@ -413,6 +545,45 @@ final class ProviderCatalogue
         $update['updated_at'] = now();
 
         DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $offeringId)->update($update);
+
+        // One price, one duration: the row the manager edited is the centre's, and a
+        // second branch is the same arrangement. Editing it in one branch and leaving
+        // the others on yesterday's number is how a centre ends up with two prices for
+        // the same visit.
+        $this->propagateNumbers($providerId, $offeringId);
+    }
+
+    /**
+     * Copy an edited offering's numbers to the same doctor and service in other branches.
+     *
+     * Only the numbers: the branch, the status and the collection policy stay each row's
+     * own, because a branch may be switched off while the centre keeps selling there.
+     */
+    private function propagateNumbers(string $providerId, string $offeringId): void
+    {
+        $row = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'provider_service_id', 'duration_minutes', 'price_minor', 'currency']);
+
+        if ($row === null) {
+            return;
+        }
+
+        /** @var array<string, mixed> $source */
+        $source = (array) $row;
+
+        DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', (string) $source['doctor_profile_id'])
+            ->where('provider_service_id', (string) $source['provider_service_id'])
+            ->where('id', '<>', $offeringId)
+            ->update([
+                'duration_minutes' => (int) $source['duration_minutes'],
+                'price_minor' => $source['price_minor'] === null ? null : (int) $source['price_minor'],
+                'currency' => (string) $source['currency'],
+                'updated_at' => now(),
+            ]);
     }
 
     /**
