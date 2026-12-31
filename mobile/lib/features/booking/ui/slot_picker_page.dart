@@ -349,6 +349,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                     if (widget.offering.doctorName != null)
                       widget.offering.doctorName!,
                     l10n.centreName(widget.providerName),
+                    // Where the hour is: a doctor who works at two centres must
+                    // not leave the patient guessing which one they booked.
+                    if ((widget.offering.branchName ?? '').isNotEmpty)
+                      widget.offering.branchName!,
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),

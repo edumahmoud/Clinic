@@ -83,12 +83,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Both days are on the grid; the taken one carries its label.
-    expect(find.text('محجوز بالكامل'), findsOneWidget);
+    // The days are rows now, and the first published day opens on arrival with
+    // its hour: 09:00 UTC read at a Cairo branch.
+    expect(find.textContaining('١١:٠٠'), findsWidgets);
 
     await expectLater(
       find.byType(DoctorPage),
       matchesGoldenFile('goldens/doctor_page_full_day_ar.png'),
     );
+
+    // The filled day keeps a row of its own, and says so when it opens.
+    await tester.tap(find.textContaining('٤ يناير').first);
+    await tester.pumpAndSettle();
+    expect(find.text('كل مواعيد اليوم محجوزة'), findsOneWidget);
   });
 }

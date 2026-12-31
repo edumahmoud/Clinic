@@ -41,6 +41,8 @@ Map<String, dynamic> _doctor({
   required String specialty,
   List<Map<String, dynamic>>? days,
   bool hasSchedule = true,
+  String branchId = 'br1',
+  String branchName = 'مركز طامية',
 }) => <String, dynamic>{
   'id': id,
   'name': name,
@@ -49,8 +51,8 @@ Map<String, dynamic> _doctor({
   'has_schedule': hasSchedule,
   'branches': <Map<String, dynamic>>[
     <String, dynamic>{
-      'branch_id': 'br1',
-      'branch_name': 'مركز طامية',
+      'branch_id': branchId,
+      'branch_name': branchName,
       'timezone': 'Africa/Cairo',
       'available_count': 4,
     },
@@ -61,8 +63,8 @@ Map<String, dynamic> _doctor({
       ? <String, dynamic>{
           'starts_at': '2027-01-02 09:00:00.000000',
           'ends_at': '2027-01-02 09:30:00.000000',
-          'branch_id': 'br1',
-          'branch_name': 'مركز طامية',
+          'branch_id': branchId,
+          'branch_name': branchName,
           'offering_id': 'off1',
           'service_name': 'كشف',
           'timezone': 'Africa/Cairo',
@@ -179,5 +181,52 @@ void main() {
       find.byType(DoctorsPage),
       matchesGoldenFile('goldens/doctors_week_strip_ar.png'),
     );
+  });
+
+  testWidgets('the branches filter the list, and each card names its own', (
+    tester,
+  ) async {
+    final FakeBackend backend = FakeBackend()
+      ..doctorsList = <Map<String, dynamic>>[
+        _doctor(id: 'doc1', name: 'د. هالة منصور', specialty: 'تقويم أسنان'),
+        _doctor(
+          id: 'doc3',
+          name: 'د. كريم عطية',
+          specialty: 'علاج الجذور',
+          branchId: 'br2',
+          branchName: 'مركز المسلة',
+        ),
+      ];
+    final Harness harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      harness.screen(
+        const DoctorsPage(providerId: 'prov1', providerName: 'مركز إتقان'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Every branch the centre's doctors work at is a chip, and the default is
+    // all of them.
+    expect(find.text('كل الفروع'), findsOneWidget);
+    expect(find.text('مركز طامية'), findsWidgets);
+    expect(find.text('مركز المسلة'), findsWidgets);
+    expect(find.text('د. هالة منصور'), findsOneWidget);
+    expect(find.text('د. كريم عطية'), findsOneWidget);
+
+    await expectLater(
+      find.byType(DoctorsPage),
+      matchesGoldenFile('goldens/doctors_list_branches_ar.png'),
+    );
+
+    // Picking a branch leaves only the doctor who works there.
+    await tester.tap(find.text('مركز المسلة').first);
+    await tester.pumpAndSettle();
+    expect(find.text('د. كريم عطية'), findsOneWidget);
+    expect(find.text('د. هالة منصور'), findsNothing);
   });
 }

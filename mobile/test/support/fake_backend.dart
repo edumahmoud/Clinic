@@ -149,6 +149,11 @@ class FakeBackend {
   /// The times somebody already has, answered under `taken`.
   List<Map<String, dynamic>> availabilityTaken = <Map<String, dynamic>>[];
 
+  /// A week per offering, when a test needs two branches to answer with their
+  /// own hours: offering id to the slots that offering holds.
+  Map<String, List<Map<String, dynamic>>> availabilityByOffering =
+      <String, List<Map<String, dynamic>>>{};
+
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
 
@@ -1063,6 +1068,18 @@ class FakeBackend {
       }
       final offeringId = path.split('/')[3];
       final start = slotDay;
+      if (availabilityByOffering.containsKey(offeringId)) {
+        return _json(<String, dynamic>{
+          'offering_id': offeringId,
+          'doctor_name': 'د. هالة منصور',
+          'timezone': 'Africa/Cairo',
+          'from': request.url.queryParameters['from'],
+          'to': request.url.queryParameters['to'],
+          'has_schedule': true,
+          'slots': availabilityByOffering[offeringId],
+          'taken': <Map<String, dynamic>>[],
+        });
+      }
       if (availabilitySlots != null) {
         return _json(<String, dynamic>{
           'offering_id': offeringId,
