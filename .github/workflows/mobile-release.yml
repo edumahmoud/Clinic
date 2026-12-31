@@ -453,29 +453,10 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          # The action runs this through /bin/sh, which has no pipefail.
+          # The action runs every line of this in its own /bin/sh, so the checks live
+          # in a file and run as one shell.
           script: |
-            set -eu
-            out="mobile/build/app/outputs/flutter-apk"
-            apk="${out}/app-x86_64-release.apk"
-            [ -f "${apk}" ] || apk="${out}/app-release.apk"
-            echo "installing ${apk} ($(stat -c %s "${apk}") bytes)"
-            adb install -r -g "${apk}"
-            adb shell pm list packages | grep -qx "package:com.clinicflow.itqan"
-            adb shell monkey -p com.clinicflow.itqan -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-            sleep 15
-            pid="$(adb shell pidof com.clinicflow.itqan | tr -d '\r')"
-            if [ -z "${pid}" ]; then
-              sleep 10
-              pid="$(adb shell pidof com.clinicflow.itqan | tr -d '\r')"
-            fi
-            echo "pid: ${pid:-none}"
-            if [ -z "${pid}" ]; then
-              adb logcat -d | tail -120
-              echo "::error::The APK installed but the app did not stay open."
-              exit 1
-            fi
-            echo "installed and running"
+            bash .github/scripts/verify_apk_install.sh
 
       - name: Name the files after the build
         id: apk
