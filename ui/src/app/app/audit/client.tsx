@@ -137,7 +137,7 @@ export default function AuditPage() {
         <Empty
           icon={<History size={13} />}
           title={
-            search !== "" || entityType !== "" || rangeKey !== "all"
+            search !== "" || entityType !== ""
               ? "مفيش نشاط مطابق للفلتر ده."
               : "لا نشاط مسجّل بعد — أول تغيير في المركز هيظهر هنا."
           }
