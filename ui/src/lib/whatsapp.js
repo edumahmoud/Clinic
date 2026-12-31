@@ -116,7 +116,7 @@ export function rescheduleMessage({
     `رقم الحجز: ${reference}`,
     phone === "" ? "" : `للاستفسار: ${phone}`,
     "",
-    "وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.",
+    "يُرجى الحضور قبل الموعد بما بين ١٥ و٣٠ دقيقة.",
   ];
 
   return lines.filter((line, at) => !(line === "" && lines[at - 1] === "")).join("\n");
@@ -214,7 +214,7 @@ export function confirmationMessage({
     `رقم الحجز: ${reference}`,
     phone === "" ? "" : `للاستفسار: ${phone}`,
     "",
-    "وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.",
+    "يُرجى الحضور قبل الموعد بما بين ١٥ و٣٠ دقيقة.",
   ];
 
   return lines.filter((line, at) => !(line === "" && lines[at - 1] === "")).join("\n");

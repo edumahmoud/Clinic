@@ -32,6 +32,6 @@ test("writing is closed until the visit starts", () => {
 });
 
 test("the screen says the visit has not started", () => {
-  assert.ok(sheet.includes("الزيارة لسه مابدأتش"));
+  assert.ok(sheet.includes("لم تبدأ الزيارة بعد"));
   assert.ok(sheet.includes("{!visitStarted ? ("), "the state stands where the form would be");
 });

@@ -150,7 +150,7 @@ export function LoadFailed({ onRetry }: { onRetry?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
       <p className="text-[12px] font-semibold text-[var(--ink)]">تعذّر تحميل البيانات</p>
-      <p className="text-[11px] text-[var(--muted)]">النداء فشل، والأرقام مش معروضة عشان ما تتقراش غلط.</p>
+      <p className="text-[11px] text-[var(--muted)]">فشل الاتصال، والأرقام غير معروضة كي لا تُقرأ خطأً.</p>
       {onRetry === undefined ? null : (
         <button
           type="button"

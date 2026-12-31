@@ -104,7 +104,9 @@ final class BookingConfirmationTest extends TestCase
         ]);
 
         // The approved text, character for character. Two words for the part of day and
-        // one boundary at noon: three o'clock in the afternoon reads «٣ مساءً».
+        // one boundary at noon: three o'clock in the afternoon reads «٣ مساءً». The
+        // closing line was the owner's own wording and he asked, on 31 December, for the
+        // written Arabic: «وياريت تكون عندنا» became «يُرجى الحضور».
         $expected = implode("\n", [
             'أهلاً منى،',
             'موعدك في مركز طامية اتأكد.',
@@ -117,7 +119,7 @@ final class BookingConfirmationTest extends TestCase
             'رقم الحجز: ٦',
             'للاستفسار: 0842610100',
             '',
-            'وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.',
+            'يُرجى الحضور قبل الموعد بما بين ١٥ و٣٠ دقيقة.',
         ]);
 
         $this->assertSame($expected, $text);

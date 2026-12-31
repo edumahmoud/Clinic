@@ -40,7 +40,7 @@ const APPROVED = [
   "رقم الحجز: CF-123456",
   "للاستفسار: 0842610100",
   "",
-  "وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة.",
+  "يُرجى الحضور قبل الموعد بما بين ١٥ و٣٠ دقيقة.",
 ].join("\n");
 
 test("the message is the approved text, character for character", () => {
@@ -74,10 +74,12 @@ test("numbers are Arabic-Indic except the one you dial", () => {
   assert.equal(phoneToken("+201012345678"), "01012345678");
 });
 
-test("the arrival line is his wording, and it is last", () => {
+test("the arrival line closes the message, in the written Arabic he asked for", () => {
   const said = confirmationMessage(visit);
 
-  assert.ok(said.trimEnd().endsWith("وياريت تكون عندنا قبل الموعد من ١٥ لـ ٣٠ دقيقة."));
+  // The line was his own wording and he asked, on 31 December, for the written Arabic:
+  // «وياريت تكون عندنا» became «يُرجى الحضور». It still closes the message.
+  assert.ok(said.trimEnd().endsWith("يُرجى الحضور قبل الموعد بما بين ١٥ و٣٠ دقيقة."));
   assert.ok(!said.includes("15 إلى 30"));
 });
 
