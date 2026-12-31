@@ -59,8 +59,19 @@ export function navLabel(item, profile) {
 export const CALL_VIEW_CAPABILITIES = ["calls"];
 export const CALL_CLAIM_CAPABILITIES = ["calls"];
 
-/** Whether this member works the queue rather than reading it: the `calls` grant. */
+/**
+ * Whether this member works the queue rather than reading it.
+ *
+ * The `calls` grant says it for an employee, and the supervisor works it by role - the
+ * same way the API's capability gate answers: `EnsureProviderCapability` asks the
+ * `provider_capability` Gate, and that gate lets `provider_supervisor` through every
+ * grant (AppServiceProvider). Reading the grant list alone here put the centre's owner on
+ * the desk's timetable instead of the phone line's list: a follow-up was counted in the
+ * header and then never drawn, with no way to take the call.
+ */
 export function worksCalls(profile) {
+  if (profile?.roles?.includes("provider_supervisor") === true) return true;
+
   return profile?.capabilities?.includes("calls") === true;
 }
 

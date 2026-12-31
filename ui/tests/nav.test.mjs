@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { NAV_ITEMS, canScreen, canTakePayment, homeFor, landingFor, visibleNav } from "../src/lib/nav.js";
+import { NAV_ITEMS, canScreen, canTakePayment, homeFor, landingFor, visibleNav, worksCalls } from "../src/lib/nav.js";
 
 /**
  * The sidebar offers the team section to whoever may manage the team.
@@ -54,6 +54,16 @@ test("the calls queue is the grant and nothing else", () => {
   // Booking without the grant is not the phone line any more, and the door never is.
   assert.equal(canScreen(profile(["booking_employee"], ["booking"]), "calls"), false);
   assert.equal(canScreen(profile(["booking_employee"], ["booking", "operations", "collection"]), "calls"), false);
+});
+
+test("the supervisor works the queue by role, as the API's gate already lets him", () => {
+  // `EnsureProviderCapability` asks the `provider_capability` Gate, and that gate answers
+  // yes to a supervisor for every capability. The console read the grant list alone, so
+  // the owner opened the calls screen on the desk's timetable: a follow-up was counted in
+  // the header and never drawn, and the claim buttons were not there at all.
+  assert.equal(worksCalls(profile(["provider_supervisor"], ["booking"])), true);
+  assert.equal(worksCalls(profile(["booking_employee"], ["booking", "calls"])), true);
+  assert.equal(worksCalls(profile(["booking_employee"], ["booking"])), false);
 });
 
 /**
