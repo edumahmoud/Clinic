@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\DenyProviderPost;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureBranchManagerBranch;
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsurePasswordIsFresh;
 use App\Http\Middleware\EnsurePhoneIsVerified;
@@ -86,6 +87,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // A post that may not reach a route whatever its grants: the branch manager
             // runs one branch, and the catalogue, its prices and the settings are not his.
             'provider.post.deny' => DenyProviderPost::class,
+            // A branch manager's schedule write lands in his branch, whatever the path says.
+            'provider.branch.scope' => EnsureBranchManagerBranch::class,
             'provider.capability' => EnsureProviderCapability::class,
             'provider.reports' => EnsureProviderReports::class,
             'provider.audit' => EnsureProviderAudit::class,

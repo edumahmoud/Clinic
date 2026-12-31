@@ -66,10 +66,10 @@ final class BranchManagerScopeTest extends TestCase
             ])
             ->all();
 
-        // Four grants, every one of them on his own branch: none provider-wide, and no
-        // finance, so no refund and no void.
+        // Every grant on his own branch: none provider-wide, and no finance, so no refund
+        // and no void.
         $this->assertSame(
-            ['booking', 'calls', 'collection', 'reports'],
+            ['booking', 'calls', 'collection', 'operations', 'reports', 'staff'],
             array_column($grants, 'capability'),
         );
 
@@ -104,9 +104,9 @@ final class BranchManagerScopeTest extends TestCase
         $this->getJson('/api/v1/providers/'.$provider.'/appointments?branch_id='.$mine)
             ->assertOk();
 
+        // The refusal comes from the controller's own scope check, which answers 403.
         $this->getJson('/api/v1/providers/'.$provider.'/appointments?branch_id='.$other)
-            ->assertForbidden()
-            ->assertJsonPath('reason', 'branch_scope_forbidden');
+            ->assertForbidden();
     }
 
     public function test_the_prices_the_catalogue_and_a_refund_are_not_his(): void
@@ -152,6 +152,124 @@ final class BranchManagerScopeTest extends TestCase
         $this->patchJson('/api/v1/providers/'.$provider.'/offerings/'.$offering, [
             'price_minor' => 45000,
         ])->assertOk();
+    }
+
+    public function test_he_reads_and_hires_only_in_his_own_branch(): void
+    {
+        [$provider, $mine, $other, $manager] = $this->hireBranchManager();
+
+        // A receptionist already working in the other branch: not his to see or to touch.
+        $foreign = $this->membershipInBranch($provider, $other, 'reception');
+
+        $this->authenticate($manager);
+
+        $team = $this->getJson('/api/v1/providers/'.$provider.'/members')->assertOk();
+        $ids = array_column((array) $team->json('data'), 'membership_id');
+
+        $this->assertNotContains($foreign, $ids);
+
+        // An account that already exists, attached with no branch named: the write lands
+        // on his branch, not the centre's. Minting a new login stays the supervisor's -
+        // the rule that the person who creates the account types its first password is
+        // unchanged here, and a branch manager meets it like any other delegate.
+        $hired = $this->makeUser();
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $hired,
+            'confirm_link' => true,
+            'role' => 'booking_employee',
+            'preset' => 'reception',
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'New Login On His Branch',
+            'email' => 'desk.new@clinic.test',
+            'password' => self::TEMPORARY,
+            'role' => 'booking_employee',
+            'preset' => 'reception',
+        ])->assertForbidden();
+        $hiredMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $hired)
+            ->value('id');
+
+        $this->assertSame(
+            $mine,
+            (string) DB::table('provider_capability_assignments')
+                ->where('membership_id', $hiredMembership)
+                ->where('capability', 'booking')
+                ->value('branch_id'),
+        );
+
+        // Attaching a person to somebody else's branch is refused, not silently rewritten.
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $this->makeUser(),
+            'confirm_link' => true,
+            'role' => 'booking_employee',
+            'preset' => 'reception',
+            'branch_id' => $other,
+        ])->assertForbidden();
+
+        // And the member of the other branch is out of reach.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$foreign, [
+            'job_title' => 'استقبال',
+        ])->assertForbidden();
+
+        // The centre-wide job sets are the manager's, not one branch's.
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/reception/capabilities', [
+            'capabilities' => ['booking'],
+        ])->assertForbidden();
+    }
+
+    public function test_he_publishes_his_branch_s_week_and_not_another_branch_s(): void
+    {
+        [$provider, $mine, $other, $manager] = $this->hireBranchManager();
+
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $this->makeOffering($provider, $mine, $doctor, $service);
+
+        $this->authenticate($manager);
+
+        // His own branch: the branch check passes, so the answer is the payload's own
+        // business (a 422 here would be about the week, never about the branch).
+        $mineResponse = $this->postJson(
+            '/api/v1/providers/'.$provider.'/doctors/'.$doctor.'/branches/'.$mine.'/schedule',
+            [],
+        );
+        $this->assertContains($mineResponse->status(), [200, 422]);
+
+        // Another branch: refused before anything is read.
+        $this->postJson(
+            '/api/v1/providers/'.$provider.'/doctors/'.$doctor.'/branches/'.$other.'/schedule',
+            [],
+        )->assertForbidden();
+    }
+
+    /**
+     * A member who works in one branch, as the centre would have hired them.
+     */
+    private function membershipInBranch(string $providerId, string $branchId, string $post): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_memberships')->where('id', $membershipId)->update(['post' => $post]);
+
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'capability' => 'booking',
+            'source' => 'override',
+            'branch_id' => $branchId,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $membershipId;
     }
 
     /**

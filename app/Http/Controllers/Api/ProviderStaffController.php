@@ -35,9 +35,9 @@ final class ProviderStaffController extends Controller
 
     public function __construct(private readonly ProviderStaff $staff) {}
 
-    public function index(string $provider): JsonResponse
+    public function index(Request $request, string $provider): JsonResponse
     {
-        return response()->json(['data' => $this->staff->members($provider)]);
+        return response()->json(['data' => $this->staff->members($provider, false, $this->user($request))]);
     }
 
     public function store(AddProviderMemberRequest $request, string $provider): JsonResponse
