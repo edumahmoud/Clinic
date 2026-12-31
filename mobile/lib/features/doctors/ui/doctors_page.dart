@@ -973,8 +973,13 @@ class _DoctorPageState extends State<DoctorPage> {
       return null;
     }
     final Offering offering = chosenOffering ?? asked.first;
+    // The branch is on the offering and, for the calendar, on the answer too:
+    // whichever one the API fills in names the section.
+    final String name = (offering.branchName ?? '').trim().isNotEmpty
+        ? offering.branchName!.trim()
+        : (answer.branchName ?? '').trim();
     return _BranchCalendar.of(
-      name: (offering.branchName ?? '').trim(),
+      name: name,
       offering: offering,
       availability: answer,
     );
