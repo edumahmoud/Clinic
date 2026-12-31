@@ -370,7 +370,11 @@ export default function CallsPage() {
 
     return (
       <div key={followUp.id} className="flex min-h-11 flex-wrap items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
-        <span className="w-[64px] shrink-0 text-[12px] text-[var(--muted)]">—</span>
+        {/* The hour column, and why this row has none: a follow-up is owed for a day, not
+            a time, so it opens the day. The row sorts on 00:00 (`queueGroups`) and this is
+            the reader being told what that means - it is a fact about the clock, not about
+            the call, which is why the stage («لم يُتصل بعد») stays in its own column. */}
+        <span className="w-[64px] shrink-0 text-[12px] leading-4 text-[var(--muted)]">بلا وقت</span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[14px] font-semibold text-[var(--ink)]">{followUp.patientName}</span>
