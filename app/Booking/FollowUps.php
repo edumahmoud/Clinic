@@ -218,7 +218,7 @@ final class FollowUps
                 'cu.name as claimed_by_name',
             ]);
 
-        return $rows->map(static function (object $row): array {
+        return $rows->map(static function (object $row) use ($viewerId): array {
             /** @var array<string, mixed> $out */
             $out = (array) $row;
 
