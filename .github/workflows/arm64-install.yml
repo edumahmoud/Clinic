@@ -29,7 +29,7 @@ permissions:
 jobs:
   install:
     name: Install the APK on an arm64 Android and open it
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - name: Checkout
