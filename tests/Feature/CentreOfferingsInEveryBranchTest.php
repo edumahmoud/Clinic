@@ -210,6 +210,38 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $console->assertJsonPath('offerings.0.status', 'paused');
     }
 
+    public function test_a_service_hidden_in_a_branch_cannot_be_booked_on_an_old_slot(): void
+    {
+        $provider = $this->makeProvider();
+        $main = $this->makeBranch($provider, 'MAIN');
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $main, $doctor, $service);
+        $this->assignDoctor($provider, $doctor, null);
+        $this->makeSchedule($provider, $offering, 1);
+        $slot = $this->makeSlot($provider, $main, $offering, 1, '2027-06-01 09:00:00');
+        $patient = $this->makePatient();
+
+        $this->authenticate($this->supervisor($provider));
+
+        // Switched off in this branch, exactly as the console's eye does it.
+        $this->patchJson('/api/v1/providers/'.$provider.'/offerings/'.$offering, [
+            'status' => 'paused',
+        ])->assertOk();
+
+        $response = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->postJson('/api/v1/providers/'.$provider.'/appointments', [
+                'slot_id' => $slot,
+                'patient_id' => $patient,
+            ]);
+
+        $response->assertStatus(409);
+        $response->assertJsonPath('reason', 'offering_not_shown');
+
+        // Nothing was written: a refusal that still leaves a row is not a refusal.
+        $this->assertSame(0, DB::table('appointments')->where('provider_id', $provider)->count());
+    }
+
     /**
      * The centre's own assignment: the boxes in the doctor's settings, held as the
      * membership's branch-scoped grants.

@@ -150,6 +150,13 @@ final class BookingService
 
                 /** @var array<string, mixed> $offeringRow */
                 $offeringRow = (array) $offering;
+
+                // A service the centre hid in this branch is not sold there, however old
+                // the cell is: the switch is about the branch, and a slot cut before it was
+                // switched off is not an invitation to book it.
+                if ((string) ($offeringRow['status'] ?? '') !== 'active') {
+                    return new BookingResult('slot_unavailable', null, 'offering_not_shown');
+                }
                 $doctorId = (string) $offeringRow['doctor_profile_id'];
 
                 // How much of the doctor's week this visit takes, decided in one place.
