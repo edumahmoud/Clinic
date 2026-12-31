@@ -17,7 +17,9 @@ export type FollowUpState = "pending" | "contacted" | "booked" | "cancelled";
 
 export const FOLLOW_UP_LABEL: Record<FollowUpState, string> = {
   pending: "منتظرة",
-  contacted: "اتكلمنا",
+  // Rows rung before the queue became one list. They are waiting to be booked, so they
+  // read as the queue's own first stage rather than as a stage of their own.
+  contacted: "لم يُتصل بعد",
   booked: "اتحجزت",
   cancelled: "ملغاة",
 };
@@ -35,6 +37,7 @@ export interface FollowUp {
   patientName: string;
   patientPhone: string | null;
   doctorName: string;
+  doctorProfileId: string;
   dueOn: string;
   note: string | null;
   state: FollowUpState;
@@ -53,6 +56,7 @@ interface ApiRow {
   patient_name: string | null;
   patient_phone: string | null;
   doctor_name: string | null;
+  doctor_profile_id: string;
   due_on: string;
   note: string | null;
   state: FollowUpState;
@@ -71,6 +75,7 @@ const toFollowUp = (row: ApiRow): FollowUp => ({
   patientName: row.patient_name ?? "—",
   patientPhone: row.patient_phone,
   doctorName: row.doctor_name ?? "—",
+  doctorProfileId: row.doctor_profile_id,
   dueOn: row.due_on,
   note: row.note,
   state: row.state,
@@ -137,9 +142,6 @@ export function useFollowUps(
 }
 
 /** «اتكلمنا»: somebody rang the patient. The day is not settled by the call, only that it happened. */
-export const markContacted = async (providerId: string, followUpId: string): Promise<unknown> =>
-  send(`providers/${providerId}/follow-ups/${followUpId}/contacted`, "POST");
-
 /** «إلغاء»: the patient is not coming, and the reason is kept on the row. */
 export const cancelFollowUp = async (
   providerId: string,
