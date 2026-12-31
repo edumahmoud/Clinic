@@ -77,11 +77,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // The day the doctor named, and what he said about it.
-    expect(find.text('الرجوع يوم'), findsOneWidget);
-    expect(find.text('كلام الدكتور'), findsOneWidget);
+    expect(find.text('موعد العودة'), findsOneWidget);
+    expect(find.text('ملاحظات الطبيب'), findsOneWidget);
     expect(find.text('الجلسة التانية'), findsOneWidget);
-    // Where the queue has got to, in the patient's words.
-    expect(find.text('لم يُتصل بعد'), findsOneWidget);
+    // Where the queue has got to, in the clinic's words.
+    expect(find.text('لم يتم التواصل بعد'), findsOneWidget);
     // Nothing here is a control: the clinic makes the booking.
     expect(find.byType(FilledButton), findsNothing);
   });
