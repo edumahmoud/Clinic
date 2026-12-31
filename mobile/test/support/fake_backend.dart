@@ -395,6 +395,10 @@ class FakeBackend {
   /// No plan has been set for the patient yet.
   bool emptyTreatmentPlans = false;
 
+  /// The doctor's ask on the patient's visit, when a test wants one to read.
+  String? followUpDueOn;
+  String? followUpNote;
+
   /// When true the patient already has a live visit on the first day the
   /// availability offers: the one-visit-a-day rule's own case, so a test can
   /// check that the day is not offered at all. Off by default, so the picker's
@@ -499,6 +503,10 @@ class FakeBackend {
     String? id,
     DateTime? start,
     String? doctorName,
+    // The day the doctor asked the patient back, when the test wants one on
+    // the visit: the app's «المتابعة» reads it off the visit itself.
+    String? followUpDueOn,
+    String? followUpNote,
   }) {
     final when = start ??
         (past
@@ -523,6 +531,12 @@ class FakeBackend {
       'currency': 'EGP',
       'booking_reference': past ? 'BK-PAST' : 'BK-1001',
       'has_medical_record': past,
+      if (followUpDueOn != null)
+        'follow_up': <String, Object?>{
+          'due_on': followUpDueOn,
+          'state': 'pending',
+          'note': followUpNote,
+        },
       if (doctorApology) ...<String, Object?>{
         'status': 'cancelled',
         'cancel_reason': 'doctor_apology',
@@ -1136,7 +1150,15 @@ class FakeBackend {
         });
       }
       return _json(<String, dynamic>{
-        'data': <Map<String, dynamic>>[appointment(past: past)],
+        'data': <Map<String, dynamic>>[
+          // The follow-up rides on the upcoming visit only: a real API puts a
+          // visit in one scope, so the same ask cannot answer twice.
+          appointment(
+            past: past,
+            followUpDueOn: past ? null : followUpDueOn,
+            followUpNote: past ? null : followUpNote,
+          ),
+        ],
         'meta': <String, dynamic>{
           'total': 1,
           'per_page': 50,

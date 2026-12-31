@@ -34,6 +34,7 @@ class Appointment {
     this.cancelledAt,
     this.paymentStatus,
     this.confirmationState = 'booked',
+    this.followUp,
   });
 
   final String id;
@@ -42,6 +43,9 @@ class Appointment {
   final String doctorProfileId;
   final String offeringId;
   final String status;
+
+  /// The day the doctor asked the patient to come back, when he did.
+  final FollowUp? followUp;
 
   /// The confirmation call's own state: booked, confirmed, not_confirmed or
   /// cancelled. It is what the patient reads about a visit that has not
@@ -151,6 +155,11 @@ class Appointment {
     doctorProfileId: '${json['doctor_profile_id']}',
     offeringId: '${json['offering_id']}',
     status: '${json['status']}',
+    followUp: json['follow_up'] == null
+        ? null
+        : FollowUp.fromJson(
+            (json['follow_up'] as Map<Object?, Object?>).cast<String, dynamic>(),
+          ),
     branchTimezone: (json['branch_timezone'] as String?)?.trim(),
     startsAt: parseApiInstantIn(
       '${json['starts_at']}',
@@ -222,6 +231,7 @@ class Appointment {
       'rescheduled_to_at': rescheduledTo!.toIso8601String(),
     if (reason != null) 'reason': reason,
     if (graceMinutes != null) 'grace_minutes': graceMinutes,
+    if (followUp != null) 'follow_up': followUp!.toJson(),
   };
 }
 
@@ -737,4 +747,31 @@ class PlanVisit {
     ),
     status: (json['status'] as String?)?.trim(),
   );
+}
+
+/// The day the doctor asked the patient to come back, and the words he said it in.
+///
+/// The day is the clinic's, so it arrives as a date with no clock on it: a
+/// follow-up is a day, not a time, and a timezone added to it would move the day.
+class FollowUp {
+  const FollowUp({required this.dueOn, required this.state, this.note});
+
+  factory FollowUp.fromJson(Map<String, dynamic> json) => FollowUp(
+    dueOn: DateTime.parse('${json['due_on']}'),
+    state: '${json['state']}',
+    note: (json['note'] as String?)?.trim(),
+  );
+
+  final DateTime dueOn;
+  final String state;
+  final String? note;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'due_on':
+        '${dueOn.year.toString().padLeft(4, '0')}-'
+        '${dueOn.month.toString().padLeft(2, '0')}-'
+        '${dueOn.day.toString().padLeft(2, '0')}',
+    'state': state,
+    if (note != null) 'note': note,
+  };
 }

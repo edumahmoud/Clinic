@@ -12,8 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_backend.dart';
 import 'support/harness.dart';
 
-/// «خطتي»: the doctor's plan as the patient reads it — the items, the visits
-/// booked against them, and the money on each, all read-only.
+/// «المتابعة»: the day the doctor asked the patient to come back, with the
+/// doctor's own words about it, read off the visit the patient already has.
 Future<void> _loadFonts() async {
   final FontLoader loader = FontLoader('IBMPlexSansArabic');
   for (final String path in <String>[
@@ -52,78 +52,41 @@ void main() {
 
   setUpAll(_loadFonts);
 
-  testWidgets('golden: the plan, its items and what each one costs', (
+  testWidgets('a patient the doctor did not ask back reads that there is none', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final harness = Harness(backend: FakeBackend());
+    final harness = Harness(backend: FakeBackend()..emptyBookings = true);
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const MyPlanPage()));
     await tester.pumpAndSettle();
 
-    // The items, in the patient's language, with the doctor's own words for
-    // the tooth and the number of sessions.
-    expect(find.text('حشو عصب'), findsOneWidget);
-    expect(find.text('تنظيف جير'), findsOneWidget);
-    expect(find.text('الضرس السفلي الأيمن'), findsOneWidget);
-    expect(find.text('الجلسات'), findsWidgets);
-    expect(find.text('٣'), findsWidgets);
-    // Each item's money: the price, then the three figures the ledger keeps.
-    expect(find.text('350 ج.م'), findsNWidgets(2));
-    expect(find.text('150 ج.م'), findsOneWidget);
-    expect(find.text('200 ج.م'), findsWidgets);
-    // The finished item is settled, and says so.
-    expect(find.text('مدفوع بالكامل'), findsOneWidget);
-    // Nothing here is a control: the clinic writes the plan.
+    expect(find.text('لا توجد متابعة بعد'), findsOneWidget);
+  });
+
+  testWidgets('the follow-up says the day, the doctor and his own words', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..followUpDueOn = '2027-05-20'
+      ..followUpNote = 'الجلسة التانية';
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(harness.screen(const MyPlanPage()));
+    await tester.pumpAndSettle();
+
+    // The day the doctor named, and what he said about it.
+    expect(find.text('الرجوع يوم'), findsOneWidget);
+    expect(find.text('كلام الدكتور'), findsOneWidget);
+    expect(find.text('الجلسة التانية'), findsOneWidget);
+    // Where the queue has got to, in the patient's words.
+    expect(find.text('لم يُتصل بعد'), findsOneWidget);
+    // Nothing here is a control: the clinic makes the booking.
     expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/60_my_plan_ar.png'),
-    );
   });
 
-  testWidgets('golden: the plan in English, from the English service names', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final harness = Harness(backend: FakeBackend());
-    await harness.signIn();
-    await harness.locale.setLocale(const Locale('en'));
-    await tester.pumpWidget(harness.screen(const MyPlanPage()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Root canal'), findsOneWidget);
-    expect(find.text('Scaling'), findsOneWidget);
-    expect(find.text('حشو عصب'), findsNothing);
-    expect(find.text('In progress'), findsOneWidget);
-    expect(find.text('Still due'), findsWidgets);
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/61_my_plan_en.png'),
-    );
-  });
-
-  testWidgets('a patient with no plan reads that there is none', (tester) async {
-    final harness = Harness(backend: FakeBackend()..emptyTreatmentPlans = true);
-    await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar'));
-    await tester.pumpWidget(harness.screen(const MyPlanPage()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('لا توجد خطة علاج بعد'), findsOneWidget);
-  });
-
-  testWidgets('the account carries the way to the plan', (tester) async {
+  testWidgets('the account carries the way to the follow-up', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
     );
@@ -142,16 +105,16 @@ void main() {
     await tester.pumpWidget(harness.screen(const AccountPage()));
     await tester.pumpAndSettle();
 
-    // «خطتي» sits under the health summary on that page now, so the patient
+    // «المتابعة» sits under the health summary on that page, so the patient
     // scrolls to it: the row is still there, further down.
     await tester.scrollUntilVisible(
-      find.text('خطتي'),
+      find.text('المتابعة'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
 
-    final Finder row = find.text('خطتي');
+    final Finder row = find.text('المتابعة');
     expect(row, findsOneWidget);
     await tester.tap(row);
     await tester.pumpAndSettle();

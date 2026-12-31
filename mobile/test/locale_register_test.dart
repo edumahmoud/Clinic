@@ -22,7 +22,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(harness.locale.tag, 'ar');
-    expect(find.text('لا توجد خطة علاج بعد'), findsOneWidget);
+    expect(find.text('لا توجد متابعة بعد'), findsOneWidget);
   });
 
   testWidgets('فصحى reads the standard sentence for the same screen', (
@@ -34,8 +34,8 @@ void main() {
     await tester.pumpWidget(harness.screen(const MyPlanPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('لا توجد خطة علاج بعد'), findsOneWidget);
-    expect(find.text('مفيش خطة علاج لسه'), findsNothing);
+    expect(find.text('لا توجد متابعة بعد'), findsOneWidget);
+    expect(find.text('مفيش متابعة لسه'), findsNothing);
   });
 
   testWidgets('the language switch offers فصحى and English, and keeps the choice', (

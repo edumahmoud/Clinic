@@ -7,11 +7,16 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../models/appointment.dart';
 
-/// «خطتي»: the doctor's plan, read from the patient's own side.
+/// «المتابعة»: the day the doctor asked the patient to come back.
 ///
-/// What the doctor planned, what it costs, what has been paid and what is
-/// still owed, and the visits booked against each item. Nothing here is
-/// edited: the clinic writes the plan, the patient reads it.
+/// The doctor decides the day and says why; the call centre turns it into a
+/// booking. The patient reads it here - the day, the doctor and the doctor's own
+/// words - and nothing is edited from this side.
+///
+/// This screen used to draw the treatment plan, which the patient could not act
+/// on and the clinic could not see them read. The follow-up is the thing the
+/// doctor actually asks for at the end of a visit, so this is what the screen
+/// carries now.
 class MyPlanPage extends StatefulWidget {
   const MyPlanPage({super.key});
 
@@ -23,7 +28,7 @@ class _MyPlanPageState extends State<MyPlanPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
-  List<TreatmentPlan> _plans = const <TreatmentPlan>[];
+  List<Appointment> _visits = const <Appointment>[];
 
   @override
   void didChangeDependencies() {
@@ -41,12 +46,25 @@ class _MyPlanPageState extends State<MyPlanPage> {
     });
     final scope = AppScope.of(context);
     try {
-      final plans = await scope.appointments.treatmentPlans();
+      // Both lists: the doctor's ask rides on the visit it was written at, and
+      // that visit is history the moment it is over.
+      final upcoming = await scope.appointments.list();
+      final past = await scope.appointments.list(past: true);
       if (!mounted) {
         return;
       }
+      // Keyed by the visit: the two lists are two scopes of one endpoint, so a
+      // visit that answered in both is one visit, not two rows.
+      final asked = <String, Appointment>{
+        for (final visit in <Appointment>[
+          ...upcoming.value,
+          ...past.value,
+        ])
+          if (visit.followUp != null) visit.id: visit,
+      }.values.toList()
+        ..sort((a, b) => a.followUp!.dueOn.compareTo(b.followUp!.dueOn));
       setState(() {
-        _plans = plans;
+        _visits = asked;
         _loading = false;
       });
     } catch (error) {
@@ -73,7 +91,7 @@ class _MyPlanPageState extends State<MyPlanPage> {
             ? const LoadingView(rows: 3)
             : _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : _plans.isEmpty
+            : _visits.isEmpty
             ? _Empty(onRefresh: _load)
             : RefreshIndicator(
                 onRefresh: _load,
@@ -94,9 +112,9 @@ class _MyPlanPageState extends State<MyPlanPage> {
                         color: AppColors.muted,
                       ),
                     ),
-                    for (final TreatmentPlan plan in _plans) ...<Widget>[
+                    for (final Appointment visit in _visits) ...<Widget>[
                       const SizedBox(height: AppSpacing.lg),
-                      _PlanCard(plan: plan, locale: locale),
+                      _FollowUpCard(visit: visit, locale: locale),
                     ],
                   ],
                 ),
@@ -123,7 +141,7 @@ class _Empty extends StatelessWidget {
         children: <Widget>[
           const SizedBox(height: 60),
           EmptyView(
-            icon: Icons.assignment_outlined,
+            icon: Icons.event_repeat_outlined,
             title: l10n.t('plan.empty'),
             body: l10n.t('plan.emptyBody'),
           ),
@@ -133,15 +151,18 @@ class _Empty extends StatelessWidget {
   }
 }
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.plan, required this.locale});
+/// One ask: the day, who asked, and what he said about it.
+class _FollowUpCard extends StatelessWidget {
+  const _FollowUpCard({required this.visit, required this.locale});
 
-  final TreatmentPlan plan;
+  final Appointment visit;
   final String locale;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final FollowUp ask = visit.followUp!;
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -154,235 +175,34 @@ class _PlanCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              // "البنود ٣" reads right to left; "3 items" reads the other way.
-              if (Directionality.of(context) == TextDirection.ltr) ...<Widget>[
-                _Count(value: plan.items.length),
-                const SizedBox(width: 6),
-                _ItemsLabel(),
-              ] else ...<Widget>[
-                _ItemsLabel(),
-                const SizedBox(width: 6),
-                _Count(value: plan.items.length),
-              ],
+              Text(
+                l10n.t('followUp.due'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                formatDay(ask.dueOn, locale),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
+              ),
               const Spacer(),
-              _Pill(status: plan.status),
+              _Pill(label: l10n.t('followUp.state.${ask.state}')),
             ],
           ),
-          if (plan.openedAt != null)
-            _Line(
-              label: l10n.t('plan.opened'),
-              value: formatDay(plan.openedAt!, locale),
-            ),
-          if ((plan.doctorName ?? '').isNotEmpty)
-            _Line(label: l10n.t('plan.doctor'), value: plan.doctorName!),
-          if ((plan.branchName ?? '').isNotEmpty)
-            _Line(label: l10n.t('plan.branch'), value: plan.branchName!),
-          if ((plan.notes ?? '').isNotEmpty) ...<Widget>[
+          if ((visit.doctorName ?? '').isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              plan.notes!,
-              style: const TextStyle(fontSize: 12, height: 1.5),
-            ),
+            _Line(label: l10n.t('plan.doctor'), value: visit.doctorName!),
           ],
-          for (final TreatmentPlanItem item in plan.items) ...<Widget>[
-            const SizedBox(height: AppSpacing.md),
-            _ItemCard(item: item, locale: locale),
+          if ((ask.note ?? '').isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _Line(label: l10n.t('followUp.note'), value: ask.note!),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ItemsLabel extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      L10n.of(context).t('plan.items'),
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-    );
-  }
-}
-
-class _Count extends StatelessWidget {
-  const _Count({required this.value});
-
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      L10n.of(context).t('plan.count', <String, Object?>{'count': value}),
-      style: const TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: AppColors.muted,
-      ),
-    );
-  }
-}
-
-class _ItemCard extends StatelessWidget {
-  const _ItemCard({required this.item, required this.locale});
-
-  final TreatmentPlanItem item;
-  final String locale;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final PaymentObligation? obligation = item.obligation;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm + 2,
-        AppSpacing.md,
-        AppSpacing.sm + 2,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  item.name(locale),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              _Pill(status: item.status),
-            ],
-          ),
-          if ((item.toothArea ?? '').isNotEmpty)
-            _Line(label: l10n.t('plan.tooth'), value: item.toothArea!),
-          _Line(
-            label: l10n.t('plan.sessions'),
-            value: l10n.t('plan.count', <String, Object?>{
-              'count': item.sessions,
-            }),
-          ),
-          // How far the plan has got, read from the visits the item carries: the
-          // counter the console shows is the same count over the same visits.
-          _Line(
-            label: l10n.t('plan.done'),
-            value: l10n.t('plan.doneOf', <String, Object?>{
-              'done': item.visits
-                  .where((PlanVisit visit) => visit.status == 'completed')
-                  .length,
-              'total': item.sessions,
-            }),
-          ),
-          _Line(
-            label: l10n.t('plan.price'),
-            value: formatMoney(item.priceMinor, item.currency, locale),
-          ),
-          // The ledger's own figures: what is due, what was taken, what is
-          // left. A voided item owes nothing, so it carries no numbers.
-          if (obligation != null && !obligation.isVoid) ...<Widget>[
-            _Line(
-              label: l10n.t('payment.required'),
-              value: formatMoney(
-                obligation.amountMinor,
-                obligation.currency,
-                locale,
-              ),
-            ),
-            _Line(
-              label: l10n.t('payment.paid'),
-              value: formatMoney(
-                obligation.paidMinor,
-                obligation.currency,
-                locale,
-              ),
-            ),
-            _Line(
-              label: l10n.t('payment.remaining'),
-              value: formatMoney(
-                obligation.remainingMinor,
-                obligation.currency,
-                locale,
-              ),
-            ),
-            if (obligation.remainingMinor == 0)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(
-                      Icons.verified_outlined,
-                      size: 15,
-                      color: AppColors.tealDark,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      l10n.t('payment.settled'),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.tealDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            l10n.t('plan.visits'),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
-            ),
-          ),
-          if (item.visits.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                l10n.t('plan.noVisits'),
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            )
-          else
-            for (final PlanVisit visit in item.visits)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(
-                      Icons.event_outlined,
-                      size: 15,
-                      color: AppColors.muted,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        '${formatDayMonth(visit.startsAt, locale)}'
-                        ' · ${formatTime(visit.startsAt, locale)}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    if ((visit.status ?? '').isNotEmpty)
-                      Text(
-                        l10n.status(visit.status!),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
         ],
       ),
     );
@@ -390,38 +210,24 @@ class _ItemCard extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.status});
+  const _Pill({required this.label});
 
-  final String status;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final bool dropped = status.startsWith('cancelled');
-    final bool finished = status == 'completed';
-    final Color background = dropped
-        ? AppColors.dangerSoft
-        : finished
-        ? AppColors.background
-        : AppColors.primarySoft;
-    final Color foreground = dropped
-        ? AppColors.danger
-        : finished
-        ? AppColors.muted
-        : AppColors.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: background,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: finished ? Border.all(color: AppColors.border) : null,
       ),
       child: Text(
-        l10n.status(status),
-        style: TextStyle(
+        label,
+        style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: foreground,
+          color: AppColors.mutedStrong,
         ),
       ),
     );
@@ -436,29 +242,27 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(
-            width: 104,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 90,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: AppColors.text,
             ),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
