@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { bookingHref as bookingHrefRule } from "./follow-up-link.js";
 import { send } from "./centre";
 
 /**
@@ -175,13 +176,9 @@ export const markBooked = async (
 ): Promise<unknown> =>
   send(`providers/${providerId}/follow-ups/${followUpId}/booked`, "POST", { appointment_id: appointmentId });
 
-/** The booking screen, opened on the person and the service the doctor asked for. */
-export const bookingHref = (followUp: FollowUp): string => {
-  const query = new URLSearchParams({ patient: followUp.patientId });
-  if (followUp.offeringId !== null && followUp.offeringId !== "") query.set("offering", followUp.offeringId);
-
-  return `/app/book?${query.toString()}`;
-};
+/** The booking screen, opened on the person, the service and the row it answers. */
+export const bookingHref = (followUp: FollowUp): string =>
+  bookingHrefRule({ id: followUp.id, patientId: followUp.patientId, offeringId: followUp.offeringId });
 
 /** A number the phone line can tap, or null when the row carries none. */
 export const telHref = (phone: string | null): string | null => {
