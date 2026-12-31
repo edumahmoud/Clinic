@@ -36,6 +36,8 @@ final class ProviderFollowUpController extends Controller
                 $provider,
                 is_string($state) && $state !== '' ? $state : null,
                 is_string($branch) && $branch !== '' ? $branch : null,
+                // Whose screen this is: the row says whether this reader holds it.
+                $this->user($request),
             ),
         ]);
     }
@@ -60,6 +62,26 @@ final class ProviderFollowUpController extends Controller
                 $this->user($request),
             ),
             201,
+        ));
+    }
+
+    /**
+     * Taking the row, and giving it back.
+     *
+     * The queue is the `calls` grant's, and so is taking from it: an employee who may
+     * work the list may take a row, and the row is his until he gives it back.
+     */
+    public function claim(Request $request, string $provider, string $followUp): JsonResponse
+    {
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->followUps->claim($provider, $followUp, $this->user($request)),
+        ));
+    }
+
+    public function releaseClaim(Request $request, string $provider, string $followUp): JsonResponse
+    {
+        return $this->attempt(fn (): JsonResponse => response()->json(
+            $this->followUps->release($provider, $followUp, $this->user($request)),
         ));
     }
 

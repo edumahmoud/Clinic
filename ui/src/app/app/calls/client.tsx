@@ -20,6 +20,7 @@ import { decideMove, moveTimes, useMoveRequests } from "@/lib/reschedule";
 import {
   bookingHref,
   cancelFollowUp,
+  claimFollowUp,
   telHref,
   useFollowUps,
   type FollowUp,
@@ -250,8 +251,19 @@ export default function CallsPage() {
       }));
   }, [rowsOfDay]);
 
-  // A follow-up is owed for a day, so it belongs to that day's view and to no other.
-  const dayFollowUps = followUps.followUps.filter((entry) => entry.dueOn === day);
+  // A follow-up is owed for a day, so it belongs to that day's view and to no other, and
+  // it answers the same chips the bookings do: the pool, my list, or one employee's.
+  const dayFollowUps = followUps.followUps
+    .filter((entry) => entry.dueOn === day)
+    .filter((entry) => {
+      const mine = entry.claimedByMe;
+
+      if (holder === "all") return true;
+      if (holder === "mine") return mine;
+      if (holder === "free") return entry.claimedByUserId === null;
+
+      return entry.claimedByName === holder;
+    });
 
   // One queue, two kinds of row. A follow-up is a booking request the doctor made at the
   // end of a visit: it arrives here like any other row, carries a «متابعة» tag, and leaves
@@ -289,8 +301,28 @@ export default function CallsPage() {
   // A follow-up row: the same list, the same day headings, the same first stage a fresh
   // booking shows. The tag is the only thing that says where it came from - the doctor set
   // the day at the end of a visit, and from here on it is worked like any other row.
+  const takeFollowUp = async (followUp: FollowUp): Promise<void> => {
+    if (providerId === null) return;
+
+    setFollowUpBusy(followUp.id);
+    try {
+      await claimFollowUp(providerId, followUp.id);
+      toast("تم استلام المتابعة", `${followUp.patientName} — بقت في قائمتك`, "success");
+      // The row just taken is the one being worked next: the screen moves to the list it
+      // landed on, so it does not vanish from under the person who took it.
+      setHolder("mine");
+      followUps.reload();
+    } catch {
+      toast("لم تُستلم", "سبقك موظف آخر إلى هذه المتابعة. حُدِّثت القائمة.", "warning");
+      followUps.reload();
+    } finally {
+      setFollowUpBusy(null);
+    }
+  };
+
   const followUpRow = (followUp: FollowUp): ReactElement => {
     const phone = telHref(followUp.patientPhone);
+    const heldByOther = followUp.claimedByUserId !== null && !followUp.claimedByMe;
 
     return (
       <div key={followUp.id} className="flex min-h-11 flex-wrap items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
@@ -316,26 +348,51 @@ export default function CallsPage() {
         </span>
         {/* The queue's own first stage, in the queue's own words: the word a booking
             nobody has rung yet carries. The tag above is what says it is a follow-up. */}
-        <span className="w-[96px] shrink-0 text-[12px] text-[var(--muted)]">{CONFIRMATION_LABEL.booked}</span>
-        <span className="w-[112px] shrink-0 text-[12px] text-[var(--muted)]">—</span>
-        <span className="flex w-[188px] shrink-0 items-center justify-end gap-3">
-          <Link
-            href={bookingHref(followUp)}
-            className="whitespace-nowrap text-[12px] font-semibold text-[var(--brand)] hover:underline"
-          >
-            احجز
-          </Link>
-          <button
-            type="button"
-            disabled={followUpBusy === followUp.id}
-            onClick={() => {
-              setCancelling(cancelling === followUp.id ? null : followUp.id);
-              setCancelReason("");
-            }}
-            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-          >
-            إلغاء
-          </button>
+        <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
+          {CONFIRMATION_LABEL.booked}
+        </span>
+        {/* Who holds the row: the same fact the booking rows above carry, in the same
+            words. A follow-up nobody has taken is in the pool like any other call. */}
+        <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${followUp.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
+          {followUp.claimedByMe ? "في قائمتك" : heldByOther ? followUp.claimedByName || "موظف آخر" : "متاحة"}
+        </span>
+        <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
+          {heldByOther ? (
+            <span className="truncate text-[12px] text-[var(--muted)]">مع {followUp.claimedByName || "موظف آخر"}</span>
+          ) : !followUp.claimedByMe ? (
+            // The queue's own answer, exactly as it is for a booking: استلام first.
+            <button
+              type="button"
+              disabled={followUpBusy === followUp.id}
+              onClick={() => void takeFollowUp(followUp)}
+              className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+            >
+              استلام
+            </button>
+          ) : (
+            <>
+              {/* Confirming a follow-up is the ordinary booking flow: the employee picks
+                  the time with the patient on the call, and the visit it makes answers
+                  this row. */}
+              <Link
+                href={bookingHref(followUp)}
+                className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+              >
+                تأكيد
+              </Link>
+              <button
+                type="button"
+                disabled={followUpBusy === followUp.id}
+                onClick={() => {
+                  setCancelling(cancelling === followUp.id ? null : followUp.id);
+                  setCancelReason("");
+                }}
+                className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+              >
+                إلغاء
+              </button>
+            </>
+          )}
         </span>
         {cancelling !== followUp.id ? null : (
           <div className="flex w-full flex-wrap items-center gap-2 pb-1">

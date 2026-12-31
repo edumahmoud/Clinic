@@ -10,8 +10,10 @@ import { send } from "./centre";
  * acts by two people, so a follow-up is not a booking: it holds no slot and no price, and
  * it stays on this list until somebody books it or says why the patient is not coming.
  *
- * The three words on the row are the owner's own: منتظرة، اتكلمنا، اتحجزت — and ملغاة for
- * a row that was dropped with a reason.
+ * It is worked in the same queue a booking is: one employee takes the row, rings the
+ * patient, and books the visit with them on the call. Nothing here is a stage of its own
+ * any more - the row carries who holds it and where it has got to, and the queue's own
+ * words say the rest.
  */
 export type FollowUpState = "pending" | "contacted" | "booked" | "cancelled";
 
@@ -46,6 +48,10 @@ export interface FollowUp {
   reference: string | null;
   visitAt: string | null;
   contactedAt: string | null;
+  /** Who took the row, if anybody: the queue is worked by one employee per patient. */
+  claimedByUserId: string | null;
+  claimedByName: string | null;
+  claimedByMe: boolean;
   bookedAppointmentId: string | null;
   cancelReason: string | null;
 }
@@ -65,6 +71,9 @@ interface ApiRow {
   booking_reference: string | null;
   visit_starts_at: string | null;
   contacted_at: string | null;
+  claimed_by_user_id: string | null;
+  claimed_by_name: string | null;
+  claimed_by_me: boolean;
   booked_appointment_id: string | null;
   cancel_reason: string | null;
 }
@@ -84,6 +93,9 @@ const toFollowUp = (row: ApiRow): FollowUp => ({
   reference: row.booking_reference,
   visitAt: row.visit_starts_at,
   contactedAt: row.contacted_at,
+  claimedByUserId: row.claimed_by_user_id,
+  claimedByName: row.claimed_by_name,
+  claimedByMe: row.claimed_by_me === true,
   bookedAppointmentId: row.booked_appointment_id,
   cancelReason: row.cancel_reason,
 });
@@ -143,6 +155,12 @@ export function useFollowUps(
 
 /** «اتكلمنا»: somebody rang the patient. The day is not settled by the call, only that it happened. */
 /** «إلغاء»: the patient is not coming, and the reason is kept on the row. */
+export const claimFollowUp = async (providerId: string, followUpId: string): Promise<unknown> =>
+  send(`providers/${providerId}/follow-ups/${followUpId}/claim`, "POST");
+
+export const releaseFollowUp = async (providerId: string, followUpId: string): Promise<unknown> =>
+  send(`providers/${providerId}/follow-ups/${followUpId}/claim`, "DELETE");
+
 export const cancelFollowUp = async (
   providerId: string,
   followUpId: string,

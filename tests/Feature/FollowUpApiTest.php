@@ -182,6 +182,34 @@ final class FollowUpApiTest extends TestCase
         $this->assertSame($followUp, (string) $queue->json('data.0.id'));
     }
 
+    public function test_the_row_is_taken_by_one_employee_and_can_be_given_back(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $followUp = (string) $this->postJson($this->writePath($context), ['due_on' => now()->addDays(3)->format('Y-m-d')])
+            ->assertCreated()
+            ->json('id');
+
+        $first = $this->supervisorFor($context['provider']);
+        $this->authenticate($first);
+        $this->postJson($this->queuePath($context, $followUp, 'claim'))
+            ->assertOk()
+            ->assertJsonPath('claimed_by_user_id', $first);
+
+        // The row is his: a second employee is refused rather than silently stealing it.
+        $second = $this->supervisorFor($context['provider']);
+        $this->authenticate($second);
+        $this->postJson($this->queuePath($context, $followUp, 'claim'))->assertStatus(409);
+
+        // Giving it back is the holder's, and only his.
+        $this->deleteJson($this->queuePath($context, $followUp, 'claim'))->assertStatus(403);
+
+        $this->authenticate($first);
+        $this->deleteJson($this->queuePath($context, $followUp, 'claim'))
+            ->assertOk()
+            ->assertJsonPath('claimed_by_user_id', null);
+    }
+
     public function test_the_booking_is_recorded_on_the_row(): void
     {
         $context = $this->context();
