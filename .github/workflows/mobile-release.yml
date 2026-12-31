@@ -52,6 +52,23 @@ on:
         required: false
         default: false
         type: boolean
+      # Which CPUs the universal APK carries. Empty keeps every target Flutter
+      # builds, x86_64 included, which is a third of the file and a chip no phone
+      # in the clinic has. `android-arm,android-arm64` is a universal APK for
+      # phones only - one file that installs on either chip and about ten
+      # megabytes smaller.
+      target_platforms:
+        description: 'CPU targets for the universal APK, e.g. android-arm,android-arm64 (empty keeps all)'
+        required: false
+        default: ''
+        type: string
+      # Beside the universal APK, build and publish the arm64-v8a split too: it is
+      # the file whose install is proven on the 64-bit phone's own architecture.
+      also_arm64_split:
+        description: 'Also build and publish the arm64-v8a split APK beside the universal one'
+        required: false
+        default: false
+        type: boolean
       # The centre's own mark, as a file in this repository. It becomes the launcher
       # icon - the one thing about a centre that cannot come from the API, because the
       # phone draws it before the app runs - and the picture the splash falls back to.
@@ -204,6 +221,8 @@ jobs:
         env:
           API_BASE_URL: ${{ inputs.api_base_url }}
           SPLIT_PER_ABI: ${{ inputs.split_per_abi }}
+          TARGET_PLATFORMS: ${{ inputs.target_platforms }}
+          ALSO_ARM64_SPLIT: ${{ inputs.also_arm64_split }}
           CENTRE_PROVIDER_ID: ${{ inputs.centre_provider_id }}
           CENTRE_ICON: ${{ inputs.centre_icon }}
           CENTRE_ICON_FOREGROUND: ${{ inputs.centre_icon_foreground }}
@@ -397,11 +416,25 @@ jobs:
           if [ "${SPLIT_PER_ABI}" = "true" ]; then
             split+=(--split-per-abi)
           fi
-          if [ -n "${API_BASE_URL}" ]; then
-            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" --dart-define=API_BASE_URL="${API_BASE_URL}" "${defines[@]}" "${signing[@]}" "${split[@]}"
-          else
-            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${defines[@]}" "${signing[@]}" "${split[@]}"
+          # Which chips the universal APK carries. Empty is Flutter's own default.
+          chips=()
+          if [ -n "${TARGET_PLATFORMS}" ]; then
+            chips+=(--target-platform "${TARGET_PLATFORMS}")
           fi
+          # The debug information goes to its own directory instead of the APK.
+          symbols=(--split-debug-info=build/debug-symbols)
+          extra=()
+          if [ -n "${API_BASE_URL}" ]; then
+            extra+=(--dart-define=API_BASE_URL="${API_BASE_URL}")
+          fi
+
+          # The arm64 split first, when asked: the universal build below leaves
+          # it in place, and a phone installs it without carrying a second chip.
+          if [ "${ALSO_ARM64_SPLIT}" = "true" ]; then
+            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" --split-per-abi --target-platform android-arm64 "${symbols[@]}"
+          fi
+
+          flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" "${split[@]}" "${chips[@]}" "${symbols[@]}"
 
       # The build passing only proves the plugin found an entry. What makes push work is
       # that the app id baked into the build belongs to the Firebase project's Android
@@ -462,6 +495,7 @@ jobs:
         id: apk
         env:
           SPLIT_PER_ABI: ${{ inputs.split_per_abi }}
+          ALSO_ARM64_SPLIT: ${{ inputs.also_arm64_split }}
         run: |
           set -euo pipefail
           version=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
@@ -495,6 +529,14 @@ jobs:
             cp "${source_apk}" "${target}"
             echo "Built ${target} ($(stat -c %s "${target}") bytes, sha256 $(sha256sum "${target}" | cut -d' ' -f1))"
             files="${target}"
+            # The 64-bit file the phone's own chip installs, beside the universal
+            # one: two files, one for any phone and one for his.
+            if [ "${ALSO_ARM64_SPLIT}" = "true" ] && [ -f "${out}/app-arm64-v8a-release.apk" ]; then
+              arm64="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
+              cp "${out}/app-arm64-v8a-release.apk" "${arm64}"
+              echo "Built ${arm64} ($(stat -c %s "${arm64}") bytes, sha256 $(sha256sum "${arm64}" | cut -d' ' -f1))"
+              files="${files} ${arm64}"
+            fi
           fi
           echo "paths=${files# }" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
