@@ -589,6 +589,15 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/follow-ups', [ProviderFollowUpController::class, 'index'])
                 ->middleware('provider.capability:calls')
                 ->name('providers.follow-ups.index');
+            // The row is taken the way a call is taken: explicitly, by one person, and
+            // it can be given back. Two employees ringing the same patient is the thing
+            // this prevents, and it is the same rule the calls queue already keeps.
+            Route::post('providers/{provider}/follow-ups/{followUp}/claim', [ProviderFollowUpController::class, 'claim'])
+                ->middleware(['provider.capability:calls', 'throttle:30,1'])
+                ->name('providers.follow-ups.claim');
+            Route::delete('providers/{provider}/follow-ups/{followUp}/claim', [ProviderFollowUpController::class, 'releaseClaim'])
+                ->middleware(['provider.capability:calls', 'throttle:30,1'])
+                ->name('providers.follow-ups.claim.release');
             // Dropping it is the queue's own act too, and whoever carries the queue
             // carries this: the call centre and the desk that books.
             Route::post('providers/{provider}/follow-ups/{followUp}/cancelled', [ProviderFollowUpController::class, 'cancelled'])

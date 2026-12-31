@@ -107,6 +107,10 @@ final class FollowUps
                     'state' => self::PENDING,
                     'contacted_at' => null,
                     'contacted_by_user_id' => null,
+                    // The doctor moved the day: whoever held the row agreed a day that
+                    // is no longer the day, so the row goes back to the pool.
+                    'claimed_by_user_id' => null,
+                    'claimed_at' => null,
                     'updated_at' => $now,
                 ]);
 
@@ -169,7 +173,7 @@ final class FollowUps
      *
      * @return array<int, array<string, mixed>>
      */
-    public function queue(string $providerId, ?string $state = null, ?string $branchId = null): array
+    public function queue(string $providerId, ?string $state = null, ?string $branchId = null, ?string $viewerId = null): array
     {
         $states = $state === null ? self::OPEN : [$state];
 
@@ -181,6 +185,7 @@ final class FollowUps
             ->leftJoin('users as pu', 'pu.id', '=', 'p.user_id')
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'f.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+            ->leftJoin('users as cu', 'cu.id', '=', 'f.claimed_by_user_id')
             ->where('f.provider_id', $providerId)
             ->whereIn('f.state', $states)
             ->when($branchId !== null, static fn ($query) => $query->where('a.branch_id', $branchId))
@@ -196,6 +201,8 @@ final class FollowUps
                 'f.state',
                 'f.cancel_reason',
                 'f.contacted_at',
+                'f.claimed_by_user_id',
+                'f.claimed_at',
                 'f.booked_appointment_id',
                 'f.booked_at',
                 'f.created_at',
@@ -208,9 +215,10 @@ final class FollowUps
                 'p.phone as patient_phone',
                 'pu.phone as account_phone',
                 'du.name as doctor_name',
+                'cu.name as claimed_by_name',
             ]);
 
-        return $rows->map(static function (object $row): array {
+        return $rows->map(static function (object $row) use ($viewerId): array {
             /** @var array<string, mixed> $out */
             $out = (array) $row;
 
@@ -218,6 +226,12 @@ final class FollowUps
             // patient row carries none - a row with no number is a row nobody can work.
             $out['patient_phone'] = $out['patient_phone'] ?: $out['account_phone'];
             unset($out['account_phone']);
+
+            // The row says whether this reader holds it, so the screen does not have to
+            // guess who it is looking at.
+            $out['claimed_by_me'] = $out['claimed_by_user_id'] !== null
+                && $viewerId !== null
+                && (string) $out['claimed_by_user_id'] === $viewerId;
 
             return $out;
         })->values()->all();
@@ -300,6 +314,74 @@ final class FollowUps
                 'booked_appointment_id' => $appointmentId,
                 'booked_at' => now(),
                 'booked_by_user_id' => $actorId,
+                'updated_at' => now(),
+            ]);
+
+            return $this->row($providerId, $followUpId);
+        });
+    }
+
+    /**
+     * The employee takes the row: from here it is his to ring, and nobody else's.
+     *
+     * The same rule the calls queue keeps for a booking: taking is explicit, taking a row
+     * somebody else holds is refused rather than stolen, and taking your own again is the
+     * same fact and changes nothing.
+     *
+     * @return array<string, mixed>
+     */
+    public function claim(string $providerId, string $followUpId, string $actorId): array
+    {
+        return DB::transaction(function () use ($providerId, $followUpId, $actorId): array {
+            $row = $this->lock($providerId, $followUpId);
+
+            if (in_array((string) $row['state'], [self::BOOKED, self::CANCELLED], true)) {
+                throw new MedicalRefused('follow_up_closed', 409);
+            }
+
+            $owner = $row['claimed_by_user_id'] === null ? null : (string) $row['claimed_by_user_id'];
+
+            if ($owner === $actorId) {
+                return $row;
+            }
+
+            if ($owner !== null) {
+                throw new MedicalRefused('follow_up_already_claimed', 409);
+            }
+
+            DB::table('follow_ups')->where('id', $followUpId)->update([
+                'claimed_by_user_id' => $actorId,
+                'claimed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $this->row($providerId, $followUpId);
+        });
+    }
+
+    /**
+     * The holder gives the row back to the pool - because he has gone home, or because
+     * the patient asked to be rung later.
+     *
+     * @return array<string, mixed>
+     */
+    public function release(string $providerId, string $followUpId, string $actorId): array
+    {
+        return DB::transaction(function () use ($providerId, $followUpId, $actorId): array {
+            $row = $this->lock($providerId, $followUpId);
+            $owner = $row['claimed_by_user_id'] === null ? null : (string) $row['claimed_by_user_id'];
+
+            if ($owner === null) {
+                return $row;
+            }
+
+            if ($owner !== $actorId) {
+                throw new MedicalRefused('not_the_holder', 403);
+            }
+
+            DB::table('follow_ups')->where('id', $followUpId)->update([
+                'claimed_by_user_id' => null,
+                'claimed_at' => null,
                 'updated_at' => now(),
             ]);
 

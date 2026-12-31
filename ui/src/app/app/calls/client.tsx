@@ -11,7 +11,7 @@ import { canTransition } from "@/lib/permissions";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
-import { dayHeading, dayLabel, money, time12 } from "@/lib/format";
+import { dayLabel, money, time12 } from "@/lib/format";
 import { worksCalls } from "@/lib/permissions";
 import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
@@ -20,6 +20,7 @@ import { decideMove, moveTimes, useMoveRequests } from "@/lib/reschedule";
 import {
   bookingHref,
   cancelFollowUp,
+  claimFollowUp,
   telHref,
   useFollowUps,
   type FollowUp,
@@ -126,7 +127,12 @@ export default function CallsPage() {
   // person moves the day themselves, so the right one is chosen the moment the session
   // says who is looking.
   const today = todayInBranch();
+  // One day at a time, and it opens on today: the queue used to stack every day that
+  // still owed a call under the last one, which buried today's work under next month's.
+  // The control is the one the appointments board already uses, so the two screens move
+  // between days the same way.
   const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const day = pickedDay ?? today;
   const [busy, setBusy] = useState<string | null>(null);
   // The filter over one list: everything, the calls nobody holds, or one employee's load.
   // The screen opens on the calls nobody holds: that is the work waiting, and it is the
@@ -212,14 +218,15 @@ export default function CallsPage() {
       .sort((left, right) => right.count - left.count);
   }, [visible, manager, profile]);
 
-  const rows =
+  const rowsOfDay = (
     holder === "all"
       ? visible
       : holder === "mine"
         ? mine
         : holder === "free"
           ? queue
-          : visible.filter((visit) => visit.ownerName === holder);
+          : visible.filter((visit) => visit.ownerName === holder)
+  ).filter((visit) => visit.date === day);
 
   // A call owed is owed for a day, and the queue now holds days other than this one: the
   // reader's timetable is drawn per day, so a booking for January is never laid on this
@@ -227,7 +234,7 @@ export default function CallsPage() {
   const dayGroups = useMemo(() => {
     const byDay = new Map<string, Visit[]>();
 
-    for (const visit of rows) {
+    for (const visit of rowsOfDay) {
       const held = byDay.get(visit.date);
 
       if (held === undefined) byDay.set(visit.date, [visit]);
@@ -242,7 +249,21 @@ export default function CallsPage() {
         date,
         visits: [...visits].sort((left, right) => left.time.localeCompare(right.time)),
       }));
-  }, [rows]);
+  }, [rowsOfDay]);
+
+  // A follow-up is owed for a day, so it belongs to that day's view and to no other, and
+  // it answers the same chips the bookings do: the pool, my list, or one employee's.
+  const dayFollowUps = followUps.followUps
+    .filter((entry) => entry.dueOn === day)
+    .filter((entry) => {
+      const mine = entry.claimedByMe;
+
+      if (holder === "all") return true;
+      if (holder === "mine") return mine;
+      if (holder === "free") return entry.claimedByUserId === null;
+
+      return entry.claimedByName === holder;
+    });
 
   // One queue, two kinds of row. A follow-up is a booking request the doctor made at the
   // end of a visit: it arrives here like any other row, carries a «متابعة» tag, and leaves
@@ -253,8 +274,8 @@ export default function CallsPage() {
       | { kind: "followUp"; date: string; time: string; followUp: FollowUp };
 
     const merged: QueueRow[] = [
-      ...rows.map((visit) => ({ kind: "visit" as const, date: visit.date, time: visit.time, visit })),
-      ...followUps.followUps.map((followUp) => ({
+      ...rowsOfDay.map((visit) => ({ kind: "visit" as const, date: visit.date, time: visit.time, visit })),
+      ...dayFollowUps.map((followUp) => ({
         kind: "followUp" as const,
         // A follow-up is owed for a day, not a time: it opens its day.
         date: followUp.dueOn,
@@ -275,13 +296,33 @@ export default function CallsPage() {
     return [...byDay.entries()]
       .sort((left, right) => left[0].localeCompare(right[0]))
       .map(([date, entries]) => ({ date, entries }));
-  }, [rows, followUps.followUps]);
+  }, [rowsOfDay, dayFollowUps]);
 
   // A follow-up row: the same list, the same day headings, the same first stage a fresh
   // booking shows. The tag is the only thing that says where it came from - the doctor set
   // the day at the end of a visit, and from here on it is worked like any other row.
+  const takeFollowUp = async (followUp: FollowUp): Promise<void> => {
+    if (providerId === null) return;
+
+    setFollowUpBusy(followUp.id);
+    try {
+      await claimFollowUp(providerId, followUp.id);
+      toast("تم استلام المتابعة", `${followUp.patientName} — بقت في قائمتك`, "success");
+      // The row just taken is the one being worked next: the screen moves to the list it
+      // landed on, so it does not vanish from under the person who took it.
+      setHolder("mine");
+      followUps.reload();
+    } catch {
+      toast("لم تُستلم", "سبقك موظف آخر إلى هذه المتابعة. حُدِّثت القائمة.", "warning");
+      followUps.reload();
+    } finally {
+      setFollowUpBusy(null);
+    }
+  };
+
   const followUpRow = (followUp: FollowUp): ReactElement => {
     const phone = telHref(followUp.patientPhone);
+    const heldByOther = followUp.claimedByUserId !== null && !followUp.claimedByMe;
 
     return (
       <div key={followUp.id} className="flex min-h-11 flex-wrap items-center gap-3 border-b border-[var(--line-soft)] py-1.5">
@@ -307,26 +348,51 @@ export default function CallsPage() {
         </span>
         {/* The queue's own first stage, in the queue's own words: the word a booking
             nobody has rung yet carries. The tag above is what says it is a follow-up. */}
-        <span className="w-[96px] shrink-0 text-[12px] text-[var(--muted)]">{CONFIRMATION_LABEL.booked}</span>
-        <span className="w-[112px] shrink-0 text-[12px] text-[var(--muted)]">—</span>
-        <span className="flex w-[188px] shrink-0 items-center justify-end gap-3">
-          <Link
-            href={bookingHref(followUp)}
-            className="whitespace-nowrap text-[12px] font-semibold text-[var(--brand)] hover:underline"
-          >
-            احجز
-          </Link>
-          <button
-            type="button"
-            disabled={followUpBusy === followUp.id}
-            onClick={() => {
-              setCancelling(cancelling === followUp.id ? null : followUp.id);
-              setCancelReason("");
-            }}
-            className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
-          >
-            إلغاء
-          </button>
+        <span className="hidden w-[96px] shrink-0 text-[12px] text-[var(--muted)] sm:block">
+          {CONFIRMATION_LABEL.booked}
+        </span>
+        {/* Who holds the row: the same fact the booking rows above carry, in the same
+            words. A follow-up nobody has taken is in the pool like any other call. */}
+        <span className={`hidden w-[112px] shrink-0 truncate text-[12px] sm:block ${followUp.claimedByMe ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>
+          {followUp.claimedByMe ? "في قائمتك" : heldByOther ? followUp.claimedByName || "موظف آخر" : "متاحة"}
+        </span>
+        <span className="flex w-[188px] shrink-0 items-center justify-end gap-2.5">
+          {heldByOther ? (
+            <span className="truncate text-[12px] text-[var(--muted)]">مع {followUp.claimedByName || "موظف آخر"}</span>
+          ) : !followUp.claimedByMe ? (
+            // The queue's own answer, exactly as it is for a booking: استلام first.
+            <button
+              type="button"
+              disabled={followUpBusy === followUp.id}
+              onClick={() => void takeFollowUp(followUp)}
+              className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+            >
+              استلام
+            </button>
+          ) : (
+            <>
+              {/* Confirming a follow-up is the ordinary booking flow: the employee picks
+                  the time with the patient on the call, and the visit it makes answers
+                  this row. */}
+              <Link
+                href={bookingHref(followUp)}
+                className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline"
+              >
+                تأكيد
+              </Link>
+              <button
+                type="button"
+                disabled={followUpBusy === followUp.id}
+                onClick={() => {
+                  setCancelling(cancelling === followUp.id ? null : followUp.id);
+                  setCancelReason("");
+                }}
+                className="whitespace-nowrap text-[12px] font-semibold text-[var(--muted-strong)] hover:underline disabled:opacity-40"
+              >
+                إلغاء
+              </button>
+            </>
+          )}
         </span>
         {cancelling !== followUp.id ? null : (
           <div className="flex w-full flex-wrap items-center gap-2 pb-1">
@@ -487,7 +553,53 @@ export default function CallsPage() {
         {state === "error" ? <span className="ms-auto text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل القائمة</span> : null}
       </div>
 
-      {rows.length === 0 ? (
+
+      {/* Which day this is, said out loud, with the same control the appointments board
+          uses: a board that does not name its day is a board somebody misreads once a
+          week, and two screens that move between days differently are two screens to
+          learn. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setPickedDay(shiftDay(day, -1))}
+          aria-label="اليوم السابق"
+          className="rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
+        >
+          ‹
+        </button>
+        <p className="text-[14px] font-semibold tabular-nums text-[var(--ink)]">{dayLabel(day)}</p>
+        <button
+          type="button"
+          onClick={() => setPickedDay(shiftDay(day, 1))}
+          aria-label="اليوم التالي"
+          className="rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
+        >
+          ›
+        </button>
+        {day === today ? null : (
+          <button
+            type="button"
+            onClick={() => setPickedDay(null)}
+            className="rounded-[4px] px-2 py-1 text-[12px] font-semibold text-[var(--brand)] hover:bg-[var(--wash)]"
+          >
+            اليوم
+          </button>
+        )}
+        <span className="text-[12px] text-[var(--muted)] tabular-nums">
+          {rowsOfDay.length + dayFollowUps.length === 1 ? "صف واحد" : `${rowsOfDay.length + dayFollowUps.length} صفوف`}
+        </span>
+        <input
+          type="date"
+          value={day}
+          onChange={(event) => {
+            if (event.target.value !== "") setPickedDay(event.target.value);
+          }}
+          aria-label="اختر اليوم"
+          className="ms-auto rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] tabular-nums text-[var(--muted-strong)]"
+        />
+      </div>
+
+      {rowsOfDay.length === 0 && dayFollowUps.length === 0 ? (
         <Empty
           icon={<PhoneCall size={13} />}
           title={state === "loading" ? "جارٍ تحميل زيارات اليوم…" : empty}
@@ -506,15 +618,6 @@ export default function CallsPage() {
         <div className="space-y-6">
           {dayGroups.map((group) => (
             <section key={group.date}>
-              <h3 className="mb-2 flex items-baseline gap-2 text-[14px] font-semibold text-[var(--ink)]">
-                <span>
-                  {group.date === today ? "اليوم · " : ""}
-                  {dayHeading(group.date)}
-                </span>
-                <span className="text-[12px] font-normal text-[var(--muted)]">
-                  {group.visits.length === 1 ? "حجز واحد" : `${group.visits.length} حجوزات`}
-                </span>
-              </h3>
               <DayGrid doctors={[]} visits={group.visits} timezone="Africa/Cairo" now={-1} onVisit={(visit) => setSelected(visit)} />
             </section>
           ))}
@@ -537,15 +640,6 @@ export default function CallsPage() {
                   many calls it holds, so a reader knows where one day ends and the next
                   begins without reading the dates off every row. A day with nothing in
                   it is not drawn at all - the list is built from the rows. */}
-              <h3 className="mt-4 mb-1 flex items-baseline gap-2 border-b border-[var(--line)] pb-1 text-[14px] font-semibold text-[var(--ink)]">
-                <span>
-                  {group.date === today ? "اليوم · " : ""}
-                  {dayHeading(group.date)}
-                </span>
-                <span className="text-[12px] font-normal text-[var(--muted)]">
-                  {group.entries.length === 1 ? "صف واحد" : `${group.entries.length} صفوف`}
-                </span>
-              </h3>
               {group.entries.map((entry) => {
                 if (entry.kind === "followUp") return followUpRow(entry.followUp);
                 const visit = entry.visit;
