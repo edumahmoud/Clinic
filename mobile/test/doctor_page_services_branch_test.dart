@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'dart:typed_data';
+
 import 'package:clinicflow/core/clock.dart';
 import 'package:clinicflow/features/booking/ui/day_cards.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
@@ -10,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';
 import 'support/harness.dart';
+import 'support/network_images.dart';
 
 /// The services under the doctor follow the branch above them: a service the
 /// doctor gives at another branch is not one the patient can book here, so the
@@ -57,6 +60,8 @@ Map<String, dynamic> _offering({
   'currency': 'EGP',
   'collection_policy': 'at_clinic',
   'doctor_name': 'د. كريم عطية',
+  // The hero draws the doctor's face when the centre uploaded one.
+  'photo_url': 'https://example.test/karim.jpg',
   'doctor_specialty': 'كشف',
   'status': status,
 };
@@ -121,6 +126,16 @@ Future<CenterDoctor> _open(
   FakeBackend backend, {
   String masalaStatus = 'active',
 }) async {
+  // Every network picture answers with the same photograph, so the golden
+  // carries the face the phone would draw instead of an empty circle.
+  final Uint8List face = File(
+    'test/fixtures/doctor_photo.jpg',
+  ).readAsBytesSync();
+  HttpOverrides.global = ImageHttpOverrides(face);
+  addTearDown(() => HttpOverrides.global = null);
+  imageCache.clear();
+  imageCache.clearLiveImages();
+
   final Harness harness = Harness(backend: backend);
   await harness.signIn();
   await harness.locale.setLocale(const Locale('ar'));
@@ -143,6 +158,17 @@ Future<CenterDoctor> _open(
     ),
   );
   await tester.pumpAndSettle();
+  // A picture decodes off the frame: warm it, then draw the frames that carry
+  // it, or the golden catches an empty circle where the face should be.
+  await tester.runAsync(() async {
+    for (final Element element in find.byType(Image).evaluate()) {
+      final Image image = element.widget as Image;
+      await precacheImage(image.image, element);
+    }
+  });
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
   return doctor;
 }
 
