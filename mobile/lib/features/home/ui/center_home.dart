@@ -583,7 +583,8 @@ class _CenterHomeState extends State<CenterHome> {
 /// centre's lockup on the other.
 ///
 /// It stays on screen when the page scrolls and shrinks as it goes: the lockup
-/// comes down from 64 to 40, the name from 17 to 14.5, and the greeting line
+/// takes 87% of the bar's height (84 on the expanded header, 49 pinned), the name
+/// comes down from 17 to 14.5, and the greeting line
 /// steps out of the way once there is no room for it. The patient asked for it
 /// to stay put rather than leave the screen, so it is pinned, never gone.
 class _HomeHeaderSliver extends StatelessWidget {
@@ -617,7 +618,11 @@ class _HomeHeaderSliver extends StatelessWidget {
               : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
 
           final double barHeight = constraints.maxHeight - status;
-          final double mark = lerpDouble(64, 40, t)!;
+          // The lockup's share of the bar, not a number of its own: the same
+          // proportion holds when the header is expanded and when it is pinned, so
+          // the mark grows with the room the header already has instead of being a
+          // stamp that reads small on one phone and crowds the name on another.
+          final double mark = barHeight * 0.87;
           final double nameSize = lerpDouble(17, 14.5, t)!;
           // The greeting is the first thing to go: a pinned bar has room for
           // the name and the lockup, not for three lines of text.
