@@ -453,15 +453,16 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # The action runs this through /bin/sh, which has no pipefail.
           script: |
-            set -euo pipefail
+            set -eu
             out="mobile/build/app/outputs/flutter-apk"
             apk="${out}/app-x86_64-release.apk"
             [ -f "${apk}" ] || apk="${out}/app-release.apk"
             echo "installing ${apk} ($(stat -c %s "${apk}") bytes)"
             adb install -r -g "${apk}"
             adb shell pm list packages | grep -qx "package:com.clinicflow.itqan"
-            adb shell monkey -p com.clinicflow.itqan -c android.intent.category.LAUNCHER 1 >/dev/null
+            adb shell monkey -p com.clinicflow.itqan -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
             sleep 15
             pid="$(adb shell pidof com.clinicflow.itqan | tr -d '\r')"
             if [ -z "${pid}" ]; then
