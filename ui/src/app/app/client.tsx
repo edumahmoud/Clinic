@@ -320,7 +320,7 @@ const clinicNow = (): string =>
         // nobody could be charged for.
         key: "services",
         title: "أضف خدمة بسعر وحرف",
-        hint: "السعر عشان المكتب يحصّل، والحرف بتبدأ بيه أرقام الحجوزات. بلا الاتنين الطبيب ما ينفعش يتحجز.",
+        hint: "السعر كي تحصّل الاستقبال، والحرف الذي تبدأ به أرقام الحجوزات. بدونهما لا يمكن حجز الطبيب.",
         action: "أضف خدمة",
         href: "/app/services",
         done: catalogue.data.offerings.some((offering) => {
@@ -432,7 +432,7 @@ const clinicNow = (): string =>
         {unrecorded.length === 0 ? null : (
           <section className="mb-4 border-t border-[var(--line)] pt-4">
             <div className="mb-1 flex min-w-0 items-baseline gap-3">
-              <h2 className="shrink-0 text-[15px] font-semibold text-[var(--ink)]">محتاج تسجيل</h2>
+              <h2 className="shrink-0 text-[15px] font-semibold text-[var(--ink)]">بحاجة إلى تسجيل</h2>
               <span className="min-w-0 truncate text-[12px] text-[var(--muted)]">
                 {unrecorded.length} زيارة مرّ وقتها ولم تُسجَّل نتيجتها
               </span>
@@ -838,7 +838,7 @@ const clinicNow = (): string =>
       {/* collect modal */}
       {collecting ? <CollectModal appointment={collecting} onClose={() => setCollecting(null)} /> : null}
 
-      {/* The visit behind «محتاج تسجيل», opened where the strip is: recording the
+      {/* The visit behind «بحاجة إلى تسجيل», opened where the strip is: recording the
           outcome should not cost a trip to another screen. */}
       {openVisit === null ? null : (
         <AppointmentDrawer

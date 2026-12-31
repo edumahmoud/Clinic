@@ -78,7 +78,7 @@ export default function CallsPage() {
       await decideMove(providerId, requestId, decision);
       toast(
         decision === "approve" ? "اتغيّر الموعد" : "مرفوض",
-        decision === "approve" ? "الزيارة اتنقلت والمريض هيوصله الموعد الجديد." : "ميعاد المريض الأصلي زي ما هو.",
+        decision === "approve" ? "نُقلت الزيارة وسيصل المريضَ الموعد الجديد." : "موعد المريض الأصلي كما هو.",
         "success",
       );
       moves.reload();
@@ -104,7 +104,7 @@ export default function CallsPage() {
     // «تمام الالغاء بسبب»: the API refuses a cancellation with no reason, so the screen
     // asks for one before it sends anything.
     if (cancelReason.trim() === "") {
-      toast("السبب مطلوب", "اكتب ليه المتابعة اتلغت.", "warning");
+      toast("السبب مطلوب", "اكتب سبب إلغاء المتابعة.", "warning");
 
       return;
     }
@@ -447,7 +447,7 @@ export default function CallsPage() {
             <input
               value={cancelReason}
               onChange={(event) => setCancelReason(event.target.value)}
-              placeholder="ليه المتابعة اتلغت؟"
+              placeholder="ما سبب إلغاء المتابعة؟"
               className="min-h-9 min-w-48 flex-1 border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]"
             />
             <button
@@ -527,7 +527,7 @@ export default function CallsPage() {
         <section className="mb-5 border border-[var(--line)] bg-[var(--surface)] px-3 py-2">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-[var(--ink)]">طلبات تغيير الموعد</h2>
-            <span className="text-[12px] text-[var(--muted)]">الزيارة ما اتحركتش لحد ما توافق</span>
+            <span className="text-[12px] text-[var(--muted)]">لم تتحرك الزيارة حتى توافق</span>
           </div>
           {moves.requests.map((request) => {
             const times = moveTimes(request);

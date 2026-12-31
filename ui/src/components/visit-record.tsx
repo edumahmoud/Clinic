@@ -180,9 +180,9 @@ export function VisitRecord({
 
               {!visitStarted ? (
                 <div className="border-b border-[var(--line-soft)] py-6">
-                  <p className="text-[14px] font-semibold text-[var(--ink)]">الزيارة لسه مابدأتش</p>
+                  <p className="text-[14px] font-semibold text-[var(--ink)]">لم تبدأ الزيارة بعد</p>
                   <p className="mt-1 text-[12px] text-[var(--muted)]">
-                    الملاحظة والروشتة والمرفقات تُكتب بعد ما الدكتور يبدأ الزيارة — مش قبلها.
+                    تُكتب الملاحظة والروشتة والمرفقات بعد أن يبدأ الطبيب الزيارة — وليس قبلها.
                   </p>
                 </div>
               ) : recordState === "loading" ? (

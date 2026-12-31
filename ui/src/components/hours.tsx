@@ -357,7 +357,7 @@ export function HoursEditor({
                     has before anybody fills it in, and it must say so instead of passing
                     as a day the clinic works. */}
                 {day.windows.length === 0 ? (
-                  <span className="text-[12px] font-semibold text-[var(--alert)]">اليوم مفتوح من غير فترات — مش هيظهر مواعيد</span>
+                  <span className="text-[12px] font-semibold text-[var(--alert)]">اليوم مفتوح بلا فترات — لن تظهر مواعيد</span>
                 ) : null}
 
                 <span className="ms-auto flex items-center gap-3">
