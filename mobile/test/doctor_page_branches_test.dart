@@ -131,11 +131,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The page's own shape: a row of days with the hours inside them, and no
-    // branch heading over them - the branch is chosen in the booking screen.
-    expect(find.text('مركز طامية'), findsNothing);
-    expect(find.text('مركز المسلة'), findsNothing);
+    // The branches sit under the name, and the days below are the chosen
+    // branch's days: Tamiya's single day, not Masala's.
+    expect(find.text('مركز طامية'), findsOneWidget);
+    expect(find.text('مركز المسلة'), findsOneWidget);
     expect(find.byType(DayCards), findsOneWidget);
+    final DayCards cards = tester.widget<DayCards>(find.byType(DayCards));
+    expect(cards.days, hasLength(1));
 
     await expectLater(
       find.byType(DoctorPage),
@@ -167,7 +169,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Pressing the day opens the booking screen on that day's branch.
+    // Another branch: its own days under the same name.
+    await tester.tap(find.text('مركز المسلة').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('٤ يناير'), findsWidgets);
+    expect(find.textContaining('٣ يناير'), findsNothing);
+
+    // Back to Tamiya, then the day opens the booking screen on that branch.
+    await tester.tap(find.text('مركز طامية').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('يناير').first);
     await tester.pumpAndSettle();
     expect(find.text('مركز طامية'), findsWidgets);

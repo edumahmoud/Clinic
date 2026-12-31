@@ -879,9 +879,20 @@ class DoctorPage extends StatefulWidget {
 class _DoctorPageState extends State<DoctorPage> {
   bool _started = false;
   bool _loading = false;
-  Availability? _availability;
-  Offering? _calendarOffering;
   Object? _error;
+
+  /// The doctor's week, branch by branch: each with the service that speaks
+  /// for it there and that branch's calendar. The page shows one of them - the
+  /// branch the patient is looking at - and the days under it are that
+  /// branch's days only.
+  List<_BranchWeek> _weeks = const <_BranchWeek>[];
+  int _chosen = 0;
+
+  _BranchWeek? get _week =>
+      _weeks.isEmpty ? null : _weeks[_chosen.clamp(0, _weeks.length - 1)];
+
+  Availability? get _availability => _week?.availability;
+  Offering? get _calendarOffering => _week?.offering;
 
   @override
   void didChangeDependencies() {
@@ -897,18 +908,51 @@ class _DoctorPageState extends State<DoctorPage> {
     if (offerings.isEmpty) {
       return;
     }
-    final sorted = <Offering>[...offerings]
-      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
+
+    // One week per branch. The API answers availability per offering and an
+    // offering belongs to one branch, so the branches come from the offerings
+    // and each is asked on its own.
+    final Map<String, List<Offering>> byBranch = <String, List<Offering>>{};
+    for (final Offering offering in offerings) {
+      final String key = (offering.branchId ?? offering.branchName ?? '').trim();
+      byBranch.putIfAbsent(key, () => <Offering>[]).add(offering);
+    }
+
     setState(() {
       _loading = true;
       _error = null;
     });
 
-    // The API answers per offering, so the strip is one offering's calendar.
-    // The cheapest speaks first; when it has nothing free the next one does,
-    // rather than showing an empty week under a heading that promises free
-    // days. The three are asked at once: one round trip instead of three in a
-    // row, and the cheapest with a free day is the one shown.
+    final List<_BranchWeek?> answers = await Future.wait(
+      <Future<_BranchWeek?>>[
+        for (final List<Offering> branch in byBranch.values)
+          _readBranch(branch),
+      ],
+    );
+    if (!mounted) {
+      return;
+    }
+    final List<_BranchWeek> found =
+        answers.whereType<_BranchWeek>().toList(growable: false);
+
+    setState(() {
+      _weeks = found;
+      // The branch with something free is the one the page opens on; the
+      // patient changes it with the chips under the name.
+      final int free = found.indexWhere(
+        (_BranchWeek week) => week.days.isNotEmpty,
+      );
+      _chosen = free >= 0 ? free : 0;
+      _error = found.isEmpty ? StateError('availability') : null;
+      _loading = false;
+    });
+  }
+
+  /// One branch's week. The cheapest service there speaks for the branch; when
+  /// it has nothing free the next one does. The services are asked at once.
+  Future<_BranchWeek?> _readBranch(List<Offering> offerings) async {
+    final sorted = <Offering>[...offerings]
+      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
     final List<Offering> asked = sorted.take(3).toList(growable: false);
     final List<Availability?> answers = await Future.wait(
       <Future<Availability?>>[
@@ -919,9 +963,6 @@ class _DoctorPageState extends State<DoctorPage> {
               .catchError((Object _) => null),
       ],
     );
-    if (!mounted) {
-      return;
-    }
 
     Availability? first;
     Availability? chosen;
@@ -937,15 +978,15 @@ class _DoctorPageState extends State<DoctorPage> {
         chosenOffering = asked[i];
       }
     }
-
-    setState(() {
-      _availability = chosen ?? first;
-      _calendarOffering = chosenOffering ?? asked.first;
-      // Nothing came back at all: the screen says so instead of pretending the
-      // doctor is fully booked.
-      _error = first == null ? StateError('availability') : null;
-      _loading = false;
-    });
+    final Availability? answer = chosen ?? first;
+    if (answer == null) {
+      return null;
+    }
+    final Offering offering = chosenOffering ?? asked.first;
+    final String name = (offering.branchName ?? '').trim().isNotEmpty
+        ? offering.branchName!.trim()
+        : (answer.branchName ?? '').trim();
+    return _BranchWeek(name: name, offering: offering, availability: answer);
   }
 
   /// The same service at every branch the doctor gives it at, so the booking
@@ -1029,6 +1070,16 @@ class _DoctorPageState extends State<DoctorPage> {
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate(<Widget>[
+                // The branches under the name: the days below are the chosen
+                // branch's days, and changing it changes the days.
+                if (_weeks.length > 1) ...<Widget>[
+                  _WeekChips(
+                    names: <String>[for (final _BranchWeek w in _weeks) w.name],
+                    chosen: _chosen,
+                    onPick: (int index) => setState(() => _chosen = index),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 Text(l10n.t('booking.freeDays'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
             if (_loading)
@@ -1306,6 +1357,115 @@ class _SearchBox extends StatelessWidget {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.pill),
           borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+}
+
+/// One branch's week on the doctor's page: the place, the service that speaks
+/// for it there, and the calendar the days are drawn from.
+class _BranchWeek {
+  const _BranchWeek({
+    required this.name,
+    required this.offering,
+    required this.availability,
+  });
+
+  final String name;
+  final Offering offering;
+  final Availability availability;
+
+  List<Slot> get slots => availability.slots;
+
+  /// The days this branch has something free on, in order.
+  List<String> get days {
+    final Map<String, List<Slot>> grouped = <String, List<Slot>>{};
+    final DateTime now = DateTime.now();
+    for (final Slot slot in slots) {
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
+      final DateTime day = slot.startsAt;
+      final String key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    return daysWithSlots(grouped);
+  }
+}
+
+/// The doctor's branches as pills under the name: the days below are the
+/// chosen branch's days, never a mix of two places.
+class _WeekChips extends StatelessWidget {
+  const _WeekChips({
+    required this.names,
+    required this.chosen,
+    required this.onPick,
+  });
+
+  final List<String> names;
+  final int chosen;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        children: <Widget>[
+          for (int i = 0; i < names.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 6),
+            _WeekPill(
+              label: names[i],
+              selected: i == chosen,
+              onTap: () => onPick(i),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekPill extends StatelessWidget {
+  const _WeekPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.background,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? Colors.white : AppColors.text,
+            ),
+          ),
         ),
       ),
     );
