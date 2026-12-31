@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
@@ -80,6 +81,17 @@ final class PatientFollowUpTest extends TestCase
         $list = $this->getJson('/api/v1/me/appointments');
         $list->assertOk();
         $list->assertJsonPath('data.0.follow_up', null);
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        // The guard caches the user it resolved, so a second account inside one test
+        // would still be answering as the first.
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('follow-up-api-test')->plainTextToken);
     }
 
     /**
