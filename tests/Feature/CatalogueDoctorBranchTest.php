@@ -57,10 +57,12 @@ final class CatalogueDoctorBranchTest extends TestCase
         $this->authenticate($supervisor);
 
         $rows = $this->getJson("/api/v1/providers/{$provider}/catalogue")->assertOk()->json('doctors');
-        $branch = array_column($rows, 'branch_id', 'id')[$doctor] ?? 'missing';
+        $branches = array_column($rows, 'branch_id', 'id');
 
-        // Null is the answer for "works everywhere", and the screen reads it that way.
-        $this->assertNull($branch);
+        // Null is the answer for "works everywhere", and the screen reads it that way. The
+        // key is checked first: ?? would read the null answer as a missing doctor.
+        $this->assertArrayHasKey($doctor, $branches);
+        $this->assertNull($branches[$doctor]);
     }
 
     private function supervisorFor(string $providerId): string
