@@ -48,8 +48,11 @@ final class VisitMissed implements NotificationType, TriggeredByEvent
         $doctor = (string) ($payload['doctor_name'] ?? '');
         $named = $doctor === '' ? '' : (str_starts_with($doctor, 'د.') ? $doctor : 'د. '.$doctor);
         $when = (string) ($payload['when'] ?? '');
+        // The branch is where the patient was expected: a centre with two doors cannot
+        // say «فات موعدك» and leave them guessing which one.
+        $branch = trim((string) ($payload['branch_name'] ?? ''));
 
-        $line = trim(implode(' · ', array_filter([$named, $when])));
+        $line = trim(implode(' · ', array_filter([$named, $branch, $when])));
 
         if ($locale === 'en') {
             return [
