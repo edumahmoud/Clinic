@@ -25,7 +25,13 @@ final class PushPreference
      * one saying they can be turned off. What makes that honest is the switch below and the
      * line in the message, not a default that quietly sends nothing.
      */
-    public const PUSH_ON = ['new_booking', 'visit_checked_in', 'appointment_reminder', 'offers'];
+    /**
+     * `visit_completed` is on by the owner's decision (1 January 2027): a visit that ended
+     * without the patient - recorded as a no-show - is the one message whose whole point is
+     * the phone, because the person is not in the app to see a row. A completed visit shares
+     * the category and travels with it. `payment_collected` stays off: nobody asked for it.
+     */
+    public const PUSH_ON = ['new_booking', 'visit_checked_in', 'visit_completed', 'appointment_reminder', 'offers'];
 
     /** The event an appointment carries, and the category it belongs to. */
     private const CATEGORIES = [
