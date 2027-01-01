@@ -49,6 +49,28 @@ final class CatalogueBranchFilterTest extends TestCase
         $this->assertSame([], $elsewhere->json('doctors'));
     }
 
+    public function test_the_prices_follow_the_branch_too(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $main = $this->makeBranch($provider, 'MAIN');
+        $second = $this->makeBranch($provider, 'SECOND');
+        $service = $this->makeService($provider);
+
+        $this->twoDoctorsAt($provider, $service, $main, $second);
+
+        $this->authenticate($supervisor);
+
+        $all = $this->getJson("/api/v1/providers/{$provider}/catalogue")->assertOk();
+        $this->assertCount(2, $all->json('offerings'));
+
+        // An offering is a doctor, a service and a branch: one branch's page prices the
+        // service for that branch alone.
+        $atMain = $this->getJson("/api/v1/providers/{$provider}/catalogue?branch_id={$main}")->assertOk();
+        $this->assertCount(1, $atMain->json('offerings'));
+        $this->assertSame($main, $atMain->json('offerings.0.branch_id'));
+    }
+
     /**
      * @return array{0: string, 1: string}
      */
