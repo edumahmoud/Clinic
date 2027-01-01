@@ -1976,16 +1976,36 @@ final class ProviderStaff
                     foreach ($scopeKeys as $scopeKey) {
                         $branchId = $scopeKey === self::PROVIDER_WIDE ? null : $scopeKey;
 
-                        $exists = DB::table($kind['table'])
+                        // The scope key is unique whatever a row's status, so a grant this
+                        // member held here before is brought back rather than inserted
+                        // beside itself: revoking then inserting collided on the unique
+                        // index and answered 500 to the manager saving the branches.
+                        $existingRow = DB::table($kind['table'])
                             ->where('provider_id', $providerId)
                             ->where('membership_id', $membershipId)
                             ->where($kind['column'], $value)
                             ->where('branch_scope_key', $scopeKey)
-                            ->where('status', 'active')
-                            ->whereNull('revoked_at')
-                            ->exists();
+                            ->first(['id', 'status', 'revoked_at']);
 
-                        if ($exists) {
+                        if ($existingRow !== null) {
+                            /** @var array<string, mixed> $heldRow */
+                            $heldRow = (array) $existingRow;
+
+                            if ((string) ($heldRow['status'] ?? '') !== 'active' || $heldRow['revoked_at'] !== null) {
+                                DB::table($kind['table'])
+                                    ->where('provider_id', $providerId)
+                                    ->where('id', (string) $heldRow['id'])
+                                    ->update([
+                                        'status' => 'active',
+                                        'revoked_at' => null,
+                                        'branch_id' => $branchId,
+                                        'starts_at' => $now,
+                                        'ends_at' => null,
+                                        'granted_by_user_id' => $actorId,
+                                        'updated_at' => $now,
+                                    ]);
+                            }
+
                             continue;
                         }
 

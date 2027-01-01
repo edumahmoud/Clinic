@@ -407,6 +407,11 @@ final class ProviderStaffController extends Controller
 
         $profileVerified = (string) DB::table('doctor_profiles')->where('id', $profileId)->value('verification_status') === 'verified';
 
+        // Whether the caller said anything about the speciality at all. A form that edits
+        // the post, the grants or the phone says nothing about it, and a write that reads
+        // the missing key as null wipes what the doctor's screen shows - which is what
+        // happened: saving a member erased her speciality.
+        $specialtyGiven = array_key_exists('specialty_id', $data);
         $specialty = isset($data['specialty_id']) && is_string($data['specialty_id']) ? $data['specialty_id'] : null;
 
         if ($specialty !== null) {
@@ -428,15 +433,22 @@ final class ProviderStaffController extends Controller
             // profile upwards.
             $alreadyVerified = (string) ($existing->verification_status ?? '') === 'verified';
 
+            $change = [
+                'status' => 'active',
+                'verification_status' => $profileVerified || $alreadyVerified ? 'verified' : 'pending',
+                'updated_at' => $now,
+            ];
+
+            // Only the request that names a speciality may change it: an edit that leaves
+            // it out keeps what is there.
+            if ($specialtyGiven) {
+                $change['specialty_id'] = $specialty;
+            }
+
             DB::table('doctor_affiliations')
                 ->where('provider_id', $provider)
                 ->where('id', (string) $existing->id)
-                ->update([
-                    'status' => 'active',
-                    'verification_status' => $profileVerified || $alreadyVerified ? 'verified' : 'pending',
-                    'specialty_id' => $specialty,
-                    'updated_at' => $now,
-                ]);
+                ->update($change);
 
             return;
         }
