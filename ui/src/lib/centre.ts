@@ -239,7 +239,7 @@ interface ApiCatalogue {
 }
 
 /** The centre's catalogue, exactly as `providers/{provider}/catalogue` answers it. */
-export function useCatalogue(providerId: string | null): {
+export function useCatalogue(providerId: string | null, branchId: string | null = null): {
   data: Catalogue;
   state: LoadState;
   forbidden: boolean;
@@ -248,7 +248,9 @@ export function useCatalogue(providerId: string | null): {
   const { data, state, forbidden, reload } = useOne<ApiCatalogue>(
     // The console reads the hidden rows too: a service a branch switched off has to be
     // findable again, and a switch nobody can see is a service nobody remembers.
-    providerId === null ? null : `providers/${providerId}/catalogue?include_hidden=1`,
+    providerId === null
+      ? null
+      : `providers/${providerId}/catalogue?include_hidden=1${branchId === null || branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`}`,
   );
 
   return {
