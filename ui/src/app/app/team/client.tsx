@@ -306,15 +306,31 @@ export default function TeamPage() {
 
       setEditPhoneError(null);
       setEditRefusal(null);
+
+      // The branch choice is part of this form, so this button saves it. It used to be a
+      // second button in the same dialog, and a manager who ticked «كل الفروع» and pressed
+      // «حفظ الإعدادات» was told the settings were saved while the reach had not moved.
+      const branchesMoved =
+        editBranches.length !== editing.branchIds.length ||
+        editBranches.some((id) => !editing.branchIds.includes(id));
+
       await updateMember(providerId, editing.membershipId, {
         role: chosen.role,
         post: chosen.key,
         capabilities: editGrants,
         ...(moved ? { phone: number.value } : {}),
       });
+
+      if (branchesMoved) {
+        await setMemberBranches(providerId, editing.membershipId, editBranches);
+      }
+      const reach = editBranches.length === 0 ? "كل الفروع" : `${editBranches.length} فرع`;
+
       toast(
         moved ? "حُفظت الإعدادات، وتغيّر رقم الدخول" : "حُفظت الإعدادات",
-        moved ? `${editing.name} · يسجّل الدخول بالرقم الجديد من الآن` : `${editing.name} · ${chosen.label}`,
+        moved
+          ? `${editing.name} · ${reach} · يسجّل الدخول بالرقم الجديد من الآن`
+          : `${editing.name} · ${chosen.label} · ${reach}`,
         "success",
       );
       setEditing(null);
