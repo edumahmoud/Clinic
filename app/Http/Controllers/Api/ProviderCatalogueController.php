@@ -488,13 +488,24 @@ final class ProviderCatalogueController extends Controller
             ));
         }
 
+        // The prices follow the same branch as the doctors: an offering is a doctor, a
+        // service and a branch, so a branch's page shows what that branch charges.
+        $offerings = $services['offerings'] ?? [];
+
+        if ($branchId !== null) {
+            $offerings = array_values(array_filter(
+                $offerings,
+                static fn (array $offering): bool => ($offering['branch_id'] ?? null) === $branchId,
+            ));
+        }
+
         return response()->json([
             'branch_id' => $branchId,
             'services' => $services['services'] ?? [],
             // The prices: every offering is what a service costs with one doctor at one
             // branch. Without them the screen drew services with no price and the doctor
             // form had nothing to fill.
-            'offerings' => $services['offerings'] ?? [],
+            'offerings' => $offerings,
             'categories' => $categories['data'] ?? [],
             'specialties' => $specialties['data'] ?? [],
             'doctors' => $doctors,
