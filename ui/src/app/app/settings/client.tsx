@@ -14,6 +14,7 @@ import { MapPin } from "@/components/map-pin";
 import { DisplayLinks } from "@/components/display-links";
 import { MessagingCredentials } from "@/components/messaging-credentials";
 import { isManager } from "@/lib/permissions";
+import { BannersSection } from "./banners";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "نشط",
@@ -706,6 +707,7 @@ export default function SettingsPage() {
           screen: it is the centre's secret, and nobody else can read or replace it. */}
       {providerId !== null && profile !== null && isManager(profile) ? (
         <>
+          <BannersSection providerId={providerId} />
           <DisplayLinks providerId={providerId} branches={branches} />
           <MessagingCredentials providerId={providerId} phone={account.phone} />
         </>
