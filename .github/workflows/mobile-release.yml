@@ -430,8 +430,17 @@ jobs:
 
           # The arm64 split first, when asked: the universal build below leaves
           # it in place, and a phone installs it without carrying a second chip.
+          # Two extra files, kept out of the release and used by the gate: the
+          # 64-bit phone file that is published beside the universal one, and an
+          # x86_64 build of the same code, which is the only slice this emulator
+          # can execute and therefore the proof that the app runs.
+          out="mobile/build/app/outputs/flutter-apk"
           if [ "${ALSO_ARM64_SPLIT}" = "true" ]; then
+            mkdir -p build/gate
+            flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" --split-per-abi --target-platform android-x64 "${symbols[@]}"
+            cp "${out}/app-x86_64-release.apk" build/gate/app-x86_64-release.apk
             flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" --split-per-abi --target-platform android-arm64 "${symbols[@]}"
+            cp "${out}/app-arm64-v8a-release.apk" build/gate/app-arm64-v8a-release.apk
           fi
 
           flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" "${split[@]}" "${chips[@]}" "${symbols[@]}"
@@ -531,9 +540,9 @@ jobs:
             files="${target}"
             # The 64-bit file the phone's own chip installs, beside the universal
             # one: two files, one for any phone and one for his.
-            if [ "${ALSO_ARM64_SPLIT}" = "true" ] && [ -f "${out}/app-arm64-v8a-release.apk" ]; then
+            if [ "${ALSO_ARM64_SPLIT}" = "true" ] && [ -f "mobile/build/gate/app-arm64-v8a-release.apk" ]; then
               arm64="clinicflow-${version}-b-${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
-              cp "${out}/app-arm64-v8a-release.apk" "${arm64}"
+              cp "mobile/build/gate/app-arm64-v8a-release.apk" "${arm64}"
               echo "Built ${arm64} ($(stat -c %s "${arm64}") bytes, sha256 $(sha256sum "${arm64}" | cut -d' ' -f1))"
               files="${files} ${arm64}"
             fi
