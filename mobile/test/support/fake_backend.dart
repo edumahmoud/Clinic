@@ -135,6 +135,11 @@ class FakeBackend {
   /// A third doctor in the catalogue, for the lists that need a full row.
   bool thirdDoctor = false;
 
+  /// `GET /marketplace/providers/{id}/branches` - the centre's own branch rows.
+  /// Null answers none, which is what the home showed before this route was
+  /// stubbed here.
+  List<Map<String, dynamic>>? branchesJson;
+
   /// `GET /marketplace/providers/{id}/banners` - the pictures the centre put on
   /// the patient's home. Null answers the empty shape the API always sends.
   Map<String, dynamic>? bannersJson;
@@ -994,6 +999,12 @@ class FakeBackend {
         'doctors': doctorsList.isEmpty
             ? _doctorsFromCatalogue(providerId)
             : doctorsList,
+      });
+    }
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/branches')) {
+      return _json(<String, dynamic>{
+        'data': branchesJson ?? const <Map<String, dynamic>>[],
       });
     }
     if (path.startsWith('/marketplace/providers/') &&
