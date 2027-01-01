@@ -169,13 +169,14 @@ export function auditWindow(rangeKey, day, timeZone = "Africa/Cairo") {
  *   search?: string, rangeKey?: string, day: string, timeZone?: string}} params
  * @returns {string}
  */
-export function auditPath({ providerId, page = 1, perPage = 25, entityType = null, search = "", rangeKey = "day", day, timeZone = "Africa/Cairo" }) {
+export function auditPath({ providerId, page = 1, perPage = 25, entityType = null, branchId = null, search = "", rangeKey = "day", day, timeZone = "Africa/Cairo" }) {
   const query = new URLSearchParams();
 
   query.set("per_page", String(perPage));
   query.set("page", String(page));
 
   if (entityType !== null && entityType !== "") query.set("entity_type", entityType);
+  if (branchId !== null && branchId !== "") query.set("branch_id", branchId);
 
   const typed = search.trim();
   if (typed !== "") query.set("q", typed);
