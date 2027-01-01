@@ -69,6 +69,22 @@ on:
         required: false
         default: false
         type: boolean
+      # The application id the build is installed under. A diagnostic build uses a
+      # fresh one: an app installed under an id Android has never seen cannot be
+      # refused for being a downgrade, for a different key, or for a broken record
+      # left by an earlier install.
+      app_package_id:
+        description: 'Application id for this build'
+        required: false
+        default: 'com.clinicflow.itqan'
+        type: string
+      # The versionCode, for a build that must start from the beginning under a new
+      # application id. Empty means the run number, which only ever climbs.
+      version_code:
+        description: 'versionCode for this build (empty uses the run number)'
+        required: false
+        default: ''
+        type: string
       # The centre's own mark, as a file in this repository. It becomes the launcher
       # icon - the one thing about a centre that cannot come from the API, because the
       # phone draws it before the app runs - and the picture the splash falls back to.
@@ -241,10 +257,12 @@ jobs:
           # package Firebase does not know cannot receive a push: every message was
           # refused with 404. The default in build.gradle.kts is that real id, and
           # nothing overrides it here (owner, 2026-12-30).
-          APP_PACKAGE_ID: com.clinicflow.itqan
+          APP_PACKAGE_ID: ${{ inputs.app_package_id }}
+          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          signing=(-PreleaseKeyStorePath="${RUNNER_TEMP}/release.jks"
+          signing=(-PappPackageId="${APP_PACKAGE_ID}"
+                   -PreleaseKeyStorePath="${RUNNER_TEMP}/release.jks"
                    -PreleaseKeyStorePassword="${KEYSTORE_PASSWORD}"
                    -PreleaseKeyAlias="${KEY_ALIAS}"
                    -PreleaseKeyPassword="${KEY_PASSWORD}")
@@ -254,6 +272,15 @@ jobs:
           # look like the app he had.
           defines=(--dart-define=CENTER_PROVIDER_ID="${CENTRE_PROVIDER_ID}"
                    --dart-define=APP_PACKAGE_ID="${APP_PACKAGE_ID}")
+
+          # A build under a different application id: google-services.json names
+          # one package, and the plugin refuses a build it has no client for. The
+          # Firebase app id inside stays the centre's own; only the package name
+          # in the file follows this build.
+          if [ "${APP_PACKAGE_ID}" != "com.clinicflow.itqan" ]; then
+            sed -i "s/\"package_name\": \"com.clinicflow.itqan\"/\"package_name\": \"${APP_PACKAGE_ID}\"/" android/app/google-services.json
+            grep -c "\"${APP_PACKAGE_ID}\"" android/app/google-services.json
+          fi
 
           # The centre's own mark. Given a logo, it is that logo. Given none, it
           # is the centre's first letter on the centre's own colour, drawn here:
@@ -408,7 +435,7 @@ jobs:
           # The version has to keep climbing exactly like the real app's: a phone
           # refuses a versionCode that is not greater than the one it already has.
           # GITHUB_RUN_NUMBER only ever grows, so it is the number to use.
-          BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}"
+          BUILD_NUMBER="${VERSION_CODE:-${GITHUB_RUN_NUMBER:-0}}"
           echo "version: ${VERSION_NAME}+${BUILD_NUMBER}"
           # One file per chip, when asked: `app-arm64-v8a-release.apk` is the one a
           # current phone installs, and it is small enough to hand over as a file.

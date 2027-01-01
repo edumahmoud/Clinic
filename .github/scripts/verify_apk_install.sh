@@ -14,7 +14,7 @@ set -euo pipefail
 
 out="mobile/build/app/outputs/flutter-apk"
 gate="mobile/build/gate"
-package="com.clinicflow.itqan"
+package_default="com.clinicflow.itqan"
 
 apks=()
 for candidate in \
@@ -47,6 +47,14 @@ ran=""
 
 for apk in "${apks[@]}"; do
   echo "=== ${apk} ($(stat -c %s "${apk}") bytes, sha256 $(sha256sum "${apk}" | cut -d' ' -f1))"
+
+  # The application id this file installs as, read from the file itself: a
+  # diagnostic build carries its own id and the check has to follow it.
+  package="$(aapt dump badging "${apk}" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)"
+  if [ -z "${package}" ]; then
+    package="${package_default}"
+  fi
+  echo "application id: ${package}"
   adb uninstall "${package}" >/dev/null 2>&1 || true
 
   # A universal file carries an arm64 slice, and this emulator would take that
