@@ -440,6 +440,9 @@ final class ProviderCatalogueController extends Controller
             ->get([
                 'd.id',
                 'd.reference',
+                // The branch the centre filed this doctor under; null means the doctor
+                // works at every branch, which is how a provider-wide affiliation reads.
+                'a.branch_id',
                 'u.name',
                 'd.license_number',
                 'd.license_authority',
@@ -456,6 +459,7 @@ final class ProviderCatalogueController extends Controller
                     'id' => (string) $doctor['id'],
                     // The number the address reads; null on a row older than the column.
                     'reference' => $doctor['reference'] === null ? null : (int) $doctor['reference'],
+                    'branch_id' => $doctor['branch_id'] === null ? null : (string) $doctor['branch_id'],
                     'name' => (string) $doctor['name'],
                     'specialty' => is_string($specialty) && $specialty !== '' ? $specialty : null,
                     'license' => is_string($doctor['license_number'] ?? null) ? (string) $doctor['license_number'] : null,

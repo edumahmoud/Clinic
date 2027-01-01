@@ -259,6 +259,18 @@ export default function ServicesPage() {
   const [query, setQuery] = useState("");
 
   const [editing, setEditing] = useState<{ offering: CatalogueOffering; service: string } | null>(null);
+  // Binding a service to a branch: which service and branch, which of that branch's
+  // doctors, and the price this branch charges. The price is asked for here because a
+  // branch's price is the centre's decision, never a copy of another branch's.
+  const [binding, setBinding] = useState<{ serviceId: string; serviceName: string; branchId: string; branchName: string } | null>(
+    null,
+  );
+  const [bindingDoctors, setBindingDoctors] = useState<string[]>([]);
+  const [bindingPrice, setBindingPrice] = useState("");
+  // A price is one of two decisions, never a blank: a number (zero is «مجانًا», a price
+  // the centre set) or «يُحدد لاحقًا», which is the API's price_undetermined.
+  const [bindingUndetermined, setBindingUndetermined] = useState(false);
+  const [bindingError, setBindingError] = useState("");
   const [price, setPrice] = useState("");
   // «يُحدد لاحقاً»: a price nobody has set yet, which is not a zero.
   const [undetermined, setUndetermined] = useState(false);
@@ -461,6 +473,86 @@ export default function ServicesPage() {
 
   const branchName = (id: string | null) =>
     id === null ? "كل الفروع" : data.branches.find((branch) => branch.id === id)?.name ?? "فرع";
+
+  // The doctors this branch can be bound to: the ones the centre filed under it, plus the
+  // ones filed under no branch at all, who work everywhere.
+  const doctorsAt = (branchId: string) =>
+    data.doctors.filter((doctor) => doctor.branchId === null || doctor.branchId === branchId);
+
+  const openBind = (service: { id: string; nameAr: string }, branchId: string): void => {
+    setBinding({ serviceId: service.id, serviceName: service.nameAr, branchId, branchName: branchName(branchId) });
+    setBindingDoctors([]);
+    setBindingPrice("");
+    setBindingUndetermined(false);
+    setBindingError("");
+  };
+
+  // One offering per chosen doctor: the offering is a doctor, a service and a branch, so
+  // binding a service to a branch means saying which of its doctors sell it there.
+  const bindBranch = async (): Promise<void> => {
+    if (providerId === null || binding === null) return;
+
+    const price = Number(bindingPrice);
+    const service = data.services.find((one) => one.id === binding.serviceId);
+
+    // Blank is refused either way; zero is a price (free), and it is not the same answer
+    // as "decided later", so the screen asks which of the two the manager means.
+    if (!bindingUndetermined && (bindingPrice.trim() === "" || !Number.isFinite(price) || price < 0)) {
+      setBindingError("اكتب سعر هذه الخدمة في هذا الفرع، أو اختر «يُحدد لاحقًا». لا يُنسخ سعر فرع آخر.");
+
+      return;
+    }
+
+    if (bindingDoctors.length === 0) {
+      setBindingError("اختر طبيبًا واحدًا على الأقل من أطباء هذا الفرع.");
+
+      return;
+    }
+
+    setBindingError("");
+    setBusy(true);
+
+    try {
+      for (const doctorId of bindingDoctors) {
+        await send(`providers/${providerId}/offerings`, "POST", {
+          doctor_profile_id: doctorId,
+          provider_service_id: binding.serviceId,
+          branch_id: binding.branchId,
+          booking_mode: "instant",
+          duration_minutes: service?.durationMinutes ?? 30,
+          price_minor: bindingUndetermined ? null : Math.round(price * 100),
+          price_undetermined: bindingUndetermined,
+        });
+      }
+
+      toast("أُسندت الخدمة", `أصبحت «${binding.serviceName}» معروضة في ${binding.branchName}.`, "success");
+      setBinding(null);
+      await reload();
+    } catch {
+      toast("لم تُحفظ", "تعذّر إسناد الخدمة إلى الفرع.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Hiding keeps the row and its price: the centre stops selling the service there, it
+  // does not lose what it decided about it.
+  const unbindBranch = async (offeringRows: CatalogueOffering[]): Promise<void> => {
+    setBusy(true);
+
+    try {
+      for (const row of offeringRows) {
+        await updateOffering(providerId ?? "", row.id, { status: "paused" });
+      }
+
+      await reload();
+      toast("أُوقفت الخدمة في الفرع", "بقيت الأسعار محفوظة، ويمكن إظهارها مرة أخرى.", "success");
+    } catch {
+      toast("لم تُحفظ", "تعذّر إيقاف الخدمة في الفرع.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // The letters the centre has already given away: one per service, so no two services
   // mint the same reference.
@@ -701,12 +793,146 @@ export default function ServicesPage() {
                       })}
                     </div>
                   )}
+
+                  {/* Which branches sell this service. A service is one row in the
+                      centre's catalogue; selling it in a branch is a doctor's offering
+                      there, so this line is where a branch is added or stopped. */}
+                  <div className="mt-2 border-t border-[var(--line-soft)] pt-2">
+                    <p className="text-[11px] font-semibold text-[var(--muted)]">الفروع</p>
+                    {data.branches.map((branch) => {
+                      const inBranch = offerings.filter((offering) => offering.branchId === branch.id);
+                      const shown = inBranch.some((offering) => offering.status === "active");
+                      // One price reads only when the branch charges one price: two
+                      // doctors can be priced differently in the same branch, and a line
+                      // that showed the first one would hide the other.
+                      const prices = new Set(inBranch.map((offering) => offering.priceMinor));
+                      const onePrice = prices.size === 1 ? inBranch[0].priceMinor : null;
+
+                      return (
+                        <div key={branch.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
+                          <span className="text-[12px] text-[var(--ink-soft)]">{branch.name}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-[var(--muted)]">
+                              {inBranch.length === 0
+                                ? "غير مسندة"
+                                : `${inBranch.length} ${inBranch.length === 1 ? "طبيب" : "أطباء"} · ${
+                                    prices.size > 1
+                                      ? "أسعار مختلفة"
+                                      : onePrice === null
+                                        ? "يُحدد لاحقًا"
+                                        : priceText(onePrice, inBranch[0].currency)
+                                  }`}
+                            </span>
+                            {canPrice ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  shown
+                                    ? void unbindBranch(inBranch.filter((one) => one.status === "active"))
+                                    : openBind(service, branch.id)
+                                }
+                                aria-label={
+                                  shown
+                                    ? `إيقاف ${service.nameAr} في ${branch.name}`
+                                    : `إسناد ${service.nameAr} إلى ${branch.name}`
+                                }
+                                className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                                  shown
+                                    ? "border-[var(--line-soft)] text-[var(--muted)]"
+                                    : "border-[var(--brand)] text-[var(--brand)]"
+                                }`}
+                              >
+                                {shown ? "إيقاف" : "إسناد"}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
+
+      <Modal
+        open={binding !== null}
+        onClose={() => setBinding(null)}
+        title="إسناد الخدمة إلى فرع"
+        subtitle={binding === null ? "" : `${binding.serviceName} · ${binding.branchName}`}
+        footer={
+          <>
+            <button type="button" onClick={() => setBinding(null)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={busy} onClick={() => void bindBranch()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الإسناد…" : "أسند الخدمة"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <div>
+            <label className="label" htmlFor="binding-price">
+              سعر الخدمة في {binding?.branchName ?? "الفرع"}
+            </label>
+            <input
+              id="binding-price"
+              inputMode="decimal"
+              className="input"
+              value={bindingUndetermined ? "" : bindingPrice}
+              disabled={bindingUndetermined}
+              onChange={(event) => setBindingPrice(event.target.value)}
+            />
+            <p className="mt-1 text-[11px] text-[var(--muted)]">
+              سعر هذا الفرع وحده. لا يُنسخ سعر فرع آخر. اكتب صفرًا إن كانت الخدمة مجانية.
+            </p>
+            <label className="mt-2 flex items-center gap-2 text-[12px] text-[var(--ink-soft)]">
+              <input
+                type="checkbox"
+                checked={bindingUndetermined}
+                onChange={(event) => {
+                  setBindingUndetermined(event.target.checked);
+                  if (event.target.checked) setBindingPrice("");
+                }}
+              />
+              يُحدد لاحقًا (ليس صفرًا)
+            </label>
+          </div>
+          <div>
+            <p className="label">أطباء الفرع</p>
+            <div className="grid gap-1">
+              {binding === null ? null : doctorsAt(binding.branchId).length === 0 ? (
+                <p className="text-[12px] text-[var(--muted)]">لا أطباء مسجلين في هذا الفرع.</p>
+              ) : (
+                doctorsAt(binding.branchId).map((doctor) => (
+                  <label key={doctor.id} className="flex items-center gap-2 text-[12px] text-[var(--ink-soft)]">
+                    <input
+                      type="checkbox"
+                      checked={bindingDoctors.includes(doctor.id)}
+                      onChange={(event) =>
+                        setBindingDoctors((current) =>
+                          event.target.checked ? [...current, doctor.id] : current.filter((id) => id !== doctor.id),
+                        )
+                      }
+                    />
+                    {doctor.name}
+                    {doctor.branchId === null ? (
+                      <span className="text-[10px] text-[var(--muted)]">(يعمل في كل الفروع)</span>
+                    ) : null}
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+          {bindingError === "" ? null : (
+            <p className="text-[12px] font-semibold text-[var(--alert)]">{bindingError}</p>
+          )}
+        </div>
+      </Modal>
 
       <Modal
         open={adding}

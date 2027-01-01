@@ -157,6 +157,8 @@ export interface CatalogueDoctor {
   id: string;
   /** The number the address uses instead of the UUID. */
   reference: number | null;
+  /** The branch the centre filed this doctor under; null means every branch. */
+  branchId: string | null;
   name: string;
   specialty: string | null;
   license: string | null;
@@ -217,6 +219,7 @@ interface ApiCatalogue {
   doctors?: {
     id: string;
     reference?: number | null;
+    branch_id?: string | null;
     name: string;
     specialty: string | null;
     license?: string | null;
@@ -286,6 +289,7 @@ export function useCatalogue(providerId: string | null, branchId: string | null 
       doctors: (data?.doctors ?? []).map((row) => ({
         id: row.id,
         reference: row.reference ?? null,
+        branchId: row.branch_id ?? null,
         name: row.name,
         specialty: row.specialty,
         license: row.license ?? null,
