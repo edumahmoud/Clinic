@@ -38,7 +38,18 @@ for apk in "${apks[@]}"; do
   echo "=== ${apk} ($(stat -c %s "${apk}") bytes, sha256 $(sha256sum "${apk}" | cut -d' ' -f1))"
   adb uninstall "${package}" >/dev/null 2>&1 || true
 
-  if ! adb install -r -g "${apk}"; then
+  # A universal APK carries an arm64 slice, and this emulator is x86_64: it would
+  # take the 64-bit slice and die, because the image translates 32-bit ARM only.
+  # Asking for the 32-bit slice is what a 32-bit phone would install, and it is
+  # the slice the emulator can actually run, so the app's own code is exercised.
+  abi=()
+  if [ "$(basename "${apk}")" = "app-release.apk" ] &&
+     unzip -l "${apk}" | grep -q "lib/armeabi-v7a/"; then
+    abi=(--abi armeabi-v7a)
+    echo "installing the armeabi-v7a slice of this file"
+  fi
+
+  if ! adb install -r -g "${abi[@]}" "${apk}"; then
     echo "::error::${apk} did not install."
     installed_failures="${installed_failures} $(basename "${apk}")"
     continue
