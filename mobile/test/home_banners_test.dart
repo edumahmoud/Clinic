@@ -63,6 +63,22 @@ void main() {
     expect(find.byType(SlotPickerPage), findsOneWidget);
   });
 
+  testWidgets('a banner with no picture is skipped', (tester) async {
+    await pumpHomeWithBanners(tester, withBanners: true);
+
+    // Four banners, one of them without a picture: three pictures, three dots,
+    // and the pictureless one is never drawn.
+    expect(find.byKey(const Key('home-banners')), findsOneWidget);
+    expect(find.text('بانر بدون صورة'), findsNothing);
+    expect(
+      tester
+          .widget<Row>(find.byKey(const Key('home-banner-dots')))
+          .children
+          .length,
+      3,
+    );
+  });
+
   testWidgets('a banner with no target does nothing', (tester) async {
     await pumpHomeWithBanners(tester, withBanners: true, only: 'ban-none');
 

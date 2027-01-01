@@ -291,6 +291,14 @@ class _CenterHomeState extends State<CenterHome> {
     final doctors = catalogue == null
         ? const <CenterDoctor>[]
         : groupDoctors(catalogue, locale);
+
+    // A banner with no picture is not a banner: it is skipped rather than drawn
+    // as an empty frame, and a centre whose banners all lack one has no section
+    // at all.
+    final List<HomeBanner> banners = <HomeBanner>[
+      for (final HomeBanner banner in _banners.banners)
+        if ((mediaUrl(banner.imageUrl) ?? '').isNotEmpty) banner,
+    ];
     final services = <ProviderService>[
       if (catalogue != null)
         for (final ProviderService service in catalogue.services)
@@ -396,12 +404,9 @@ class _CenterHomeState extends State<CenterHome> {
                       ),
                     // The centre's own pictures, directly above the doctors:
                     // nothing at all when it has none.
-                    if (_banners.shows) ...<Widget>[
+                    if (_banners.enabled && banners.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
-                      _BannersRow(
-                        banners: _banners.banners,
-                        onOpen: _openBanner,
-                      ),
+                      _BannersRow(banners: banners, onOpen: _openBanner),
                     ],
                     if (doctors.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
@@ -1806,10 +1811,11 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
   }
 }
 
-/// The centre's banners: one wide picture at a time, the next one showing at the
-/// edge, and the dots under it when there is more than one. The block is only
-/// built when the centre has banners and its manager left the section on, so a
-/// centre without them keeps the page it had.
+/// The centre's banners: the pictures themselves, one at a time, filling the
+/// page's own width. No card, no frame, no shadow and no stand-in circle - a
+/// banner is a picture the centre drew, and the row is a window onto it.
+/// The block is only built when the centre has banners with pictures and its
+/// manager left the section on.
 class _BannersRow extends StatefulWidget {
   const _BannersRow({required this.banners, required this.onOpen});
 
@@ -1821,10 +1827,13 @@ class _BannersRow extends StatefulWidget {
 }
 
 class _BannersRowState extends State<_BannersRow> {
-  /// A slice of the next picture on each side: a second banner is visible
-  /// before the finger touches it, the way the doctors' row reads.
-  final PageController _pages = PageController(viewportFraction: 0.92);
+  /// One picture per page: a banner fills the row, it does not sit inside it.
+  final PageController _pages = PageController();
   int _page = 0;
+
+  /// The shape the centre draws for: eight wide to three high. Fixed, so a
+  /// picture that has not arrived yet takes the room it will take.
+  static const double _aspect = 8 / 3;
 
   @override
   void dispose() {
@@ -1838,22 +1847,19 @@ class _BannersRowState extends State<_BannersRow> {
       key: const Key('home-banners'),
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SizedBox(
-          height: 148,
+        AspectRatio(
+          aspectRatio: _aspect,
           child: PageView.builder(
             controller: _pages,
             itemCount: widget.banners.length,
             onPageChanged: (int page) => setState(() => _page = page),
             itemBuilder: (BuildContext context, int index) {
               final HomeBanner banner = widget.banners[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                child: _BannerCard(
-                  banner: banner,
-                  onTap: banner.opensDoctor || banner.opensOffering
-                      ? () => widget.onOpen(banner)
-                      : null,
-                ),
+              return _BannerPicture(
+                banner: banner,
+                onTap: banner.opensDoctor || banner.opensOffering
+                    ? () => widget.onOpen(banner)
+                    : null,
               );
             },
           ),
@@ -1884,18 +1890,19 @@ class _BannersRowState extends State<_BannersRow> {
   }
 }
 
-/// One banner: the centre's picture, cropped to the card, with the banner's own
-/// words drawn over it only when the picture could not be loaded - so a broken
-/// link is a titled card, not a white hole.
-class _BannerCard extends StatelessWidget {
-  const _BannerCard({required this.banner, required this.onTap});
+/// One banner's picture, cornered like the rest of the page and cropped to fill
+/// it. While it travels it is a plain patch of the page's own grey, the same
+/// size and the same corners: no icon, no circle, nothing that reads as a
+/// broken picture.
+class _BannerPicture extends StatelessWidget {
+  const _BannerPicture({required this.banner, required this.onTap});
 
   final HomeBanner banner;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final String? url = mediaUrl(banner.imageUrl);
+    final String url = mediaUrl(banner.imageUrl) ?? '';
     return Semantics(
       button: onTap != null,
       label: banner.title.isEmpty ? null : banner.title,
@@ -1904,42 +1911,21 @@ class _BannerCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          child: Container(
-            color: AppColors.surfaceAlt,
-            child: url == null
-                ? _words(context)
-                : Image.network(
-                    url,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
-                        _words(context),
-                    loadingBuilder:
-                        (
-                          BuildContext context,
-                          Widget child,
-                          ImageChunkEvent? progress,
-                        ) => progress == null ? child : const SizedBox.expand(),
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _words(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Text(
-          banner.title,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
+          child: Image.network(
+            url,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            loadingBuilder:
+                (
+                  BuildContext context,
+                  Widget child,
+                  ImageChunkEvent? progress,
+                ) => progress == null
+                ? child
+                : const ColoredBox(color: AppColors.surfaceAlt),
+            errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
+                const ColoredBox(color: AppColors.surfaceAlt),
           ),
         ),
       ),

@@ -89,6 +89,13 @@ Map<String, dynamic> bannersPayload(
       order: 1,
     ),
     bannerRow('ban-none', 'صورة بلا وجهة', type: 'none', order: 3),
+    <String, dynamic>{
+      'id': 'ban-nopicture',
+      'title': 'بانر بدون صورة',
+      'image_url': '',
+      'target': <String, dynamic>{'type': 'none', 'id': null},
+      'sort_order': 4,
+    },
   ];
 
   return <String, dynamic>{
