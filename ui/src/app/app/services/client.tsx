@@ -253,9 +253,9 @@ const POLICY_LABEL: Record<string, string> = {
  * offering a door the server shuts.
  */
 export default function ServicesPage() {
-  const { providerId, profile } = useSession();
+  const { providerId, branchId, profile } = useSession();
   const { toast } = useToast();
-  const { data, state, forbidden, reload } = useCatalogue(providerId);
+  const { data, state, forbidden, reload } = useCatalogue(providerId, branchId);
   const [query, setQuery] = useState("");
 
   const [editing, setEditing] = useState<{ offering: CatalogueOffering; service: string } | null>(null);
