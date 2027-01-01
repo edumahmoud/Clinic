@@ -417,9 +417,15 @@ jobs:
             split+=(--split-per-abi)
           fi
           # Which chips the universal APK carries. Empty is Flutter's own default.
+          # One flag per chip. Flutter's own parser takes the list this way, and a
+          # single comma-joined value was quietly ignored: the "trimmed" universal
+          # still carried x86_64 and came out at 34 MB instead of 32.
           chips=()
           if [ -n "${TARGET_PLATFORMS}" ]; then
-            chips+=(--target-platform "${TARGET_PLATFORMS}")
+            IFS=',' read -r -a _chips <<< "${TARGET_PLATFORMS}"
+            for _chip in "${_chips[@]}"; do
+              chips+=(--target-platform "${_chip}")
+            done
           fi
           # The debug information goes to its own directory instead of the APK.
           symbols=(--split-debug-info=build/debug-symbols)
