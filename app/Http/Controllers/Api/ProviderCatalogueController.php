@@ -417,7 +417,7 @@ final class ProviderCatalogueController extends Controller
      * answer its own endpoint gives, so the app and a single-purpose client can never
      * disagree about a row.
      */
-    public function catalogue(string $provider): JsonResponse
+    public function catalogue(Request $request, string $provider): JsonResponse
     {
         $branches = $this->indexBranches($provider)->getData(true);
         $categories = $this->indexCategories($provider)->getData(true);
@@ -466,7 +466,30 @@ final class ProviderCatalogueController extends Controller
             })
             ->all();
 
+        // The branch the console picked narrows the doctors to the ones the centre sells
+        // there: the list said «خدمة واحدة · فرعان» while the filter changed nothing,
+        // because no endpoint read the branch at all. A branch that is not this centre's
+        // answers with no doctors rather than with everybody.
+        $branchId = $request->query('branch_id');
+        $branchId = is_string($branchId) && $branchId !== '' ? $branchId : null;
+
+        if ($branchId !== null) {
+            $atBranch = DB::table('doctor_service_branches')
+                ->where('provider_id', $provider)
+                ->where('branch_id', $branchId)
+                ->where('status', 'active')
+                ->pluck('doctor_profile_id')
+                ->map(static fn ($one): string => (string) $one)
+                ->all();
+
+            $doctors = array_values(array_filter(
+                $doctors,
+                static fn (array $doctor): bool => in_array($doctor['id'], $atBranch, true),
+            ));
+        }
+
         return response()->json([
+            'branch_id' => $branchId,
             'services' => $services['services'] ?? [],
             // The prices: every offering is what a service costs with one doctor at one
             // branch. Without them the screen drew services with no price and the doctor
