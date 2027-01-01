@@ -530,6 +530,8 @@ jobs:
 
       - name: Install the build on Android and open it
         timeout-minutes: 25
+        env:
+          PACKAGE_ID: ${{ inputs.app_package_id }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
