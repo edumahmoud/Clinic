@@ -267,6 +267,9 @@ export default function ServicesPage() {
   );
   const [bindingDoctors, setBindingDoctors] = useState<string[]>([]);
   const [bindingPrice, setBindingPrice] = useState("");
+  // A price is one of two decisions, never a blank: a number (zero is «مجانًا», a price
+  // the centre set) or «يُحدد لاحقًا», which is the API's price_undetermined.
+  const [bindingUndetermined, setBindingUndetermined] = useState(false);
   const [bindingError, setBindingError] = useState("");
   const [price, setPrice] = useState("");
   // «يُحدد لاحقاً»: a price nobody has set yet, which is not a zero.
@@ -480,6 +483,7 @@ export default function ServicesPage() {
     setBinding({ serviceId: service.id, serviceName: service.nameAr, branchId, branchName: branchName(branchId) });
     setBindingDoctors([]);
     setBindingPrice("");
+    setBindingUndetermined(false);
     setBindingError("");
   };
 
@@ -491,8 +495,10 @@ export default function ServicesPage() {
     const price = Number(bindingPrice);
     const service = data.services.find((one) => one.id === binding.serviceId);
 
-    if (bindingPrice.trim() === "" || !Number.isFinite(price) || price <= 0) {
-      setBindingError("اكتب سعر هذه الخدمة في هذا الفرع. لا يُنسخ سعر فرع آخر.");
+    // Blank is refused either way; zero is a price (free), and it is not the same answer
+    // as "decided later", so the screen asks which of the two the manager means.
+    if (!bindingUndetermined && (bindingPrice.trim() === "" || !Number.isFinite(price) || price < 0)) {
+      setBindingError("اكتب سعر هذه الخدمة في هذا الفرع، أو اختر «يُحدد لاحقًا». لا يُنسخ سعر فرع آخر.");
 
       return;
     }
@@ -514,7 +520,8 @@ export default function ServicesPage() {
           branch_id: binding.branchId,
           booking_mode: "instant",
           duration_minutes: service?.durationMinutes ?? 30,
-          price_minor: Math.round(price * 100),
+          price_minor: bindingUndetermined ? null : Math.round(price * 100),
+          price_undetermined: bindingUndetermined,
         });
       }
 
@@ -812,7 +819,7 @@ export default function ServicesPage() {
                                     prices.size > 1
                                       ? "أسعار مختلفة"
                                       : onePrice === null
-                                        ? "بلا سعر"
+                                        ? "يُحدد لاحقًا"
                                         : priceText(onePrice, inBranch[0].currency)
                                   }`}
                             </span>
@@ -876,12 +883,24 @@ export default function ServicesPage() {
               id="binding-price"
               inputMode="decimal"
               className="input"
-              value={bindingPrice}
+              value={bindingUndetermined ? "" : bindingPrice}
+              disabled={bindingUndetermined}
               onChange={(event) => setBindingPrice(event.target.value)}
             />
             <p className="mt-1 text-[11px] text-[var(--muted)]">
-              سعر هذا الفرع وحده. لا يُنسخ سعر فرع آخر، ولا تُحفظ خدمة في فرع بلا سعر.
+              سعر هذا الفرع وحده. لا يُنسخ سعر فرع آخر. اكتب صفرًا إن كانت الخدمة مجانية.
             </p>
+            <label className="mt-2 flex items-center gap-2 text-[12px] text-[var(--ink-soft)]">
+              <input
+                type="checkbox"
+                checked={bindingUndetermined}
+                onChange={(event) => {
+                  setBindingUndetermined(event.target.checked);
+                  if (event.target.checked) setBindingPrice("");
+                }}
+              />
+              يُحدد لاحقًا (ليس صفرًا)
+            </label>
           </div>
           <div>
             <p className="label">أطباء الفرع</p>
