@@ -144,6 +144,33 @@ final class PushChannelTest extends TestCase
         $this->assertStringContainsString('T-0005', $sent['body']);
     }
 
+    public function test_a_confirmation_names_the_branch_the_patient_is_going_to(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $user = $this->makeUser();
+        $this->registerToken($user, 'token-1');
+        $this->recordEvent($user, [
+            'appointment_id' => 'appt-1',
+            'doctor_name' => 'كريم عطية',
+            'starts_at' => '2027-01-06T18:30:00+02:00',
+            'booking_reference' => 'E-0001',
+            'booking_channel' => 'call_center',
+            'branch_name' => 'مركز المسلة',
+        ]);
+
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertCount(1, $sender->sent);
+        $body = $sender->sent[0]['body'];
+
+        // Where the patient is going, between the doctor and the hour: a centre with two
+        // branches sent people to the wrong door by naming the doctor and the time alone.
+        $this->assertStringContainsString('مركز المسلة', $body);
+        $this->assertMatchesRegularExpression('/د\. كريم عطية · مركز المسلة · /u', $body);
+    }
+
     public function test_a_booking_the_patient_made_themselves_tells_nobody(): void
     {
         $provider = $this->makeProvider();
