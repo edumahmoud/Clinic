@@ -3,6 +3,7 @@
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { send } from "@/lib/centre";
+import { proxied } from "@/lib/url";
 import { useToast } from "@/components/toast";
 
 /**
@@ -169,7 +170,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
                 <li key={row.id} className="flex items-center gap-3 border-b border-[var(--line-soft)] pb-2">
                   {row.image_url === null ? null : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={row.image_url} alt={row.title ?? "بانر"} className="h-12 w-32 rounded object-cover" />
+                    <img src={proxied(row.image_url) ?? ""} alt={row.title ?? "بانر"} className="h-12 w-32 rounded object-cover" />
                   )}
                   <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--ink)]">
                     {row.title ?? "بانر بدون عنوان"}
