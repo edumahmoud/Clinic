@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Booking\AppointmentHistory;
+use App\Support\VisitClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -288,7 +289,7 @@ final class Outbox
             return '';
         }
 
-        return $start->translatedFormat('l j F').' · '.$start->translatedFormat('g:i a');
+        return VisitClock::dayAndClock($start);
     }
 
     public static function recordTransition(

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Notifications\Types;
 
+use App\Support\VisitClock;
+
 /**
  * The visit is today.
  *
@@ -40,7 +42,12 @@ final class VisitOnItsDay implements NotificationType, TriggeredByEvent
 
     public function render(array $payload, string $locale): array
     {
-        $time = (string) ($payload['time'] ?? '');
+        // The clock as every other message writes it: twelve hours with the Arabic marker,
+        // in the branch's own timezone. This was the one message that printed the stored
+        // `H:i` column, so the same visit read «18:30» here and «6:30 م» everywhere else.
+        $zone = $payload['branch_timezone'] ?? null;
+        $at = VisitClock::at((string) ($payload['starts_at'] ?? ''), is_string($zone) ? $zone : null);
+        $time = $at === null ? (string) ($payload['time'] ?? '') : VisitClock::clock($at);
         $doctor = (string) ($payload['doctor_name'] ?? '');
         $branch = (string) ($payload['branch_name'] ?? '');
 
