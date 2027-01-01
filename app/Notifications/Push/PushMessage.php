@@ -286,6 +286,15 @@ final class PushMessage
             return $line;
         }
 
+        // Where the patient is going is part of the appointment, not decoration: a
+        // centre with two branches sent people to the wrong door by naming the doctor
+        // and the hour alone. The name is the branch's own, as the centre wrote it.
+        $branch = trim((string) ($payload['branch_name'] ?? ''));
+
+        if ($branch !== '') {
+            $line .= ' · '.$branch;
+        }
+
         // The clock the app reads everywhere: twelve hours with ص/م. A notification is
         // the worst place to switch to a 24-hour clock.
         return $line.' · '.$start->translatedFormat('l j F').' · '.$start->translatedFormat('g:i a');
