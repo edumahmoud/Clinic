@@ -45,5 +45,11 @@
     "deploymentEnabled": {
       "main": true
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/v1/internal/schedule/run?token=REPLACE_WITH_SCHEDULE_RUN_TOKEN",
+      "schedule": "* * * * *"
+    }
+  ]
 }

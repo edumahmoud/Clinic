@@ -31,8 +31,13 @@ final class ScheduleRunController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $expected = (string) config('deliveries.schedule_token');
+
+        // The token arrives in a header when the clock can send one, and in the query when
+        // it cannot: a platform cron - Vercel's among them - calls a bare URL and sets no
+        // header of its own. Both are the same secret, compared the same way.
         $given = (string) ($request->header('X-Schedule-Token')
-            ?: preg_replace('/^Bearer\s+/i', '', (string) $request->header('Authorization', '')));
+            ?: preg_replace('/^Bearer\s+/i', '', (string) $request->header('Authorization', ''))
+            ?: $request->query('token', ''));
 
         if ($expected === '' || ! hash_equals($expected, $given)) {
             abort(403, 'schedule_run_forbidden');
