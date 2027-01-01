@@ -65,7 +65,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
       setEnabled(next);
       toast(
         next ? "ظهرت بانرات المركز" : "اختفت البانرات من التطبيق",
-        next ? "المرضى يشوفوا البانرات المفعّلة" : "مفيش بانر بيظهر دلوقتي",
+        next ? "المرضى يرون البانرات المفعّلة" : "لا يظهر بانر الآن",
         "success",
       );
     } catch {
@@ -102,9 +102,9 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
       setTitle("");
       setPhoto(null);
       await load();
-      toast("أُضيف البانر", "بيظهر في التطبيق للمرضى.", "success");
+      toast("أُضيف البانر", "يظهر في التطبيق للمرضى.", "success");
     } catch {
-      toast("لم يُضف", "تعذّر رفع الصورة. جرّب صورة أصغر أو صيغة تانية.", "warning");
+      toast("لم يُضف", "تعذّر رفع الصورة. جرّب صورة أصغر أو صيغة أخرى.", "warning");
     } finally {
       setBusy(false);
     }
@@ -131,7 +131,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
     try {
       await send(`providers/${providerId}/banners/${row.id}`, "DELETE");
       await load();
-      toast("اتمسح البانر", "مش هيظهر تاني في التطبيق.", "success");
+      toast("حُذف البانر", "لن يظهر في التطبيق بعد الآن.", "success");
     } catch {
       toast("لم يُمسح", "حاول مرة أخرى.", "warning");
     } finally {
@@ -155,7 +155,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
       </div>
 
       <p className="mb-3 text-[12px] leading-6 text-[var(--muted)]">
-        الصور بتظهر فوق قائمة الأطباء في تطبيق المريض. لو مفيش بانر مفعّل، القسم بيختفي خالص. والسويتش فوق بيخفي الكل مرة واحدة.
+        تظهر الصور فوق قائمة الأطباء في تطبيق المريض. وإذا لم يكن هناك بانر مفعّل، يختفي القسم تمامًا. والمفتاح أعلاه يخفي الجميع مرة واحدة.
       </p>
 
       {state === "error" ? (
@@ -163,7 +163,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
       ) : (
         <div className="space-y-3">
           {rows.length === 0 ? (
-            <p className="text-[12px] text-[var(--muted)]">مفيش بانر لسه.</p>
+            <p className="text-[12px] text-[var(--muted)]">لا يوجد بانر بعد.</p>
           ) : (
             <ul className="space-y-2">
               {rows.map((row) => (
