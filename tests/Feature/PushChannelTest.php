@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\AppointmentHistory;
+use App\Booking\UnrecordedVisits;
+use Carbon\CarbonImmutable;
 use App\Notifications\Outbox;
 use App\Notifications\OutboxDispatcher;
 use App\Notifications\Push\PushSender;
@@ -142,6 +144,82 @@ final class PushChannelTest extends TestCase
         $this->assertStringNotContainsString('سيتم تأكيد الحجز', $sent['body']);
         $this->assertStringContainsString('د. هالة منصور', $sent['body']);
         $this->assertStringContainsString('T-0005', $sent['body']);
+    }
+
+    public function test_a_missed_visit_tells_the_patient_and_names_the_branch(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $userId = $this->makeUser();
+        $this->registerToken($userId, 'token-1');
+
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider, 'MASALLA');
+        DB::table('branches')->where('id', $branch)->update(['name' => 'مركز المسلة']);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient($userId);
+
+        // The visit is over and nobody recorded it: the sweep is the platform's own way
+        // of closing it, not a row written by hand.
+        $appointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            CarbonImmutable::now('UTC')->subHours(3)->format('Y-m-d H:i:s'),
+            CarbonImmutable::now('UTC')->subHours(2)->format('Y-m-d H:i:s'),
+        );
+
+        app(UnrecordedVisits::class)->closeDue();
+        app(OutboxDispatcher::class)->dispatch();
+
+        $this->assertSame('no_show', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+
+        $this->assertCount(1, $sender->sent);
+        $body = $sender->sent[0]['body'];
+
+        $this->assertSame('فات موعدك', $sender->sent[0]['title']);
+        $this->assertStringContainsString('مركز المسلة', $body);
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $userId)->first();
+        $this->assertSame('sent', (string) $delivery->status);
+    }
+
+    public function test_a_missed_visit_for_a_patient_with_no_account_tells_nobody(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider, 'MASALLA');
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient();
+
+        $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            CarbonImmutable::now('UTC')->subHours(3)->format('Y-m-d H:i:s'),
+            CarbonImmutable::now('UTC')->subHours(2)->format('Y-m-d H:i:s'),
+        );
+
+        app(UnrecordedVisits::class)->closeDue();
+        app(OutboxDispatcher::class)->dispatch();
+
+        // The design says so in VisitMissed's own words: a message is addressed to an
+        // account, and a patient without one gets nothing - not even a notice to the desk.
+        $this->assertCount(0, $sender->sent);
+        $this->assertSame(0, DB::table('notification_deliveries')->count());
     }
 
     public function test_a_confirmation_names_the_branch_the_patient_is_going_to(): void
