@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
+use App\Http\Controllers\Api\BannerImageController;
 use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CentreController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\Internal\OutboxDispatchController;
 use App\Http\Controllers\Api\Internal\ScheduleRunController;
+use App\Http\Controllers\Api\MarketplaceBannerController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MarketplaceDoctorController;
 use App\Http\Controllers\Api\MedicalOrderController;
@@ -44,6 +46,7 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderBroadcastController;
 use App\Http\Controllers\Api\ProviderCampaignController;
+use App\Http\Controllers\Api\ProviderBannerController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDisplayTokenController;
@@ -224,6 +227,12 @@ Route::prefix('v1')->group(function (): void {
     Route::get('services/{service}/photo', [ServicePhotoController::class, 'show'])
         ->middleware('throttle:120,1')
         ->name('services.photo.show');
+
+    // A banner's picture: public for the same reason, and versioned by its bytes, because
+    // the home screen draws it before the patient taps anything.
+    Route::get('banners/{banner}/image', [BannerImageController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('banners.image.show');
 
     // A patient's face is not public: a picture plus a visit is an identity, and a
     // patient id travels through every clinic that has seen them. The link is minted for
@@ -811,6 +820,22 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.campaigns.preview');
                 Route::post('providers/{provider}/campaigns', [ProviderCampaignController::class, 'store'])
                     ->name('providers.campaigns.store');
+
+                // The banners on the patient's home screen: the manager writes them, orders
+                // them, switches each one off, and holds one switch that hides them all.
+                Route::get('providers/{provider}/banners', [ProviderBannerController::class, 'index'])
+                    ->name('providers.banners.index');
+                Route::post('providers/{provider}/banners', [ProviderBannerController::class, 'store'])
+                    ->name('providers.banners.store');
+                Route::patch('providers/{provider}/banners/{banner}', [ProviderBannerController::class, 'update'])
+                    ->name('providers.banners.update');
+                Route::delete('providers/{provider}/banners/{banner}', [ProviderBannerController::class, 'destroy'])
+                    ->name('providers.banners.destroy');
+                Route::post('providers/{provider}/banners/{banner}/image', [ProviderBannerController::class, 'image'])
+                    ->middleware('throttle:30,1')
+                    ->name('providers.banners.image');
+                Route::patch('providers/{provider}/banner-settings', [ProviderBannerController::class, 'settings'])
+                    ->name('providers.banners.settings');
                 // Keyed by the post, not the role: the desk and the call centre hold the
                 // same role and must be edited as the two jobs they are.
                 Route::put('providers/{provider}/roles/{post}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])
@@ -843,6 +868,11 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.doctors');
             Route::get('doctors/{doctor}', [MarketplaceDoctorController::class, 'show'])
                 ->name('marketplace.doctor');
+
+            // The pictures above the doctor carousel: the centre's own banners, in the
+            // order it put them in. An empty list is an answer - the screen draws nothing.
+            Route::get('providers/{provider}/banners', [MarketplaceBannerController::class, 'index'])
+                ->name('marketplace.banners');
         });
 
         // These clinical read routes deliberately sit outside provider.access:
