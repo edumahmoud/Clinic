@@ -6,6 +6,7 @@ namespace App\Notifications\Push;
 
 use App\Booking\BookingChannels;
 use App\Notifications\Types\NotificationType;
+use App\Support\VisitClock;
 use App\Notifications\Types\Registry;
 use Carbon\CarbonImmutable;
 
@@ -297,7 +298,7 @@ final class PushMessage
 
         // The clock the app reads everywhere: twelve hours with ص/م. A notification is
         // the worst place to switch to a 24-hour clock.
-        return $line.' · '.$start->translatedFormat('l j F').' · '.$start->translatedFormat('g:i a');
+        return $line.' · '.VisitClock::dayAndClock($start);
     }
 
     /**

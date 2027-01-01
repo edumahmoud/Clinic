@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Notifications\Types\VisitOnItsDay;
 use App\Notifications\VisitDayNotices;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +36,16 @@ final class VisitDayNoticeTest extends TestCase
         $event = DB::table('outbox_events')->where('event_type', 'appointment.on_its_day')->first();
         $this->assertNotNull($event);
         $this->assertSame([$patientUser], json_decode((string) $event->recipients, true));
+
+        // The words the patient reads: the clock the rest of the messages use - twelve
+        // hours with the Arabic marker - and not the stored `H:i` column, which said
+        // «12:00» for a visit at noon.
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode((string) $event->payload, true);
+        $words = (new VisitOnItsDay)->render($payload, 'ar');
+
+        $this->assertSame('زيارتك اليوم', $words['title']);
+        $this->assertStringStartsWith('12:00 م · ', $words['body']);
     }
 
     public function test_a_visit_booked_today_for_today_is_not_told_it_is_today(): void
