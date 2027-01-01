@@ -30,11 +30,23 @@ final class AuditLogController extends Controller
             'entity_id' => ['nullable', 'uuid'],
             'actor_user_id' => ['nullable', 'uuid'],
             'action' => ['nullable', 'string', 'max:60'],
+            'branch_id' => ['nullable', 'uuid'],
             'q' => ['nullable', 'string', 'max:80'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
+
+        // A branch filter is only honest if the branch is this provider's: an id from
+        // another centre would answer an empty page that looks like "nothing happened".
+        if (isset($filters['branch_id'])) {
+            $belongs = DB::table('branches')
+                ->where('provider_id', $provider)
+                ->where('id', (string) $filters['branch_id'])
+                ->exists();
+
+            abort_if($belongs === false, 404, 'branch_not_found');
+        }
 
         $perPage = min(100, max(1, (int) ($filters['per_page'] ?? 50)));
         $search = isset($filters['q']) ? trim((string) $filters['q']) : '';
@@ -48,6 +60,10 @@ final class AuditLogController extends Controller
             ->when(
                 isset($filters['entity_id']),
                 static fn ($query) => $query->where('entity_id', (string) $filters['entity_id'])
+            )
+            ->when(
+                isset($filters['branch_id']),
+                static fn ($query) => $query->where('branch_id', (string) $filters['branch_id'])
             )
             ->when(
                 isset($filters['actor_user_id']),

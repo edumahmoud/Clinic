@@ -166,7 +166,7 @@ export function auditWindow(rangeKey, day, timeZone = "Africa/Cairo") {
  */
 /**
  * @param {{providerId: string, page?: number, perPage?: number, entityType?: string|null,
- *   search?: string, rangeKey?: string, day: string, timeZone?: string}} params
+ *   branchId?: string|null, search?: string, rangeKey?: string, day: string, timeZone?: string}} params
  * @returns {string}
  */
 export function auditPath({ providerId, page = 1, perPage = 25, entityType = null, search = "", rangeKey = "day", day, timeZone = "Africa/Cairo" }) {
