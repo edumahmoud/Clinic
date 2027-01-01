@@ -252,6 +252,28 @@ const POLICY_LABEL: Record<string, string> = {
  * people the API lets write one: a screen that showed the control to everybody would be
  * offering a door the server shuts.
  */
+/**
+ * The offerings of one service, gathered by doctor.
+ *
+ * An offering is a doctor, a service and a branch, so a doctor who sells the service in
+ * two branches has two rows. The screen reads people, not rows: one row per doctor, with
+ * the branches underneath.
+ *
+ * @param {CatalogueOffering[]} offerings
+ * @returns {Map<string, CatalogueOffering[]>}
+ */
+function groupByDoctor(offerings: CatalogueOffering[]): Map<string, CatalogueOffering[]> {
+  const byDoctor = new Map<string, CatalogueOffering[]>();
+
+  for (const offering of offerings) {
+    const rows = byDoctor.get(offering.doctorId) ?? [];
+    rows.push(offering);
+    byDoctor.set(offering.doctorId, rows);
+  }
+
+  return byDoctor;
+}
+
 export default function ServicesPage() {
   const { providerId, branchId, profile } = useSession();
   const { toast } = useToast();
@@ -702,14 +724,6 @@ export default function ServicesPage() {
             {services.map((service) => {
               const offerings = data.offerings.filter((offering) => offering.serviceId === service.id);
 
-              // The card says what the service is and what it costs: its code, its name,
-              // and its doctors with their prices. Duration, booking mode and collection
-              // policy are settings, not the service, and they belong in the edit form.
-              const agreed = (pick: (offering: CatalogueOffering) => string): string | null => {
-                const values = new Set(offerings.map(pick));
-                return values.size === 1 ? [...values][0] : null;
-              };
-
               return (
                 <div key={service.id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -737,92 +751,85 @@ export default function ServicesPage() {
                     <p className="mt-2 text-[12px] text-[var(--muted)]">لا سعر معروض لهذه الخدمة بعد.</p>
                   ) : (
                     <div className="mt-2 border-t border-[var(--line-soft)]">
-                      {offerings.map((offering) => {
-                        // Only what this offering does differently from its siblings.
-                        // Only the branch stays: it is what tells two otherwise identical
-                        // doctor rows apart. Everything else on this line was a setting.
-                        const own = [
-                          agreed((other) => branchName(other.branchId)) === null
-                            ? branchName(offering.branchId)
-                            : null,
-                        ].filter((value): value is string => value !== null && value !== "");
-
-                        return (
-                          <div
-                            key={offering.id}
-                            className={`flex items-center justify-between gap-3 border-b border-[var(--wash)] py-2 last:border-b-0 ${
-                              offering.status === "active" ? "" : "opacity-55"
-                            }`}
-                          >
-                            <div className="flex min-w-0 items-baseline gap-2">
-                              <p className="shrink-0 text-[12px] font-semibold text-[var(--ink-soft)]">
-                                {doctorName(offering.doctorId)}
-                              </p>
-                              {own.length === 0 ? null : (
-                                <p className="truncate text-[12px] text-[var(--muted)]">{own.join(" · ")}</p>
-                              )}
-                              {offering.status === "active" ? null : (
-                                <span className="shrink-0 rounded border border-[var(--line-soft)] px-1 text-[10px] font-semibold leading-4 text-[var(--muted)]">
-                                  مخفي
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              {offering.offer === null ? (
-                                <span className="text-[12px] font-bold text-[var(--brand)]">
-                                  {/* Zero is a price the centre set, and the app says
-                                      «مجانًا» for it; the console says the same word so the
-                                      two screens cannot describe one service two ways. An
-                                      undetermined price is null, and reads «يُحدد لاحقاً». */}
-                                  {offering.priceMinor === 0
-                                    ? "مجانًا"
-                                    : priceText(offering.priceMinor, offering.currency)}
-                                </span>
-                              ) : (
-                                // The offer is shown as an offer: the published price stays
-                                // visible, struck, and the number the patient pays is the one
-                                // that reads as the price.
-                                <span className="flex items-baseline gap-2">
-                                  <span className="text-[12px] text-[var(--muted)] line-through">
-                                    {priceText(offering.priceMinor, offering.currency)}
+                      {/* One row per doctor: a doctor who sells the service in two
+                          branches is one person, so the branch and its price sit under the
+                          name instead of repeating it. */}
+                      {[...groupByDoctor(offerings)].map(([doctorId, rows]) => (
+                        <div key={doctorId} className="border-b border-[var(--wash)] py-2 last:border-b-0">
+                          <p className="text-[12.5px] font-semibold text-[var(--ink-soft)]">{doctorName(doctorId)}</p>
+                          <div className="mt-1 grid gap-1.5">
+                            {rows.map((offering) => (
+                              <div
+                                key={offering.id}
+                                className={`flex items-center justify-between gap-3 ${
+                                  offering.status === "active" ? "" : "opacity-55"
+                                }`}
+                              >
+                                <div className="flex min-w-0 items-baseline gap-2">
+                                  <span className="truncate text-[11.5px] text-[var(--muted)]">
+                                    {branchName(offering.branchId)}
                                   </span>
-                                  <span className="text-[12px] font-bold text-[var(--brand)]">
-                                    {priceText(offering.offer.finalMinor, offering.currency)}
-                                  </span>
-                                  <span className="rounded border border-[var(--brand)] px-1 text-[10px] font-semibold leading-4 text-[var(--brand)]">
-                                    عرض
-                                  </span>
-                                </span>
-                              )}
-                              {canPrice ? (
-                                <button
-                                  type="button"
-                                  onClick={() => void toggleShown(offering)}
-                                  aria-label={
-                                    offering.status === "active"
-                                      ? `إخفاء ${service.nameAr} في هذا الفرع`
-                                      : `إظهار ${service.nameAr} في هذا الفرع`
-                                  }
-                                  title={offering.status === "active" ? "ظاهرة في هذا الفرع" : "مخفية في هذا الفرع"}
-                                  className="grid size-6 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--brand)]"
-                                >
-                                  {offering.status === "active" ? <Eye size={12} /> : <EyeOff size={12} />}
-                                </button>
-                              ) : null}
-                              {canPrice ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openPrice(offering, service.nameAr)}
-                                  aria-label={`تعديل سعر ${service.nameAr}`}
-                                  className="grid size-6 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--brand)]"
-                                >
-                                  <Pencil size={12} />
-                                </button>
-                              ) : null}
-                            </div>
+                                  {offering.status === "active" ? null : (
+                                    <span className="shrink-0 rounded border border-[var(--line-soft)] px-1 text-[10px] font-semibold leading-4 text-[var(--muted)]">
+                                      مخفي
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex shrink-0 items-center gap-2">
+                                  {offering.offer === null ? (
+                                    <span className="text-[12px] font-bold text-[var(--brand)]">
+                                      {/* Zero is a price the centre set, and the app says
+                                          «مجانًا» for it; the console says the same word so the
+                                          two screens cannot describe one service two ways. An
+                                          undetermined price is null, and reads «يُحدد لاحقاً». */}
+                                      {offering.priceMinor === 0
+                                        ? "مجانًا"
+                                        : priceText(offering.priceMinor, offering.currency)}
+                                    </span>
+                                  ) : (
+                                    <span className="flex items-baseline gap-2">
+                                      <span className="text-[12px] text-[var(--muted)] line-through">
+                                        {priceText(offering.priceMinor, offering.currency)}
+                                      </span>
+                                      <span className="text-[12px] font-bold text-[var(--brand)]">
+                                        {priceText(offering.offer.finalMinor, offering.currency)}
+                                      </span>
+                                      <span className="rounded border border-[var(--brand)] px-1 text-[10px] font-semibold leading-4 text-[var(--brand)]">
+                                        عرض
+                                      </span>
+                                    </span>
+                                  )}
+                                  {canPrice ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void toggleShown(offering)}
+                                      aria-label={
+                                        offering.status === "active"
+                                          ? `إخفاء ${service.nameAr} في ${branchName(offering.branchId)}`
+                                          : `إظهار ${service.nameAr} في ${branchName(offering.branchId)}`
+                                      }
+                                      title={offering.status === "active" ? "ظاهرة في هذا الفرع" : "مخفية في هذا الفرع"}
+                                      className="grid size-6 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--brand)]"
+                                    >
+                                      {offering.status === "active" ? <Eye size={12} /> : <EyeOff size={12} />}
+                                    </button>
+                                  ) : null}
+                                  {canPrice ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => openPrice(offering, service.nameAr)}
+                                      aria-label={`تعديل سعر ${service.nameAr} في ${branchName(offering.branchId)}`}
+                                      className="grid size-6 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--brand)]"
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        );
-                      })}
+                        </div>
+                      ))}
                     </div>
                   )}
 
@@ -874,10 +881,10 @@ export default function ServicesPage() {
                                     type="button"
                                     disabled={busy || freeDoctors({ serviceId: service.id, branchId: branch.id }).length === 0}
                                     onClick={() => openBind(service, branch.id)}
-                                    aria-label={`إضافة دكتور إلى ${service.nameAr} في ${branch.name}`}
+                                    aria-label={`إضافة طبيب إلى ${service.nameAr} في ${branch.name}`}
                                     className="rounded-md border border-[var(--brand)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand)] disabled:border-[var(--line-soft)] disabled:text-[var(--muted)]"
                                   >
-                                    إضافة دكتور
+                                    إضافة طبيب
                                   </button>
                                 ) : null}
                                 <button
