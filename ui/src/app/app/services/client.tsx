@@ -795,17 +795,25 @@ export default function ServicesPage() {
                     {data.branches.map((branch) => {
                       const inBranch = offerings.filter((offering) => offering.branchId === branch.id);
                       const shown = inBranch.some((offering) => offering.status === "active");
-                      const first = inBranch[0];
+                      // One price reads only when the branch charges one price: two
+                      // doctors can be priced differently in the same branch, and a line
+                      // that showed the first one would hide the other.
+                      const prices = new Set(inBranch.map((offering) => offering.priceMinor));
+                      const onePrice = prices.size === 1 ? inBranch[0].priceMinor : null;
 
                       return (
                         <div key={branch.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
                           <span className="text-[12px] text-[var(--ink-soft)]">{branch.name}</span>
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] text-[var(--muted)]">
-                              {first === undefined
+                              {inBranch.length === 0
                                 ? "غير مسندة"
                                 : `${inBranch.length} ${inBranch.length === 1 ? "طبيب" : "أطباء"} · ${
-                                    first.priceMinor === null ? "بلا سعر" : priceText(first.priceMinor, first.currency)
+                                    prices.size > 1
+                                      ? "أسعار مختلفة"
+                                      : onePrice === null
+                                        ? "بلا سعر"
+                                        : priceText(onePrice, inBranch[0].currency)
                                   }`}
                             </span>
                             {canPrice ? (
