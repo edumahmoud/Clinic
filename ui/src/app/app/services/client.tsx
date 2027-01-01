@@ -479,6 +479,19 @@ export default function ServicesPage() {
   const doctorsAt = (branchId: string) =>
     data.doctors.filter((doctor) => doctor.branchId === null || doctor.branchId === branchId);
 
+  // The doctors a branch can still be given: the ones who do not already sell this
+  // service there. A doctor already on the line is added to, never added twice.
+  const freeDoctors = (target: { serviceId: string; branchId: string }) =>
+    doctorsAt(target.branchId).filter(
+      (doctor) =>
+        !data.offerings.some(
+          (offering) =>
+            offering.serviceId === target.serviceId &&
+            offering.branchId === target.branchId &&
+            offering.doctorId === doctor.id,
+        ),
+    );
+
   const openBind = (service: { id: string; nameAr: string }, branchId: string): void => {
     setBinding({ serviceId: service.id, serviceName: service.nameAr, branchId, branchName: branchName(branchId) });
     setBindingDoctors([]);
@@ -530,6 +543,25 @@ export default function ServicesPage() {
       await reload();
     } catch {
       toast("لم تُحفظ", "تعذّر إسناد الخدمة إلى الفرع.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A branch that was stopped keeps its rows and prices, so starting it again is a
+  // switch, not a new binding: the doctors and prices are already there.
+  const rebindBranch = async (offeringRows: CatalogueOffering[]): Promise<void> => {
+    setBusy(true);
+
+    try {
+      for (const row of offeringRows) {
+        await updateOffering(providerId ?? "", row.id, { status: "active" });
+      }
+
+      await reload();
+      toast("أُعيدت الخدمة في الفرع", "عادت تظهر بنفس الأطباء والأسعار المحفوظة.", "success");
+    } catch {
+      toast("لم تُحفظ", "تعذّر إعادة الخدمة في الفرع.", "warning");
     } finally {
       setBusy(false);
     }
@@ -801,11 +833,18 @@ export default function ServicesPage() {
                     <p className="text-[11px] font-semibold text-[var(--muted)]">الفروع</p>
                     {data.branches.map((branch) => {
                       const inBranch = offerings.filter((offering) => offering.branchId === branch.id);
-                      const shown = inBranch.some((offering) => offering.status === "active");
+                      // Doctors, not rows: a doctor can have more than one row here (a
+                      // paused one beside an active one), and the line counts people.
+                      const selling = [
+                        ...new Set(inBranch.filter((offering) => offering.status === "active").map((offering) => offering.doctorId)),
+                      ];
+                      const shown = selling.length > 0;
                       // One price reads only when the branch charges one price: two
                       // doctors can be priced differently in the same branch, and a line
                       // that showed the first one would hide the other.
-                      const prices = new Set(inBranch.map((offering) => offering.priceMinor));
+                      const prices = new Set(
+                        inBranch.filter((offering) => offering.status === "active").map((offering) => offering.priceMinor),
+                      );
                       const onePrice = prices.size === 1 ? inBranch[0].priceMinor : null;
 
                       return (
@@ -815,7 +854,9 @@ export default function ServicesPage() {
                             <span className="text-[11px] text-[var(--muted)]">
                               {inBranch.length === 0
                                 ? "غير مسندة"
-                                : `${inBranch.length} ${inBranch.length === 1 ? "طبيب" : "أطباء"} · ${
+                                : selling.length === 0
+                                  ? "موقوفة"
+                                  : `${selling.length} ${selling.length === 1 ? "طبيب" : "أطباء"} · ${
                                     prices.size > 1
                                       ? "أسعار مختلفة"
                                       : onePrice === null
@@ -824,27 +865,47 @@ export default function ServicesPage() {
                                   }`}
                             </span>
                             {canPrice ? (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  shown
-                                    ? void unbindBranch(inBranch.filter((one) => one.status === "active"))
-                                    : openBind(service, branch.id)
-                                }
-                                aria-label={
-                                  shown
-                                    ? `إيقاف ${service.nameAr} في ${branch.name}`
-                                    : `إسناد ${service.nameAr} إلى ${branch.name}`
-                                }
-                                className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-                                  shown
-                                    ? "border-[var(--line-soft)] text-[var(--muted)]"
-                                    : "border-[var(--brand)] text-[var(--brand)]"
-                                }`}
-                              >
-                                {shown ? "إيقاف" : "إسناد"}
-                              </button>
+                              <>
+                                {/* A branch that already sells the service still takes
+                                    another doctor: that is how one more doctor joins a
+                                    branch, without touching the ones already there. */}
+                                {shown ? (
+                                  <button
+                                    type="button"
+                                    disabled={busy || freeDoctors({ serviceId: service.id, branchId: branch.id }).length === 0}
+                                    onClick={() => openBind(service, branch.id)}
+                                    aria-label={`إضافة دكتور إلى ${service.nameAr} في ${branch.name}`}
+                                    className="rounded-md border border-[var(--brand)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand)] disabled:border-[var(--line-soft)] disabled:text-[var(--muted)]"
+                                  >
+                                    إضافة دكتور
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    shown
+                                      ? void unbindBranch(inBranch.filter((one) => one.status === "active"))
+                                      : inBranch.length > 0
+                                        ? void rebindBranch(inBranch)
+                                        : openBind(service, branch.id)
+                                  }
+                                  aria-label={
+                                    shown
+                                      ? `إيقاف ${service.nameAr} في ${branch.name}`
+                                      : inBranch.length > 0
+                                        ? `إظهار ${service.nameAr} في ${branch.name}`
+                                        : `إسناد ${service.nameAr} إلى ${branch.name}`
+                                  }
+                                  className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                                    shown
+                                      ? "border-[var(--line-soft)] text-[var(--muted)]"
+                                      : "border-[var(--brand)] text-[var(--brand)]"
+                                  }`}
+                                >
+                                  {shown ? "إيقاف" : inBranch.length > 0 ? "إظهار" : "إسناد"}
+                                </button>
+                              </>
                             ) : null}
                           </div>
                         </div>
@@ -905,10 +966,12 @@ export default function ServicesPage() {
           <div>
             <p className="label">أطباء الفرع</p>
             <div className="grid gap-1">
-              {binding === null ? null : doctorsAt(binding.branchId).length === 0 ? (
-                <p className="text-[12px] text-[var(--muted)]">لا أطباء مسجلين في هذا الفرع.</p>
+              {binding === null ? null : freeDoctors(binding).length === 0 ? (
+                <p className="text-[12px] text-[var(--muted)]">
+                  كل أطباء هذا الفرع مسندون لهذه الخدمة بالفعل.
+                </p>
               ) : (
-                doctorsAt(binding.branchId).map((doctor) => (
+                freeDoctors(binding).map((doctor) => (
                   <label key={doctor.id} className="flex items-center gap-2 text-[12px] text-[var(--ink-soft)]">
                     <input
                       type="checkbox"
