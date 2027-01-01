@@ -28,7 +28,7 @@ import { DayPicker } from "@/components/day-picker";
 const PER_PAGE = 25;
 
 export default function AuditPage() {
-  const { providerId, branchId } = useSession();
+  const { providerId } = useSession();
 
   const [rangeKey, setRangeKey] = useState("day");
   const [day, setDay] = useState(() => todayInBranch());
@@ -49,14 +49,14 @@ export default function AuditPage() {
   // previous question is not page 4 of this one.
   useEffect(() => {
     setPage(1);
-  }, [rangeKey, day, entityType, branchId, search]);
+  }, [rangeKey, day, entityType, search]);
 
   const path = useMemo(
     () =>
       providerId === null
         ? null
-        : auditPath({ providerId, page, perPage: PER_PAGE, entityType, branchId, search, rangeKey, day }),
-    [providerId, page, entityType, branchId, search, rangeKey, day],
+        : auditPath({ providerId, page, perPage: PER_PAGE, entityType, search, rangeKey, day }),
+    [providerId, page, entityType, search, rangeKey, day],
   );
 
   const { rows, total, lastPage, state, forbidden, reload } = useAuditPage(path);

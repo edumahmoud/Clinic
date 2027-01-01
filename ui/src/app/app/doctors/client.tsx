@@ -32,9 +32,11 @@ import {
  * and written through the availability route the app generates its slots from.
  */
 export default function DoctorsPage() {
-  const { providerId } = useSession();
+  const { providerId, branchId } = useSession();
   const { toast } = useToast();
-  const { data, state, forbidden, reload } = useCatalogue(providerId);
+  // The branch the console picked narrows the list to the doctors the centre sells there:
+  // the filter used to change the label in the rail and nothing else.
+  const { data, state, forbidden, reload } = useCatalogue(providerId, branchId);
   const { specialties, branches, reloadSpecialties } = useMarketCatalogue(providerId);
   const [query, setQuery] = useState("");
 
