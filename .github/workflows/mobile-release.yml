@@ -428,23 +428,33 @@ jobs:
             extra+=(--dart-define=API_BASE_URL="${API_BASE_URL}")
           fi
 
-          # The arm64 split first, when asked: the universal build below leaves
-          # it in place, and a phone installs it without carrying a second chip.
-          # Two extra files, kept out of the release and used by the gate: the
-          # 64-bit phone file that is published beside the universal one, and an
-          # x86_64 build of the same code, which is the only slice this emulator
-          # can execute and therefore the proof that the app runs.
+          # The universal file is built first, on a tree that has built nothing
+          # else: gradle packs every chip it finds in the intermediates, so a
+          # build after the split ones carries their x86_64 slice too and the
+          # trimming is lost. Then the two extra files: the 64-bit phone file
+          # that is published beside the universal one, and an x86_64 build of
+          # the same code, the only slice this emulator can execute and
+          # therefore the proof that the app runs.
           # This step runs inside mobile/, so the outputs are build/, not mobile/build/.
           out="build/app/outputs/flutter-apk"
+
+          flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" "${split[@]}" "${chips[@]}" "${symbols[@]}"
+
           if [ "${ALSO_ARM64_SPLIT}" = "true" ]; then
             mkdir -p build/gate
+            if [ -f "${out}/app-release.apk" ]; then
+              cp "${out}/app-release.apk" build/gate/universal.apk
+            fi
             flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" --split-per-abi --target-platform android-x64 "${symbols[@]}"
             cp "${out}/app-x86_64-release.apk" build/gate/app-x86_64-release.apk
             flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" --split-per-abi --target-platform android-arm64 "${symbols[@]}"
             cp "${out}/app-arm64-v8a-release.apk" build/gate/app-arm64-v8a-release.apk
+            # The universal file goes back where the gate and the naming step
+            # expect it: the split builds above wrote their own files beside it.
+            if [ -f build/gate/universal.apk ]; then
+              cp build/gate/universal.apk "${out}/app-release.apk"
+            fi
           fi
-
-          flutter build apk --release --build-name="${VERSION_NAME}" --build-number="${BUILD_NUMBER}" "${extra[@]}" "${defines[@]}" "${signing[@]}" "${split[@]}" "${chips[@]}" "${symbols[@]}"
 
       # The build passing only proves the plugin found an entry. What makes push work is
       # that the app id baked into the build belongs to the Firebase project's Android
