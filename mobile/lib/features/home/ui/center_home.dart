@@ -15,11 +15,13 @@ import '../../../core/widgets/specialty_art.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
+import '../../booking/ui/slot_picker_page.dart';
 import '../../appointments/models/appointment.dart';
 import 'queue_strip.dart';
 import '../../auth/ui/brand_mark.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/models/banner.dart';
 import '../../marketplace/data/provider_specialty.dart';
 import '../../departments/ui/departments_page.dart';
 import '../../marketplace/data/service_category.dart';
@@ -74,12 +76,66 @@ class _CenterHomeState extends State<CenterHome> {
   /// cards the patient can swipe through; one visit is a single card.
   List<AppointmentView> _upcoming = const <AppointmentView>[];
 
+  /// The centre's banners, and whether its manager has the section switched on.
+  /// Empty or switched off and the home draws no banner block at all.
+  HomeBanners _banners = const HomeBanners.none();
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
       _load();
+    }
+  }
+
+  /// A banner's tap: the doctor it names, the service it names, or nothing at
+  /// all. An id the catalogue no longer carries is a tap that does nothing,
+  /// not a page that opens empty.
+  void _openBanner(HomeBanner banner) {
+    final ClinicCatalogue? catalogue = _catalogue?.value;
+    final ClinicProvider? provider = _provider;
+    if (catalogue == null || provider == null) {
+      return;
+    }
+    final String locale = Localizations.localeOf(context).languageCode;
+    if (banner.opensDoctor) {
+      final String id = (banner.targetId ?? '').trim();
+      for (final CenterDoctor doctor in groupDoctors(catalogue, locale)) {
+        if (doctor.id != id) {
+          continue;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => DoctorPage(
+              doctor: doctor,
+              providerName: provider.displayName,
+              catalogue: catalogue,
+            ),
+          ),
+        );
+        return;
+      }
+      return;
+    }
+    if (banner.opensOffering) {
+      final String id = (banner.targetId ?? '').trim();
+      for (final Offering offering in catalogue.offerings) {
+        if (offering.id != id) {
+          continue;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SlotPickerPage(
+              offering: offering,
+              providerName: provider.displayName,
+              serviceName:
+                  catalogue.serviceFor(offering)?.name(locale) ?? '',
+            ),
+          ),
+        );
+        return;
+      }
     }
   }
 
@@ -128,6 +184,12 @@ class _CenterHomeState extends State<CenterHome> {
         scope.marketplace
             .branches(id)
             .catchError((Object _) => const <Branch>[]),
+        // The banners are the console's: a centre whose API does not answer the
+        // route yet, or whose manager switched the section off, gets none - and
+        // the home looks exactly as it did before banners existed.
+        scope.marketplace
+            .banners(id)
+            .catchError((Object _) => const HomeBanners.none()),
       ]);
       final clinics = answers[0] as Cached<List<ClinicProvider>>;
       final catalogue = answers[1] as Cached<ClinicCatalogue>;
@@ -135,6 +197,7 @@ class _CenterHomeState extends State<CenterHome> {
       final departments = answers[3] as List<ServiceCategory>;
       final specialties = answers[4] as List<ProviderSpecialty>;
       final branches = answers[5] as List<Branch>;
+      final banners = answers[6] as HomeBanners;
       final match = clinics.value
           .where((ClinicProvider p) => p.id == id)
           .toList();
@@ -163,6 +226,7 @@ class _CenterHomeState extends State<CenterHome> {
         _departments = departments;
         _specialties = specialties;
         _branches = branches;
+        _banners = banners;
         _upcoming = views;
         _error = match.isEmpty ? StateError('provider_missing') : null;
         _loading = false;
@@ -330,6 +394,15 @@ class _CenterHomeState extends State<CenterHome> {
                             .appointments
                             .queue(_upcoming.first.appointment.id),
                       ),
+                    // The centre's own pictures, directly above the doctors:
+                    // nothing at all when it has none.
+                    if (_banners.shows) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      _BannersRow(
+                        banners: _banners.banners,
+                        onOpen: _openBanner,
+                      ),
+                    ],
                     if (doctors.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
                       Row(
@@ -1729,6 +1802,147 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The centre's banners: one wide picture at a time, the next one showing at the
+/// edge, and the dots under it when there is more than one. The block is only
+/// built when the centre has banners and its manager left the section on, so a
+/// centre without them keeps the page it had.
+class _BannersRow extends StatefulWidget {
+  const _BannersRow({required this.banners, required this.onOpen});
+
+  final List<HomeBanner> banners;
+  final ValueChanged<HomeBanner> onOpen;
+
+  @override
+  State<_BannersRow> createState() => _BannersRowState();
+}
+
+class _BannersRowState extends State<_BannersRow> {
+  /// A slice of the next picture on each side: a second banner is visible
+  /// before the finger touches it, the way the doctors' row reads.
+  final PageController _pages = PageController(viewportFraction: 0.92);
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const Key('home-banners'),
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          height: 148,
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: widget.banners.length,
+            onPageChanged: (int page) => setState(() => _page = page),
+            itemBuilder: (BuildContext context, int index) {
+              final HomeBanner banner = widget.banners[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: _BannerCard(
+                  banner: banner,
+                  onTap: banner.opensDoctor || banner.opensOffering
+                      ? () => widget.onOpen(banner)
+                      : null,
+                ),
+              );
+            },
+          ),
+        ),
+        if (widget.banners.length > 1) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            key: const Key('home-banner-dots'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              for (int i = 0; i < widget.banners.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  height: 6,
+                  width: i == _page ? 18 : 6,
+                  decoration: BoxDecoration(
+                    color: i == _page ? AppColors.primary : AppColors.border,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One banner: the centre's picture, cropped to the card, with the banner's own
+/// words drawn over it only when the picture could not be loaded - so a broken
+/// link is a titled card, not a white hole.
+class _BannerCard extends StatelessWidget {
+  const _BannerCard({required this.banner, required this.onTap});
+
+  final HomeBanner banner;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? url = mediaUrl(banner.imageUrl);
+    return Semantics(
+      button: onTap != null,
+      label: banner.title.isEmpty ? null : banner.title,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            color: AppColors.surfaceAlt,
+            child: url == null
+                ? _words(context)
+                : Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
+                        _words(context),
+                    loadingBuilder:
+                        (
+                          BuildContext context,
+                          Widget child,
+                          ImageChunkEvent? progress,
+                        ) => progress == null ? child : const SizedBox.expand(),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _words(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Text(
+          banner.title,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+          ),
+        ),
+      ),
     );
   }
 }

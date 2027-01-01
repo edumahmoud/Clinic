@@ -135,6 +135,14 @@ class FakeBackend {
   /// A third doctor in the catalogue, for the lists that need a full row.
   bool thirdDoctor = false;
 
+  /// `GET /marketplace/providers/{id}/banners` - the pictures the centre put on
+  /// the patient's home. Null answers the empty shape the API always sends.
+  Map<String, dynamic>? bannersJson;
+
+  /// When true the banners route fails, so a test can check the home hides the
+  /// section instead of showing an error.
+  bool failBanners = false;
+
   /// A second branch for the centre: the sibling doctor works at «مركز المسلة»
   /// instead of «فرع مدينة نصر», so a test can filter by branch.
   bool secondBranch = false;
@@ -987,6 +995,20 @@ class FakeBackend {
             ? _doctorsFromCatalogue(providerId)
             : doctorsList,
       });
+    }
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/banners')) {
+      if (failBanners) {
+        return _json(<String, dynamic>{'message': 'Server Error'}, 500);
+      }
+      return _json(
+        bannersJson ??
+            <String, dynamic>{
+              'provider_id': path.split('/')[3],
+              'enabled': true,
+              'banners': <Map<String, dynamic>>[],
+            },
+      );
     }
     if (path.startsWith('/marketplace/doctors/')) {
       return _json(

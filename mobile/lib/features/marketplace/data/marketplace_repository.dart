@@ -3,6 +3,7 @@ import '../../../core/net/api_client.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
 import '../../doctors/models/doctor_week.dart';
+import '../models/banner.dart';
 import '../models/branch.dart';
 import '../models/marketplace.dart';
 import 'provider_specialty.dart';
@@ -31,6 +32,17 @@ class MarketplaceRepository {
 
   final ApiClient _api;
   final CacheStore _cache;
+
+  /// `GET /marketplace/providers/{provider}/banners` - the pictures the centre
+  /// put on the patient's home, and whether its manager has the section on.
+  ///
+  /// No saved copy on purpose: a banner is a picture the centre can take down,
+  /// and drawing yesterday's offer is worse than drawing none. A centre whose
+  /// API does not answer this route yet simply has no banners.
+  Future<HomeBanners> banners(String providerId) async {
+    final json = await _api.get('/marketplace/providers/$providerId/banners');
+    return HomeBanners.fromJson(json);
+  }
 
   /// `GET /marketplace/providers/{provider}/doctors` - the centre's doctors
   /// over a window, each with their branches, their nearest free slot and the
