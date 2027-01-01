@@ -8,6 +8,7 @@ use App\Booking\AppointmentHistory;
 use App\Notifications\Outbox;
 use App\Notifications\OutboxDispatcher;
 use App\Notifications\Push\PushSender;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -142,6 +143,130 @@ final class PushChannelTest extends TestCase
         $this->assertStringNotContainsString('سيتم تأكيد الحجز', $sent['body']);
         $this->assertStringContainsString('د. هالة منصور', $sent['body']);
         $this->assertStringContainsString('T-0005', $sent['body']);
+    }
+
+    public function test_the_scheduled_sweep_closes_a_missed_visit_and_writes_the_in_app_row(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $userId = $this->makeUser();
+        $this->registerToken($userId, 'token-1');
+
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider, 'MASALLA');
+        DB::table('branches')->where('id', $branch)->update(['name' => 'مركز المسلة']);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient($userId);
+
+        // The visit is over and nobody recorded it: the command is the platform's own way
+        // of closing it, so the test runs the command and not a row written by hand.
+        $appointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            CarbonImmutable::now('UTC')->subHours(3)->format('Y-m-d H:i:s'),
+            CarbonImmutable::now('UTC')->subHours(2)->format('Y-m-d H:i:s'),
+        );
+
+        $this->artisan('appointments:close-unrecorded')
+            ->expectsOutput('1 unrecorded visit(s) closed.')
+            ->assertExitCode(0);
+
+        $this->assertSame('no_show', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+
+        $row = DB::table('notifications')->where('user_id', $userId)->first();
+        $this->assertNotNull($row);
+        $this->assertSame('appointment.no_show', (string) $row->event_type);
+        $this->assertStringContainsString('مركز المسلة', (string) $row->payload);
+
+        // «visit_completed» is not one of the categories that start switched on, so the
+        // record is written and the phone stays quiet until the patient asks for it.
+        $delivery = DB::table('notification_deliveries')->where('user_id', $userId)->where('channel', 'push')->first();
+        $this->assertSame('skipped', (string) $delivery->status);
+        $this->assertSame('push_off', (string) $delivery->last_error);
+        $this->assertCount(0, $sender->sent);
+    }
+
+    public function test_a_missed_visit_pushes_the_branch_name_when_the_patient_wants_it(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $userId = $this->makeUser();
+        $this->registerToken($userId, 'token-1');
+        DB::table('user_notification_preferences')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $userId,
+            'category' => 'visit_completed',
+            'channel' => 'push',
+            'enabled' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider, 'MASALLA');
+        DB::table('branches')->where('id', $branch)->update(['name' => 'مركز المسلة']);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient($userId);
+
+        $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            CarbonImmutable::now('UTC')->subHours(3)->format('Y-m-d H:i:s'),
+            CarbonImmutable::now('UTC')->subHours(2)->format('Y-m-d H:i:s'),
+        );
+
+        $this->artisan('appointments:close-unrecorded')->assertExitCode(0);
+
+        $this->assertCount(1, $sender->sent);
+        $this->assertSame('فات موعدك', $sender->sent[0]['title']);
+        // The branch sits between the doctor and the hour, where the confirmation puts it.
+        $this->assertMatchesRegularExpression('/ · مركز المسلة · /u', $sender->sent[0]['body']);
+    }
+
+    public function test_a_missed_visit_for_a_patient_with_no_account_tells_nobody(): void
+    {
+        config(['notifications.channels.push' => true]);
+
+        $sender = $this->fakeSender();
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider, 'MASALLA');
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient();
+
+        $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            CarbonImmutable::now('UTC')->subHours(3)->format('Y-m-d H:i:s'),
+            CarbonImmutable::now('UTC')->subHours(2)->format('Y-m-d H:i:s'),
+        );
+
+        $this->artisan('appointments:close-unrecorded')->assertExitCode(0);
+
+        // The type's own docblock says so: a message is addressed to an account, and a
+        // patient without one gets nothing - not even a notice to the desk in their place.
+        $this->assertCount(0, $sender->sent);
+        $this->assertSame(0, DB::table('notifications')->count());
+        $this->assertSame(0, DB::table('notification_deliveries')->count());
     }
 
     public function test_a_confirmation_names_the_branch_the_patient_is_going_to(): void
