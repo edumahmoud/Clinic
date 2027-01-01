@@ -185,15 +185,18 @@ final class PushChannelTest extends TestCase
         $this->assertSame('appointment.no_show', (string) $row->event_type);
         $this->assertStringContainsString('مركز المسلة', (string) $row->payload);
 
-        // «visit_completed» is not one of the categories that start switched on, so the
-        // record is written and the phone stays quiet until the patient asks for it.
+        // A missed visit is on by default: the person is not in the app to see the row, so
+        // the phone is the only place the message can land.
         $delivery = DB::table('notification_deliveries')->where('user_id', $userId)->where('channel', 'push')->first();
-        $this->assertSame('skipped', (string) $delivery->status);
-        $this->assertSame('push_off', (string) $delivery->last_error);
-        $this->assertCount(0, $sender->sent);
+        $this->assertSame('sent', (string) $delivery->status);
+        $this->assertNull($delivery->last_error);
+
+        $this->assertCount(1, $sender->sent);
+        $this->assertSame('فات موعدك', $sender->sent[0]['title']);
+        $this->assertStringContainsString('مركز المسلة', $sender->sent[0]['body']);
     }
 
-    public function test_a_missed_visit_pushes_the_branch_name_when_the_patient_wants_it(): void
+    public function test_a_missed_visit_keeps_the_phone_quiet_when_the_patient_turned_it_off(): void
     {
         config(['notifications.channels.push' => true]);
 
@@ -205,7 +208,7 @@ final class PushChannelTest extends TestCase
             'user_id' => $userId,
             'category' => 'visit_completed',
             'channel' => 'push',
-            'enabled' => true,
+            'enabled' => false,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -231,10 +234,14 @@ final class PushChannelTest extends TestCase
 
         $this->artisan('appointments:close-unrecorded')->assertExitCode(0);
 
-        $this->assertCount(1, $sender->sent);
-        $this->assertSame('فات موعدك', $sender->sent[0]['title']);
-        // The branch sits between the doctor and the hour, where the confirmation puts it.
-        $this->assertMatchesRegularExpression('/ · مركز المسلة · /u', $sender->sent[0]['body']);
+        // The switch is the patient's: off means the record is written and the phone stays
+        // quiet, which is the whole reason the category has a switch at all.
+        $this->assertCount(0, $sender->sent);
+
+        $delivery = DB::table('notification_deliveries')->where('user_id', $userId)->where('channel', 'push')->first();
+        $this->assertSame('skipped', (string) $delivery->status);
+        $this->assertSame('push_off', (string) $delivery->last_error);
+        $this->assertNotNull(DB::table('notifications')->where('user_id', $userId)->first());
     }
 
     public function test_a_missed_visit_for_a_patient_with_no_account_tells_nobody(): void
