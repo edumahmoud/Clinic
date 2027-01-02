@@ -56,6 +56,15 @@ final class Broadcast
             throw new \InvalidArgumentException('Unknown audience: '.$audience);
         }
 
+        // The centre's switch, the same one that hides its banners: with outreach off,
+        // nothing of this kind goes out at all. The send is refused out loud rather than
+        // quietly dropped, so the sender knows why nothing arrived.
+        $outreach = DB::table('providers')->where('id', $providerId)->value('banners_enabled');
+
+        if ($outreach !== null && (bool) $outreach === false) {
+            abort(409, 'outreach_disabled');
+        }
+
         $recipients = $this->audience($providerId, $audience, $filters);
         abort_if($expectedCount !== null && count($recipients) !== $expectedCount, 409, 'audience_changed');
 
