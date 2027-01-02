@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: Call the guarded door
         env:
-          API_ORIGIN: https://clinic-azure-eta.vercel.app
+          API_ORIGIN: https://clinicflow-api-production-dcdb7d4b.up.railway.app
           SCHEDULE_RUN_TOKEN: ${{ secrets.SCHEDULE_RUN_TOKEN }}
         run: |
           if [ -z "$SCHEDULE_RUN_TOKEN" ]; then
