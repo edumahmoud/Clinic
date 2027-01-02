@@ -31,7 +31,6 @@ export const NAV_ITEMS = [
   // offers it to the same person and to nobody the API would refuse.
   { key: "audit", label: "سجل النشاط", href: "/app/audit", group: "admin" },
   { key: "team", label: "الموظفين", href: "/app/team", group: "admin" },
-  { key: "messages", label: "رسالة للمرضى", href: "/app/messages", group: "admin" },
   { key: "settings", label: "إعدادات المركز", href: "/app/settings", group: "admin" },
   { key: "notifications", label: "الإشعارات", href: "/app/notifications", group: "personal" },
   { key: "account", label: "حسابي", href: "/app/account", group: "personal" },
@@ -145,10 +144,6 @@ export function canScreen(profile, screen) {
     // The clinical note itself is decided per visit by the API, never by this id; the
     // section is offered to the grant that names the medical file and shows only what
     // the API hands back.
-    // The composed message is the manager's alone: an offer written by the centre is
-    // the manager's word, and the API refuses everyone else on the same rule.
-    case "messages":
-      return supervisor;
     case "waiting":
     case "records":
       return supervisor || has("clinical");

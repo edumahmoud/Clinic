@@ -64,7 +64,6 @@ export type ScreenKey =
   | "reports"
   | "audit"
   | "team"
-  | "messages"
   | "settings"
   | "notifications"
   | "account";
