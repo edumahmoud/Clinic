@@ -345,6 +345,8 @@ final class ProviderPatientController extends Controller
                 'a.booking_reference',
                 'du.name as doctor_name',
                 's.name_ar as service_name_ar',
+                // What the visit is: an ordinary visit, or the follow-up a doctor asked for.
+                'a.kind',
                 's.name_en as service_name_en',
                 'b.name as branch_name',
                 'b.timezone as branch_timezone',
@@ -397,6 +399,7 @@ final class ProviderPatientController extends Controller
                 'booking_reference' => $visit->booking_reference === null ? null : (string) $visit->booking_reference,
                 'doctor_name' => $visit->doctor_name,
                 'service_name' => $visit->service_name_ar ?? $visit->service_name_en,
+                'kind' => (string) ($visit->kind ?? 'visit'),
                 'branch_name' => $visit->branch_name,
                 'branch_timezone' => $visit->branch_timezone,
             ])->values()->all(),

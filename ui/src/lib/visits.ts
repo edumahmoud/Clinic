@@ -992,6 +992,8 @@ const patientPhoto = (path: string | null | undefined): string | null =>
 /** One visit row on the patient's own page, as the centre recorded it. */
 export interface PatientVisit {
   id: string;
+  /** What the visit is: an ordinary visit, or the follow-up a doctor asked for. */
+  kind?: "visit" | "followup";
   startsAt: string;
   status: AppointmentStatus;
   /**
@@ -1091,6 +1093,7 @@ export function useProviderPatient(
             booking_reference: string | null;
             doctor_name: string | null;
             service_name: string | null;
+            kind?: string | null;
             branch_name: string | null;
             branch_timezone: string | null;
           }[];
@@ -1125,6 +1128,7 @@ export function useProviderPatient(
           visits: (body.visits ?? []).map((visit) => ({
             id: visit.id,
             startsAt: visit.starts_at,
+            kind: visit.kind === "followup" ? "followup" : "visit",
             status: statusOf(visit.status),
             confirmation:
               visit.confirmation_state === "confirmed" ||
@@ -1440,6 +1444,7 @@ interface DoctorApiRow {
   status: string;
   patient_name?: string | null;
   service_name?: string | null;
+  kind?: string | null;
   payment_state?: string | null;
   can?: Record<string, boolean>;
 }

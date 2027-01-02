@@ -360,7 +360,7 @@ function VisitRow({ visit, upcoming }: { visit: PatientVisit; upcoming: boolean 
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <p className="text-[12px] font-semibold text-[var(--ink)]">
-            {visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}
+            {visit.kind === "followup" ? "متابعة" : visit.serviceName === "" ? "خدمة غير محددة" : visit.serviceName}
           </p>
           <p className="text-[12px] text-[var(--muted)]">{visit.doctorName === "" ? "طبيب غير محدد" : visit.doctorName}</p>
           <p className="text-[12px] text-[var(--muted)]">{dayIn(visit.startsAt, visit.timezone)}</p>
