@@ -6,6 +6,9 @@ namespace App\Booking;
 
 use App\Authorization\ClinicalAccess;
 use App\Medical\MedicalRefused;
+use App\Scheduling\BranchTime;
+use App\Scheduling\DoctorWeekScope;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -354,12 +357,58 @@ final class FollowUps
             $visit = DB::table('appointments')
                 ->where('provider_id', $providerId)
                 ->where('id', $appointmentId)
-                ->first(['id', 'patient_id']);
+                ->first(['id', 'patient_id', 'branch_id', 'doctor_profile_id', 'starts_at']);
 
             abort_if($visit === null, 404, 'appointment_not_found');
 
             if ((string) $visit->patient_id !== (string) $row['patient_id']) {
                 throw new MedicalRefused('follow_up_other_patient', 422);
+            }
+
+            // The visit answers this follow-up only when it is the doctor the follow-up
+            // names, in the branch the examination was in. The row itself carries no
+            // branch yet, so the examination is what says where the patient was seen.
+            $origin = DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('id', (string) $row['appointment_id'])
+                ->first(['branch_id', 'doctor_profile_id']);
+
+            if ($origin !== null) {
+                if ((string) $visit->doctor_profile_id !== (string) $row['doctor_profile_id']
+                    || (string) $origin->doctor_profile_id !== (string) $row['doctor_profile_id']) {
+                    throw new MedicalRefused('follow_up_other_doctor', 422);
+                }
+
+                if ((string) $visit->branch_id !== (string) $origin->branch_id) {
+                    throw new MedicalRefused('follow_up_other_branch', 422);
+                }
+            }
+
+            // And the doctor has to be working that branch on that weekday: a booking on a
+            // day he is somewhere else is a clash the desk has to see, not a time to take.
+            $branchId = (string) $visit->branch_id;
+
+            if ($branchId !== '') {
+                $zone = BranchTime::timezone($providerId, $branchId);
+                $day = CarbonImmutable::parse((string) $visit->starts_at, 'UTC')
+                    ->setTimezone($zone !== '' ? $zone : 'Africa/Cairo');
+
+                $week = DoctorWeekScope::published(
+                    $providerId,
+                    (string) $row['doctor_profile_id'],
+                    null,
+                    $branchId,
+                );
+
+                $works = $week !== null && DB::table('doctor_schedule_rules')
+                    ->where('provider_id', $providerId)
+                    ->where('schedule_id', (string) $week['id'])
+                    ->where('weekday', $day->dayOfWeek)
+                    ->exists();
+
+                if (! $works) {
+                    throw new MedicalRefused('follow_up_day_not_worked', 422);
+                }
             }
 
             DB::table('follow_ups')->where('id', $followUpId)->update([

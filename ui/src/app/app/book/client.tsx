@@ -660,20 +660,28 @@ export default function BookPage() {
                 }}
               >
                 <div className="flex flex-wrap gap-1.5">
-                  {branches.map((branch) => (
-                    <button
-                      key={branch.id}
-                      type="button"
-                      onClick={() => {
-                        setBranchId(branch.id);
-                        setSpecialtyName(null);
-                        reset();
-                      }}
-                      className={chip(branchId === branch.id)}
-                    >
-                      {branch.name}
-                    </button>
-                  ))}
+                  {/* A booking that answers a follow-up is the visit the doctor sent the
+                      patient to: the branch is the examination's branch, carried in the
+                      link, and the desk sees it rather than choosing it again. */}
+                  {branches
+                    .filter(
+                      (branch) =>
+                        carriedFollowUp === "" || branchId === null || branch.id === branchId,
+                    )
+                    .map((branch) => (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        onClick={() => {
+                          setBranchId(branch.id);
+                          setSpecialtyName(null);
+                          reset();
+                        }}
+                        className={chip(branchId === branch.id)}
+                      >
+                        {branch.name}
+                      </button>
+                    ))}
                 </div>
               </Step>
 
