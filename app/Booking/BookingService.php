@@ -48,7 +48,10 @@ final class BookingService
      * what the clinic refuses. A cancelled or missed visit is not one of these, so it
      * frees the day (owner, 2026-12-30).
      */
-    public const ONE_A_DAY_COUNTS = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in', 'in_progress'];
+    // A visit that already happened counts for the day it happened on: one visit a day is
+    // the clinic's rule, and a finished morning visit does not free the afternoon. A
+    // cancelled or missed visit is not a visit, so those stay out.
+    public const ONE_A_DAY_COUNTS = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in', 'in_progress', 'completed'];
 
     private const OPERATION = 'appointment.book';
 

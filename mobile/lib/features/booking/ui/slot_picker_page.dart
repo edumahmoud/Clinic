@@ -75,7 +75,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       final Cached<List<Appointment>> answer =
           await AppScope.of(context).appointments.list();
       for (final Appointment appointment in answer.value) {
-        if (!appointment.isLive) {
+        // A visit that already happened holds the day it happened on: one visit a day
+        // is the clinic's rule, so a finished morning visit does not free the afternoon.
+        if (!appointment.isLive && appointment.status != 'completed') {
           continue;
         }
         if (appointment.id == widget.rescheduleFor?.id) {
