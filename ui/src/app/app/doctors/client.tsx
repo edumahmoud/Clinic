@@ -7,6 +7,7 @@ import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBa
 import { PhotoView } from "@/components/photo-view";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
+import { FilePicker } from "@/components/file-picker";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
 import { addMember, updateMember } from "@/lib/team";
 import { normalisePhone } from "@/lib/phone";
@@ -965,26 +966,14 @@ export default function DoctorsPage() {
                 )}
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <label
-                  htmlFor="edit-doctor-photo"
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-soft)]"
-                >
-                  <input
-                    id="edit-doctor-photo"
-                    className="hidden"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => {
-                      setEditPhoto(event.target.files?.[0] ?? null);
-                      setEditRemovePhoto(false);
-                    }}
-                  />
-                  <Plus size={14} />
-                  <span>{editing.photoUrl === null ? "اختر صورة الطبيب" : "تغيير الصورة"}</span>
-                </label>
-                <span className="min-w-0 max-w-[200px] truncate text-[12px] text-[var(--ink)]" dir="ltr">
-                  {editPhoto === null ? "" : editPhoto.name}
-                </span>
+                <FilePicker
+                  label="صورة الطبيب"
+                  file={editPhoto}
+                  onPick={(file) => {
+                    setEditPhoto(file);
+                    setEditRemovePhoto(false);
+                  }}
+                />
                 {editing.photoUrl === null ? null : (
                   <button
                     type="button"
@@ -1180,25 +1169,15 @@ export default function DoctorsPage() {
               )}
             </span>
             <div className="min-w-0">
-              <label htmlFor="doctor-photo" className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-soft)]">
-                <input
-                  id="doctor-photo"
-                  className="hidden"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    setPhoto(file);
-                    setPhotoPreview(file === null ? null : URL.createObjectURL(file));
-                  }}
-                />
-                <Plus size={14} />
-                <span>{photo === null ? "اختر صورة الطبيب" : "تغيير الصورة"}</span>
-              </label>
-              <p className="mt-1 truncate text-[12px] text-[var(--ink)]" dir="ltr">
-                {photo === null ? "لم تُختر صورة بعد" : photo.name}
-              </p>
-              <p className="mt-1 text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
+              <FilePicker
+                label="صورة الطبيب"
+                file={photo}
+                onPick={(file) => {
+                  setPhoto(file);
+                  setPhotoPreview(file === null ? null : URL.createObjectURL(file));
+                }}
+                hint="PNG أو JPG أو WebP، حتى ٢ ميجابايت."
+              />
             </div>
           </div>
 
