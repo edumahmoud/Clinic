@@ -194,7 +194,7 @@ final class MarketplaceDoctorController extends Controller
             }
 
             $timezone = $branchId === null
-                ? ($week === null || (string) $week['timezone'] === '' ? 'Africa/Cairo' : (string) $week['timezone'])
+                ? ((string) $week['timezone'] === '' ? 'Africa/Cairo' : (string) $week['timezone'])
                 : BranchTime::timezone($providerId, $branchId);
 
             $from = CarbonImmutable::createFromFormat('Y-m-d', $fromDay, $timezone)?->startOfDay()->utc();
