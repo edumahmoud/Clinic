@@ -339,7 +339,7 @@ function OutreachSwitch({ providerId }: { providerId: string }) {
     setBusy(true);
 
     try {
-      await send(`providers/${providerId}/banners/settings`, "PATCH", { enabled: next });
+      await send(`providers/${providerId}/banner-settings`, "PATCH", { enabled: next });
       setEnabled(next);
       toast(next ? "العروض والرسائل مفتوحة" : "العروض والرسائل موقوفة", next ? "ستظهر العروض وتُرسل الرسائل." : "لن يظهر عرض ولن تُرسل رسالة من المركز.", "success");
     } catch {
