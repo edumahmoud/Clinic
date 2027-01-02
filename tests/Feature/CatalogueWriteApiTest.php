@@ -346,6 +346,26 @@ final class CatalogueWriteApiTest extends TestCase
             ->assertJsonPath('booking_reference', $reference);
     }
 
+    public function test_a_price_edit_lands_on_the_row_that_was_edited(): void
+    {
+        $provider = $this->makeProvider();
+        $first = $this->makeBranch($provider, 'ONE');
+        $second = $this->makeBranch($provider, 'TWO');
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $atFirst = $this->makeOffering($provider, $first, $doctor, $service);
+        $atSecond = $this->makeOffering($provider, $second, $doctor, $service);
+
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->patchJson("/api/v1/providers/{$provider}/offerings/{$atSecond}", ['price_minor' => 31500])->assertOk();
+
+        // The row the manager edited, and only that row: a price is the branch's own, and
+        // the other branch keeps the number it was sold at.
+        $this->assertSame(31500, (int) DB::table('doctor_service_branches')->where('id', $atSecond)->value('price_minor'));
+        $this->assertSame(25000, (int) DB::table('doctor_service_branches')->where('id', $atFirst)->value('price_minor'));
+    }
+
     private function supervisorFor(string $providerId): string
     {
         $userId = $this->makeUser();
