@@ -1,3 +1,5 @@
+log_format app '$remote_addr [$time_local] "$request_uri" $status $request_time $body_bytes_sent';
+
 server {
     listen __PORT__;
     listen [::]:__PORT__;
@@ -7,7 +9,16 @@ server {
     index index.php;
 
     charset utf-8;
+    access_log /dev/stdout app;
     client_max_body_size 30m;
+
+    # Media paths travel without the /api prefix in data the app already holds
+    # (photo_url rows carry /v1/doctors/...). Vercel sent every path into Laravel,
+    # so those worked; nginx serves only /api/v1. Map the legacy shape onto the
+    # real routes instead of rewriting rows or shipping another app build.
+    location ^~ /v1/ {
+        rewrite ^/v1/(.*)$ /api/v1/$1 last;
+    }
 
     location / {
         try_files $uri $uri/ /index.php?$query_string;
