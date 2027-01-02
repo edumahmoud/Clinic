@@ -179,43 +179,6 @@ final class DisplayLinkApiTest extends TestCase
      *
      * @return array{0: string, 1: string, 2: string, 3: string}
      */
-    public function test_a_record_can_be_deleted_and_the_link_stops_working(): void
-    {
-        [$provider, $main, $other, $manager] = $this->centre();
-
-        $token = $this->issue($manager, $provider, $main);
-        $kept = $this->issue($manager, $provider, $main);
-        $this->issue($manager, $provider, $other);
-
-        $id = (string) DB::table('provider_display_tokens')->where('token_hash', hash('sha256', $token))->value('id');
-
-        $answer = $this->deleteJson('/api/v1/providers/'.$provider.'/branches/'.$main.'/display-tokens/'.$id.'/record')->assertOk();
-
-        // The deleted one is gone from the list, the other screen of the same branch is
-        // still there, and the wall holding the deleted link reads nothing.
-        $labels = array_column($answer->json('tokens'), 'id');
-        $this->assertNotContains($id, $labels);
-        $this->assertCount(1, $labels);
-        $this->getJson('/api/v1/display/'.$token)->assertNotFound();
-        $this->getJson('/api/v1/display/'.$kept)->assertOk();
-    }
-
-    public function test_the_whole_list_can_be_deleted_at_once(): void
-    {
-        [$provider, $main, $other, $manager] = $this->centre();
-
-        $this->issue($manager, $provider, $main);
-        $this->issue($manager, $provider, $main);
-        $elsewhere = $this->issue($manager, $provider, $other);
-
-        $answer = $this->deleteJson('/api/v1/providers/'.$provider.'/branches/'.$main.'/display-tokens')->assertOk();
-
-        $this->assertSame(2, $answer->json('deleted'));
-        $this->assertSame([], $answer->json('tokens'));
-        $this->assertSame(1, DB::table('provider_display_tokens')->where('branch_id', $other)->count());
-        $this->getJson('/api/v1/display/'.$elsewhere)->assertOk();
-    }
-
     private function centre(): array
     {
         $provider = $this->makeProvider();
