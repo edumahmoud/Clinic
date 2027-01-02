@@ -246,6 +246,52 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
         ]}
       />
 
+      {/* The day the doctor asked the patient to come back, above the visits: it is the
+          next thing the desk acts on, and it sat under a long visit list where nobody
+          scrolled to it. A follow-up that became a visit shows the visit it became. */}
+      <section className="panel mb-4 p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[var(--ink)]">
+            <CalendarClock size={17} className="text-[var(--brand)]" /> المتابعة
+          </h2>
+          <span className="text-[12px] font-semibold text-[var(--muted)]">
+            {followUps.length === 0 ? "لا متابعات" : `${followUps.length} متابعة`}
+          </span>
+        </div>
+
+        {followUps.length === 0 ? (
+          <p className="rounded-xl bg-[var(--wash)] px-3 py-3 text-[12px] leading-5 text-[var(--muted)]">
+            لم يطلب طبيب متابعة لهذا المريض بعد. الطبيب يحدد يوم المتابعة من الزيارة، والكول سنتر يحوّلها إلى موعد.
+          </p>
+        ) : (
+          <ul className="grid gap-2">
+            {followUps.map((one) => (
+              <li
+                key={one.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-[var(--line-soft)] px-3 py-2.5"
+              >
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <p className="text-[12.5px] font-semibold tabular-nums text-[var(--ink)]">{dayIn(one.dueOn, "Africa/Cairo")}</p>
+                  <p className="text-[12px] text-[var(--muted)]">{one.doctorName === "" ? "طبيب غير محدد" : one.doctorName}</p>
+                  {one.note === null || one.note === "" ? null : (
+                    <p className="text-[12px] text-[var(--muted-strong)]">{one.note}</p>
+                  )}
+                  {one.bookedAt === null ? null : (
+                    <p className="text-[12px] font-semibold text-[var(--brand)]">
+                      الموعد: {dayIn(one.bookedAt, "Africa/Cairo")} · {clockIn(one.bookedAt, "Africa/Cairo")}
+                      {one.bookedReference === null || one.bookedReference === "" ? "" : ` · ${one.bookedReference}`}
+                    </p>
+                  )}
+                  {one.cancelReason === null || one.cancelReason === "" ? null : (
+                    <p className="text-[12px] text-[var(--muted)]">سبب الإلغاء: {one.cancelReason}</p>
+                  )}
+                </div>
+                <ToneBadge tone={FOLLOW_UP_TONE[one.state]}>{FOLLOW_UP_LABEL[one.state]}</ToneBadge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-8">
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -300,51 +346,6 @@ export default function PatientPageClient({ patientId }: { patientId: string }) 
         </aside>
       </div>
 
-      {/* The day the doctor asked the patient to come back: the phone line works it from
-          here, and a follow-up that became a visit shows the visit it became. */}
-      <section className="panel mt-4 p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[var(--ink)]">
-            <CalendarClock size={17} className="text-[var(--brand)]" /> المتابعة
-          </h2>
-          <span className="text-[12px] font-semibold text-[var(--muted)]">
-            {followUps.length === 0 ? "لا متابعات" : `${followUps.length} متابعة`}
-          </span>
-        </div>
-
-        {followUps.length === 0 ? (
-          <p className="rounded-xl bg-[var(--wash)] px-3 py-3 text-[12px] leading-5 text-[var(--muted)]">
-            لم يطلب طبيب متابعة لهذا المريض بعد. الطبيب يحدد يوم المتابعة من الزيارة، والكول سنتر يحوّلها إلى موعد.
-          </p>
-        ) : (
-          <ul className="grid gap-2">
-            {followUps.map((one) => (
-              <li
-                key={one.id}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-[var(--line-soft)] px-3 py-2.5"
-              >
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                  <p className="text-[12.5px] font-semibold tabular-nums text-[var(--ink)]">{dayIn(one.dueOn, "Africa/Cairo")}</p>
-                  <p className="text-[12px] text-[var(--muted)]">{one.doctorName === "" ? "طبيب غير محدد" : one.doctorName}</p>
-                  {one.note === null || one.note === "" ? null : (
-                    <p className="text-[12px] text-[var(--muted-strong)]">{one.note}</p>
-                  )}
-                  {one.bookedAt === null ? null : (
-                    <p className="text-[12px] font-semibold text-[var(--brand)]">
-                      الموعد: {dayIn(one.bookedAt, "Africa/Cairo")} · {clockIn(one.bookedAt, "Africa/Cairo")}
-                      {one.bookedReference === null || one.bookedReference === "" ? "" : ` · ${one.bookedReference}`}
-                    </p>
-                  )}
-                  {one.cancelReason === null || one.cancelReason === "" ? null : (
-                    <p className="text-[12px] text-[var(--muted)]">سبب الإلغاء: {one.cancelReason}</p>
-                  )}
-                </div>
-                <ToneBadge tone={FOLLOW_UP_TONE[one.state]}>{FOLLOW_UP_LABEL[one.state]}</ToneBadge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }
