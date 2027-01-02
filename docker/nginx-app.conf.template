@@ -17,7 +17,13 @@ server {
     # so those worked; nginx serves only /api/v1. Map the legacy shape onto the
     # real routes instead of rewriting rows or shipping another app build.
     location ^~ /v1/ {
-        rewrite ^/v1/(.*)$ /api/v1/$1 last;
+        include fastcgi_params;
+        fastcgi_pass 127.0.0.1:9000;
+        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param REQUEST_URI /api$request_uri;
+        fastcgi_read_timeout 60s;
+        fastcgi_buffering off;
     }
 
     location / {
