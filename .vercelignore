@@ -1,0 +1,5 @@
+# The API function is PHP and serves JSON: it has no business carrying the console's
+# files. The two Android builds in ui/public/downloads are ~56 MB of binaries, and a
+# serverless bundle that carries them is a bundle that cannot start. The console has its
+# own deployment, whose root is ui/, so it still serves them from its own domain.
+ui/public/downloads/
