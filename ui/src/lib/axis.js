@@ -19,9 +19,17 @@
 /** The day keys the hours week is written in, in the order the centre's week runs. */
 export const DAY_KEYS = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"];
 
-/** The clinic's own day: nothing is drawn before six in the morning or after eleven at night. */
-export const AXIS_EARLIEST = 6 * 60;
-export const AXIS_LATEST = 23 * 60;
+/**
+ * The bounds of a clock, not of a clinic: midnight to midnight. A branch that opens at
+ * seven is drawn from seven, and one that opens at five from five - the hours are the
+ * branch's own, and the grid does not overrule them.
+ */
+export const AXIS_EARLIEST = 0;
+export const AXIS_LATEST = 24 * 60;
+
+/** Where a centre with no hours at all keeps its old shape: six to eleven, plus a margin. */
+export const FALLBACK_EARLIEST = 6 * 60;
+export const FALLBACK_LATEST = 23 * 60;
 
 /** A day with nothing to draw still looks like a day. */
 export const AXIS_MIN_SPAN = 8 * 60;
@@ -118,12 +126,16 @@ export function axisWindow({ days, hours, visits }) {
     return { start: 8 * 60, end: 8 * 60 + AXIS_MIN_SPAN };
   }
 
+  // The centre's own window is the answer, however early or late it opens: a branch that
+  // starts at seven is drawn from seven, and nothing here lifts it to nine.
   const start = Math.max(AXIS_EARLIEST, Math.floor(open / 60) * 60);
   let end = Math.min(AXIS_LATEST, Math.ceil(shut / 60) * 60);
 
-  // Without hours to go by, a short day still gets a day's height. With hours, the
-  // centre's own window is the answer, however short it is.
-  if (windows.length === 0) end = Math.min(AXIS_LATEST, Math.max(end, start + AXIS_MIN_SPAN));
+  // Only a centre that wrote no hours down keeps the old shape: a bounded day with a
+  // day's height even when the visits in it are few.
+  if (windows.length === 0) {
+    end = Math.min(FALLBACK_LATEST, Math.max(end, Math.max(start, FALLBACK_EARLIEST) + AXIS_MIN_SPAN));
+  }
 
   if (end <= start) end = Math.min(AXIS_LATEST, start + 60);
 

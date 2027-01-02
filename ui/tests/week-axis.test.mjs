@@ -75,7 +75,7 @@ test("a visit outside the hours is still drawn, because losing it is worse", () 
       hours: CENTRE_WEEK,
       visits: [{ time: "05:30", duration: 30 }],
     }),
-    { start: 6 * 60, end: 23 * 60 },
+    { start: 5 * 60, end: 23 * 60 },
   );
 });
 
@@ -102,11 +102,47 @@ test("a closed day draws nothing but the clinic's own day", () => {
   });
 });
 
-test("the axis never runs past the clinic's own day", () => {
+test("a closing time late in the night is drawn to where it closes", () => {
   const late = { sat: { closed: false, windows: [{ from: "09:00", to: "23:59" }] } };
 
   assert.deepEqual(axisWindow({ days: ["2027-01-02"], hours: late, visits: [] }), {
     start: 9 * 60,
-    end: 23 * 60,
+    end: 24 * 60,
   });
+});
+
+test("a branch that opens at seven is drawn from seven, not from nine", () => {
+  const early = { sat: { closed: false, windows: [{ from: "07:00", to: "15:00" }] } };
+
+  assert.deepEqual(axisWindow({ days: ["2027-01-02"], hours: early, visits: [] }), {
+    start: 7 * 60,
+    end: 15 * 60,
+  });
+
+  // And a visit inside those hours does not lift the start either.
+  assert.deepEqual(
+    axisWindow({ days: ["2027-01-02"], hours: early, visits: [{ time: "07:30", duration: 30 }] }),
+    { start: 7 * 60, end: 15 * 60 },
+  );
+});
+
+test("a branch that opens before six in the morning is drawn from its own hour", () => {
+  const dawn = { sat: { closed: false, windows: [{ from: "05:00", to: "09:00" }] } };
+
+  assert.deepEqual(axisWindow({ days: ["2027-01-02"], hours: dawn, visits: [] }), {
+    start: 5 * 60,
+    end: 9 * 60,
+  });
+});
+
+test("a branch with no hours at all says so: visits plus an hour, or eight hours", () => {
+  // No week, no visits: the day the grid has always drawn.
+  assert.deepEqual(axisWindow({ days: ["2027-01-02"], hours: null, visits: [] }), { start: 8 * 60, end: 16 * 60 });
+  assert.deepEqual(axisWindow({ days: ["2027-01-02"], hours: {}, visits: [] }), { start: 8 * 60, end: 16 * 60 });
+
+  // No week, one visit at seven: the visit with an hour either side, and a day's height.
+  assert.deepEqual(
+    axisWindow({ days: ["2027-01-02"], hours: null, visits: [{ time: "07:00", duration: 30 }] }),
+    { start: 6 * 60, end: 14 * 60 },
+  );
 });
