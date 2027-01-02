@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
+import { FilePicker } from "@/components/file-picker";
 import { send, updateOffering, useCatalogue, type CatalogueOffering, type ServiceKind } from "@/lib/centre";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { proxied } from "@/lib/url";
@@ -1289,32 +1290,20 @@ export default function ServicesPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="input">
+          <div className="flex flex-wrap items-end gap-3">
+            <span className="input !h-[76px] !w-[76px] !p-0 grid place-items-center overflow-hidden">
               {serviceForm.photo === null ? (
                 <ImagePlus size={18} className="text-[var(--muted-light)]" />
               ) : (
-                <img src={URL.createObjectURL(serviceForm.photo)} alt="معاينة صورة الخدمة" className="size-12 object-cover" />
+                <img src={URL.createObjectURL(serviceForm.photo)} alt="معاينة صورة الخدمة" className="size-full object-cover" />
               )}
             </span>
-            <label
-              htmlFor="service-photo"
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-soft)]"
-            >
-              <input
-                id="service-photo"
-                className="hidden"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(event) => setServiceForm({ ...serviceForm, photo: event.target.files?.[0] ?? null })}
-              />
-              <ImagePlus size={14} />
-              <span>{serviceForm.photo === null ? "اختر صورة الخدمة" : "تغيير الصورة"}</span>
-            </label>
-            <span className="min-w-0 max-w-[200px] truncate text-[12px] text-[var(--ink)]" dir="ltr">
-              {serviceForm.photo === null ? "لم تُختر صورة بعد" : serviceForm.photo.name}
-            </span>
-            <span className="text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+            <FilePicker
+              label="صورة الخدمة"
+              file={serviceForm.photo}
+              onPick={(file) => setServiceForm({ ...serviceForm, photo: file })}
+              hint="PNG أو JPG أو WebP، حتى ٢ ميجابايت."
+            />
           </div>
         </div>
       </Modal>

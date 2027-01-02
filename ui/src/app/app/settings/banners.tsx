@@ -216,7 +216,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
               file={photo}
               onPick={setPhoto}
               disabled={busy === "add"}
-              hint="1200×450 · JPG أو PNG أو WebP"
+              hint={"\u20661200×450\u2069 · JPG أو PNG أو WebP"}
             />
             <button
               type="button"

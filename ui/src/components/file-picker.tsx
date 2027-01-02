@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageUp } from "lucide-react";
+import { ImageUp, X } from "lucide-react";
 import { useId, useRef } from "react";
 
 /**
@@ -8,9 +8,10 @@ import { useId, useRef } from "react";
  *
  * A bare `<input type="file">` is the browser's own control: in an Arabic page it reads as
  * a small grey box, and beside a submit button people take the submit for the picker. So
- * the picker is a labelled button that opens the hidden input, and the name of the file
- * that was chosen sits next to it - the person can see what they picked before they send
- * it. The button that sends is a separate control and says what it sends.
+ * the picker is a secondary button - the same height, border, radius and type as every
+ * other secondary button in the console - and what it chose sits in a field beside it, the
+ * way a filled value sits beside the field it belongs to. The submit that sends the
+ * picture is a separate control and says what it sends.
  */
 export function FilePicker({
   label,
@@ -47,33 +48,40 @@ export function FilePicker({
         />
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-ghost btn-sm"
           disabled={disabled}
           onClick={() => input.current?.click()}
         >
           <ImageUp size={14} />
           {chooseLabel}
         </button>
-        <span className="min-w-0 max-w-[220px] truncate text-[12px] text-[var(--ink)]">
-          {file === null ? "لم تُختر صورة بعد" : file.name}
-        </span>
-        {file === null ? null : (
-          <button
-            type="button"
-            className="text-[11px] text-[var(--muted)] underline"
-            disabled={disabled}
-            onClick={() => {
-              if (input.current !== null) input.current.value = "";
-              onPick(null);
-            }}
+        <span className="inline-flex h-[30px] min-w-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] ps-2.5 pe-1.5 text-[12px] text-[var(--ink)]">
+          <span
+            className={`max-w-[200px] truncate ${file === null ? "text-[var(--muted)]" : ""}`}
+            dir={file === null ? undefined : "ltr"}
           >
-            إزالة
-          </button>
+            {file === null ? "لم تُختر صورة بعد" : file.name}
+          </span>
+          {file === null ? null : (
+            <button
+              type="button"
+              className="grid size-[18px] place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--alert)]"
+              disabled={disabled}
+              aria-label="إزالة الصورة"
+              title="إزالة"
+              onClick={() => {
+                if (input.current !== null) input.current.value = "";
+                onPick(null);
+              }}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </span>
+        {hint === undefined ? null : (
+          <span className="min-w-0 truncate text-[11px] text-[var(--muted)]">{hint}</span>
         )}
       </div>
-      {hint === undefined ? null : (
-        <span className="mt-1 block text-[11px] text-[var(--muted)]">{hint}</span>
-      )}
     </div>
   );
 }
