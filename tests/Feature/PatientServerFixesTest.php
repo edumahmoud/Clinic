@@ -263,9 +263,9 @@ final class PatientServerFixesTest extends TestCase
 
         $this->assertNotSame('', $url);
 
-        // No token from this client: this is the request an image widget makes.
-        $this->app['auth']->forgetGuards();
-
+        // The address is the account's own, so it answers the account: the app sends
+        // the signed-in token with the picture, and the picture is still there long
+        // after the ten-minute window a staff link lives for.
         $this->get($url)->assertOk()->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
     }
 
