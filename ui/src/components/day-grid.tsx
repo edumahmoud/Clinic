@@ -3,6 +3,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { time12 } from "@/lib/format";
 import type { Visit } from "@/lib/visits";
+import { axisWindow } from "@/lib/axis";
+import type { HoursWeek } from "@/components/hours";
 
 /**
  * The day as a clinic day: doctors across the top, hours down the side.
@@ -65,10 +67,6 @@ export function doctorInitials(name: string): string {
   return words.slice(0, 2).map((one) => one[0]).join("");
 }
 
-const MIN_SPAN = 8 * 60;
-const EARLIEST = 6 * 60;
-const LATEST = 23 * 60;
-
 /** The width of the hour column, and the line the current-time mark starts from. */
 const AXIS = 64;
 
@@ -85,6 +83,8 @@ export function DayGrid({
   doctors,
   visits,
   days,
+  axisDays,
+  hours,
   timezone,
   now,
   onEmpty,
@@ -94,28 +94,23 @@ export function DayGrid({
   visits: Visit[];
   /** Week mode: the seven days the columns stand for. Absent means the day view. */
   days?: { key: string; label: string }[];
+  /** The calendar days the grid is drawing, which is what the hours are looked up by. */
+  axisDays?: string[];
+  /** The branch's week, or the centre's where the branch keeps none. */
+  hours?: HoursWeek | null;
   timezone: string;
   now: number;
   onEmpty?: (doctorId: string, minutes: number) => void;
   onVisit: (visit: Visit) => void;
 }) {
   const week = days !== undefined && days.length > 0;
-  // The axis is the day, not the bookings. It comes from the branch's opening hours when
-  // they are known and, until they are, from the earliest and latest time in the week plus
-  // an hour either side - so an empty afternoon is drawn as an empty afternoon.
-  const { start, end } = useMemo(() => {
-    const starts = visits.map((visit) => minutesOf(visit.time));
-    const ends = visits.map((visit) => minutesOf(visit.time) + (visit.duration || 30));
-
-    if (starts.length === 0) return { start: 8 * 60, end: 8 * 60 + MIN_SPAN };
-
-    const first = Math.max(EARLIEST, Math.min(...starts) - 60);
-    const last = Math.min(LATEST, Math.max(...ends) + 60);
-    const open = Math.floor(first / 60) * 60;
-    const shut = Math.max(Math.ceil(last / 60) * 60, open + MIN_SPAN);
-
-    return { start: open, end: shut };
-  }, [visits]);
+  // The axis is the clinic's day, not the bookings: the branch's own hours for the days on
+  // screen, widened only to hold a visit that sits outside them. An empty week therefore
+  // still draws the whole working day instead of collapsing to a guessed morning.
+  const { start, end } = useMemo(
+    () => axisWindow({ days: axisDays ?? [], hours: hours ?? null, visits }),
+    [axisDays, hours, visits],
+  );
 
   const rows = useMemo(
     () => Array.from({ length: (end - start) / 30 }, (_, index) => start + index * 30),

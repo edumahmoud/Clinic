@@ -81,3 +81,22 @@ export const visitDay = (startsAt, timezone) => {
 
   return dayIn(at, timezone || "Africa/Cairo");
 };
+
+/**
+ * The centre's week starts on Saturday, and a screen that shows a week shows that one.
+ *
+ * The Saturday on or before the day the screen is looking at: a Saturday moves nowhere,
+ * and every other day walks back to the Saturday before it. A week anchored on "whatever
+ * day is open" is not a week the desk can compare across, and its columns change shape as
+ * the day moves.
+ */
+export const startOfWeek = (day) => {
+  const at = new Date(`${day}T12:00:00Z`);
+
+  if (Number.isNaN(at.getTime())) return day;
+
+  // `getUTCDay` counts from Sunday; the centre's week counts from Saturday.
+  const back = (at.getUTCDay() + 1) % 7;
+
+  return shiftDay(day, -back);
+};
