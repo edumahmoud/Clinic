@@ -891,6 +891,10 @@ class _DoctorPageState extends State<DoctorPage> {
   /// branch the patient is looking at - and the days under it are that
   /// branch's days only.
   List<_BranchWeek> _weeks = const <_BranchWeek>[];
+
+  /// Whether any branch answered at all: a doctor with nothing free anywhere is
+  /// a page that says so, not a page that failed to load.
+  bool _answered = false;
   int _chosen = 0;
 
   _BranchWeek? get _week =>
@@ -932,6 +936,7 @@ class _DoctorPageState extends State<DoctorPage> {
       _loading = true;
       _error = null;
     });
+    _answered = false;
 
     final List<_BranchWeek?> answers = await Future.wait(
       <Future<_BranchWeek?>>[
@@ -953,7 +958,7 @@ class _DoctorPageState extends State<DoctorPage> {
         (_BranchWeek week) => week.days.isNotEmpty,
       );
       _chosen = free >= 0 ? free : 0;
-      _error = found.isEmpty ? StateError('availability') : null;
+      _error = found.isEmpty && !_answered ? StateError('availability') : null;
       _loading = false;
     });
   }
@@ -974,25 +979,41 @@ class _DoctorPageState extends State<DoctorPage> {
       ],
     );
 
-    Availability? first;
     Availability? chosen;
     Offering? chosenOffering;
+    Availability? published;
+    Offering? publishedOffering;
+    bool sawAnswer = false;
     for (int i = 0; i < asked.length; i++) {
       final Availability? answer = answers[i];
       if (answer == null) {
         continue;
       }
-      first ??= answer;
+      sawAnswer = true;
+      // A branch where the doctor published no week is not a branch of his page at
+      // all: it has no times because he is not there, not because the day is full.
+      if (!answer.hasSchedule) {
+        continue;
+      }
+      published ??= answer;
+      publishedOffering ??= asked[i];
       if (chosen == null && _openDays(answer).isNotEmpty) {
         chosen = answer;
         chosenOffering = asked[i];
       }
     }
-    final Availability? answer = chosen ?? first;
+    if (sawAnswer) {
+      _answered = true;
+    }
+
+    // The branch with something free is the one the page opens on. A branch whose
+    // week is published and full is still his branch, and the page says it is full
+    // rather than hiding it - and a branch he never published in is not offered.
+    final Availability? answer = chosen ?? published;
     if (answer == null) {
       return null;
     }
-    final Offering offering = chosenOffering ?? asked.first;
+    final Offering offering = chosenOffering ?? publishedOffering ?? asked.first;
     final String name = (offering.branchName ?? '').trim().isNotEmpty
         ? offering.branchName!.trim()
         : (answer.branchName ?? '').trim();

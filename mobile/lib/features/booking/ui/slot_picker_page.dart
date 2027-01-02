@@ -366,6 +366,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                   <String>[
                     if (_offering.doctorName != null) _offering.doctorName!,
                     l10n.centreName(widget.providerName),
+                    // The branch is part of the answer: two branches of one centre
+                    // keep different hours, and a time is only real in its branch.
+                    if ((_offering.branchName ?? '').trim().isNotEmpty)
+                      _offering.branchName!.trim(),
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
