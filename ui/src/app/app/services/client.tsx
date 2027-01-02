@@ -34,7 +34,7 @@ function ServiceLetter({
   onDone: () => void;
 }) {
   const { toast } = useToast();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState(letter ?? "");
   // A service with no letter is the one state that has to be fixed rather than shown:
   // until it has one, the desk cannot book it.
@@ -60,7 +60,7 @@ function ServiceLetter({
       return;
     }
 
-    setBusy(true);
+    setBusy("save");
 
     try {
       await send(`providers/${providerId}/services/${serviceId}`, "PATCH", { booking_letter: next });
@@ -72,7 +72,7 @@ function ServiceLetter({
       toast("لم يُحفظ", fields.booking_letter ?? refusalMessage(error) ?? "هذا الحرف مستخدم لخدمة أخرى.", "warning");
       setDraft(letter ?? "");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -92,7 +92,7 @@ function ServiceLetter({
           value={draft}
           maxLength={1}
           dir="ltr"
-          disabled={busy}
+          disabled={busy === "toUpperCase"}
           onChange={(event) => setDraft(event.target.value.toUpperCase())}
           onBlur={() => void save()}
           onKeyDown={(event) => {
@@ -148,13 +148,13 @@ function ServicePhoto({
   onDone: () => void;
 }) {
   const { toast } = useToast();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const inputId = `service-photo-${serviceId}`;
 
   const upload = async (file: File): Promise<void> => {
     const form = new FormData();
     form.append("photo", file);
-    setBusy(true);
+    setBusy("upload");
     try {
       const answer = await fetch(`/api/proxy/providers/${providerId}/services/${serviceId}/photo`, {
         method: "POST",
@@ -166,12 +166,12 @@ function ServicePhoto({
     } catch {
       toast("لم تُحفظ", "تعذّر رفع صورة الخدمة. PNG أو JPG أو WebP، حتى ٢ ميجابايت.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const remove = async (): Promise<void> => {
-    setBusy(true);
+    setBusy("remove");
     try {
       const answer = await fetch(`/api/proxy/providers/${providerId}/services/${serviceId}/photo`, {
         method: "DELETE",
@@ -181,7 +181,7 @@ function ServicePhoto({
     } catch {
       toast("لم تُحذف", "تعذّر حذف صورة الخدمة.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -202,7 +202,7 @@ function ServicePhoto({
             htmlFor={inputId}
             className="cursor-pointer text-[11px] font-semibold text-[var(--brand)] hover:underline"
           >
-            {busy ? "…" : src === null ? "صورة" : "تغيير"}
+            {busy === "upload" ? "…" : src === null ? "صورة" : "تغيير"}
           </label>
           <input
             id={inputId}
@@ -219,7 +219,7 @@ function ServicePhoto({
             <button
               type="button"
               onClick={() => void remove()}
-              disabled={busy}
+              disabled={busy === "remove"}
               className="text-[11px] text-[var(--muted)] hover:text-[var(--alert)]"
             >
               حذف
@@ -299,7 +299,7 @@ export default function ServicesPage() {
   const [duration, setDuration] = useState(30);
   const [mode, setMode] = useState("instant");
   const [policy, setPolicy] = useState("pay_at_clinic");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
 
   // Adding a service: the catalogue row, its picture, and the price it is booked at.
   const [adding, setAdding] = useState(false);
@@ -403,7 +403,7 @@ export default function ServicesPage() {
     }
 
     setServiceErrors({});
-    setBusy(true);
+    setBusy("addService");
 
     try {
       const created = (await send(`providers/${providerId}/services`, "POST", {
@@ -470,7 +470,7 @@ export default function ServicesPage() {
         toast("لم تُضف الخدمة", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -550,7 +550,7 @@ export default function ServicesPage() {
     }
 
     setBindingError("");
-    setBusy(true);
+    setBusy("bindBranch");
 
     try {
       for (const doctorId of bindingDoctors) {
@@ -571,14 +571,14 @@ export default function ServicesPage() {
     } catch {
       toast("لم تُحفظ", "تعذّر إسناد الخدمة إلى الفرع.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   // A branch that was stopped keeps its rows and prices, so starting it again is a
   // switch, not a new binding: the doctors and prices are already there.
   const rebindBranch = async (offeringRows: CatalogueOffering[]): Promise<void> => {
-    setBusy(true);
+    setBusy("rebindBranch");
 
     try {
       for (const row of offeringRows) {
@@ -590,14 +590,14 @@ export default function ServicesPage() {
     } catch {
       toast("لم تُحفظ", "تعذّر إعادة الخدمة في الفرع.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   // Hiding keeps the row and its price: the centre stops selling the service there, it
   // does not lose what it decided about it.
   const unbindBranch = async (offeringRows: CatalogueOffering[]): Promise<void> => {
-    setBusy(true);
+    setBusy("unbindBranch");
 
     try {
       for (const row of offeringRows) {
@@ -609,7 +609,7 @@ export default function ServicesPage() {
     } catch {
       toast("لم تُحفظ", "تعذّر إيقاف الخدمة في الفرع.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -661,7 +661,7 @@ export default function ServicesPage() {
       return;
     }
 
-    setBusy(true);
+    setBusy("savePrice");
     try {
       await updateOffering(providerId, editing.offering.id, {
         price_minor: minor,
@@ -680,7 +680,7 @@ export default function ServicesPage() {
     } catch {
       toast("لم يُحفظ", "تعذّر حفظ التعديل. الأسعار لمن يملك صلاحية الفريق.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -891,7 +891,7 @@ export default function ServicesPage() {
                                 {shown ? (
                                   <button
                                     type="button"
-                                    disabled={busy || freeDoctors({ serviceId: service.id, branchId: branch.id }).length === 0}
+                                    disabled={busy === "bindBranch" || freeDoctors({ serviceId: service.id, branchId: branch.id }).length === 0}
                                     onClick={() => openBind(service, branch.id)}
                                     aria-label={`إضافة طبيب إلى ${service.nameAr} في ${branch.name}`}
                                     className="rounded-md border border-[var(--brand)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand)] disabled:border-[var(--line-soft)] disabled:text-[var(--muted)]"
@@ -901,7 +901,7 @@ export default function ServicesPage() {
                                 ) : null}
                                 <button
                                   type="button"
-                                  disabled={busy}
+                                  disabled={busy === "unbindBranch" || busy === "rebindBranch"}
                                   onClick={() =>
                                     shown
                                       ? void unbindBranch(inBranch.filter((one) => one.status === "active"))
@@ -948,8 +948,8 @@ export default function ServicesPage() {
             <button type="button" onClick={() => setBinding(null)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy} onClick={() => void bindBranch()} className="btn btn-primary btn-sm">
-              {busy ? "جارٍ الإسناد…" : "أسند الخدمة"}
+            <button type="button" disabled={busy === "bindBranch"} onClick={() => void bindBranch()} className="btn btn-primary btn-sm">
+              {busy === "bindBranch" ? "جارٍ الإسناد…" : "أسند الخدمة"}
             </button>
           </>
         }
@@ -1026,8 +1026,8 @@ export default function ServicesPage() {
             <button type="button" onClick={() => setAdding(false)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy} onClick={() => void addService()} className="btn btn-primary btn-sm">
-              {busy ? "جارٍ الحفظ…" : "أضف الخدمة"}
+            <button type="button" disabled={busy === "addService"} onClick={() => void addService()} className="btn btn-primary btn-sm">
+              {busy === "addService" ? "جارٍ الحفظ…" : "أضف الخدمة"}
             </button>
           </>
         }
@@ -1309,8 +1309,11 @@ export default function ServicesPage() {
                 onChange={(event) => setServiceForm({ ...serviceForm, photo: event.target.files?.[0] ?? null })}
               />
               <ImagePlus size={14} />
-              <span>{serviceForm.photo === null ? "صورة الخدمة" : "تغيير الصورة"}</span>
+              <span>{serviceForm.photo === null ? "اختر صورة الخدمة" : "تغيير الصورة"}</span>
             </label>
+            <span className="min-w-0 max-w-[200px] truncate text-[12px] text-[var(--ink)]" dir="ltr">
+              {serviceForm.photo === null ? "لم تُختر صورة بعد" : serviceForm.photo.name}
+            </span>
             <span className="text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
           </div>
         </div>
@@ -1330,8 +1333,8 @@ export default function ServicesPage() {
             <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy} onClick={() => void savePrice()} className="btn btn-primary btn-sm">
-              {busy ? "جارٍ الحفظ…" : "احفظ السعر"}
+            <button type="button" disabled={busy === "savePrice"} onClick={() => void savePrice()} className="btn btn-primary btn-sm">
+              {busy === "savePrice" ? "جارٍ الحفظ…" : "احفظ السعر"}
             </button>
           </>
         }

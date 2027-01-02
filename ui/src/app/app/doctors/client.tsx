@@ -41,7 +41,7 @@ export default function DoctorsPage() {
   const [query, setQuery] = useState("");
 
   const [adding, setAdding] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -268,7 +268,7 @@ export default function DoctorsPage() {
     }
 
     setFieldErrors({});
-    setBusy(true);
+    setBusy("saveDoctor");
     try {
       const created = (await addMember(providerId, {
         email: email.trim(),
@@ -310,7 +310,7 @@ export default function DoctorsPage() {
         toast("لم يُضف الطبيب", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -627,7 +627,7 @@ export default function DoctorsPage() {
   const linkOffering = async (offeringId: string, branchId: string): Promise<void> => {
     if (providerId === null || weekFor === null) return;
 
-    setBusy(true);
+    setBusy("linkOffering");
     try {
       const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${offeringId}`, {
         method: "PATCH",
@@ -649,7 +649,7 @@ export default function DoctorsPage() {
     } catch {
       toast("لم يُربط", "تعذّر ربط الخدمة بالفرع. حاول مرة أخرى.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -732,7 +732,7 @@ export default function DoctorsPage() {
       return;
     }
 
-    setBusy(true);
+    setBusy("saveTheWeek");
     try {
       const saved = await saveWeek(providerId, weekFor.id, weekBranch, duration, chosen);
 
@@ -741,7 +741,7 @@ export default function DoctorsPage() {
     } catch (error) {
       toast("لم يُحفظ الأسبوع", refusalText(error instanceof Error ? error.message : ""), "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -980,8 +980,11 @@ export default function DoctorsPage() {
                     }}
                   />
                   <Plus size={14} />
-                  <span>{editing.photoUrl === null ? "أضف صورة" : "تغيير الصورة"}</span>
+                  <span>{editing.photoUrl === null ? "اختر صورة الطبيب" : "تغيير الصورة"}</span>
                 </label>
+                <span className="min-w-0 max-w-[200px] truncate text-[12px] text-[var(--ink)]" dir="ltr">
+                  {editPhoto === null ? "" : editPhoto.name}
+                </span>
                 {editing.photoUrl === null ? null : (
                   <button
                     type="button"
@@ -1160,8 +1163,8 @@ export default function DoctorsPage() {
             <button type="button" onClick={() => setAdding(false)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy} onClick={() => void saveDoctor()} className="btn btn-primary btn-sm">
-              {busy ? "جارٍ الإضافة…" : "أضف الطبيب"}
+            <button type="button" disabled={busy === "saveDoctor"} onClick={() => void saveDoctor()} className="btn btn-primary btn-sm">
+              {busy === "saveDoctor" ? "جارٍ الإضافة…" : "أضف الطبيب"}
             </button>
           </>
         }
@@ -1190,8 +1193,11 @@ export default function DoctorsPage() {
                   }}
                 />
                 <Plus size={14} />
-                <span>{photo === null ? "صورة الطبيب" : "تغيير الصورة"}</span>
+                <span>{photo === null ? "اختر صورة الطبيب" : "تغيير الصورة"}</span>
               </label>
+              <p className="mt-1 truncate text-[12px] text-[var(--ink)]" dir="ltr">
+                {photo === null ? "لم تُختر صورة بعد" : photo.name}
+              </p>
               <p className="mt-1 text-[12px] text-[var(--muted)]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
             </div>
           </div>
@@ -1462,11 +1468,11 @@ export default function DoctorsPage() {
             </button>
             <button
               type="button"
-              disabled={busy || weekBranch === ""}
+              disabled={busy === "saveTheWeek" || weekBranch === ""}
               onClick={() => void saveTheWeek()}
               className="btn btn-primary btn-sm"
             >
-              {busy ? "جارٍ الحفظ…" : "احفظ الأسبوع"}
+              {busy === "saveTheWeek" ? "جارٍ الحفظ…" : "احفظ الأسبوع"}
             </button>
           </>
         }
@@ -1534,7 +1540,7 @@ export default function DoctorsPage() {
                       <span className="text-[12px] text-[var(--ink)]">{one.serviceName}</span>
                       <button
                         type="button"
-                        disabled={busy || weekBranch === ""}
+                        disabled={busy === "saveTheWeek" || weekBranch === ""}
                         onClick={() => void linkOffering(one.offeringId, weekBranch)}
                         className="btn btn-soft btn-sm disabled:opacity-40"
                       >
@@ -1572,7 +1578,7 @@ export default function DoctorsPage() {
                 </div>
                 <button
                   type="button"
-                  disabled={copyFrom === "" || busy}
+                  disabled={copyFrom === "" || busy === "saveTheWeek"}
                   onClick={copyWeekFrom}
                   className="btn btn-soft btn-sm"
                 >

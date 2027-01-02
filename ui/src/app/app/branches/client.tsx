@@ -78,7 +78,7 @@ export default function BranchesPage() {
   const { toast } = useToast();
   const { centre, state, reload } = useCentre(providerId);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   // The branch whose screen link is open: null means the page is just the list.
   const [displayFor, setDisplayFor] = useState<BranchRow | null>(null);
@@ -114,7 +114,7 @@ export default function BranchesPage() {
     }
 
     setPhoneError(null);
-    setBusy(true);
+    setBusy("code");
 
     const body = {
       code,
@@ -146,14 +146,14 @@ export default function BranchesPage() {
     } catch {
       toast("لم يُحفظ الفرع", "تعذّر حفظ التعديل. تأكد أنك مدير المركز وأن الكود غير مستخدم.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const patch = async (branch: BranchRow, body: Record<string, unknown>, done: [string, string]): Promise<void> => {
     if (providerId === null) return;
 
-    setBusy(true);
+    setBusy("patch");
     try {
       await send(`providers/${providerId}/branches/${branch.id}`, "PATCH", body);
       toast(done[0], done[1], "success");
@@ -161,7 +161,7 @@ export default function BranchesPage() {
     } catch {
       toast("لم يُحفظ التغيير", "تعذّر حفظ التعديل. راجع صلاحيتك في المركز.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -202,7 +202,7 @@ export default function BranchesPage() {
               key={branch.id}
               branch={branch}
               mayWrite={mayWrite}
-              busy={busy}
+              busy={busy === "patch"}
               centreHours={centre?.hours ?? null}
               onEdit={() => setDraft(draftOf(branch))}
               onDisplayLink={() => setDisplayFor(branch)}
@@ -245,8 +245,8 @@ export default function BranchesPage() {
             <button type="button" onClick={() => setDraft(null)} className="btn btn-ghost btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-primary btn-sm">
-              {busy ? "جارٍ الحفظ…" : "حفظ الفرع"}
+            <button type="button" disabled={busy === "save"} onClick={() => void save()} className="btn btn-primary btn-sm">
+              {busy === "save" ? "جارٍ الحفظ…" : "حفظ الفرع"}
             </button>
           </div>
         }
