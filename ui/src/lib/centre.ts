@@ -170,6 +170,8 @@ export interface CatalogueDoctor {
   licenseAuthority: string | null;
   verification: string | null;
   photoUrl: string | null;
+  /** Whether the doctor has a published week at all; false means still being set up. */
+  hasSchedule: boolean;
 }
 
 export interface CatalogueBranch {
@@ -303,6 +305,7 @@ export function useCatalogue(providerId: string | null, branchId: string | null 
         licenseAuthority: row.license_authority ?? null,
         verification: row.verification_status ?? null,
         photoUrl: row.photo_url ?? null,
+        hasSchedule: row.has_schedule !== false,
       })),
       hasWeek: data?.has_week === true,
       branches: (data?.branches ?? []).map((row) => ({
