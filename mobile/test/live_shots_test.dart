@@ -24,7 +24,7 @@ import 'package:http/http.dart' as http;
 ///
 /// Skipped unless `LIVE_TOKEN` and `LIVE_PROVIDER` are set: a test run with no
 /// network, or with a token that has expired, must not fail the suite.
-const String _baseUrl = 'https://clinic-azure-eta.vercel.app/api/v1';
+const String _baseUrl = 'https://clinicflow-api-production-dcdb7d4b.up.railway.app/api/v1';
 
 /// flutter_test answers every HTTP request with 400. This puts the real client
 /// back, for the images as well as the API calls.
