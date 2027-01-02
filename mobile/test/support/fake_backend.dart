@@ -24,6 +24,10 @@ class FakeBackend {
   final Set<String> emptyOfferings = <String>{};
   bool emptyBookings = false;
 
+  /// The status the details route answers with, when a test wants a visit that
+  /// has already moved past booking - checked in, in the chair, or finished.
+  String? appointmentStatus;
+
   /// How many upcoming visits the list carries. More than one is the row of
   /// cards the home swipes through; one is the single card it has always been.
   int upcomingCount = 1;
@@ -1595,13 +1599,15 @@ class FakeBackend {
         'appointment': appointment(
           id: id,
           past: id == 'appt-past' || id == 'appt-done',
-          status: completed
-              ? 'completed'
-              : noShow
-              ? 'no_show'
-              : replacedById == null
-              ? 'confirmed'
-              : 'rescheduled',
+          status:
+              appointmentStatus ??
+              (completed
+                  ? 'completed'
+                  : noShow
+                  ? 'no_show'
+                  : replacedById == null
+                  ? 'confirmed'
+                  : 'rescheduled'),
         ),
       });
     }

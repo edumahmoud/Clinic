@@ -179,4 +179,48 @@ void main() {
     expect(find.text('المبلغ المطلوب'), findsNothing);
     expect(find.text('السعر'), findsOneWidget);
   });
+
+  testWidgets('a booking still ahead offers both the move and the cancel', (
+    tester,
+  ) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    // The actions sit under the card, so the list has to reach them.
+    await tester.scrollUntilVisible(find.text('إلغاء الحجز'), 200);
+
+    expect(find.text('تغيير الموعد'), findsOneWidget);
+    expect(find.text('إلغاء الحجز'), findsOneWidget);
+  });
+
+  testWidgets('once the patient has arrived the app offers neither', (
+    tester,
+  ) async {
+    final harness = Harness(
+      backend: FakeBackend()..appointmentStatus = 'checked_in',
+    );
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    // The status line says where the visit stands, before anything is scrolled.
+    expect(find.text('تم تسجيل الحضور'), findsWidgets);
+
+    // The visit is in the building: the desk owns it now. The way home stays;
+    // the two buttons that move or end it are gone from the whole list.
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الرئيسية'), findsWidgets);
+    expect(find.text('تغيير الموعد'), findsNothing);
+    expect(find.text('إلغاء الحجز'), findsNothing);
+  });
 }

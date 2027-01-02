@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
+use App\Booking\BookingService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,6 +65,38 @@ final class PatientCancellationApiTest extends TestCase
             ->assertOk();
 
         $this->assertNull(DB::table('appointments')->where('id', $appointment)->value('late_cancelled_at'));
+    }
+
+    public function test_a_visit_the_patient_has_arrived_for_is_not_theirs_to_cancel(): void
+    {
+        [$user, $appointment] = $this->visit(20);
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+
+        // In the building, the visit belongs to the desk: the app stops offering the
+        // button, and the server refuses the same call rather than only hiding it.
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
+            ->assertStatus(422)
+            ->assertJsonPath('reason', 'appointment_already_checked_in');
+
+        $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+    }
+
+    public function test_the_desk_still_ends_a_visit_the_patient_has_arrived_for(): void
+    {
+        [$user, $appointment] = $this->visit(20);
+        $provider = (string) DB::table('appointments')->where('id', $appointment)->value('provider_id');
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+
+        $result = app(BookingService::class)->cancel(
+            $provider,
+            $appointment,
+            (string) $user->id,
+            AppointmentHistory::PROVIDER,
+            'desk_request',
+        );
+
+        $this->assertSame('cancelled_by_provider', $result->status);
     }
 
     public function test_another_patients_visit_is_not_found(): void

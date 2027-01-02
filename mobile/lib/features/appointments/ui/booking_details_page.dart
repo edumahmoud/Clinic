@@ -411,7 +411,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
             onPressed: _leave,
             child: Text(l10n.t('booking.backHome')),
           ),
-          if (appointment.isLive) ...<Widget>[
+          if (appointment.canChangeOrCancel) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
               onPressed: () async {

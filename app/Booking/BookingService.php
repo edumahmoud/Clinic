@@ -666,6 +666,13 @@ final class BookingService
                     return new BookingResult($target, $appointmentId, null, true, false, $reference);
                 }
 
+                // A patient who has arrived is in the building: the visit is the desk's
+                // to end from that moment, and the app stops offering it. Staff keep
+                // their cancel - the desk ends the visit that never happened.
+                if ($status === 'checked_in' && $actorRole === AppointmentHistory::PATIENT) {
+                    return new BookingResult('conflict', null, 'appointment_already_checked_in');
+                }
+
                 if (! in_array($status, self::LIVE_STATUSES, true)) {
                     return new BookingResult('conflict', null, 'appointment_not_cancellable');
                 }
