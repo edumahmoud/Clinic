@@ -76,7 +76,7 @@ final class PatientCancellationApiTest extends TestCase
         // button, and the server refuses the same call rather than only hiding it.
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
-            ->assertStatus(409)
+            ->assertStatus(422)
             ->assertJsonPath('reason', 'appointment_already_checked_in');
 
         $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));

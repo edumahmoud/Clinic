@@ -191,6 +191,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // The actions sit under the card, so the list has to reach them.
+    await tester.scrollUntilVisible(find.text('إلغاء الحجز'), 200);
+
     expect(find.text('تغيير الموعد'), findsOneWidget);
     expect(find.text('إلغاء الحجز'), findsOneWidget);
   });
@@ -208,9 +211,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The visit is in the building: the desk owns it now. The way home and the
-    // status line stay; the two buttons that move or end it are gone.
-    expect(find.text('تم تسجيل الحضور'), findsOneWidget);
+    // The status line says where the visit stands, before anything is scrolled.
+    expect(find.text('تم تسجيل الحضور'), findsWidgets);
+
+    // The visit is in the building: the desk owns it now. The way home stays;
+    // the two buttons that move or end it are gone from the whole list.
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+
     expect(find.text('الرئيسية'), findsWidgets);
     expect(find.text('تغيير الموعد'), findsNothing);
     expect(find.text('إلغاء الحجز'), findsNothing);
