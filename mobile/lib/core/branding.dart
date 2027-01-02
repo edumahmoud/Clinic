@@ -314,6 +314,26 @@ class Branding {
     revision.value++;
   }
 
+  /// The palette a launch paints: the freshest answer, else the one this phone
+  /// kept, else the app's own unbranded palette.
+  ///
+  /// A read that failed is not a centre without a colour. The phone keeps the
+  /// last answer for exactly this moment, and painting the failure palette over
+  /// it turned a working app teal because a server was slow or down once. The
+  /// unbranded palette belongs to a phone that has never heard who its centre
+  /// is, and to that phone only.
+  static void applyLaunch({Branding? kept, Branding? fresh}) {
+    if (fresh != null) {
+      apply(fresh);
+      return;
+    }
+    if (kept != null) {
+      apply(kept);
+      return;
+    }
+    AppColors.useUnbrandedPalette();
+  }
+
   static String _text(Object? value) {
     final text = '${value ?? ''}'.trim();
     return text;

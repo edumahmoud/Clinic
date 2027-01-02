@@ -13,7 +13,6 @@ import 'core/push/push_service.dart';
 import 'core/net/token_holder.dart';
 import 'core/storage/cache_store.dart';
 import 'core/storage/token_store.dart';
-import 'core/theme/app_theme.dart';
 import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
 import 'features/appointments/ui/booking_details_page.dart';
@@ -59,12 +58,13 @@ Future<void> main() async {
   // centre's mark instead of an empty band that fills in a second later; the
   // network still answers below, and a changed answer replaces it.
   final Branding? kept = await Branding.readCache(cache);
-  if (kept != null) {
-    Branding.apply(kept);
-  }
   final Branding? branding = await Branding.load(api, cache: cache);
+  // The freshest answer, else the one this phone kept. The unbranded palette is
+  // for a phone that has never heard who its centre is: a read that failed
+  // while the phone already knows its centre is not a reason to repaint the app
+  // in a colour the centre never chose.
+  Branding.applyLaunch(kept: kept, fresh: branding);
   if (branding != null) {
-    Branding.apply(branding);
     if (AppConfig.isSingleProvider &&
         branding.providerId.isNotEmpty &&
         branding.providerId != AppConfig.centerProviderId) {
@@ -74,11 +74,8 @@ Future<void> main() async {
       );
     }
   } else {
-    // The platform did not say who this app is for. The app paints its unbranded
-    // palette, which is deliberately not any centre's colour: a failure to read
-    // the centre has to look like one. It then tries again by itself, below.
-    AppColors.useUnbrandedPalette();
-
+    // The platform did not name a centre this launch. It then tries again by
+    // itself, below.
     if (AppConfig.isSingleProvider) {
       final String centre = await resolveCentreId(api);
       if (centre != AppConfig.centerProviderId) {
