@@ -1,0 +1,27 @@
+server {
+    listen __PORT__;
+    listen [::]:__PORT__;
+    server_name _;
+
+    root /app/public;
+    index index.php;
+
+    charset utf-8;
+    client_max_body_size 30m;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass 127.0.0.1:9000;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_read_timeout 60s;
+        fastcgi_buffering off;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
