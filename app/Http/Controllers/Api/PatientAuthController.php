@@ -13,7 +13,6 @@ use App\Auth\PatientRegistration;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AccountPhoto;
-use App\Support\PatientPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
