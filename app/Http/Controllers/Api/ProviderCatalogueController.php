@@ -507,6 +507,57 @@ final class ProviderCatalogueController extends Controller
             ));
         }
 
+        // Whether each doctor has a week at all, so the desk can see who is still being
+        // set up instead of wondering why a doctor it added never appears to a patient.
+        // Informational: nothing is refused on it, and setting the hours clears it.
+        $publishedWeeks = DB::table('doctor_schedules')
+            ->where('provider_id', $provider)
+            ->where('status', 'published')
+            ->when($branchId !== null, static fn ($query) => $query->where('branch_id', $branchId))
+            ->get(['doctor_profile_id', 'offering_id']);
+
+        $weeksByDoctor = [];
+        $weeksByOffering = [];
+
+        foreach ($publishedWeeks as $week) {
+            /** @var array<string, mixed> $one */
+            $one = (array) $week;
+
+            if ($one['doctor_profile_id'] !== null) {
+                $weeksByDoctor[(string) $one['doctor_profile_id']] = true;
+            }
+
+            if ($one['offering_id'] !== null) {
+                $weeksByOffering[(string) $one['offering_id']] = true;
+            }
+        }
+
+        $offeringsByDoctor = [];
+
+        foreach (DB::table('doctor_service_branches')
+            ->where('provider_id', $provider)
+            ->when($branchId !== null, static fn ($query) => $query->where('branch_id', $branchId))
+            ->get(['id', 'doctor_profile_id']) as $row) {
+            /** @var array<string, mixed> $one */
+            $one = (array) $row;
+            $offeringsByDoctor[(string) $one['doctor_profile_id']][] = (string) $one['id'];
+        }
+
+        $doctors = array_map(static function (array $doctor) use ($weeksByDoctor, $weeksByOffering, $offeringsByDoctor): array {
+            $has = isset($weeksByDoctor[$doctor['id']]);
+
+            foreach ($offeringsByDoctor[$doctor['id']] ?? [] as $offeringId) {
+                if (isset($weeksByOffering[$offeringId])) {
+                    $has = true;
+                    break;
+                }
+            }
+
+            $doctor['has_schedule'] = $has;
+
+            return $doctor;
+        }, $doctors);
+
         return response()->json([
             'branch_id' => $branchId,
             'services' => $services['services'] ?? [],

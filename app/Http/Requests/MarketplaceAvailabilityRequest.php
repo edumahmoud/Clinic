@@ -31,7 +31,18 @@ final class MarketplaceAvailabilityRequest extends FormRequest
         return [
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+            // The branch the patient is looking at, when the screen has one: the
+            // doctor's other branches are not this page's answer.
+            'branch' => ['nullable', 'uuid'],
         ];
+    }
+
+    /** The branch the caller came from, or null when the screen has none. */
+    public function branch(): ?string
+    {
+        $branch = $this->query('branch');
+
+        return is_string($branch) && $branch !== '' ? $branch : null;
     }
 
     /**

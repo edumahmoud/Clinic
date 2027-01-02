@@ -61,7 +61,7 @@ final class MarketplaceDoctorController extends Controller
             $record = (array) $doctor;
             $doctorId = (string) $record['id'];
 
-            $collected = $this->collect($provider, $doctorId, $request->from(), $request->to(), $availability);
+            $collected = $this->collect($provider, $doctorId, $request->from(), $request->to(), $availability, $request->branch());
 
             $rows[] = [
                 'id' => $doctorId,
@@ -116,7 +116,7 @@ final class MarketplaceDoctorController extends Controller
             throw new NotFoundHttpException(__('errors.not_found.doctor'));
         }
 
-        $collected = $this->collect($providerId, (string) $row['id'], $request->from(), $request->to(), $availability);
+        $collected = $this->collect($providerId, (string) $row['id'], $request->from(), $request->to(), $availability, $request->branch());
         $specialties = $this->specialties($providerId);
 
         return response()->json([
@@ -152,6 +152,7 @@ final class MarketplaceDoctorController extends Controller
         string $fromDay,
         string $toDay,
         Availability $availability,
+        ?string $branchId = null,
     ): array {
         $offerings = DB::table('doctor_service_branches as o')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
@@ -159,6 +160,10 @@ final class MarketplaceDoctorController extends Controller
             ->where('o.provider_id', $providerId)
             ->where('o.doctor_profile_id', $doctorId)
             ->where('o.status', 'active')
+            ->when(
+                $branchId !== null && $branchId !== '',
+                static fn ($query) => $query->where('o.branch_id', $branchId),
+            )
             ->get([
                 'o.id', 'o.branch_id', 'o.duration_minutes', 'o.price_minor', 'o.currency',
                 's.name_ar', 's.name_en', 'b.name as branch_name',
@@ -181,6 +186,12 @@ final class MarketplaceDoctorController extends Controller
             // The week is the doctor's in the branch: published per service row, so the
             // same doctor can have a week in one branch and none in another.
             $week = DoctorWeekScope::published($providerId, $doctorId, $offeringId, $branchId ?? '');
+
+            // No week in this branch means the doctor is not there, whatever the row says:
+            // the offering is not a place to send a patient, so it is not offered.
+            if ($week === null) {
+                continue;
+            }
 
             $timezone = $branchId === null
                 ? ($week === null || (string) $week['timezone'] === '' ? 'Africa/Cairo' : (string) $week['timezone'])
@@ -424,16 +435,38 @@ final class MarketplaceDoctorController extends Controller
      */
     private function doctorIds(string $providerId): array
     {
-        /** @var array<int, string> $ids */
-        $ids = DB::table('doctor_service_branches')
+        $rows = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('status', 'active')
-            ->distinct()
-            ->pluck('doctor_profile_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->get(['id', 'doctor_profile_id', 'branch_id']);
 
-        return $ids;
+        // An offering is a price and a duration; the week is what says the doctor is
+        // there. A row at a branch he has never published a week in is not a place a
+        // patient can be sent, so it does not put him on the centre's list at all.
+        $listed = [];
+
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $one */
+            $one = (array) $row;
+            $doctorId = (string) $one['doctor_profile_id'];
+
+            if (isset($listed[$doctorId])) {
+                continue;
+            }
+
+            $week = DoctorWeekScope::published(
+                $providerId,
+                $doctorId,
+                (string) $one['id'],
+                (string) ($one['branch_id'] ?? ''),
+            );
+
+            if ($week !== null) {
+                $listed[$doctorId] = true;
+            }
+        }
+
+        return array_keys($listed);
     }
 
     /**

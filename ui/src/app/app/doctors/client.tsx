@@ -824,6 +824,9 @@ export default function DoctorsPage() {
                   {doctor.branches > 0 ? ` · ${counted(doctor.branches, BRANCH_COUNT)}` : ""}
                   {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
                   {doctor.verification === "verified" ? "" : " · بانتظار التوثيق"}
+                  {/* Informational: the doctor is added but has no week yet, so no
+                      patient can see him. Setting his hours clears this by itself. */}
+                  {doctor.hasSchedule ? "" : " · بلا جدول بعد"}
                 </p>
               </div>
               {/* On a phone the actions are their own band under a hairline: a word that
