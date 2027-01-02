@@ -112,7 +112,7 @@ curl http://127.0.0.1:8000/api/health
 ```dart
 static const String apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'https://clinicflow-api-production-dcdb7d4b.up.railway.app/api/v1',
+  defaultValue: 'https://clinic-azure-eta.vercel.app/api/v1',
 );
 ```
 

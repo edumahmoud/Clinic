@@ -11,7 +11,7 @@ class AppConfig {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://clinicflow-api-production-dcdb7d4b.up.railway.app/api/v1',
+    defaultValue: 'https://clinic-azure-eta.vercel.app/api/v1',
   );
 
   /// Where the web client lives. A staff account is sent there from the phone;

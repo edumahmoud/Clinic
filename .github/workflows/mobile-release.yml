@@ -23,7 +23,7 @@ name: mobile-release
 # uninstall the old one first. Nothing here is a Play Store upload signature.
 #
 # Config: a release build with no --dart-define points at production
-# (https://clinicflow-api-production-dcdb7d4b.up.railway.app/api/v1), so no secret and no build setting is
+# (https://clinic-azure-eta.vercel.app/api/v1), so no secret and no build setting is
 # needed. Pass one through the input to point it elsewhere.
 
 on:
@@ -298,7 +298,7 @@ jobs:
               cp "${source}" "${target}"
             fi
           else
-            API="${API_BASE_URL:-https://clinicflow-api-production-dcdb7d4b.up.railway.app/api/v1}"
+            API="${API_BASE_URL:-https://clinic-azure-eta.vercel.app/api/v1}"
             answer="$(curl -fsS "${API}/branding?provider=${CENTRE_PROVIDER_ID}" || true)"
             name="$(printf '%s' "${answer}" | jq -r '(.name_ar // .name_en // "")' 2>/dev/null || true)"
             colour="$(printf '%s' "${answer}" | jq -r '(.color // "")' 2>/dev/null || true)"
@@ -609,7 +609,7 @@ jobs:
             echo "- الاسم على الهاتف: «إتقان»."
             echo "- معرّف الحزمة: com.clinicflow.itqan"
             echo "- موقّعة بنفس مفتاح إتقان المستخدم في كل نسخة من هذا المسار."
-            echo "- يوجّه إلى الإنتاج: https://clinicflow-api-production-dcdb7d4b.up.railway.app/api/v1"
+            echo "- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1"
             echo "- البناء من: ${GITHUB_SHA}"
             echo "- هذه النسخة اتثبتت واتفتحت على أندرويد 11 في البناء الآلي قبل النشر."
             echo
