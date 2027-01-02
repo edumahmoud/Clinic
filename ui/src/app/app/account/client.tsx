@@ -240,7 +240,7 @@ export default function AccountPage() {
             />
             <button
               type="button"
-              disabled={busy !== null}
+              disabled={busy === "name"}
               onClick={() => void saveName()}
               className="shrink-0 border border-[var(--line-strong)] px-3 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--wash)]"
             >
@@ -274,7 +274,7 @@ export default function AccountPage() {
           </div>
           <button
             type="button"
-            disabled={busy !== null}
+            disabled={busy === "password"}
             onClick={() => void savePassword()}
             className="mt-2 border border-[var(--line-strong)] px-3 py-2 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--wash)]"
           >
