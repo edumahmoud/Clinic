@@ -11,6 +11,7 @@ use App\Support\DoctorPhoto;
 use App\Support\MemberPhoto;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -1179,6 +1180,38 @@ final class ProviderStaff
             $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
 
             $now = now();
+
+            // The offerings a suspension took off the marketplace come back with the
+            // member. Suspension stamps the rows it pauses with the moment it ran, and
+            // the audit line records that same moment, so only the offerings that left
+            // with this suspension return: one the doctor paused himself stays paused.
+            $suspendedAt = DB::table('provider_audit_log')
+                ->where('provider_id', $providerId)
+                ->where('action', 'member.suspended')
+                ->where('entity_type', 'provider_membership')
+                ->where('entity_id', $membershipId)
+                ->orderByDesc('occurred_at')
+                ->value('occurred_at');
+
+            if ($suspendedAt !== null) {
+                $doctorProfileId = DB::table('doctor_profiles')
+                    ->where('user_id', (string) $membership['user_id'])
+                    ->value('id');
+
+                if ($doctorProfileId !== null) {
+                    $at = Carbon::parse((string) $suspendedAt);
+
+                    DB::table('doctor_service_branches')
+                        ->where('provider_id', $providerId)
+                        ->where('doctor_profile_id', (string) $doctorProfileId)
+                        ->where('status', 'paused')
+                        ->whereBetween('updated_at', [
+                            $at->copy()->subSeconds(5),
+                            $at->copy()->addSeconds(5),
+                        ])
+                        ->update(['status' => 'active', 'updated_at' => $now]);
+                }
+            }
 
             DB::table('provider_memberships')
                 ->where('provider_id', $providerId)
