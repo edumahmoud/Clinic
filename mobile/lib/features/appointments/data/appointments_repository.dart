@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../../core/net/api_client.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
+import '../../../core/refresh.dart';
 import '../../marketplace/data/marketplace_repository.dart' show Cached;
 import '../models/appointment.dart';
 import '../models/follow_up_item.dart';
@@ -82,6 +83,8 @@ class AppointmentsRepository {
       body: <String, String>{'slot_id': slotId, 'patient_id': patientId},
       headers: <String, String>{'Idempotency-Key': idempotencyKey},
     );
+    // A new visit is a change every list that shows visits has to hear about.
+    DataRevision.changed();
     return BookingOutcome.fromJson(json);
   }
 
@@ -92,6 +95,7 @@ class AppointmentsRepository {
         if (reason != null && reason.isNotEmpty) 'reason': reason,
       },
     );
+    DataRevision.changed();
     return BookingOutcome.fromJson(json);
   }
 
@@ -103,6 +107,7 @@ class AppointmentsRepository {
       '/appointments/$appointmentId/reschedule',
       body: <String, String>{'slot_id': slotId},
     );
+    DataRevision.changed();
   }
 
   /// The note of one visit, or null when the doctor has not written it yet (the
@@ -215,6 +220,7 @@ class AppointmentsRepository {
     Map<String, dynamic> body,
   ) async {
     final json = await _api.put('/me/medical-file/profile', body: body);
+    DataRevision.changed();
     final profile = json['profile'];
     if (profile is! Map<String, dynamic>) {
       return null;

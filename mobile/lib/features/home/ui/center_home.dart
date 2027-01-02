@@ -13,6 +13,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/category_placeholder.dart';
 import '../../../core/widgets/specialty_art.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/refresh.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
 import '../../booking/ui/slot_picker_page.dart';
@@ -94,7 +95,8 @@ class CenterHome extends StatefulWidget {
   State<CenterHome> createState() => _CenterHomeState();
 }
 
-class _CenterHomeState extends State<CenterHome> {
+class _CenterHomeState extends State<CenterHome>
+    with AutoRefresh<CenterHome> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -189,11 +191,16 @@ class _CenterHomeState extends State<CenterHome> {
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  Future<void> refreshQuietly() => _load(quiet: true);
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final scope = AppScope.of(context);
     final id = AppConfig.centerProviderId.trim();
     try {
@@ -269,6 +276,9 @@ class _CenterHomeState extends State<CenterHome> {
         _loading = false;
       });
     } catch (error) {
+      if (quiet) {
+        return;
+      }
       if (!mounted) {
         return;
       }
