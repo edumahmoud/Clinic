@@ -96,6 +96,32 @@ final class DisplayTokens
     }
 
     /**
+     * Take one device's record out of the list for good.
+     *
+     * Revoking leaves the row behind so the list can say a screen was once here and is
+     * not any more. A manager who is tidying up the list is saying something different:
+     * the record itself is what he wants gone, and a row that is deleted reads as no
+     * screen at all - the token is not resolvable either way, because the row is not
+     * there to be found.
+     */
+    public static function forget(string $providerId, string $tokenId): bool
+    {
+        return DB::table('provider_display_tokens')
+            ->where('id', $tokenId)
+            ->where('provider_id', $providerId)
+            ->delete() === 1;
+    }
+
+    /** Empty a branch's list of screens. Returns how many records went. */
+    public static function forgetBranch(string $providerId, string $branchId): int
+    {
+        return DB::table('provider_display_tokens')
+            ->where('provider_id', $providerId)
+            ->where('branch_id', $branchId)
+            ->delete();
+    }
+
+    /**
      * The screens a branch has, without their secrets: there is nothing to return but the
      * label, the last time it read, and whether it still works.
      *

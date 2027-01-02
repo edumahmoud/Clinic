@@ -693,6 +693,12 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.display-tokens.store');
                 Route::delete('providers/{provider}/branches/{branch}/display-tokens/{token}', [ProviderDisplayTokenController::class, 'destroy'])
                     ->name('providers.display-tokens.destroy');
+                // Deleting the record is not revoking the link: the list is the manager's,
+                // and a screen he has thrown away should stop taking up a row on it.
+                Route::delete('providers/{provider}/branches/{branch}/display-tokens/{token}/record', [ProviderDisplayTokenController::class, 'forget'])
+                    ->name('providers.display-tokens.forget');
+                Route::delete('providers/{provider}/branches/{branch}/display-tokens', [ProviderDisplayTokenController::class, 'forgetAll'])
+                    ->name('providers.display-tokens.forget-all');
                 Route::post('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'storeCategory'])
                     ->name('providers.service-categories.store');
                 Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])

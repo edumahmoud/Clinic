@@ -76,6 +76,45 @@ final class ProviderDisplayTokenController extends Controller
         return response()->json(['tokens' => DisplayTokens::forBranch($provider, $branch)]);
     }
 
+    /**
+     * Delete one device's record, rather than marking it revoked.
+     *
+     * The link stops working either way; the difference is that the list stops carrying
+     * a row for a screen that is never coming back.
+     */
+    public function forget(Request $request, string $provider, string $branch, string $token): JsonResponse
+    {
+        $this->supervisorOnly($request, $provider);
+        $this->branchOf($provider, $branch);
+
+        abort_unless(DisplayTokens::forget($provider, $token), 404, 'display_token_unknown');
+
+        $this->audit($request, $provider, 'display_token.deleted', 'provider_display_token', $token, [], [
+            'branch_id' => $branch,
+        ]);
+
+        return response()->json(['tokens' => DisplayTokens::forBranch($provider, $branch)]);
+    }
+
+    /** Empty the branch's list in one act. The count is returned so the screen can say it. */
+    public function forgetAll(Request $request, string $provider, string $branch): JsonResponse
+    {
+        $this->supervisorOnly($request, $provider);
+        $this->branchOf($provider, $branch);
+
+        $gone = DisplayTokens::forgetBranch($provider, $branch);
+
+        $this->audit($request, $provider, 'display_token.deleted_all', 'provider_display_token', $branch, [], [
+            'branch_id' => $branch,
+            'deleted' => $gone,
+        ]);
+
+        return response()->json([
+            'deleted' => $gone,
+            'tokens' => DisplayTokens::forBranch($provider, $branch),
+        ]);
+    }
+
     private function branchOf(string $provider, string $branch): void
     {
         abort_unless(

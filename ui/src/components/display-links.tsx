@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, MonitorSmartphone, Plus } from "lucide-react";
+import { Copy, MonitorSmartphone, Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { send } from "@/lib/centre";
@@ -56,7 +56,12 @@ export function DisplayLinks({
   const [tokens, setTokens] = useState<DisplayToken[]>([]);
   const [label, setLabel] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Which control is working, not whether the screen is: a delete greys its own row.
+  const [busy, setBusy] = useState<string | null>(null);
+  // Deleting is asked once, on the screen itself: the browser's dialog is not this
+  // console's voice, and the question says what it is about to take away.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const branch = openFor;
@@ -104,7 +109,7 @@ export function DisplayLinks({
       return;
     }
 
-    setBusy(true);
+    setBusy("create");
     try {
       const answer = await send<{ token?: string; tokens?: DisplayToken[] }>(
         `providers/${providerId}/branches/${branch.id}/display-tokens`,
@@ -119,14 +124,14 @@ export function DisplayLinks({
     } catch {
       toast("لم يُنشأ الرابط", "تعذّر إنشاء رابط لهذا الفرع.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const revoke = async (id: string) => {
     if (branch === null) return;
 
-    setBusy(true);
+    setBusy(`revoke:${id}`);
     try {
       const answer = await send<{ tokens?: DisplayToken[] }>(
         `providers/${providerId}/branches/${branch.id}/display-tokens/${id}`,
@@ -138,7 +143,48 @@ export function DisplayLinks({
     } catch {
       toast("لم يُلغَ الرابط", "تعذّر إلغاء الرابط. حاول مرة أخرى.", "warning");
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  };
+
+  // Deleting the record, not the link: the row leaves the list for good.
+  const forget = async (id: string) => {
+    if (branch === null) return;
+
+    setBusy(`forget:${id}`);
+    try {
+      const answer = await send<{ tokens?: DisplayToken[] }>(
+        `providers/${providerId}/branches/${branch.id}/display-tokens/${id}/record`,
+        "DELETE",
+      );
+
+      setTokens(answer.tokens ?? []);
+      setConfirming(null);
+      toast("حُذف السجل", "الشاشة لم تعد في القائمة، ورابطها لا يفتح شيئًا.", "success");
+    } catch {
+      toast("لم يُحذف", "تعذّر حذف السجل. حاول مرة أخرى.", "warning");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const forgetAll = async () => {
+    if (branch === null) return;
+
+    setBusy("forget-all");
+    try {
+      const answer = await send<{ deleted?: number; tokens?: DisplayToken[] }>(
+        `providers/${providerId}/branches/${branch.id}/display-tokens`,
+        "DELETE",
+      );
+
+      setTokens(answer.tokens ?? []);
+      setConfirmAll(false);
+      toast("حُذفت القائمة", `${answer.deleted ?? 0} سجل حُذف من هذا الفرع.`, "success");
+    } catch {
+      toast("لم تُحذف", "تعذّر حذف القائمة. حاول مرة أخرى.", "warning");
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -167,9 +213,9 @@ export function DisplayLinks({
         <button type="button" onClick={() => setOpenFor(null)} className="btn btn-ghost btn-sm">
           إغلاق
         </button>
-        <button type="button" disabled={busy} onClick={() => void create()} className="btn btn-primary btn-sm">
+        <button type="button" disabled={busy === "create"} onClick={() => void create()} className="btn btn-primary btn-sm">
           <Plus size={14} />
-          {busy ? "جارٍ الإنشاء…" : "إنشاء رابط"}
+          {busy === "create" ? "جارٍ الإنشاء…" : "إنشاء رابط"}
         </button>
       </div>
     }
@@ -213,7 +259,40 @@ export function DisplayLinks({
         </label>
 
         <div>
-          <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">الشاشات المسجّلة</span>
+          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="block text-[12px] font-semibold text-[var(--muted)]">الشاشات المسجّلة</span>
+            {tokens.length === 0 ? null : (
+              <button
+                type="button"
+                disabled={busy === "forget-all"}
+                onClick={() => setConfirmAll(true)}
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--alert)] hover:underline disabled:opacity-50"
+              >
+                <Trash2 size={12} />
+                {`حذف الكل (${tokens.length})`}
+              </button>
+            )}
+          </div>
+          {confirmAll ? (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-s-2 border-[var(--alert)] bg-[var(--alert-soft)] px-2 py-1.5">
+              <span className="text-[12px] font-semibold text-[var(--ink)]">
+                {`سيُحذف ${tokens.length} سجل من هذا الفرع نهائيًا، وروابطها كلها تتوقف.`}
+              </span>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy === "forget-all"}
+                  onClick={() => void forgetAll()}
+                  className="btn btn-danger btn-sm"
+                >
+                  {busy === "forget-all" ? "جارٍ الحذف…" : "تأكيد حذف الكل"}
+                </button>
+                <button type="button" onClick={() => setConfirmAll(false)} className="btn btn-soft btn-sm">
+                  تراجع
+                </button>
+              </span>
+            </div>
+          ) : null}
           {loading ? (
             <p className="py-2 text-[12px] text-[var(--muted)]">جارٍ التحميل…</p>
           ) : tokens.length === 0 ? (
@@ -232,18 +311,47 @@ export function DisplayLinks({
                         : `أُلغي ${stamp(one.revoked_at)}`}
                     </span>
                   </span>
-                  {one.revoked_at === null ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void revoke(one.id)}
-                      className="shrink-0 text-[12px] font-semibold text-[var(--alert)] hover:underline"
-                    >
-                      إلغاء الرابط
-                    </button>
-                  ) : (
-                    <span className="shrink-0 text-[12px] text-[var(--muted)]">ملغى</span>
-                  )}
+                  <span className="flex shrink-0 items-center gap-3">
+                    {one.revoked_at === null ? (
+                      <button
+                        type="button"
+                        disabled={busy === `revoke:${one.id}`}
+                        onClick={() => void revoke(one.id)}
+                        className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] hover:underline"
+                      >
+                        إلغاء الرابط
+                      </button>
+                    ) : (
+                      <span className="text-[12px] text-[var(--muted)]">ملغى</span>
+                    )}
+                    {confirming === one.id ? (
+                      <span className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busy === `forget:${one.id}`}
+                          onClick={() => void forget(one.id)}
+                          className="btn btn-danger btn-sm"
+                        >
+                          {busy === `forget:${one.id}` ? "جارٍ الحذف…" : "تأكيد الحذف"}
+                        </button>
+                        <button type="button" onClick={() => setConfirming(null)} className="btn btn-soft btn-sm">
+                          تراجع
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmAll(false);
+                          setConfirming(one.id);
+                        }}
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--alert)] hover:underline"
+                      >
+                        <Trash2 size={12} />
+                        حذف
+                      </button>
+                    )}
+                  </span>
                 </div>
               ))}
             </div>
