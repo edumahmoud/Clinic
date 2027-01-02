@@ -9,6 +9,7 @@ use App\Booking\BookingService;
 use App\Payments\ObligationService;
 use App\Scheduling\ScheduleRefused;
 use App\Scheduling\SlotOverrides;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -126,6 +127,65 @@ final class BookingGuardsTest extends TestCase
         $this->assertSame(1, DB::table('appointments')->count());
     }
 
+    public function test_a_visit_after_the_centre_closes_is_refused(): void
+    {
+        $context = $this->context();
+        $this->openFromNineToFive($context['provider']);
+
+        // Nine in the evening, in the branch's own clock, at a centre that shuts at five.
+        $slot = $this->makeSlot(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            1,
+            $this->inBranchClock(21, 0),
+        );
+
+        $result = (app(BookingService::class))->book(
+            $context['provider'],
+            $slot,
+            $context['patient'],
+            $context['staff'],
+            (string) Str::uuid(),
+            'web',
+            AppointmentHistory::PROVIDER,
+        );
+
+        $this->assertFalse($result->isSuccess());
+        $this->assertSame('outside_branch_hours', $result->reason);
+        $this->assertSame(0, DB::table('appointments')->count());
+    }
+
+    public function test_a_visit_that_would_run_past_closing_time_is_refused(): void
+    {
+        $context = $this->context();
+        $this->openFromNineToFive($context['provider']);
+
+        // A quarter to five is before closing, and a half-hour visit is still in the room
+        // at a quarter past five: the door's rule is the whole visit, not its start.
+        $slot = $this->makeSlot(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            1,
+            $this->inBranchClock(16, 45),
+        );
+
+        $result = (app(BookingService::class))->book(
+            $context['provider'],
+            $slot,
+            $context['patient'],
+            $context['staff'],
+            (string) Str::uuid(),
+            'web',
+            AppointmentHistory::PROVIDER,
+        );
+
+        $this->assertFalse($result->isSuccess());
+        $this->assertSame('outside_branch_hours', $result->reason);
+        $this->assertSame(0, DB::table('appointments')->count());
+    }
+
     /**
      * @return array<string, string>
      */
@@ -146,5 +206,31 @@ final class BookingGuardsTest extends TestCase
             'patient' => $this->makePatient(),
             'staff' => $this->makeUser(),
         ];
+    }
+
+    /** The centre's week as a centre that opens at nine and shuts at five, every day. */
+    private function openFromNineToFive(string $providerId): void
+    {
+        $week = [];
+
+        foreach (['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'] as $day) {
+            $week[$day] = '09:00-17:00';
+        }
+
+        DB::table('providers')->where('id', $providerId)->update(['opening_hours' => json_encode($week)]);
+    }
+
+    /**
+     * A moment two days out, at that clock in the branch's own day, written the way the
+     * slots table keeps it: UTC, without a marker.
+     */
+    private function inBranchClock(int $hour, int $minute): string
+    {
+        $day = now()->addDays(2)->format('Y-m-d');
+
+        return CarbonImmutable::parse(
+            $day.' '.str_pad((string) $hour, 2, '0', STR_PAD_LEFT).':'.str_pad((string) $minute, 2, '0', STR_PAD_LEFT),
+            'Africa/Cairo',
+        )->utc()->format('Y-m-d H:i:s');
     }
 }

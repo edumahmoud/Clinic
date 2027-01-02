@@ -53,6 +53,8 @@ final readonly class BookingResult
         // A registered patient is bookable by a centre that already holds a visit for them,
         // or while nobody holds one yet; not by a centre that only has their id.
         'patient_not_known_here',
+        // A visit outside the centre's own hours: the door is locked, whatever the slot says.
+        'outside_branch_hours',
     ];
 
     public function __construct(

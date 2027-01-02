@@ -9,6 +9,7 @@ use App\Payments\ObligationService;
 use App\Pricing\Offers;
 use App\Scheduling\DayLimit;
 use App\Scheduling\DoctorWeekScope;
+use App\Scheduling\OpeningHours;
 use App\Scheduling\VisitDuration;
 use App\Services\TreatmentPlans;
 use Carbon\Carbon;
@@ -273,6 +274,17 @@ final class BookingService
                 // A slot the clock has passed is not bookable, whatever its status says.
                 if (CarbonImmutable::parse((string) $lockedRow['starts_at'], 'UTC')->lessThanOrEqualTo(now())) {
                     return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
+                }
+
+                // The clinic's own hours are the door, not the doctor's week: a slot that
+                // survived a change of hours, or was cut before the centre wrote its week
+                // down, must not be sold at a time the door is locked. The whole visit has
+                // to fit inside one window, so a visit that starts at closing time is not
+                // a visit the clinic can take.
+                $outsideHours = $this->outsideOpeningHours($providerId, $branchId, $startsAt, $endsAt);
+
+                if ($outsideHours !== null) {
+                    return new BookingResult('conflict', null, $outsideHours);
                 }
 
                 // The slot's own schedule version has to be the published one: republishing
@@ -953,6 +965,14 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
                 }
 
+                // A move lands inside the door's hours or it does not land: the same rule
+                // a booking meets, asked of the destination slot's own span.
+                $outsideHours = $this->outsideOpeningHours($providerId, $destinationBranch, $newStartsAt, $newEndsAt);
+
+                if ($outsideHours !== null) {
+                    return new BookingResult('conflict', null, $outsideHours);
+                }
+
                 $claimed = DB::table('appointment_reservations')
                     ->where('provider_id', $providerId)
                     ->where('slot_id', $newSlotId)
@@ -1251,6 +1271,37 @@ final class BookingService
      * and the count is taken inside the caller's transaction after the guard row is
      * held, so two writers cannot both see room for the last place.
      */
+    /**
+     * The visit as the centre's own hours see it: refused, or null when it fits.
+     *
+     * The rule is the door's, not the doctor's week. A visit must start at or after the
+     * opening time and end at or before the closing time of one of that day's windows. A
+     * day the centre has not described is unknown, not closed, which is what keeps every
+     * centre that never filled its week in working exactly as it did before the hours
+     * existed.
+     */
+    private function outsideOpeningHours(
+        string $providerId,
+        string $branchId,
+        CarbonImmutable $startsAt,
+        CarbonImmutable $endsAt,
+    ): ?string {
+        $week = OpeningHours::forBranch($providerId, $branchId === '' ? null : $branchId);
+
+        if ($week === []) {
+            return null;
+        }
+
+        $timezone = BranchTime::timezone($providerId, $branchId);
+        $inside = OpeningHours::allows(
+            $week,
+            $startsAt->setTimezone($timezone),
+            $endsAt->setTimezone($timezone),
+        );
+
+        return $inside ? null : 'outside_branch_hours';
+    }
+
     private function dailyLimitReached(
         string $providerId,
         string $doctorProfileId,
