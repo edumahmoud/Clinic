@@ -269,6 +269,28 @@ class SessionController extends ChangeNotifier {
     }
   }
 
+  /// Re-reads the profile so a picture link that has died is replaced.
+  ///
+  /// The API hands a face as an address, and an address that was minted for one
+  /// answer can stop answering later. A screen that keeps it draws initials for
+  /// ever, because nothing else asks again; this is the one ask that does.
+  Future<void> refreshProfile() async {
+    try {
+      final profile = await _auth.profile();
+      if (profile == null) {
+        return;
+      }
+      final String? before = _user?.photoUrl ?? _patient?.photoUrl;
+      _profile = profile;
+      _user = profile.user;
+      _patient = profile.patient;
+      await _evictPhotos(<String?>[before]);
+      notifyListeners();
+    } on ApiException {
+      // A refresh that fails leaves the screen what it already had.
+    }
+  }
+
   Future<void> removePhoto() async {
     final String? before = _user?.photoUrl ?? _patient?.photoUrl;
     await _auth.removePhoto();

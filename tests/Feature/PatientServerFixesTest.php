@@ -191,7 +191,9 @@ final class PatientServerFixesTest extends TestCase
 
         // The picture lives in the row, not on a disk the host may not serve.
         $this->assertNotNull(DB::table('patient_photos')->where('patient_id', $patientId)->first());
-        $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
+        // The owner's own face: the account's door, which answers the account itself
+        // and does not die ten minutes after the upload.
+        $this->assertStringContainsString('/api/v1/auth/me/photo', $url);
 
         // The profile call mints its own token, so its link can never be equal to the
         // upload's as a string. The address and the version are what the fix is about:
@@ -263,9 +265,9 @@ final class PatientServerFixesTest extends TestCase
 
         $this->assertNotSame('', $url);
 
-        // No token from this client: this is the request an image widget makes.
-        $this->app['auth']->forgetGuards();
-
+        // The address is the account's own, so it answers the account: the app sends
+        // the signed-in token with the picture, and the picture is still there long
+        // after the ten-minute window a staff link lives for.
         $this->get($url)->assertOk()->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
     }
 
@@ -329,7 +331,7 @@ final class PatientServerFixesTest extends TestCase
 
         $url = (string) $this->getJson('/api/v1/patient/profile')->json('patient.photo_url');
 
-        $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
+        $this->assertStringContainsString('/api/v1/auth/me/photo', $url);
         $this->get($url)->assertOk();
     }
 

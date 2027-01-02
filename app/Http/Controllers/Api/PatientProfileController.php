@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Media\UploadedImage;
 use App\Models\User;
 use App\Patient\PatientProfile;
+use App\Support\AccountPhoto;
 use App\Support\PatientPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -190,6 +191,11 @@ final class PatientProfileController extends Controller
         $row = (array) $patient;
         $patientId = (string) $row['id'];
         $now = now();
+        // The address carries a version of this row, so a replacement has to change it.
+        // The column keeps microseconds; a Carbon handed to the query builder is written
+        // without them, and two uploads in the same second then shared one address - the
+        // app kept the old face out of its cache and nothing said why.
+        $stamp = $now->format('Y-m-d H:i:s.u');
 
         // One picture per patient, replaced in place: the row is the picture.
         DB::table('patient_photos')->upsert([[
@@ -198,8 +204,8 @@ final class PatientProfileController extends Controller
             'mime_type' => $image['mime_type'],
             'byte_size' => strlen($bytes),
             'bytes_base64' => base64_encode($bytes),
-            'created_at' => $now,
-            'updated_at' => $now,
+            'created_at' => $stamp,
+            'updated_at' => $stamp,
         ]], ['patient_id'], ['mime_type', 'byte_size', 'bytes_base64', 'updated_at']);
 
         // The URL carries a version drawn from the bytes themselves, so a replaced
@@ -386,7 +392,9 @@ final class PatientProfileController extends Controller
                 'email' => $row['email'] ?? null,
                 'locale' => (string) ($row['locale'] ?? 'ar'),
                 'status' => (string) ($row['status'] ?? 'active'),
-                'photo_url' => PatientPhoto::urlFor((string) ($row['id'] ?? '')),
+                // The owner's own face: an address that does not die. The signed,
+                // ten-minute link stays for a member of staff reading a patient.
+                'photo_url' => AccountPhoto::urlFor((string) $user->id),
             ],
         ];
     }

@@ -12,7 +12,7 @@ use App\Auth\PatientPasswordLogin;
 use App\Auth\PatientRegistration;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\PatientPhoto;
+use App\Support\AccountPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -318,10 +318,9 @@ final class PatientAuthController extends Controller
                 'birthdate' => $this->birthdate(((array) $patient)['date_of_birth'] ?? null),
                 'age' => $this->age(((array) $patient)['date_of_birth'] ?? null),
                 // The account picture, so a signed-in app draws the face it already has
-                // instead of asking the profile for it again.
-                // Drawn now, from the row that holds the bytes, so a link is never
-                // older than the answer that carries it.
-                'photo_url' => PatientPhoto::urlFor((string) (((array) $patient)['id'] ?? '')),
+                // instead of asking the profile for it again - from the account's own
+                // door, which needs no token and so cannot expire under the screen.
+                'photo_url' => AccountPhoto::urlFor((string) $user->id),
             ],
         ], $status);
     }

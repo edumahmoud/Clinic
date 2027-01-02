@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Audit\AuditLog;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\PatientPhoto;
+use App\Support\AccountPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,7 +46,8 @@ final class ProfileController extends Controller
                 // Drawn now, from the row that holds the bytes: a link minted at
                 // upload time died ten minutes later and every read after that handed
                 // the app a 403 it could only draw as nothing.
-                'photo_url' => PatientPhoto::urlFor((string) $row['id']),
+                // The caller's own face, from the door that needs no expiring token.
+                'photo_url' => AccountPhoto::urlFor($this->user($request)),
             ],
         ]);
     }
