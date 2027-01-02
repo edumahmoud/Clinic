@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -232,7 +233,7 @@ final class FollowUpApiTest extends TestCase
                 'id' => (string) Str::uuid(),
                 'provider_id' => $context['provider'],
                 'schedule_id' => $schedule,
-                'weekday' => \Carbon\CarbonImmutable::parse($startsAt, 'UTC')->setTimezone('Africa/Cairo')->dayOfWeek,
+                'weekday' => CarbonImmutable::parse($startsAt, 'UTC')->setTimezone('Africa/Cairo')->dayOfWeek,
                 'local_start' => '00:00:00',
                 'local_end' => '23:59:00',
             ]);
