@@ -144,6 +144,18 @@ class Appointment {
     'checked_in',
   }.contains(status);
 
+  /// Whether the app still offers to move or end this booking.
+  ///
+  /// Up to the moment the patient walks in, the two buttons make sense: the visit
+  /// can be moved to another slot or let go. From check-in on, the visit is in the
+  /// building and it is the desk's to end - the app stops offering what the server
+  /// would refuse, and the status line alone says where the visit stands.
+  bool get canChangeOrCancel => const <String>{
+    'pending_approval',
+    'awaiting_payment',
+    'confirmed',
+  }.contains(status);
+
   bool get isCancelled => status.startsWith('cancelled');
 
   bool get isFinished => status == 'completed' || status == 'no_show';

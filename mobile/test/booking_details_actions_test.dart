@@ -179,4 +179,40 @@ void main() {
     expect(find.text('المبلغ المطلوب'), findsNothing);
     expect(find.text('السعر'), findsOneWidget);
   });
+
+  testWidgets('a booking still ahead offers both the move and the cancel', (
+    tester,
+  ) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('تغيير الموعد'), findsOneWidget);
+    expect(find.text('إلغاء الحجز'), findsOneWidget);
+  });
+
+  testWidgets('once the patient has arrived the app offers neither', (
+    tester,
+  ) async {
+    final harness = Harness(
+      backend: FakeBackend()..appointmentStatus = 'checked_in',
+    );
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    // The visit is in the building: the desk owns it now. The way home and the
+    // status line stay; the two buttons that move or end it are gone.
+    expect(find.text('تم تسجيل الحضور'), findsOneWidget);
+    expect(find.text('الرئيسية'), findsWidgets);
+    expect(find.text('تغيير الموعد'), findsNothing);
+    expect(find.text('إلغاء الحجز'), findsNothing);
+  });
 }
