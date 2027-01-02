@@ -405,6 +405,11 @@ export default function SettingsPage() {
 
   return (
     <div className="page-enter">
+      {/* The centre's switch over everything of this kind: its offers on the patient's
+          home screen and the messages it sends. It sits here because this is the centre's
+          own page, and off has to mean nothing goes out at all. */}
+      <OutreachSwitch providerId={providerId ?? ""} />
+
       {/* The centre's own record: one column of fields, the branches beside it, and the
           save at the head where the screen's one action belongs - not at the foot of a
           form the reader has already scrolled past. */}
@@ -897,5 +902,82 @@ export default function SettingsPage() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/**
+ * «العروض ورسائل المرضى»: one switch, two states, the same words on both sides of it.
+ *
+ * Off hides every offer from the patient app and refuses the centre's messages at the
+ * API with `outreach_disabled`, so nothing of this kind goes out while it is off. On is
+ * the ordinary state: the offers show, and a message the manager writes is sent.
+ */
+function OutreachSwitch({ providerId }: { providerId: string }) {
+  const { toast } = useToast();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (providerId === "") return;
+
+    let live = true;
+
+    void fetch(`/api/proxy/providers/${providerId}/banners`, { cache: "no-store" })
+      .then(async (answer) => (answer.ok ? ((await answer.json()) as { enabled?: boolean }) : null))
+      .then((body) => {
+        if (live) setEnabled(body === null ? null : body.enabled !== false);
+      })
+      .catch(() => {
+        if (live) setEnabled(null);
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [providerId]);
+
+  if (enabled === null) return null;
+
+  const flip = async (next: boolean): Promise<void> => {
+    setBusy(true);
+
+    try {
+      await send(`providers/${providerId}/banner-settings`, "PATCH", { enabled: next });
+      setEnabled(next);
+      toast(
+        next ? "العروض والرسائل مفتوحة" : "العروض والرسائل موقوفة",
+        next ? "ستظهر العروض وتُرسل الرسائل." : "لن يظهر عرض ولن تُرسل رسالة من المركز.",
+        "success",
+      );
+    } catch {
+      toast("لم يُحفظ", "تعذّر تغيير المفتاح.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mb-4 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[13.5px] font-semibold text-[var(--ink)]">العروض ورسائل المرضى</p>
+          <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">
+            {enabled
+              ? "مفتوحة: تظهر عروض المركز في التطبيق، وتُرسل الرسائل من المركز."
+              : "موقوفة: لا يظهر أي عرض في التطبيق، ولا تُرسل أي رسالة من المركز."}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          disabled={busy}
+          onClick={() => void flip(!enabled)}
+          className={`relative h-7 w-12 rounded-full transition ${enabled ? "bg-[var(--brand)]" : "bg-[var(--line-strong)]"}`}
+        >
+          <span className={`absolute top-1 size-5 rounded-full bg-white transition-all ${enabled ? "start-1" : "start-6"}`} />
+        </button>
+      </div>
+    </section>
   );
 }
