@@ -262,3 +262,89 @@ export const setFollowUpDay = async (
     due_on: dueOn,
     note: note.trim() === "" ? null : note.trim(),
   });
+
+/**
+ * One patient's follow-ups, as the record shows them.
+ *
+ * The record answers «who is coming back, and when» for the person in front of the desk:
+ * every follow-up the centre holds for them, in any state, with the visit it became when
+ * somebody booked it. The queue is the work; this is the patient's own history of it.
+ */
+export interface PatientFollowUp {
+  id: string;
+  dueOn: string;
+  note: string | null;
+  state: FollowUpState;
+  doctorName: string;
+  bookedAppointmentId: string | null;
+  bookedReference: string | null;
+  bookedAt: string | null;
+  cancelReason: string | null;
+}
+
+interface ApiPatientRow {
+  id: string;
+  due_on: string;
+  note: string | null;
+  state: FollowUpState;
+  doctor_name: string | null;
+  booked_appointment_id: string | null;
+  booked_reference: string | null;
+  booked_starts_at: string | null;
+  cancel_reason: string | null;
+}
+
+export function usePatientFollowUps(
+  providerId: string | null,
+  patientId: string | null,
+): { followUps: PatientFollowUp[]; loading: boolean; failed: boolean; reload: () => void } {
+  const [followUps, setFollowUps] = useState<PatientFollowUp[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "" || patientId === null || patientId === "") {
+      setFollowUps([]);
+      setLoading(false);
+
+      return;
+    }
+
+    let live = true;
+    setLoading(true);
+
+    void fetch(`/api/proxy/providers/${providerId}/patients/${patientId}/follow-ups`, { cache: "no-store" })
+      .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: ApiPatientRow[] }) : null))
+      .then((body) => {
+        if (!live) return;
+        setFailed(body === null);
+        setFollowUps(
+          (body?.data ?? []).map((row) => ({
+            id: row.id,
+            dueOn: row.due_on,
+            note: row.note,
+            state: row.state,
+            doctorName: row.doctor_name ?? "—",
+            bookedAppointmentId: row.booked_appointment_id,
+            bookedReference: row.booked_reference,
+            bookedAt: row.booked_starts_at,
+            cancelReason: row.cancel_reason,
+          })),
+        );
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        setFailed(true);
+        setLoading(false);
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, patientId, tick]);
+
+  return { followUps, loading, failed, reload };
+}
