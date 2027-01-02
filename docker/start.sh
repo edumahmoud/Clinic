@@ -2,7 +2,11 @@
 set -eu
 
 php artisan config:cache
-chown -R www-data:www-data bootstrap/cache
+# Only a root run can hand bootstrap/cache to php-fpm's user; the tests and a
+# local CLI run as a normal user and must not fail on this line.
+if [ "$(id -u)" = "0" ]; then
+    chown -R www-data:www-data bootstrap/cache
+fi
 
 # Production migrations are an explicit, separately approved operation.
 # A normal application restart must never apply a pending database migration by surprise.
