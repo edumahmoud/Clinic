@@ -107,7 +107,13 @@ final class AccountPhotoController extends Controller
         // The account's own upload writes `user_photos`; the centre's upload of a
         // doctor's face writes `user_avatars`. Either is this person's picture.
         $row = DB::table('user_photos')->where('user_id', (string) $user->id)->first()
-            ?? DB::table('user_avatars')->where('user_id', (string) $user->id)->first();
+            ?? DB::table('user_avatars')->where('user_id', (string) $user->id)->first()
+            // The app writes a patient's picture to `patient_photos`; it is this
+            // account's own face, so this door answers it without a token in the URL.
+            ?? DB::table('patient_photos as pp')
+                ->join('patients as p', 'p.id', '=', 'pp.patient_id')
+                ->where('p.user_id', (string) $user->id)
+                ->first(['pp.mime_type', 'pp.byte_size', 'pp.bytes_base64']);
 
         if ($row === null) {
             throw new NotFoundHttpException(__('errors.not_found.photo'));

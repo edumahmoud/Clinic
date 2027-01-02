@@ -64,7 +64,19 @@ final class MemberPhoto
         $row = DB::table('user_photos')->where('user_id', $userId)->first()
             ?? DB::table('user_avatars')->where('user_id', $userId)->first();
 
-        return $row === null ? null : (array) $row;
+        if ($row !== null) {
+            return (array) $row;
+        }
+
+        // A patient's picture is written to `patient_photos` by the app, and it is the
+        // same person's face: the account's own door has to answer it too, or the one
+        // picture a patient uploads is the one address that expires.
+        $patientPhoto = DB::table('patient_photos as pp')
+            ->join('patients as p', 'p.id', '=', 'pp.patient_id')
+            ->where('p.user_id', $userId)
+            ->first(['pp.patient_id', 'pp.mime_type', 'pp.byte_size', 'pp.updated_at']);
+
+        return $patientPhoto === null ? null : (array) $patientPhoto;
     }
 
     /** The address a member's face is drawn from, or null when they have none. */

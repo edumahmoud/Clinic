@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Media\UploadedImage;
 use App\Models\User;
 use App\Patient\PatientProfile;
+use App\Support\AccountPhoto;
 use App\Support\PatientPhoto;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -386,7 +387,9 @@ final class PatientProfileController extends Controller
                 'email' => $row['email'] ?? null,
                 'locale' => (string) ($row['locale'] ?? 'ar'),
                 'status' => (string) ($row['status'] ?? 'active'),
-                'photo_url' => PatientPhoto::urlFor((string) ($row['id'] ?? '')),
+                // The owner's own face: an address that does not die. The signed,
+                // ten-minute link stays for a member of staff reading a patient.
+                'photo_url' => AccountPhoto::urlFor((string) $user->id),
             ],
         ];
     }
