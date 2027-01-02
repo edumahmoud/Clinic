@@ -29,6 +29,10 @@ final class CreateAppointmentRequest extends FormRequest
             // A desk booking made as a session of a treatment plan names the item it
             // belongs to. Optional, because every other booking is an ordinary visit.
             'plan_item_id' => ['nullable', 'uuid', 'exists:treatment_plan_items,id'],
+            // What the visit is: an ordinary visit, or the follow-up the doctor asked for.
+            // A follow-up is a visit, never a catalogue service, and its price starts
+            // empty so the desk writes it when the patient attends.
+            'kind' => ['nullable', 'in:visit,followup'],
         ];
     }
 

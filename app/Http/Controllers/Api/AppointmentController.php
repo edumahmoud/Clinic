@@ -80,6 +80,7 @@ final class AppointmentController extends Controller
             // service refuses a visit that already carries one, and attaches this visit in
             // the same transaction that creates it.
             ($request->input('plan_item_id') === null ? null : (string) $request->input('plan_item_id')),
+            ($request->input('kind') === null ? null : (string) $request->input('kind')),
         );
 
         return $this->respond($result);
@@ -157,6 +158,7 @@ final class AppointmentController extends Controller
             $channel,
             AppointmentHistory::PROVIDER,
             $planItemId,
+            ($request->input('kind') === null ? null : (string) $request->input('kind')),
         );
 
         return $this->respond($result);
