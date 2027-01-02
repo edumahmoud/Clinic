@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Figures, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { send, updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
+import { send, updateOffering, useCatalogue, type CatalogueOffering, type ServiceKind } from "@/lib/centre";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { proxied } from "@/lib/url";
 import { money, price as priceText } from "@/lib/format";
@@ -313,6 +313,9 @@ export default function ServicesPage() {
     descriptionEn: "",
     duration: "30",
     status: "active",
+    // What the service is, not what it costs. A follow-up is its own classification: it
+    // is not a consultation, and its price is set when the visit is taken.
+    kind: "direct" as ServiceKind,
     category: "",
     price: "",
     undetermined: false,
@@ -356,6 +359,7 @@ export default function ServicesPage() {
       descriptionEn: "",
       duration: "30",
       status: "active",
+      kind: "direct" as ServiceKind,
       category: "",
       price: "",
       undetermined: false,
@@ -416,6 +420,7 @@ export default function ServicesPage() {
         description_en: serviceForm.descriptionEn.trim() === "" ? null : serviceForm.descriptionEn.trim(),
         category_id: serviceForm.category === "" ? null : serviceForm.category,
         default_duration_minutes: Math.round(minutes),
+        kind: serviceForm.kind,
         status: serviceForm.status === "active" ? "active" : "inactive",
       })) as { service_id?: string };
 
@@ -738,6 +743,13 @@ export default function ServicesPage() {
                     <p className="text-[13.5px] font-bold text-[var(--ink)]">{service.nameAr}</p>
                     <span className="text-[12px] text-[var(--muted)]">{service.nameEn}</span>
                     <ToneBadge tone="gray">{service.code}</ToneBadge>
+                    {/* The classification, where it is not the ordinary one: a follow-up
+                        is not a consultation, and the desk should see that on the row. */}
+                    {service.kind === "followup" ? (
+                      <ToneBadge tone="amber">متابعة</ToneBadge>
+                    ) : service.kind === "treatment" ? (
+                      <ToneBadge tone="gray">علاج</ToneBadge>
+                    ) : null}
                     <ServiceLetter
                       providerId={providerId ?? ""}
                       serviceId={service.id}
@@ -1052,6 +1064,31 @@ export default function ServicesPage() {
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="service-kind">
+                نوع الخدمة
+              </label>
+              <select
+                id="service-kind"
+                className="input"
+                value={serviceForm.kind}
+                onChange={(event) => setServiceForm({ ...serviceForm, kind: event.target.value as ServiceKind })}
+              >
+                <option value="direct">خدمة مباشرة</option>
+                <option value="treatment">علاج</option>
+                <option value="followup">متابعة</option>
+              </select>
+              <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">
+                {serviceForm.kind === "followup"
+                  ? "المتابعة تصنيف لوحده: سعرها يبدأ فارغًا ويحدده الاستقبال عند الحجز، ولا يأخذ سعر الكشف."
+                  : serviceForm.kind === "treatment"
+                    ? "العلاج يفتحه الطبيب من الزيارة، ولا يُحجز مباشرة."
+                    : "الخدمة المباشرة تُحجز من الاستقبال أو من التطبيق."}
+              </p>
             </div>
           </div>
 

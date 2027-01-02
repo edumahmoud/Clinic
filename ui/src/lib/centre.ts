@@ -126,8 +126,13 @@ export interface CatalogueService {
   nameAr: string;
   nameEn: string;
   durationMinutes: number;
+  /** What the service is: a plain consultation, a treatment, or the follow-up charge. */
+  kind: ServiceKind;
   photoUrl: string | null;
 }
+
+/** The three things a service can be, as the API's `kind` column keeps them. */
+export type ServiceKind = "direct" | "treatment" | "followup";
 
 export interface CatalogueOffering {
   id: string;
@@ -197,6 +202,7 @@ interface ApiCatalogue {
     name_ar: string;
     name_en: string;
     default_duration_minutes: number;
+    kind?: string;
     photo_url?: string | null;
   }[];
   offerings?: {
@@ -265,6 +271,7 @@ export function useCatalogue(providerId: string | null, branchId: string | null 
         nameAr: row.name_ar,
         nameEn: row.name_en,
         durationMinutes: row.default_duration_minutes,
+        kind: row.kind === "treatment" || row.kind === "followup" ? row.kind : "direct",
         photoUrl: row.photo_url ?? null,
       })),
       offerings: (data?.offerings ?? []).map((row) => ({

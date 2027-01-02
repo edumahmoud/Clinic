@@ -107,12 +107,19 @@ export default function SetupClient() {
     }
 
     if (!answer.ok) {
-      const first = payload.errors === undefined ? undefined : Object.values(payload.errors)[0]?.[0];
-      const known: Record<string, string> = {
-        email: "هذا البريد مستخدم بالفعل.",
+      // The server says which field failed and why; the screen names that field's own
+      // reason instead of one sentence that sends the person looking at all four boxes.
+      const errors = (payload.errors ?? {}) as Record<string, string[] | undefined>;
+      const failedField = Object.keys(errors)[0];
+      const first = failedField === undefined ? undefined : errors[failedField]?.[0];
+      const reasonByField: Record<string, string> = {
+        name: "الاسم مطلوب.",
+        email: "هذا البريد مستخدم بالفعل، أو ليس بريدًا صحيحًا.",
+        phone: "الرقم غير صحيح. اكتبه بالصيغة الدولية التي تبدأ بعلامة + ثم كود الدولة.",
+        password: "كلمة المرور قصيرة: ثمانية أحرف على الأقل.",
       };
       setFailure(
-        (first !== undefined ? known[first] : undefined) ??
+        (failedField !== undefined ? reasonByField[failedField] : undefined) ??
           (typeof first === "string" && first.includes("@") ? "البريد الإلكتروني غير صحيح." : undefined) ??
           payload.message ??
           "تعذّر إنشاء الحساب. راجع البيانات وحاول مرة أخرى.",
