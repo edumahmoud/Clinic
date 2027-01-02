@@ -47,7 +47,7 @@ final class ProfileController extends Controller
                 // upload time died ten minutes later and every read after that handed
                 // the app a 403 it could only draw as nothing.
                 // The caller's own face, from the door that needs no expiring token.
-                'photo_url' => AccountPhoto::urlFor((string) $user->id),
+                'photo_url' => AccountPhoto::urlFor($this->user($request)),
             ],
         ]);
     }
