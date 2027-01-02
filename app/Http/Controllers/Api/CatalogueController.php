@@ -37,6 +37,9 @@ final class CatalogueController extends Controller
                 's.name_ar',
                 's.name_en',
                 's.default_duration_minutes',
+                // What the service is: a plain consultation, a treatment the doctor opens,
+                // or the follow-up charge that is priced when it is taken.
+                's.kind',
                 's.category_id',
                 'c.name as category_name',
             ])
@@ -47,6 +50,7 @@ final class CatalogueController extends Controller
                 'name_ar' => (string) ((array) $row)['name_ar'],
                 'name_en' => (string) ((array) $row)['name_en'],
                 'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
+                'kind' => (string) ((array) $row)['kind'],
                 // The clinic's own grouping, when it made one: null is a service the
                 // centre has not filed, not a name the endpoint failed to send.
                 'category_id' => ((array) $row)['category_id'] === null ? null : (string) ((array) $row)['category_id'],
