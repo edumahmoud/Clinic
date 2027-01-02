@@ -17,10 +17,9 @@ use Tests\TestCase;
  * The services are the centre's and the price is the doctor's.
  *
  * A branch is where the work happens, not a second catalogue: it opens with the rows the
- * main branch already sells, and a new arrangement opens in every branch. The price is
- * the branch's own - two neighbourhoods can cost two different amounts - so an edit
- * lands on the row it was made on and leaves the others where they are. What the patient
- * still does not see is a branch with no free hour behind it.
+ * main branch already sells, a new arrangement opens in every branch, and one price
+ * follows the doctor everywhere. What the patient still does not see is a branch with no
+ * free hour behind it.
  */
 final class CentreOfferingsInEveryBranchTest extends TestCase
 {
@@ -58,7 +57,7 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $this->assertSame('active', $copied[0]['status']);
     }
 
-    public function test_an_arrangement_opens_in_every_active_branch_and_each_branch_keeps_its_price(): void
+    public function test_an_arrangement_opens_in_every_active_branch_and_one_price_follows_it(): void
     {
         $provider = $this->makeProvider();
         $main = $this->makeBranch($provider, 'MAIN');
@@ -95,9 +94,8 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
 
         $this->assertSame(1, DB::table('doctor_service_branches')->where('provider_id', $provider)->where('branch_id', $second)->count());
 
-        // The row that was edited carries the new numbers, and the other branch stays on
-        // the number it was sold at: an edit is not a decision about somebody else's
-        // neighbourhood.
+        // One price, one duration: the edit reaches the same doctor and service in the
+        // other branch instead of leaving it on yesterday's number.
         $this->patchJson('/api/v1/providers/'.$provider.'/offerings/'.$offering, [
             'price_minor' => 35000,
             'duration_minutes' => 45,
@@ -106,15 +104,16 @@ final class CentreOfferingsInEveryBranchTest extends TestCase
         $numbers = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('doctor_profile_id', $doctor)
-            ->get(['branch_id', 'price_minor', 'duration_minutes'])
-            ->mapWithKeys(static fn (object $row): array => [
-                ((array) $row)['branch_id'] => [(int) ((array) $row)['price_minor'], (int) ((array) $row)['duration_minutes']],
-            ])
+            ->orderBy('branch_id')
+            ->get(['price_minor', 'duration_minutes'])
+            ->map(static fn (object $row): array => [(int) ((array) $row)['price_minor'], (int) ((array) $row)['duration_minutes']])
             ->all();
 
         $this->assertCount(2, $numbers);
-        $this->assertSame([35000, 45], $numbers[$main]);
-        $this->assertSame([30000, 30], $numbers[$second]);
+
+        foreach ($numbers as $pair) {
+            $this->assertSame([35000, 45], $pair);
+        }
     }
 
     public function test_a_new_branch_does_not_hire_a_doctor_who_works_somewhere_else(): void

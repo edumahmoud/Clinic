@@ -34,13 +34,13 @@ function SpecialtyPhoto({
   onDone: () => void;
 }) {
   const { toast } = useToast();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const inputId = `specialty-photo-${specialtyId}`;
 
   const upload = async (file: File): Promise<void> => {
     const form = new FormData();
     form.append("photo", file);
-    setBusy("upload");
+    setBusy(true);
     try {
       const answer = await fetch(`/api/proxy/providers/${providerId}/specialties/${specialtyId}/photo`, {
         method: "POST",
@@ -52,12 +52,12 @@ function SpecialtyPhoto({
     } catch {
       toast("لم تُحفظ", "تعذّر رفع صورة التخصص. PNG أو JPG أو WebP، حتى ٢ ميجابايت.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const remove = async (): Promise<void> => {
-    setBusy("remove");
+    setBusy(true);
     try {
       const answer = await fetch(`/api/proxy/providers/${providerId}/specialties/${specialtyId}/photo`, {
         method: "DELETE",
@@ -67,7 +67,7 @@ function SpecialtyPhoto({
     } catch {
       toast("لم تُحذف", "تعذّر حذف صورة التخصص.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -85,7 +85,7 @@ function SpecialtyPhoto({
       {canEdit ? (
         <>
           <label htmlFor={inputId} className="cursor-pointer text-[11px] font-semibold text-[var(--brand)] hover:underline">
-            {busy === "upload" ? "…" : src === null ? "صورة" : "تغيير"}
+            {busy ? "…" : src === null ? "صورة" : "تغيير"}
           </label>
           <input
             id={inputId}
@@ -102,7 +102,7 @@ function SpecialtyPhoto({
             <button
               type="button"
               onClick={() => void remove()}
-              disabled={busy === "remove"}
+              disabled={busy}
               className="text-[11px] text-[var(--muted)] hover:text-[var(--alert)]"
             >
               حذف
@@ -143,7 +143,7 @@ export default function SpecialtiesPage() {
   const [query, setQuery] = useState("");
 
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   const [editing, setEditing] = useState<Specialty | null>(null);
@@ -217,7 +217,7 @@ export default function SpecialtiesPage() {
       return;
     }
 
-    setBusy("add");
+    setBusy(true);
     setFailure(null);
 
     try {
@@ -228,7 +228,7 @@ export default function SpecialtiesPage() {
     } catch (error) {
       setFailure(refusalMessage(error) ?? "لم يُضف التخصص. حاول مرة أخرى.");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -324,9 +324,9 @@ export default function SpecialtiesPage() {
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <button type="submit" className="btn btn-primary" disabled={busy === "setName"}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             <Plus size={15} />
-            {busy === "add" ? "جارٍ الإضافة…" : "أضف التخصص"}
+            {busy ? "جارٍ الإضافة…" : "أضف التخصص"}
           </button>
           {failure === null ? null : (
             <p className="w-full rounded-xl border border-[var(--alert-line)] bg-[var(--alert-soft)] px-3 py-2 text-[12px] text-[var(--alert)]" role="alert">

@@ -14,7 +14,6 @@ import '../../appointments/models/appointment.dart';
 import '../../appointments/ui/booking_details_page.dart';
 import '../../auth/models/user.dart';
 import '../../../core/widgets/doctor_avatar.dart';
-import '../../../core/refresh.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../../marketplace/ui/clinic_page.dart';
 import '../../marketplace/ui/search_page.dart';
@@ -28,7 +27,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with AutoRefresh<HomePage> {
+class _HomePageState extends State<HomePage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -44,16 +43,11 @@ class _HomePageState extends State<HomePage> with AutoRefresh<HomePage> {
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final scope = AppScope.of(context);
     try {
       final upcoming = await scope.appointments.list();
@@ -76,9 +70,6 @@ class _HomePageState extends State<HomePage> with AutoRefresh<HomePage> {
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }

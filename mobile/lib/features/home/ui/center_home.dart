@@ -13,7 +13,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/category_placeholder.dart';
 import '../../../core/widgets/specialty_art.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/refresh.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/ui/booking_details_page.dart';
 import '../../booking/ui/slot_picker_page.dart';
@@ -37,43 +36,6 @@ import 'home_page.dart';
 /// to the card above read as if it belonged to the row below.
 const double _sectionGap = AppSpacing.md;
 
-/// A section's own line: its name, and the way to the whole list at the far end
-/// of the same line - the left end on an Arabic screen. One widget for every
-/// section, so no section keeps a «عرض الكل» at its foot while another carries
-/// it up in its header.
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.onViewAll, super.key});
-
-  final String title;
-  final VoidCallback? onViewAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    return Row(
-      children: <Widget>[
-        Expanded(child: Text(title, style: _sectionTitle)),
-        if (onViewAll != null)
-          TextButton(
-            onPressed: onViewAll,
-            style: TextButton.styleFrom(
-              // The header is a line of text, not a bar: the link sits on the
-              // same baseline as the title.
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              // The link's box is the title's own line: a taller button would
-              // push the cards away from the title while the card above kept
-              // its own gap.
-              minimumSize: const Size(0, 20),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-            ),
-            child: Text(l10n.t('home.viewAll')),
-          ),
-      ],
-    );
-  }
-}
-
 const TextStyle _sectionTitle = TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w600,
@@ -95,8 +57,7 @@ class CenterHome extends StatefulWidget {
   State<CenterHome> createState() => _CenterHomeState();
 }
 
-class _CenterHomeState extends State<CenterHome>
-    with AutoRefresh<CenterHome> {
+class _CenterHomeState extends State<CenterHome> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -191,16 +152,11 @@ class _CenterHomeState extends State<CenterHome>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final scope = AppScope.of(context);
     final id = AppConfig.centerProviderId.trim();
     try {
@@ -276,9 +232,6 @@ class _CenterHomeState extends State<CenterHome>
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }
@@ -457,9 +410,32 @@ class _CenterHomeState extends State<CenterHome>
                     ],
                     if (doctors.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
-                      _SectionHeader(
-                        title: l10n.t('home.quickDoctors'),
-                        onViewAll: widget.onOpenDoctors,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              l10n.t('home.quickDoctors'),
+                              style: _sectionTitle,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: widget.onOpenDoctors,
+                            style: TextButton.styleFrom(
+                              // The header is a line of text, not a bar: the link
+                              // sits on the same baseline as the title.
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              // The link's box is the title's own line: a taller
+                              // button would push the cards away from the title
+                              // while the card above kept its own gap.
+                              minimumSize: const Size(0, 20),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: Text(l10n.t('home.viewAll')),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: _sectionGap),
                       // One doctor wears the same tile the lists use, in the first
@@ -608,18 +584,7 @@ class _CenterHomeState extends State<CenterHome>
                     ],
                     if (branches.isNotEmpty) ...<Widget>[
                       const SizedBox(height: _sectionGap),
-                      _SectionHeader(
-                        key: const Key('home-header-branches'),
-                        title: l10n.t('home.branch'),
-                        onViewAll: branches.length > 1
-                            ? () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      BranchesPage(providerId: provider.id),
-                                ),
-                              )
-                            : null,
-                      ),
+                      Text(l10n.t('home.branch'), style: _sectionTitle),
                       const SizedBox(height: _sectionGap),
                       for (final _Branch branch in branches.values)
                         Padding(
@@ -639,6 +604,19 @@ class _CenterHomeState extends State<CenterHome>
                                 ),
                               ),
                             ),
+                          ),
+                        ),
+                      if (branches.length > 1)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    BranchesPage(providerId: provider.id),
+                              ),
+                            ),
+                            child: Text(l10n.t('home.viewAll')),
                           ),
                         ),
                     ],

@@ -95,11 +95,7 @@ class Harness {
 
   /// Wraps a single screen in the same theme, scope and localisations the app
   /// gives it, for the golden renders.
-  Widget screen(
-    Widget child, {
-    Locale? localeOverride,
-    List<NavigatorObserver> observers = const <NavigatorObserver>[],
-  }) {
+  Widget screen(Widget child, {Locale? localeOverride}) {
     final activeLocale = localeOverride ?? locale.locale;
     return AppScope(
       session: session,
@@ -122,7 +118,6 @@ class Harness {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        navigatorObservers: observers,
         builder: (BuildContext context, Widget? inner) => L10nScope(
           tag: L10n.tagOf(activeLocale),
           child: Directionality(

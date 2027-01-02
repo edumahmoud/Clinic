@@ -115,7 +115,6 @@ Future<Harness> pumpHomeWithBanners(
   bool fail = false,
   bool pictures = false,
   bool scrollToBanners = true,
-  List<Map<String, dynamic>>? branches,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1.0;
@@ -136,7 +135,6 @@ Future<Harness> pumpHomeWithBanners(
     backend.bannersJson = bannersPayload(backend, enabled: enabled, only: only);
   }
   backend.failBanners = fail;
-  backend.branchesJson = branches;
 
   if (pictures) {
     final Uint8List face = File(
@@ -184,20 +182,3 @@ Future<Harness> pumpHomeWithBanners(
 /// The row's own centre: the picture the patient sees, wherever the swipe sits.
 Offset bannerRowCentre(WidgetTester tester) =>
     tester.getCenter(find.byKey(const Key('home-banners')));
-
-/// Two branches, the way the centre's own route lists them: enough for the
-/// section to carry a «عرض الكل» in its header.
-List<Map<String, dynamic>> branchesFixture() => <Map<String, dynamic>>[
-  <String, dynamic>{
-    'id': 'br-nasr',
-    'name': 'فرع مدينة نصر',
-    'address': 'ميدان المسلة _ الفيوم',
-    'phone': '01000000000',
-  },
-  <String, dynamic>{
-    'id': 'br-masala',
-    'name': 'مركز المسلة',
-    'address': 'أعلى محلات باتا',
-    'phone': '01000000001',
-  },
-];

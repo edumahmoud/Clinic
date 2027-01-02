@@ -5,7 +5,6 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/refresh.dart';
 import '../models/follow_up_item.dart';
 
 /// «المتابعة»: the day the doctor asked the patient to come back.
@@ -26,8 +25,7 @@ class MyPlanPage extends StatefulWidget {
   State<MyPlanPage> createState() => _MyPlanPageState();
 }
 
-class _MyPlanPageState extends State<MyPlanPage>
-    with AutoRefresh<MyPlanPage> {
+class _MyPlanPageState extends State<MyPlanPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -42,16 +40,11 @@ class _MyPlanPageState extends State<MyPlanPage>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final scope = AppScope.of(context);
     try {
       final list = await scope.appointments.followUps();
@@ -63,9 +56,6 @@ class _MyPlanPageState extends State<MyPlanPage>
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }

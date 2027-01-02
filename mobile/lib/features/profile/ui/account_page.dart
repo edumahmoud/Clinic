@@ -7,7 +7,6 @@ import '../../auth/data/session_controller.dart';
 import '../../../core/config.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../../core/refresh.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/photo_picker.dart';
 import '../../../core/widgets/initials_avatar.dart';
@@ -28,8 +27,7 @@ class AccountPage extends StatefulWidget {
   State<AccountPage> createState() => _AccountPageState();
 }
 
-class _AccountPageState extends State<AccountPage>
-    with AutoRefresh<AccountPage> {
+class _AccountPageState extends State<AccountPage> {
   final ScrollController _scroll = ScrollController();
 
   /// Whether this page can actually scroll far enough for the header to fold
@@ -46,11 +44,6 @@ class _AccountPageState extends State<AccountPage>
     _scroll.dispose();
     super.dispose();
   }
-
-  /// The profile is the session's own, so coming back to this page re-reads it:
-  /// a name or a number changed on another device is here without a pull.
-  @override
-  Future<void> refreshQuietly() => AppScope.of(context).session.reloadProfile();
 
   /// The page has to scroll at least as far as the header has to travel, or
   /// the face stops halfway and sits on top of the rows: the fold needs the

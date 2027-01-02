@@ -105,7 +105,7 @@ export default function SettingsPage() {
   // the API replaces the value rather than merging into it.
   const [hoursWereEmpty, setHoursWereEmpty] = useState(false);
   const [stopNote, setStopNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   // Whether the logo keeps a second copy with its background taken out. The platform
   // works that copy out from the picture itself; the manager only says whether they
@@ -232,7 +232,7 @@ export default function SettingsPage() {
       return;
     }
 
-    setBusy("save");
+    setBusy(true);
     try {
       await send(`providers/${providerId}`, "PATCH", {
         display_name: displayName.trim(),
@@ -289,7 +289,7 @@ export default function SettingsPage() {
     } catch {
       toast("لم يُحفظ", "تعذّر حفظ التعديل. تأكد أنك مدير المركز.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -422,12 +422,12 @@ export default function SettingsPage() {
         </div>
         <button
           type="button"
-          disabled={busy === "save" || state === "loading"}
+          disabled={busy || state === "loading"}
           onClick={() => void save()}
           className="btn btn-primary btn-sm"
         >
           <Save size={14} />
-          {busy === "save" ? "جارٍ الحفظ…" : "حفظ التعديل"}
+          {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
         </button>
       </header>
 
@@ -915,7 +915,7 @@ export default function SettingsPage() {
 function OutreachSwitch({ providerId }: { providerId: string }) {
   const { toast } = useToast();
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (providerId === "") return;
@@ -939,7 +939,7 @@ function OutreachSwitch({ providerId }: { providerId: string }) {
   if (enabled === null) return null;
 
   const flip = async (next: boolean): Promise<void> => {
-    setBusy("flip");
+    setBusy(true);
 
     try {
       await send(`providers/${providerId}/banner-settings`, "PATCH", { enabled: next });
@@ -952,7 +952,7 @@ function OutreachSwitch({ providerId }: { providerId: string }) {
     } catch {
       toast("لم يُحفظ", "تعذّر تغيير المفتاح.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -971,7 +971,7 @@ function OutreachSwitch({ providerId }: { providerId: string }) {
           type="button"
           role="switch"
           aria-checked={enabled}
-          disabled={busy === "flip"}
+          disabled={busy}
           onClick={() => void flip(!enabled)}
           className={`relative h-7 w-12 rounded-full transition ${enabled ? "bg-[var(--brand)]" : "bg-[var(--line-strong)]"}`}
         >

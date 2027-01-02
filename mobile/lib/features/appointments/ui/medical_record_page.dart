@@ -6,7 +6,6 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/refresh.dart';
 import '../data/appointment_view.dart';
 import '../models/appointment.dart';
 import 'medical_orders_list.dart';
@@ -38,8 +37,7 @@ class MedicalRecordPage extends StatefulWidget {
   State<MedicalRecordPage> createState() => _MedicalRecordPageState();
 }
 
-class _MedicalRecordPageState extends State<MedicalRecordPage>
-    with AutoRefresh<MedicalRecordPage> {
+class _MedicalRecordPageState extends State<MedicalRecordPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -70,16 +68,11 @@ class _MedicalRecordPageState extends State<MedicalRecordPage>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final scope = AppScope.of(context);
     try {
       final record = await scope.appointments.record(
@@ -107,9 +100,6 @@ class _MedicalRecordPageState extends State<MedicalRecordPage>
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }

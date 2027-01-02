@@ -18,18 +18,18 @@ String describeFailure(BuildContext context, Object error) {
     if (error.isNetwork) {
       return l10n.t('common.noConnection');
     }
+    if (error.statusCode == 429) {
+      return l10n.t('common.tooManyTries');
+    }
     // The API's own reason comes first. A 403 that says the phone is not
     // confirmed yet is not "this part is not open to your account": saying so
     // left the patient on a screen whose button still worked, with no way out.
-    // It comes before the status too: a 429 that names the limit - a code just
-    // sent, a number already registered - says which limit, and «too many
-    // tries» would throw that away.
-    final String? known = reasonSentence(context, error.reason);
-    if (known != null) {
-      return known;
-    }
-    if (error.statusCode == 429) {
-      return l10n.t('common.tooManyTries');
+    final String? reason = error.reason;
+    if (reason != null) {
+      final String? known = _reason(l10n, reason);
+      if (known != null) {
+        return known;
+      }
     }
     // A code the app knows, said in the patient's language. The server's own
     // sentence is English, and it never goes on screen.
@@ -52,34 +52,6 @@ String describeFailure(BuildContext context, Object error) {
     return l10n.t('errors.unknown');
   }
   return l10n.t('common.somethingWrong');
-}
-
-/// The sentence for one of the API's own reasons, or null when the app does not
-/// know that reason.
-///
-/// A screen that can say something better than the generic sentence for the
-/// status asks this first: a code screen knows a 422 with a reason it does not
-/// know is a wrong code, while a 422 that says the number is taken is not.
-String? reasonSentence(BuildContext context, String? reason) =>
-    reason == null ? null : _reason(L10n.of(context), reason);
-
-/// The sentence for a code the API refused at the code door.
-///
-/// The reason the API sent is said as it is - an expired code, a number that
-/// was registered while the code was in flight, attempts used up. Only a 422
-/// that carries no reason the app knows is read as the one thing this screen is
-/// about: a code that is not right.
-String describeCodeRefusal(BuildContext context, Object error) {
-  if (error is ApiException) {
-    final String? known = reasonSentence(context, error.reason);
-    if (known != null) {
-      return known;
-    }
-    if (error.isValidation) {
-      return L10n.of(context).t('auth.codeInvalid');
-    }
-  }
-  return describeFailure(context, error);
 }
 
 /// Whether a send was refused by the message provider itself — a used-up trial,
@@ -158,24 +130,6 @@ String? _reason(L10n l10n, String reason) {
       return l10n.t('errors.phoneUnverified');
     case 'phone_invalid':
       return l10n.t('auth.phoneInvalid');
-    // The number is somebody's already. The sentence says whose door to use
-    // next, because the patient is on the wrong screen for this number.
-    case 'phone_taken':
-      return l10n.t('errors.phoneTaken');
-    case 'phone_not_registered':
-      return l10n.t('errors.phoneNotRegistered');
-    case 'name_required':
-      return l10n.t('auth.nameRule');
-    case 'code_invalid':
-      return l10n.t('auth.codeInvalid');
-    // The intent behind a registration is gone: the code outlived its row, or
-    // the row was spent. Registering again is the way forward, not another code.
-    case 'registration_not_found':
-      return l10n.t('auth.registrationExpired');
-    case 'registration_limit_reached':
-      return l10n.t('auth.registrationLimit');
-    case 'registration_failed':
-      return l10n.t('auth.registrationFailed');
     case 'credentials_invalid':
       return l10n.t('auth.credentialsInvalid');
     case 'account_inactive':

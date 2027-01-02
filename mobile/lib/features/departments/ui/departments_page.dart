@@ -6,7 +6,6 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/specialty_art.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/refresh.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/data/provider_specialty.dart';
@@ -167,8 +166,7 @@ class DepartmentsPage extends StatefulWidget {
   State<DepartmentsPage> createState() => _DepartmentsPageState();
 }
 
-class _DepartmentsPageState extends State<DepartmentsPage>
-    with AutoRefresh<DepartmentsPage> {
+class _DepartmentsPageState extends State<DepartmentsPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -197,16 +195,11 @@ class _DepartmentsPageState extends State<DepartmentsPage>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final repository = AppScope.of(context).marketplace;
     // Three reads, fired together. Asked one after another, a route that never
     // answers held the tab on its four skeleton cards while the other two
@@ -256,10 +249,6 @@ class _DepartmentsPageState extends State<DepartmentsPage>
     // and the note under it says which part could not be refreshed.
     final bool answered =
         specialties != null || categories != null || catalogue != null;
-    if (quiet && !answered) {
-      // A quiet refresh that heard nothing leaves the tab as it is.
-      return;
-    }
     setState(() {
       _specialties = specialties ?? const <ProviderSpecialty>[];
       _departments = categories ?? const <ServiceCategory>[];
@@ -554,8 +543,7 @@ class DepartmentDoctorsPage extends StatefulWidget {
   State<DepartmentDoctorsPage> createState() => _DepartmentDoctorsPageState();
 }
 
-class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage>
-    with AutoRefresh<DepartmentDoctorsPage> {
+class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -581,16 +569,11 @@ class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final catalogue = await AppScope.of(context).marketplace
           .catalogue(widget.providerId);
@@ -602,9 +585,6 @@ class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage>
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }

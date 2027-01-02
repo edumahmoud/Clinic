@@ -7,7 +7,6 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/refresh.dart';
 import '../../booking/ui/service_doctors_page.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/models/marketplace.dart';
@@ -27,8 +26,7 @@ class BookingDetailsPage extends StatefulWidget {
   State<BookingDetailsPage> createState() => _BookingDetailsPageState();
 }
 
-class _BookingDetailsPageState extends State<BookingDetailsPage>
-    with AutoRefresh<BookingDetailsPage> {
+class _BookingDetailsPageState extends State<BookingDetailsPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -47,22 +45,11 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  /// The one screen where another person moves the data while the patient
-  /// watches: the desk checks them in, the doctor starts and finishes the
-  /// visit. One minute, and only while this page is on top and in front.
-  @override
-  Duration? get pollEvery => const Duration(seconds: 60);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final scope = AppScope.of(context);
     try {
       final appointment = await scope.appointments.show(widget.appointmentId);
@@ -129,9 +116,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage>
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }

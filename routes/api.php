@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\ProviderRescheduleRequestController;
 use App\Http\Controllers\Api\ProviderServicePhotoController;
 use App\Http\Controllers\Api\ProviderSpecialtyPhotoController;
 use App\Http\Controllers\Api\ProviderStaffController;
+use App\Http\Controllers\Api\ProviderTreatmentPlanController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
@@ -71,6 +72,7 @@ use App\Http\Controllers\Api\ScheduleEditController;
 use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\SetupController;
 use App\Http\Controllers\Api\SpecialtyPhotoController;
+use App\Http\Controllers\Api\TreatmentPlanController;
 use App\Http\Middleware\ResolveCentreSlug;
 use Illuminate\Support\Facades\Route;
 

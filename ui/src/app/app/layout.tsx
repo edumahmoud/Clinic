@@ -6,7 +6,6 @@ import { Shell } from "@/components/shell";
 import { ForbiddenScreen } from "@/components/forbidden";
 import { useSession } from "@/components/session";
 import { canScreen, homeFor, landingFor, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
-import { installRequestTimeout } from "@/lib/net";
 import type { RoleProfile } from "@/lib/types";
 
 const ROUTES: Record<string, ScreenKey> = {
@@ -30,12 +29,6 @@ const ROUTES: Record<string, ScreenKey> = {
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  // Every request this console makes gets a deadline: a call the server never answers
-  // fails and shows its error instead of leaving a button disabled for ever.
-  useEffect(() => {
-    installRequestTimeout();
-  }, []);
-
   const pathname = usePathname();
   const router = useRouter();
   const { profile, mounted, signedIn, memberships, pending, answered } = useSession();

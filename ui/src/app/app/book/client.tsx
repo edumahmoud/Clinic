@@ -180,7 +180,7 @@ export default function BookPage() {
   const [doctorId, setDoctorId] = useState<string | null>(null);
   const [offeringId, setOfferingId] = useState<string | null>(null);
   const [slotId, setSlotId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const from = dayOffset(0);
   const to = dayOffset(13);
@@ -371,7 +371,7 @@ export default function BookPage() {
   const confirm = async () => {
     if (providerId === null || slotId === null || patient === null) return;
 
-    setBusy("confirm");
+    setBusy(true);
     try {
       // The queue sent this booking with the follow-up it settles: the visit is a
       // follow-up, so it carries no price of its own and the desk writes the amount when
@@ -424,7 +424,7 @@ export default function BookPage() {
       toast("لم يُحجز", bookingRefusal(refusal?.reason ?? null, refusal?.spoken ?? null), "warning");
       reloadSlots();
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -873,12 +873,12 @@ export default function BookPage() {
                 books for themselves. */}
             <button
               type="button"
-              disabled={busy === "confirm" || slotId === null || patient === null || providerId === null}
+              disabled={busy || slotId === null || patient === null || providerId === null}
               onClick={() => void confirm()}
               className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand)] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
             >
               <CalendarPlus size={14} />
-              {busy === "confirm" ? "جارٍ الحجز…" : "تأكيد الحجز"}
+              {busy ? "جارٍ الحجز…" : "تأكيد الحجز"}
             </button>
             {missing === null ? null : <p className="mt-1.5 text-[12px] text-[var(--muted)]">{missing}</p>}
           </section>

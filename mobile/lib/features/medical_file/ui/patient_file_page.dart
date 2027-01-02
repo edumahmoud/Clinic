@@ -5,7 +5,6 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/refresh.dart';
 import '../data/medical_file.dart';
 import '../data/patient_file_repository.dart';
 import 'medical_file_visit_page.dart';
@@ -29,8 +28,7 @@ class PatientFilePage extends StatefulWidget {
   State<PatientFilePage> createState() => _PatientFilePageState();
 }
 
-class _PatientFilePageState extends State<PatientFilePage>
-    with AutoRefresh<PatientFilePage> {
+class _PatientFilePageState extends State<PatientFilePage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -47,16 +45,11 @@ class _PatientFilePageState extends State<PatientFilePage>
     }
   }
 
-  @override
-  Future<void> refreshQuietly() => _load(quiet: true);
-
-  Future<void> _load({bool quiet = false}) async {
-    if (!quiet) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final scope = AppScope.of(context);
     final repository = PatientFileRepository(
       appointments: scope.appointments,
@@ -73,9 +66,6 @@ class _PatientFilePageState extends State<PatientFilePage>
         _loading = false;
       });
     } catch (error) {
-      if (quiet) {
-        return;
-      }
       if (!mounted) {
         return;
       }
