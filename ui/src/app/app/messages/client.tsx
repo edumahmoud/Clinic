@@ -136,8 +136,16 @@ export default function Composer() {
       setPreview(null);
       setPreviewKey("");
       setHistoryTick((value) => value + 1);
-    } catch {
-      toast("لم تُرسل", "تعذّر إرسال الرسالة.", "warning");
+    } catch (error) {
+      // The switch is the reason when it is the reason: the server refuses the send
+      // rather than dropping it, and the sentence says which switch to open.
+      const refusedBySwitch = error instanceof Error && error.message.includes("409");
+
+      toast(
+        "لم تُرسل",
+        refusedBySwitch ? "الإرسال موقوف: العروض ورسائل المرضى مغلقة من إعدادات المركز." : "تعذّر إرسال الرسالة.",
+        "warning",
+      );
     } finally {
       setBusy(false);
     }
@@ -153,6 +161,10 @@ export default function Composer() {
       {providerId === null ? (
         <p className="py-6 text-[12px] font-semibold text-[var(--alert)]">تعذّر تحميل المركز</p>
       ) : (
+        <OutreachSwitch providerId={providerId} />
+      )}
+
+      {providerId === null ? null : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <section className="rounded-[4px] border border-[var(--line)] bg-[var(--surface)]">
             <div className="border-b border-[var(--line)] px-4 py-3">
@@ -294,5 +306,75 @@ export default function Composer() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The centre's switch over everything of this kind: its banners on the patient's home
+ * screen and the messages it sends. Off means nothing goes out, and the send is refused
+ * with a sentence rather than dropped in silence.
+ */
+function OutreachSwitch({ providerId }: { providerId: string }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    let live = true;
+
+    void read<{ enabled?: boolean }>(`providers/${providerId}/banners`)
+      .then((body) => {
+        if (live) setEnabled(body.enabled !== false);
+      })
+      .catch(() => {
+        if (live) setEnabled(null);
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [providerId]);
+
+  const flip = async (next: boolean): Promise<void> => {
+    setBusy(true);
+
+    try {
+      await send(`providers/${providerId}/banners/settings`, "PATCH", { enabled: next });
+      setEnabled(next);
+      toast(next ? "العروض والرسائل مفتوحة" : "العروض والرسائل موقوفة", next ? "ستظهر العروض وتُرسل الرسائل." : "لن يظهر عرض ولن تُرسل رسالة من المركز.", "success");
+    } catch {
+      toast("لم يُحفظ", "تعذّر تغيير المفتاح.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (enabled === null) return null;
+
+  return (
+    <section className="mb-4 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[13.5px] font-semibold text-[var(--ink)]">العروض ورسائل المرضى</p>
+          <p className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">
+            {enabled
+              ? "مفتوحة: تظهر عروض المركز في التطبيق، وتُرسل الرسائل من هذه الشاشة."
+              : "موقوفة: لا يظهر أي عرض في التطبيق، ولا تُرسل أي رسالة من المركز."}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          disabled={busy}
+          onClick={() => void flip(!enabled)}
+          className={`relative h-7 w-12 rounded-full transition ${enabled ? "bg-[var(--brand)]" : "bg-[var(--line-strong)]"}`}
+        >
+          <span
+            className={`absolute top-1 size-5 rounded-full bg-white transition-all ${enabled ? "start-1" : "start-6"}`}
+          />
+        </button>
+      </div>
+    </section>
   );
 }
