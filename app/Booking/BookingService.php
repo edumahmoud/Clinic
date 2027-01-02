@@ -97,6 +97,10 @@ final class BookingService
         // A staff booking made as a session of a treatment plan: the item it belongs to.
         // Null for every other booking, which is what keeps the treatment gate shut.
         ?string $planItemId = null,
+        // A follow-up is a visit with its own classification and no price of its own:
+        // it never takes the consultation's price, and the desk writes the amount when
+        // the patient attends.
+        ?string $kind = null,
     ): BookingResult {
         $fingerprint = hash('sha256', $providerId.'|'.$slotId.'|'.$patientId);
         $keyHash = hash('sha256', $idempotencyKey);
@@ -117,7 +121,8 @@ final class BookingService
                 $fingerprint,
                 $channel,
                 $actorRole,
-                $planItemId
+                $planItemId,
+                $kind
             ): BookingResult {
                 $slot = DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
@@ -416,7 +421,8 @@ final class BookingService
                 // numbers so a receipt can say what came off and why.
                 // A price nobody has set yet stays absent through the booking: the visit
                 // is real, the amount is settled at the desk when the patient arrives.
-                $originalPrice = $offeringRow['price_minor'] === null ? null : (int) $offeringRow['price_minor'];
+                $followUp = $kind === 'followup';
+                $originalPrice = $followUp || $offeringRow['price_minor'] === null ? null : (int) $offeringRow['price_minor'];
                 // An offer is a discount off a price; with no price there is nothing to
                 // discount, and the amount waits for the desk.
                 $offer = $originalPrice === null ? null : app(Offers::class)->best(
@@ -439,6 +445,7 @@ final class BookingService
                     'offering_id' => $offeringId,
                     'slot_id' => $slotId,
                     'booking_mode' => $bookingMode,
+                    'kind' => $followUp ? 'followup' : 'visit',
                     'booking_channel' => $channel,
                     'starts_at' => $startsAt->toDateTimeString(),
                     'ends_at' => $endsAt->toDateTimeString(),

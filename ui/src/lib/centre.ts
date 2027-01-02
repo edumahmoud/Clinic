@@ -1213,6 +1213,9 @@ export const bookSlot = async (
   // A session of a treatment plan: the item this visit belongs to. Without it a
   // follow-up service is refused by the API, which is the point of the gate.
   planItemId?: string | null,
+  // What the visit is: a follow-up is its own classification and carries no price of its
+  // own, so the desk writes the amount when the patient attends.
+  kind?: "visit" | "followup",
 ): Promise<{ appointment_id?: string; booking_reference?: string; status?: string; reason?: string }> => {
   // The centre books through its own route, not the patient's. The patient route asks
   // for a proved phone number, which is the number a patient books with; a member of
@@ -1228,11 +1231,12 @@ export const bookSlot = async (
           ? crypto.randomUUID()
           : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     },
-    body: JSON.stringify(
-      planItemId == null
-        ? { slot_id: slotId, patient_id: patientId }
-        : { slot_id: slotId, patient_id: patientId, plan_item_id: planItemId },
-    ),
+    body: JSON.stringify({
+      slot_id: slotId,
+      patient_id: patientId,
+      ...(planItemId == null ? {} : { plan_item_id: planItemId }),
+      ...(kind === undefined ? {} : { kind }),
+    }),
   });
 
   const text = await answer.text();

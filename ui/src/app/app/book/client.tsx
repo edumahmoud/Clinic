@@ -373,7 +373,10 @@ export default function BookPage() {
 
     setBusy(true);
     try {
-      const answer = await bookSlot(providerId, slotId, patient.id);
+      // The queue sent this booking with the follow-up it settles: the visit is a
+      // follow-up, so it carries no price of its own and the desk writes the amount when
+      // the patient attends.
+      const answer = await bookSlot(providerId, slotId, patient.id, null, carriedFollowUp === "" ? "visit" : "followup");
       // The person reading this is at the desk, not in the API: the reference is what
       // they can look up later, and a raw status token (`confirmed`) is not a sentence.
       // A booking that still wants money says so in Arabic instead of showing its state.
