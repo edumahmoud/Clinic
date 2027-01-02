@@ -1,4 +1,4 @@
-# ClinicFlow — the demo deployment on Render's free plan.
+# ClinicFlow API — the Laravel API on Render.
 #
 # Free web service, Docker build from this repository, MySQL 8 database hosted
 # outside Render (Render's free database is Postgres and this app is MySQL-only).
@@ -7,13 +7,13 @@
 # dashboard. The demo carries only seeded, invented data.
 services:
   - type: web
-    name: clinicflow-demo
+    name: clinicflow-api
     runtime: docker
     plan: free
     region: frankfurt
     branch: main
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /
+    healthCheckPath: /up
     autoDeploy: true
     envVars:
       - key: APP_NAME
@@ -29,7 +29,7 @@ services:
       - key: APP_FALLBACK_LOCALE
         value: en
       - key: APP_URL
-        value: https://clinicflow-demo.onrender.com
+        sync: false
       - key: APP_KEY
         sync: false
       - key: LOG_CHANNEL
@@ -37,13 +37,13 @@ services:
       - key: DB_CONNECTION
         value: mysql
       - key: DB_HOST
-        value: sql.freedb.tech
+        sync: false
       - key: DB_PORT
         value: "3306"
       - key: DB_DATABASE
-        value: freedb_LtfdFAMg
+        sync: false
       - key: DB_USERNAME
-        value: u_5kAaJw
+        sync: false
       - key: DB_PASSWORD
         sync: false
       - key: DB_CHARSET
@@ -65,6 +65,40 @@ services:
       # Demo gates: clinical entry and booking transitions open so the mobile app
       # has a working flow. Payments (G-01), commission (G-02), record sharing
       # (G-03), dependents (G-04) and capacity claims (G-07) stay closed.
+      - key: CLINIC_NAME
+        sync: false
+      - key: CLINIC_PROVIDER_ID
+        sync: false
+      - key: ASSET_URL
+        sync: false
+      - key: AWS_ENDPOINT
+        sync: false
+      - key: AWS_BUCKET
+        sync: false
+      - key: AWS_DEFAULT_REGION
+        sync: false
+      - key: AWS_USE_PATH_STYLE_ENDPOINT
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: MEDICAL_ATTACHMENTS_DISK
+        sync: false
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT
+        sync: false
+      - key: FCM_WIF_AUDIENCE
+        sync: false
+      - key: NOTIFICATIONS_PUSH
+        sync: false
+      - key: DELIVERIES_FLUSH_TOKEN
+        sync: false
+      - key: SCHEDULE_RUN_TOKEN
+        sync: false
+      - key: AUTHEVO_API_KEY
+        sync: false
       - key: GATE_G05_CLINICAL_GOVERNANCE
         value: "true"
       - key: GATE_G06_BOOKING_TRANSITIONS
