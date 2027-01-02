@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../../core/net/api_exception.dart';
 import '../data/auth_repository.dart';
 import '../../../core/widgets/code_boxes.dart';
 import 'auth_frame.dart';
@@ -109,9 +108,10 @@ class _RegistrationVerificationPageState
       }
       setState(() {
         _busy = false;
-        _error = error is ApiException && error.isValidation
-            ? L10n.of(context).t('auth.codeInvalid')
-            : describeFailure(context, error);
+        // A refusal here can be about the code, but it can also be about the
+        // number: somebody else's account can take it while this code is in
+        // flight. The API names which, so the screen says that.
+        _error = describeCodeRefusal(context, error);
       });
     }
   }

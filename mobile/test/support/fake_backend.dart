@@ -51,8 +51,11 @@ class FakeBackend {
   String? deliveryStatus;
   String? deliveryReason;
 
-  /// The code request itself is refused with this reason.
+  /// The code request itself is refused with this reason, and this status -
+  /// the live API answers 422 for a number with no account and 429 for a limit
+  /// it keeps.
   String? refuseCodeWith;
+  int refuseCodeStatus = 503;
 
   /// The password login is refused with this reason, the way the live API
   /// answers a wrong password or a staff account.
@@ -80,6 +83,18 @@ class FakeBackend {
   /// When set, registration answers 422 with an error on this field, the way
   /// the API does when a rule it added is not met.
   String? registerRefusesField;
+
+  /// When set, the registration request itself is refused with this reason, the
+  /// shape the live API sends: a number already taken, a name missing, a number
+  /// of registrations past the limit (429).
+  String? refuseRegisterWith;
+  int refuseRegisterStatus = 422;
+
+  /// When set, the step that writes the account is refused with this reason -
+  /// an expired code, a number taken while the code was in flight - and this
+  /// status, which is 429 once the attempts are used up.
+  String? refuseVerifyWith;
+  int refuseVerifyStatus = 422;
   String registrationCode = '654321';
 
   late final http.Client client = MockClient(_handle);
@@ -693,7 +708,7 @@ class FakeBackend {
         return _json(<String, dynamic>{
           'message': 'The code could not be sent.',
           'reason': refuseCodeWith,
-        }, 503);
+        }, refuseCodeStatus);
       }
       return _json(<String, dynamic>{
         'phone': phone,
@@ -928,6 +943,12 @@ class FakeBackend {
           },
         }, 422);
       }
+      if (refuseRegisterWith != null) {
+        return _json(<String, dynamic>{
+          'reason': refuseRegisterWith,
+          'message': 'The registration was refused.',
+        }, refuseRegisterStatus);
+      }
       if ('${body['phone']}' == '+201000000000') {
         return _json(<String, dynamic>{
           'reason': 'phone_taken',
@@ -948,6 +969,12 @@ class FakeBackend {
     }
     if (request.method == 'POST' && path == '/auth/patient/register/verify') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (refuseVerifyWith != null) {
+        return _json(<String, dynamic>{
+          'reason': refuseVerifyWith,
+          'message': 'The registration was refused.',
+        }, refuseVerifyStatus);
+      }
       if ('${body['code']}' != registrationCode) {
         return _json(<String, dynamic>{
           'reason': 'code_invalid',
