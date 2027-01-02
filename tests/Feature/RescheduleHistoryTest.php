@@ -128,9 +128,10 @@ final class RescheduleHistoryTest extends TestCase
             'photo' => UploadedFile::fake()->image('face.png', 120, 120),
         ], ['Accept' => 'application/json'])->assertOk()->json('photo_url');
 
-        // One /api, https, and the patient's own id: the root already carries the
-        // prefix, so the path must not repeat it.
-        $this->assertStringStartsWith('https://clinic.example.test/api/v1/patients/'.$patientId.'/photo', $url);
+        // One /api, no host, and the account's own door: the app joins this path to its
+        // base and sends the signed-in token, so the address needs no host baked in and
+        // carries no token that dies.
+        $this->assertStringStartsWith('/api/v1/auth/me/photo?v=', $url);
         $this->assertStringNotContainsString('/api/api/', $url);
         $this->assertStringNotContainsString('http://', $url);
     }

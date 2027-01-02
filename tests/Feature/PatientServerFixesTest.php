@@ -191,7 +191,9 @@ final class PatientServerFixesTest extends TestCase
 
         // The picture lives in the row, not on a disk the host may not serve.
         $this->assertNotNull(DB::table('patient_photos')->where('patient_id', $patientId)->first());
-        $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
+        // The owner's own face: the account's door, which answers the account itself
+        // and does not die ten minutes after the upload.
+        $this->assertStringContainsString('/api/v1/auth/me/photo', $url);
 
         // The profile call mints its own token, so its link can never be equal to the
         // upload's as a string. The address and the version are what the fix is about:
@@ -329,7 +331,7 @@ final class PatientServerFixesTest extends TestCase
 
         $url = (string) $this->getJson('/api/v1/patient/profile')->json('patient.photo_url');
 
-        $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
+        $this->assertStringContainsString('/api/v1/auth/me/photo', $url);
         $this->get($url)->assertOk();
     }
 
