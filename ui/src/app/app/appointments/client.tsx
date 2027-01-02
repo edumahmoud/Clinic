@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { useCatalogue } from "@/lib/centre";
+import { useCatalogue, useCentre } from "@/lib/centre";
 import { DayGrid } from "@/components/day-grid";
 import { DayPicker } from "@/components/day-picker";
 import DoctorDay from "./doctor-day";
@@ -29,7 +29,7 @@ import { canTransition } from "@/lib/permissions";
 import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { DataNotice } from "@/components/data-notice";
 import { transition, useDayVisits, useWeekVisits, type Visit } from "@/lib/visits";
-import { shiftDay, todayInBranch } from "@/lib/days";
+import { shiftDay, startOfWeek, todayInBranch } from "@/lib/days";
 
 const exportCsv = (rows: Visit[]): void => {
   const header = ["المرجع", "المريض", "الموبايل", "الطبيب", "الخدمة", "الوقت", "الحالة", "السعر", "المستحق"];
@@ -73,6 +73,21 @@ const nowMinutes = (): number => {
   return hour * 60 + minute;
 };
 
+/**
+ * The centre's confirmed diary, in the order the screen draws it.
+ *
+ * A visit still waiting for its call is work, and its work lives in «تأكيد الحجز». The
+ * moment a visit is confirmed it leaves that list and appears here, on its own day. The
+ * day and the week both read through this one rule, so the counters above the grid and
+ * the blocks inside it can never disagree.
+ */
+const confirmedAtBranch = (list: Visit[], branchId: string): Visit[] =>
+  list
+    .filter((item) => branchId === "" || item.branchId === branchId)
+    // Confirmed either way: a call, or the person standing at the desk. Both are a
+    // confirmed diary entry; only the record of how says which one it was.
+    .filter((item) => item.confirmation === "confirmed" || item.confirmation === "confirmed_in_person");
+
 function CentreAppointments() {
   const { profile, branchId, providerId } = useSession();
   const catalogue = useCatalogue(providerId);
@@ -84,9 +99,28 @@ function CentreAppointments() {
   // week, and an empty screen then reads as a broken one rather than as a quiet day.
   const [anchor, setAnchor] = useState(() => todayInBranch());
   const isToday = anchor === todayInBranch();
-  // The week is one read: the appointments endpoint already answers a from/to range.
-  const weekStart = anchor;
+  // The week is one read: the appointments endpoint already answers a from/to range. It
+  // is the centre's week, Saturday to Friday, whichever day the desk is looking at: a
+  // week that began on whatever day was open moved its columns whenever the day moved.
+  const weekStart = startOfWeek(anchor);
   const weekRead = useWeekVisits(providerId, weekStart, branchId ?? "");
+  const weekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const key = shiftDay(weekStart, index);
+        const label = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "short", day: "numeric" }).format(
+          new Date(`${key}T12:00:00Z`),
+        );
+
+        return { key, label };
+      }),
+    [weekStart],
+  );
+  // The door's hours, not the doctor's week: the branch's own week wins where it is set,
+  // and the centre's week is the fallback, the same pair the API reads before it lets a
+  // booking through.
+  const { centre } = useCentre(providerId);
+  const hours = centre?.branches.find((branch) => branch.id === (branchId ?? ""))?.hours ?? centre?.hours ?? null;
   const [shownDoctors, setShownDoctors] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -106,19 +140,16 @@ function CentreAppointments() {
   // The calendar is the centre's confirmed diary: a visit still waiting for its call is
   // work, and its work lives in «تأكيد الحجز». The moment a visit is confirmed it leaves
   // that list and appears here, on its own day.
-  const scoped = useMemo(
-    () =>
-      (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)).filter(
-        // Confirmed either way: a call, or the person standing at the desk. Both are a
-        // confirmed diary entry; only the record of how says which one it was.
-        (item) => item.confirmation === "confirmed" || item.confirmation === "confirmed_in_person",
-      ),
-    [visits, branchId],
-  );
+  const scoped = useMemo(() => confirmedAtBranch(visits, branchId ?? ""), [visits, branchId]);
+  // The week reads through the same rule as the day. Its counters are the grid's own rows,
+  // so «الكل 0» can never sit above a week that has visits in it.
+  const weekScoped = useMemo(() => confirmedAtBranch(weekRead.visits, branchId ?? ""), [weekRead.visits, branchId]);
+  const shown = range === "week" ? weekScoped : scoped;
+  const shownState = range === "week" ? weekRead.state : visitsState;
 
   if (!profile) return null;
 
-  const filtered = scoped.filter((item) => {
+  const filtered = shown.filter((item) => {
     if (filter === "upcoming") {
       if (item.status !== "confirmed") return false;
     } else if (filter !== "all" && item.status !== filter) return false;
@@ -147,19 +178,24 @@ function CentreAppointments() {
       {/* The list is not the day until the read has answered: a failed read, a stale list
           and "no centre yet" each say so here, above the grid they would otherwise fill
           with zeros. */}
-      <DataNotice state={visitsState} staleSince={staleSince} onRetry={reloadVisits} what={isToday ? "زيارات اليوم" : "زيارات هذا اليوم"} />
+      <DataNotice
+        state={shownState}
+        staleSince={range === "week" ? null : staleSince}
+        onRetry={range === "week" ? weekRead.reload : reloadVisits}
+        what={range === "week" ? "مواعيد هذا الأسبوع" : isToday ? "زيارات اليوم" : "زيارات هذا اليوم"}
+      />
 
       {/* A failed read is not a day with nothing booked. The counts, the tabs and the
           grid are the day's own claims, so none of them is drawn until the day is read:
           the notice above and its retry are the whole screen. */}
-      {visitsState === "error" ? null : (
+      {shownState === "error" ? null : (
         <>
       {/* Which day this is, said out loud: the screen is read all morning, and a board
           that does not name its day is a board somebody misreads once a week. */}
       <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--line)] pb-2">
         <button
           type="button"
-          onClick={() => setAnchor(shiftDay(anchor, -1))}
+          onClick={() => setAnchor(shiftDay(anchor, range === "week" ? -7 : -1))}
           aria-label="اليوم السابق"
           className="rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
         >
@@ -168,7 +204,7 @@ function CentreAppointments() {
         <p className="text-[14px] font-semibold tabular-nums text-[var(--ink)]">{dayLabel(anchor)}</p>
         <button
           type="button"
-          onClick={() => setAnchor(shiftDay(anchor, 1))}
+          onClick={() => setAnchor(shiftDay(anchor, range === "week" ? 7 : 1))}
           aria-label="اليوم التالي"
           className="rounded-[4px] border border-[var(--line-strong)] px-2 py-1 text-[12px] font-semibold text-[var(--muted-strong)] hover:bg-[var(--wash)]"
         >
@@ -194,15 +230,15 @@ function CentreAppointments() {
       <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--line)] pb-3">
         <div className="flex flex-wrap items-center gap-1">
           {[
-            { id: "all", label: "الكل", count: visits.length },
-            { id: "booked", label: "بانتظار مكالمة", count: visits.filter((visit) => visit.confirmation === "booked").length },
-            { id: "confirmed", label: "مؤكد", count: visits.filter((visit) => visit.confirmation === "confirmed").length },
+            { id: "all", label: "الكل", count: shown.length },
+            { id: "booked", label: "بانتظار مكالمة", count: shown.filter((visit) => visit.confirmation === "booked").length },
+            { id: "confirmed", label: "مؤكد", count: shown.filter((visit) => visit.confirmation === "confirmed").length },
             {
               id: "confirmed_in_person",
               label: "مؤكد في المركز",
-              count: visits.filter((visit) => visit.confirmation === "confirmed_in_person").length,
+              count: shown.filter((visit) => visit.confirmation === "confirmed_in_person").length,
             },
-            { id: "not_confirmed", label: "لم يرد", count: visits.filter((visit) => visit.confirmation === "not_confirmed").length },
+            { id: "not_confirmed", label: "لم يرد", count: shown.filter((visit) => visit.confirmation === "not_confirmed").length },
           ].map((entry) => (
             <button
               key={entry.id}
@@ -267,29 +303,18 @@ function CentreAppointments() {
           </button>
         ))}
         <p className="ms-auto text-[12px] text-[var(--muted)] tabular-nums">
-          {range === "week" ? `${weekRead.visits.length} موعد هذا الأسبوع` : ""}
+          {range === "week" ? `${weekScoped.length} موعد هذا الأسبوع` : ""}
         </p>
       </div>
 
       <DayGrid
-        days={
-          range === "week"
-            ? Array.from({ length: 7 }, (_, index) => {
-                const key = shiftDay(weekStart, index);
-                const label = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "short", day: "numeric" }).format(
-                  new Date(`${key}T12:00:00Z`),
-                );
-
-                return { key, label };
-              })
-            : undefined
-        }
+        days={range === "week" ? weekDays : undefined}
+        axisDays={range === "week" ? weekDays.map((day) => day.key) : [anchor]}
+        hours={hours}
         doctors={catalogue.data.doctors
           .filter((doctor) => shownDoctors.length === 0 || shownDoctors.includes(doctor.id))
           .map((doctor) => ({ id: doctor.id, name: doctor.name }))}
-        visits={(range === "week" ? weekRead.visits : visits).filter(
-          (visit) => confirmation === "all" || visit.confirmation === confirmation,
-        )}
+        visits={shown.filter((visit) => confirmation === "all" || visit.confirmation === confirmation)}
         timezone="Africa/Cairo"
         now={nowMinutes()}
         onEmpty={(doctorId, minutes) => {

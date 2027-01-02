@@ -188,6 +188,7 @@ return [
             'already_booked_that_day' => 'You already have a visit with this doctor that day at :time. Cancel it first, then book again.',
             'patient_not_known_here' => 'You cannot book a visit for another patient.',
             'appointment_not_found' => 'That visit does not exist.',
+            'outside_branch_hours' => 'That time is outside the centre\'s working hours. Pick a time inside them.',
             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
             'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',
             'code_expired' => 'That code has expired. Ask for a new one and it will arrive in your messages.',
