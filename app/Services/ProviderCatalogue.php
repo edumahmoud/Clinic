@@ -620,46 +620,11 @@ final class ProviderCatalogue
 
         $update['updated_at'] = now();
 
+        // The row the manager edited, and nothing else. A price is the branch's own: a
+        // centre that charges 300 in one neighbourhood and 350 in another is describing
+        // two different costs, and copying the edit across branches is how the second
+        // branch's price disappears without anybody deciding it.
         DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $offeringId)->update($update);
-
-        // One price, one duration: the row the manager edited is the centre's, and a
-        // second branch is the same arrangement. Editing it in one branch and leaving
-        // the others on yesterday's number is how a centre ends up with two prices for
-        // the same visit.
-        $this->propagateNumbers($providerId, $offeringId);
-    }
-
-    /**
-     * Copy an edited offering's numbers to the same doctor and service in other branches.
-     *
-     * Only the numbers: the branch, the status and the collection policy stay each row's
-     * own, because a branch may be switched off while the centre keeps selling there.
-     */
-    private function propagateNumbers(string $providerId, string $offeringId): void
-    {
-        $row = DB::table('doctor_service_branches')
-            ->where('provider_id', $providerId)
-            ->where('id', $offeringId)
-            ->first(['doctor_profile_id', 'provider_service_id', 'duration_minutes', 'price_minor', 'currency']);
-
-        if ($row === null) {
-            return;
-        }
-
-        /** @var array<string, mixed> $source */
-        $source = (array) $row;
-
-        DB::table('doctor_service_branches')
-            ->where('provider_id', $providerId)
-            ->where('doctor_profile_id', (string) $source['doctor_profile_id'])
-            ->where('provider_service_id', (string) $source['provider_service_id'])
-            ->where('id', '<>', $offeringId)
-            ->update([
-                'duration_minutes' => (int) $source['duration_minutes'],
-                'price_minor' => $source['price_minor'] === null ? null : (int) $source['price_minor'],
-                'currency' => (string) $source['currency'],
-                'updated_at' => now(),
-            ]);
     }
 
     /**
