@@ -238,6 +238,59 @@ final class FollowUps
     }
 
     /**
+     * The follow-ups this patient has at the centre, the newest day first.
+     *
+     * The record answers «who is coming back, and when», which the queue answers only for
+     * the ones still open: a follow-up that became a visit is part of the patient's own
+     * story, and the desk reads it next to the visit it became.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function forPatient(string $providerId, string $patientId, ?string $viewerId = null): array
+    {
+        $rows = DB::table('follow_ups as f')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'f.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+            ->leftJoin('users as cu', 'cu.id', '=', 'f.claimed_by_user_id')
+            ->leftJoin('appointments as booked', function ($join): void {
+                $join->on('booked.id', '=', 'f.booked_appointment_id')->on('booked.provider_id', '=', 'f.provider_id');
+            })
+            ->where('f.provider_id', $providerId)
+            ->where('f.patient_id', $patientId)
+            ->orderByDesc('f.due_on')
+            ->orderByDesc('f.created_at')
+            ->get([
+                'f.id',
+                'f.appointment_id',
+                'f.doctor_profile_id',
+                'f.due_on',
+                'f.note',
+                'f.state',
+                'f.cancel_reason',
+                'f.contacted_at',
+                'f.claimed_by_user_id',
+                'f.claimed_at',
+                'f.booked_appointment_id',
+                'f.booked_at',
+                'f.created_at',
+                'du.name as doctor_name',
+                'cu.name as claimed_by_name',
+                'booked.booking_reference as booked_reference',
+                'booked.starts_at as booked_starts_at',
+            ]);
+
+        return $rows->map(static function (object $row) use ($viewerId): array {
+            /** @var array<string, mixed> $out */
+            $out = (array) $row;
+            $out['claimed_by_me'] = $out['claimed_by_user_id'] !== null
+                && $viewerId !== null
+                && (string) $out['claimed_by_user_id'] === $viewerId;
+
+            return $out;
+        })->values()->all();
+    }
+
+    /**
      * The patient is not coming: the row leaves the queue without becoming a visit.
      *
      * The reason is the desk's own words about why, and it is what the row keeps after
