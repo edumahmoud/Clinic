@@ -5,6 +5,11 @@
       "runtime": "vercel-php@0.8.0",
       "memory": 1024,
       "maxDuration": 60
+    },
+    "api/ping.php": {
+      "runtime": "vercel-php@0.8.0",
+      "memory": 256,
+      "maxDuration": 10
     }
   },
   "routes": [
@@ -35,6 +40,10 @@
     {
       "src": "/robots.txt",
       "dest": "/public/robots.txt"
+    },
+    {
+      "src": "/ping",
+      "dest": "/api/ping.php"
     },
     {
       "src": "/(.*)",
