@@ -129,6 +129,9 @@ final class ProviderCatalogueController extends Controller
             'description_ar' => ['nullable', 'string', 'max:2000'],
             'description_en' => ['nullable', 'string', 'max:2000'],
             'default_duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
+            // What the service is, not what it costs: a follow-up is its own
+            // classification and never a consultation, and the booking path reads it.
+            'kind' => ['nullable', 'in:direct,treatment,followup'],
             'status' => ['nullable', 'in:active,paused,retired'],
         ], [
             'booking_letter.required' => 'الخدمة تحتاج حرفًا: كل حجز عليها يبدأ به. اختر حرفًا واحدًا من A إلى Z.',
@@ -162,6 +165,7 @@ final class ProviderCatalogueController extends Controller
             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'description_en' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'default_duration_minutes' => ['sometimes', 'integer', 'min:5', 'max:480'],
+            'kind' => ['sometimes', 'in:direct,treatment,followup'],
             'status' => ['sometimes', 'in:active,paused,retired'],
         ]);
 
@@ -372,7 +376,7 @@ final class ProviderCatalogueController extends Controller
     private const BRANCH_COLUMNS = ['code', 'name', 'address_line', 'city', 'country_code', 'timezone', 'status', 'latitude', 'longitude'];
 
     /** The service fields an audit entry keeps. */
-    private const SERVICE_COLUMNS = ['service_code', 'booking_letter', 'name_ar', 'name_en', 'default_duration_minutes', 'status'];
+    private const SERVICE_COLUMNS = ['service_code', 'booking_letter', 'kind', 'name_ar', 'name_en', 'default_duration_minutes', 'status'];
 
     /** The offering fields an audit entry keeps. */
     private const OFFERING_COLUMNS = [
