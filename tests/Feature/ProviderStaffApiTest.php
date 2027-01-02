@@ -318,6 +318,67 @@ final class ProviderStaffApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertOk();
     }
 
+    public function test_activating_a_doctor_puts_his_offerings_back_on_sale(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $membershipId = $this->membershipWithRole($provider, $doctorUser, 'doctor');
+
+        $supervisor = $this->supervisorFor($provider);
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/suspend')
+            ->assertOk()
+            ->assertJsonPath('status', 'suspended');
+
+        // Off the marketplace with the doctor: a suspended doctor takes no new bookings.
+        $this->assertSame(
+            'paused',
+            (string) DB::table('doctor_service_branches')->where('id', $offering)->value('status'),
+        );
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/activate')
+            ->assertOk()
+            ->assertJsonPath('status', 'active');
+
+        // Back on sale with him: the app lists a doctor through what he is sold for.
+        $this->assertSame(
+            'active',
+            (string) DB::table('doctor_service_branches')->where('id', $offering)->value('status'),
+        );
+    }
+
+    public function test_activating_a_doctor_leaves_an_offering_he_paused_himself_paused(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $offering = $this->makeOffering($provider, $branch, $doctor, $this->makeService($provider));
+        $membershipId = $this->membershipWithRole($provider, $doctorUser, 'doctor');
+
+        // Paused by the doctor, long before anybody suspended him.
+        DB::table('doctor_service_branches')->where('id', $offering)->update([
+            'status' => 'paused',
+            'updated_at' => now()->subMinutes(30),
+        ]);
+
+        $supervisor = $this->supervisorFor($provider);
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/suspend')->assertOk();
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/activate')->assertOk();
+
+        // His own decision is not undone by somebody else's suspension.
+        $this->assertSame(
+            'paused',
+            (string) DB::table('doctor_service_branches')->where('id', $offering)->value('status'),
+        );
+    }
+
     public function test_removing_a_member_closes_the_door_and_keeps_their_work(): void
     {
         $provider = $this->makeProvider();
