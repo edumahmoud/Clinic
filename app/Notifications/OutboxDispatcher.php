@@ -184,10 +184,11 @@ final class OutboxDispatcher
     /**
      * Send the queued email and SMS for one event, recording each outcome.
      *
-     * Safe to run twice: only `pending` rows are attempted, so a retry after a crash
-     * cannot send the same message again. A channel that throws marks its own delivery
-     * failed with the reason and the loop carries on, so one bad recipient does not
-     * stop the rest.
+     * Safe to run twice, and safe to run at the same time as itself: each row is claimed
+     * inside its own transaction before anything is sent, so a request that flushes the
+     * event it just wrote and the scheduled sweep that reaches it a minute later cannot
+     * both send it. A channel that throws marks its own delivery failed with the reason
+     * and the loop carries on, so one bad recipient does not stop the rest.
      */
     public function flushChannels(string $eventId): int
     {
@@ -205,48 +206,70 @@ final class OutboxDispatcher
         $pending = DB::table('notification_deliveries')
             ->where('outbox_event_id', $eventId)
             ->where('status', 'pending')
-            ->get();
+            ->pluck('id')
+            ->all();
 
         $sent = 0;
 
-        foreach ($pending as $delivery) {
-            /** @var array<string, mixed> $row */
-            $row = (array) $delivery;
-            $channel = $this->channel((string) $row['channel']);
-
-            if ($channel === null) {
-                // Queued for a channel this build does not have: say so rather than
-                // leave it pending forever.
-                $this->markDelivery((string) $row['id'], 'skipped', 0, 'channel_unavailable');
-
-                continue;
-            }
-
-            try {
-                $channel->send((string) $row['user_id'], $eventType, $payload);
-
-                $this->markDelivery((string) $row['id'], 'sent', (int) $row['attempts'] + 1, null);
-
+        foreach ($pending as $deliveryId) {
+            if ($this->sendOne((string) $deliveryId, $eventType, $payload)) {
                 $sent++;
-            } catch (ChannelSkipped $skip) {
-                // Nothing to send to, or switched off: not a failure, and not a retry.
-                $this->markDelivery(
-                    (string) $row['id'],
-                    'skipped',
-                    (int) $row['attempts'] + 1,
-                    mb_substr($skip->getMessage(), 0, 500),
-                );
-            } catch (Throwable $failure) {
-                $this->markDelivery(
-                    (string) $row['id'],
-                    'failed',
-                    (int) $row['attempts'] + 1,
-                    mb_substr($failure->getMessage(), 0, 500),
-                );
             }
         }
 
         return $sent;
+    }
+
+    /**
+     * Claim one delivery row, and send it only if nobody else holds it.
+     *
+     * The row is taken inside a transaction and held until its own status says what
+     * happened, so the two runners that can reach the same event - the request that
+     * flushed it inline and the sweep that reaches it later - cannot both send it. The
+     * one that finds it already `sent`, `failed` or `skipped` leaves it alone.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function sendOne(string $deliveryId, string $eventType, array $payload): bool
+    {
+        return DB::transaction(function () use ($deliveryId, $eventType, $payload): bool {
+            $row = DB::table('notification_deliveries')
+                ->where('id', $deliveryId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row === null || (string) $row->status !== 'pending') {
+                return false;
+            }
+
+            $attempts = (int) $row->attempts + 1;
+            $channel = $this->channel((string) $row->channel);
+
+            if ($channel === null) {
+                // Queued for a channel this build does not have: say so rather than
+                // leave it pending forever.
+                $this->markDelivery($deliveryId, 'skipped', 0, 'channel_unavailable');
+
+                return false;
+            }
+
+            try {
+                $channel->send((string) $row->user_id, $eventType, $payload);
+
+                $this->markDelivery($deliveryId, 'sent', $attempts, null);
+
+                return true;
+            } catch (ChannelSkipped $skip) {
+                // Nothing to send to, or switched off: not a failure, and not a retry.
+                $this->markDelivery($deliveryId, 'skipped', $attempts, mb_substr($skip->getMessage(), 0, 500));
+
+                return false;
+            } catch (Throwable $failure) {
+                $this->markDelivery($deliveryId, 'failed', $attempts, mb_substr($failure->getMessage(), 0, 500));
+
+                return false;
+            }
+        });
     }
 
     private function markDelivery(string $id, string $status, int $attempts, ?string $error): void

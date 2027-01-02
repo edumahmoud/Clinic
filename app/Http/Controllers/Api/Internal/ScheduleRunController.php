@@ -8,6 +8,7 @@ use App\Booking\UnrecordedVisits;
 use App\Http\Controllers\Controller;
 use App\Notifications\AppointmentReminders;
 use App\Notifications\VisitDayNotices;
+use App\Support\ScheduleSweep;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -37,6 +38,14 @@ final class ScheduleRunController extends Controller
         if ($expected === '' || ! hash_equals($expected, $given)) {
             abort(403, 'schedule_run_forbidden');
         }
+
+        // This door and the console's own traffic are the same clock, and only one of
+        // them should drive it. The door marks the run here, before the work, so the
+        // sweep that rides on console requests stays quiet for its interval instead of
+        // running the same jobs again a minute later. The mark never makes this door
+        // skip: the clock is the one that has to fire, and a console request that took
+        // the mark must not be able to silence it.
+        app(ScheduleSweep::class)->markRunning(time());
 
         $exitCode = Artisan::call('schedule:run');
         $output = trim(Artisan::output());

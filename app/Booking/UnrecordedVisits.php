@@ -19,16 +19,33 @@ use Illuminate\Support\Facades\Schema;
  * the platform records the only thing it can honestly record, which is that nobody said
  * the patient came.
  *
- * Two rules keep this from doing damage. It only touches a visit still at `confirmed`,
- * because that is the only status the no-show transition is defined from: a visit the desk
- * checked in, or one waiting on payment, is somebody's business already. And it is driven
- * by the stored times, so a sweep that runs late, twice, or after a restart closes the same
- * visit once - the second run finds it at `no_show` and leaves it alone.
+ * Two rules keep this from doing damage. It only touches the statuses the no-show
+ * transition is defined from - `confirmed`, `checked_in` and `in_progress` - and never one
+ * waiting on payment, which is somebody's business already. And it is driven by the stored
+ * times, so a sweep that runs late, twice, or after a restart closes the same visit once -
+ * the second run finds it at `no_show` and leaves it alone.
+ *
+ * A visit the desk checked in and the doctor never started is the case that used to fall
+ * through: `confirmed` was the only status the sweep looked at, so an arrived patient sat
+ * at `checked_in` for ever - still in the doctor's unfinished list, still "waiting" on the
+ * patient's queue screen, counted in no figure at all. It is closed the same way, with its
+ * own reason, because "came and was never taken in" is not "never came".
  */
 final class UnrecordedVisits
 {
     /** What the history says when the platform closed a visit nobody recorded. */
     public const REASON = 'unrecorded_visit_closed';
+
+    /**
+     * What the history says when the patient arrived and nobody took him in.
+     *
+     * Its own reason, so a report can tell the patient who never came from the one the
+     * centre left sitting in the waiting room.
+     */
+    public const REASON_CHECKED_IN = 'unrecorded_checked_in';
+
+    /** The statuses a visit nobody recorded can be closed from. */
+    private const CLOSABLE = ['confirmed', 'checked_in', 'in_progress'];
 
     /** How far back a sweep looks: a centre closed for a holiday still gets its visits closed. */
     public const LOOKBACK_DAYS = 14;
@@ -69,11 +86,11 @@ final class UnrecordedVisits
 
             $visits = DB::table('appointments')
                 ->where('provider_id', $providerId)
-                ->where('status', 'confirmed')
+                ->whereIn('status', self::CLOSABLE)
                 ->where('ends_at', '<=', $now->toDateTimeString())
                 ->where('ends_at', '>=', $now->subDays(self::LOOKBACK_DAYS)->toDateTimeString())
                 ->orderBy('ends_at')
-                ->get(['id', 'branch_id', 'ends_at'])
+                ->get(['id', 'branch_id', 'ends_at', 'status'])
                 ->all();
 
             foreach ($visits as $visit) {
@@ -90,7 +107,7 @@ final class UnrecordedVisits
                     'no-show',
                     null,
                     AppointmentHistory::SYSTEM,
-                    self::REASON,
+                    (string) $visitRow['status'] === 'confirmed' ? self::REASON : self::REASON_CHECKED_IN,
                 );
 
                 // A visit somebody else moved while this sweep was reading it is not
