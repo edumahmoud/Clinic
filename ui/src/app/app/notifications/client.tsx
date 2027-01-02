@@ -49,13 +49,13 @@ const when = (iso: string): string =>
 export default function NotificationsPage() {
   const { items, unread, state, markRead, markAll, remove, clear } = useInbox();
   const { preferences, state: prefState, save } = useNotificationPreferences();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   // Clearing the whole list is asked once, on the screen itself: a browser dialog is not
   // this console's voice (tests/no-native-dialogs.test.mjs).
   const [clearing, setClearing] = useState(false);
 
   const toggle = async (row: Preference) => {
-    setBusy("toggle");
+    setBusy(true);
     try {
       await save(
         preferences.map((item) =>
@@ -63,7 +63,7 @@ export default function NotificationsPage() {
         ),
       );
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -250,7 +250,7 @@ export default function NotificationsPage() {
                       <input
                         type="checkbox"
                         checked={row.enabled}
-                        disabled={busy === "toggle"}
+                        disabled={busy}
                         onChange={() => void toggle(row)}
                         className="peer sr-only"
                       />
@@ -260,7 +260,7 @@ export default function NotificationsPage() {
                           row.enabled
                             ? "border-[var(--ink)] bg-[var(--ink)] text-white"
                             : "border-[var(--line-strong)] bg-[var(--surface)]"
-                        } ${busy === "toggle" ? "opacity-60" : ""}`}
+                        } ${busy ? "opacity-60" : ""}`}
                       >
                         {row.enabled ? (
                           <svg viewBox="0 0 10 8" className="h-2 w-2.5 fill-none stroke-current stroke-[1.8]">

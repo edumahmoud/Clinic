@@ -88,7 +88,7 @@ export default function TeamPage() {
   // The owner may grant any capability in his own centre; everyone else may not grant
   // more than they hold. The sheet says which of the two it is.
   const isOwner = profile !== null && profile.roles.includes("provider_supervisor");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -257,7 +257,7 @@ export default function TeamPage() {
     }
 
     setFieldErrors({});
-    setBusy("save");
+    setBusy(true);
     try {
       await addMember(providerId, {
         email: email.trim(),
@@ -284,14 +284,14 @@ export default function TeamPage() {
         toast("لم يُضف العضو", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
       }
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const saveEdit = async () => {
     if (providerId === null || editing === null) return;
 
-    setBusy("saveEdit");
+    setBusy(true);
     try {
       const chosen = POSTS.find((one) => one.key === editPost) ?? POSTS[0];
       const typed = editPhone.trim();
@@ -346,7 +346,7 @@ export default function TeamPage() {
       }
       toast("لم تُحفظ", "تعذّر الحفظ. حاول مرة أخرى.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -377,7 +377,7 @@ export default function TeamPage() {
   const remove = async (member: Member) => {
     if (providerId === null) return;
 
-    setBusy("remove");
+    setBusy(true);
     try {
       await removeMember(providerId, member.membershipId);
       toast("خرج من الفريق", `${member.name} — شغله باقي باسمه، ومكالماته رجعت للقائمة.`, "success");
@@ -387,14 +387,14 @@ export default function TeamPage() {
     } catch {
       toast("لم يتغيّر", "تعذّرت الإزالة. لا يمكن ترك المركز بلا مدير.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const toggleStatus = async (member: Member) => {
     if (providerId === null) return;
 
-    setBusy("toggleStatus");
+    setBusy(true);
     try {
       await setMemberStatus(providerId, member.membershipId, member.status === "active" ? "suspend" : "activate");
       toast(member.status === "active" ? "أُوقف العضو" : "أُعيد تفعيل العضو", member.name, "success");
@@ -402,7 +402,7 @@ export default function TeamPage() {
     } catch {
       toast("لم يتغيّر", "تعذّر التغيير. لا يمكن ترك المركز بلا مدير.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -597,8 +597,8 @@ export default function TeamPage() {
             <button type="button" onClick={() => setAdding(false)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy === "save"} onClick={() => void save()} className="btn btn-primary btn-sm">
-              {busy === "save" ? "جارٍ الإضافة…" : "أضف العضو"}
+            <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الإضافة…" : "أضف العضو"}
             </button>
           </>
         }
@@ -757,7 +757,7 @@ export default function TeamPage() {
                 <>
                   <button
                     type="button"
-                    disabled={busy === "resetPassword" || resetBusy}
+                    disabled={busy || resetBusy}
                     onClick={() => void resetPassword(editing)}
                     className="btn btn-soft btn-sm"
                   >
@@ -766,7 +766,7 @@ export default function TeamPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={busy === "toggleStatus"}
+                    disabled={busy}
                     onClick={() => {
                       const member = editing;
                       setEditing(null);
@@ -779,7 +779,7 @@ export default function TeamPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={busy === "saveEdit" || editing.status === "revoked"}
+                    disabled={busy || editing.status === "revoked"}
                     onClick={() => {
                       if (removeArmed !== editing.membershipId) {
                         setRemoveArmed(editing.membershipId);
@@ -798,8 +798,8 @@ export default function TeamPage() {
             <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
-            <button type="button" disabled={busy === "saveEdit"} onClick={() => void saveEdit()} className="btn btn-primary btn-sm">
-              {busy === "saveEdit" ? "جارٍ الحفظ…" : "احفظ"}
+            <button type="button" disabled={busy} onClick={() => void saveEdit()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الحفظ…" : "احفظ"}
             </button>
           </>
         }

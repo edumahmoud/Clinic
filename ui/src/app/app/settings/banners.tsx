@@ -1,11 +1,10 @@
 "use client";
 
-import { Plus, Trash2, Upload } from "lucide-react";
+import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { send } from "@/lib/centre";
 import { proxied } from "@/lib/url";
 import { useToast } from "@/components/toast";
-import { FilePicker } from "@/components/file-picker";
 
 /**
  * The pictures on the patient's home screen, written from the centre's own settings.
@@ -27,9 +26,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
   const { toast } = useToast();
   const [enabled, setEnabled] = useState(true);
   const [rows, setRows] = useState<BannerRow[]>([]);
-  // Which control is working, not whether the screen is: a press greys out the button
-  // that was pressed and leaves the rest of the panel alone.
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "error">("loading");
@@ -60,9 +57,9 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
   }, [load]);
 
   const switchAll = async (next: boolean) => {
-    if (providerId === null || busy !== null) return;
+    if (providerId === null || busy) return;
 
-    setBusy("switch");
+    setBusy(true);
     try {
       await send(`providers/${providerId}/banner-settings`, "PATCH", { enabled: next });
       setEnabled(next);
@@ -74,17 +71,17 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
     } catch {
       toast("لم يُحفظ", "تعذّر تغيير السويتش. حاول مرة أخرى.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const add = async () => {
-    if (providerId === null || busy !== null || photo === null) {
+    if (providerId === null || busy || photo === null) {
       toast("الصورة مطلوبة", "اختار صورة للبانر الأول.", "warning");
       return;
     }
 
-    setBusy("add");
+    setBusy(true);
     try {
       const created = await send<{ id: string }>(`providers/${providerId}/banners`, "POST", {
         title: title.trim() === "" ? null : title.trim(),
@@ -109,28 +106,28 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
     } catch {
       toast("لم يُضف", "تعذّر رفع الصورة. جرّب صورة أصغر أو صيغة أخرى.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const toggle = async (row: BannerRow) => {
-    if (providerId === null || busy !== null) return;
+    if (providerId === null || busy) return;
 
-    setBusy(`toggle:${row.id}`);
+    setBusy(true);
     try {
       await send(`providers/${providerId}/banners/${row.id}`, "PATCH", { is_active: !row.is_active });
       await load();
     } catch {
       toast("لم يُحفظ", "تعذّر تغيير حالة البانر.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const remove = async (row: BannerRow) => {
-    if (providerId === null || busy !== null) return;
+    if (providerId === null || busy) return;
 
-    setBusy(`remove:${row.id}`);
+    setBusy(true);
     try {
       await send(`providers/${providerId}/banners/${row.id}`, "DELETE");
       await load();
@@ -138,7 +135,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
     } catch {
       toast("لم يُمسح", "حاول مرة أخرى.", "warning");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -150,7 +147,7 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
           <input
             type="checkbox"
             checked={enabled}
-            disabled={busy === "switch" || state !== "idle"}
+            disabled={busy || state !== "idle"}
             onChange={(event) => void switchAll(event.target.checked)}
           />
           {enabled ? "ظاهرة للمرضى" : "مخفية عن المرضى"}
@@ -179,17 +176,12 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
                     {row.title ?? "بانر بدون عنوان"}
                   </span>
                   <span className="text-[11px] text-[var(--muted)]">{row.is_active ? "مفعّل" : "موقوف"}</span>
-                  <button
-                    type="button"
-                    disabled={busy === `toggle:${row.id}`}
-                    onClick={() => void toggle(row)}
-                    className="btn btn-sm"
-                  >
+                  <button type="button" disabled={busy} onClick={() => void toggle(row)} className="btn btn-sm">
                     {row.is_active ? "أوقف" : "فعّل"}
                   </button>
                   <button
                     type="button"
-                    disabled={busy === `remove:${row.id}`}
+                    disabled={busy}
                     onClick={() => void remove(row)}
                     className="btn btn-sm text-[var(--alert)]"
                     aria-label="امسح البانر"
@@ -211,22 +203,22 @@ export function BannersSection({ providerId }: { providerId: string | null }) {
                 placeholder="عرض الشهر"
               />
             </label>
-            <FilePicker
-              label="صورة البانر"
-              file={photo}
-              onPick={setPhoto}
-              disabled={busy === "add"}
-              hint={"\u20661200×450\u2069 · JPG أو PNG أو WebP"}
-            />
-            <button
-              type="button"
-              disabled={busy === "add" || photo === null}
-              onClick={() => void add()}
-              className="btn btn-primary btn-sm"
-            >
-              {busy === "add" ? <Upload size={14} /> : <Plus size={14} />}
-              {busy === "add" ? "جارٍ النشر…" : "نشر"}
+            <label className="block">
+              <span className="mb-1 block text-[12px] font-semibold text-[var(--muted)]">الصورة</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+                className="text-[12px]"
+              />
+            </label>
+            <button type="button" disabled={busy} onClick={() => void add()} className="btn btn-primary btn-sm">
+              <Plus size={14} />
+              {busy ? "جارٍ الرفع…" : "أضف بانر"}
             </button>
+            <span className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
+              <ImagePlus size={12} /> 1200×450 · JPG أو PNG أو WebP
+            </span>
           </div>
         </div>
       )}

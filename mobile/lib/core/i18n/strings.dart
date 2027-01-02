@@ -148,8 +148,6 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "errors.conflict": "We could not finish this booking. Try again, or pick another time.",
     "errors.slotReserved": "Somebody is booking this time right now. Pick another one.",
     "errors.validation": "Check the details and try again.",
-    "errors.phoneTaken": "This number already has an account. Sign in instead.",
-    "errors.phoneNotRegistered": "This number has no account yet. Create one first.",
     "errors.server": "Something went wrong on our side. Try again in a minute.",
     "errors.unknown": "Something went wrong. Try again.",
     "errors.phoneUnverified": "Confirm your mobile number first.",
@@ -185,9 +183,6 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "auth.codeSlow":
         "The code is taking a while to send. Check your messages in a minute.",
     "auth.codeInvalid": "That code is not right.",
-    "auth.registrationExpired": "This registration has expired. Start it again.",
-    "auth.registrationLimit": "Too many registrations asked for on this number. Try again in an hour.",
-    "auth.registrationFailed": "The account could not be created. Try again.",
     "auth.codeLength": "The code is {count} digits.",
     "auth.devCode": "Test code: {code}",
     "auth.phoneInvalid": "That number is not right. Eleven digits, starting 010, 011, 012 or 015.",
@@ -713,8 +708,6 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "errors.conflict": "تعذّر إكمال الحجز الآن. جرّب مرة أخرى أو اختر موعداً آخر.",
     "errors.slotReserved": "يحجز شخص آخر هذا الموعد الآن. اختر موعداً آخر.",
     "errors.validation": "راجع البيانات وحاول مرة أخرى.",
-    "errors.phoneTaken": "هذا الرقم مسجل بحساب بالفعل. سجّل الدخول بدلًا من ذلك.",
-    "errors.phoneNotRegistered": "هذا الرقم غير مسجل. سجّل حسابك أولًا.",
     "errors.server": "حدث خطأ من جانبنا. حاول بعد دقيقة.",
     "errors.unknown": "حدث خطأ. حاول مرة أخرى.",
     "errors.phoneUnverified": "أكّد رقم هاتفك أولًا.",
@@ -750,9 +743,6 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "auth.codeSlow":
         "الرمز يتأخر قليلًا في الإرسال. تحقّق من رسائلك بعد دقيقة.",
     "auth.codeInvalid": "هذا الرمز غير صحيح.",
-    "auth.registrationExpired": "انتهت صلاحية التسجيل. ابدأ التسجيل من جديد.",
-    "auth.registrationLimit": "طلبت التسجيل مرات كثيرة على هذا الرقم. حاول بعد ساعة.",
-    "auth.registrationFailed": "تعذّر إنشاء الحساب. حاول مرة أخرى.",
     "auth.codeLength": "الرمز {count} أرقام.",
     "auth.devCode": "كود التجربة: {code}",
     "auth.phoneInvalid":
