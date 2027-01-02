@@ -186,6 +186,29 @@ final class BookingGuardsTest extends TestCase
         $this->assertSame(0, DB::table('appointments')->count());
     }
 
+    public function test_a_completed_visit_still_holds_the_day(): void
+    {
+        $context = $this->context();
+        $this->openFromNineToFive($context['provider']);
+
+        $service = app(BookingService::class);
+        $morning = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, $this->inBranchClock(10, 0));
+        $afternoon = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, $this->inBranchClock(12, 0));
+
+        $booked = $service->book($context['provider'], $morning, $context['patient'], $context['staff'], (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+
+        $this->assertTrue($booked->isSuccess());
+
+        // The visit ran and is over. The day it happened on is still his day.
+        DB::table('appointments')->where('patient_id', $context['patient'])->update(['status' => 'completed']);
+
+        $again = $service->book($context['provider'], $afternoon, $context['patient'], $context['staff'], (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+
+        $this->assertFalse($again->isSuccess());
+        $this->assertSame('already_booked_that_day', $again->reason);
+        $this->assertSame(1, DB::table('appointments')->count());
+    }
+
     /**
      * @return array<string, string>
      */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -221,6 +222,23 @@ final class FollowUpApiTest extends TestCase
         $supervisor = $this->supervisorFor($context['provider']);
         $this->authenticate($supervisor);
 
+        // The doctor works the day the booking lands on: the guard reads his published
+        // week, so the week has to say he is there before the visit can answer the row.
+        $startsAt = now()->addDays(7)->format('Y-m-d').' 10:00:00';
+        $offeringId = (string) DB::table('appointments')->where('id', $context['appointment'])->value('offering_id');
+        $schedule = $this->makeSchedule($context['provider'], $offeringId);
+
+        if (DB::table('doctor_schedule_rules')->where('schedule_id', $schedule)->count() === 0) {
+            DB::table('doctor_schedule_rules')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $context['provider'],
+                'schedule_id' => $schedule,
+                'weekday' => CarbonImmutable::parse($startsAt, 'UTC')->setTimezone('Africa/Cairo')->dayOfWeek,
+                'local_start' => '00:00:00',
+                'local_end' => '23:59:00',
+            ]);
+        }
+
         // The booking itself is the ordinary booking route; this names the visit it made.
         $booked = $this->makeAppointment(
             $context['provider'],
@@ -229,7 +247,7 @@ final class FollowUpApiTest extends TestCase
             $context['doctor'],
             $context['patient'],
             null,
-            now()->addDays(7)->format('Y-m-d').' 10:00:00',
+            $startsAt,
         );
 
         $this->postJson($this->queuePath($context, $followUp, 'booked'), ['appointment_id' => $booked])

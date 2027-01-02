@@ -233,6 +233,8 @@ interface ApiCatalogue {
     license?: string | null;
     license_authority?: string | null;
     verification_status?: string | null;
+    /** Whether the doctor has a published week; absent on a row older than the field. */
+    has_schedule?: boolean | null;
     photo_url?: string | null;
   }[];
   branches?: {

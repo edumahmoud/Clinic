@@ -6,7 +6,6 @@ namespace App\Booking;
 
 use App\Authorization\ClinicalAccess;
 use App\Medical\MedicalRefused;
-use App\Scheduling\BranchTime;
 use App\Scheduling\DoctorWeekScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;

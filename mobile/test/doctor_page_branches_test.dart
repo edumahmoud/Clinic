@@ -147,7 +147,7 @@ void main() {
     );
   });
 
-  testWidgets('the booking screen carries the one day, and no branch', (
+  testWidgets('the booking screen carries the one day and the branch it books into', (
     tester,
   ) async {
     final Harness harness = Harness(backend: _backend());
@@ -178,12 +178,13 @@ void main() {
     expect(find.textContaining('٣ يناير'), findsNothing);
 
     // Back to Tamiya, then the day opens the booking screen on that day and
-    // that branch: no branch to choose in here, and no strip of other days.
+    // that branch: the branch is named above the times, the other branch is not
+    // offered at all, and there is no strip of other days.
     await tester.tap(find.text('مركز طامية').first);
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('يناير').first);
     await tester.pumpAndSettle();
-    expect(find.text('مركز طامية'), findsNothing);
+    expect(find.text('مركز طامية'), findsWidgets);
     expect(find.text('مركز المسلة'), findsNothing);
     expect(find.byType(DayCards), findsNothing);
     expect(find.textContaining('٣ يناير'), findsWidgets);
