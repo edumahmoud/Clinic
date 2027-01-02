@@ -21,6 +21,11 @@ use Illuminate\Support\Str;
  * Deleting is the same rule from the other side: only a token this account holds can be
  * removed, and removing one that is not there is not an error - a phone signing out
  * twice is not a failure.
+ *
+ * Registering a token retires the account's older ones. A reinstalled app and a rotated
+ * token both leave their predecessor behind, and the sender reaches every row the account
+ * holds - so the same message arrived on the same phone twice. The app registers on every
+ * launch, so the phone in the hand is the one that stays.
  */
 final class DeviceTokenController extends Controller
 {
@@ -51,6 +56,14 @@ final class DeviceTokenController extends Controller
             ['token'],
             ['user_id', 'platform', 'last_seen_at', 'updated_at'],
         );
+
+        // The account's other tokens go with it: one phone, one token. Without this a
+        // rotated token and its predecessor both stayed live, and one notification was
+        // sent twice to the same phone.
+        DB::table('device_tokens')
+            ->where('user_id', (string) $user->id)
+            ->where('token', '<>', $token)
+            ->delete();
 
         return response()->json(['registered' => true], 201);
     }

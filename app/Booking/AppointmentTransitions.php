@@ -27,7 +27,15 @@ final class AppointmentTransitions
         'check-in' => ['confirmed' => 'checked_in'],
         'start' => ['checked_in' => 'in_progress'],
         'complete' => ['in_progress' => 'completed'],
-        'no-show' => ['confirmed' => 'no_show'],
+        // A visit the desk checked in, or one the doctor started and never finished, is
+        // still a visit somebody has to answer for: the centre closes it by hand, and the
+        // sweep closes it at the end of its day. `confirmed` was the only source while
+        // the no-show was the desk's word on a patient who never arrived.
+        'no-show' => [
+            'confirmed' => 'no_show',
+            'checked_in' => 'no_show',
+            'in_progress' => 'no_show',
+        ],
     ];
 
     public static function target(string $action, string $fromStatus): ?string

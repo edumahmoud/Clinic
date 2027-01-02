@@ -17,8 +17,11 @@ return [
 
     /*
      | How stale the last run may be before a request dispatches another, in seconds.
-     | A minute matches the schedule's own cadence; lowering it only adds load, because
-     | the commands are `withoutOverlapping` and `everyMinute` themselves.
+     |
+     | Five minutes is the external clock's own cadence: while that clock is calling the
+     | deployment, the console traffic has nothing to add, and the run it triggers would
+     | be the same jobs a second time. When the clock goes quiet the interval is what
+     | brings the sweep back, so it is a fallback's delay, not a heartbeat.
      */
-    'opportunistic_interval_seconds' => (int) env('SCHEDULE_OPPORTUNISTIC_INTERVAL', 60),
+    'opportunistic_interval_seconds' => (int) env('SCHEDULE_OPPORTUNISTIC_INTERVAL', 300),
 ];

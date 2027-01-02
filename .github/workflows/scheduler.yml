@@ -15,6 +15,11 @@ name: scheduler
 # hold does not block a slot), so five is a ceiling on staleness rather than a correctness
 # requirement.
 #
+# This clock drives the deployment that serves the clinic. The app's own opportunistic
+# sweep, which rides on the staff console's requests, is the fallback for a clock that
+# misses: the door marks each run, so console traffic stays quiet for five minutes after
+# it and takes over only when this job has not called.
+#
 # Set the repository secret SCHEDULE_RUN_TOKEN to the deployment's SCHEDULE_RUN_TOKEN.
 # Until it exists the job does nothing and says so.
 
@@ -37,7 +42,7 @@ jobs:
     steps:
       - name: Call the guarded door
         env:
-          API_ORIGIN: https://clinicflow-api-production-dcdb7d4b.up.railway.app
+          API_ORIGIN: https://clinic-azure-eta.vercel.app
           SCHEDULE_RUN_TOKEN: ${{ secrets.SCHEDULE_RUN_TOKEN }}
         run: |
           if [ -z "$SCHEDULE_RUN_TOKEN" ]; then

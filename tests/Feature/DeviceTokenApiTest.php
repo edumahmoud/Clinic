@@ -51,6 +51,29 @@ final class DeviceTokenApiTest extends TestCase
         $this->assertSame(1, DB::table('device_tokens')->where('token', 'fcm-token-one')->count());
     }
 
+    public function test_a_new_token_retires_the_account_s_older_ones(): void
+    {
+        $user = $this->makeUser();
+        $other = $this->makeUser();
+
+        $this->authenticate($other);
+        $this->postJson('/api/v1/me/device-tokens', ['token' => 'somebody-elses-phone'])->assertCreated();
+
+        $this->authenticate($user);
+        $this->postJson('/api/v1/me/device-tokens', ['token' => 'before-the-reinstall'])->assertCreated();
+        $this->postJson('/api/v1/me/device-tokens', ['token' => 'after-the-reinstall'])->assertCreated();
+
+        // One phone, one token. A reinstalled app or a rotated token leaves its
+        // predecessor behind, and the sender reaches every row the account holds - so
+        // the same message arrived twice on the same phone.
+        $this->assertSame(0, DB::table('device_tokens')->where('token', 'before-the-reinstall')->count());
+        $this->assertSame(1, DB::table('device_tokens')->where('token', 'after-the-reinstall')->count());
+        $this->assertSame($user, (string) DB::table('device_tokens')->where('token', 'after-the-reinstall')->value('user_id'));
+
+        // Another account's phone is not this account's to retire.
+        $this->assertSame(1, DB::table('device_tokens')->where('token', 'somebody-elses-phone')->count());
+    }
+
     public function test_a_token_that_signs_in_as_somebody_else_moves_to_them(): void
     {
         $first = $this->makeUser();

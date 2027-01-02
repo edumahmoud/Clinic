@@ -107,6 +107,55 @@ final class UnrecordedVisitCloseTest extends TestCase
         $this->assertSame('completed', DB::table('appointments')->where('id', $appointment)->value('status'));
     }
 
+    public function test_a_visit_the_desk_checked_in_is_closed_with_its_own_reason(): void
+    {
+        $centre = $this->centre();
+        DB::table('providers')->where('id', $centre['provider'])->update(['no_show_after_minutes' => 60]);
+
+        $appointment = $this->visit($centre, CarbonImmutable::now('UTC')->subHours(3));
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+
+        $visits = app(UnrecordedVisits::class);
+
+        // The patient arrived and nobody took him in: the visit cannot sit at checked_in
+        // for ever, still in the doctor's unfinished list and counted nowhere.
+        $this->assertSame([$appointment], $visits->closeDue());
+        $this->assertSame('no_show', DB::table('appointments')->where('id', $appointment)->value('status'));
+
+        $history = DB::table('appointment_status_history')
+            ->where('appointment_id', $appointment)
+            ->orderByDesc('occurred_at')
+            ->first();
+
+        $this->assertSame('system', (string) $history->actor_role);
+        $this->assertSame(UnrecordedVisits::REASON_CHECKED_IN, (string) $history->reason);
+        $this->assertNull($history->actor_user_id);
+
+        // Once, not twice: the next sweep finds it at no_show and leaves it.
+        $this->assertSame([], $visits->closeDue());
+        $this->assertSame(1, DB::table('appointment_status_history')->where('appointment_id', $appointment)->count());
+    }
+
+    public function test_a_visit_the_doctor_started_and_never_finished_is_closed_the_same_way(): void
+    {
+        $centre = $this->centre();
+        DB::table('providers')->where('id', $centre['provider'])->update(['no_show_after_minutes' => 60]);
+
+        $appointment = $this->visit($centre, CarbonImmutable::now('UTC')->subHours(2));
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'in_progress']);
+
+        $this->assertSame([$appointment], app(UnrecordedVisits::class)->closeDue());
+        $this->assertSame('no_show', DB::table('appointments')->where('id', $appointment)->value('status'));
+
+        $this->assertSame(
+            UnrecordedVisits::REASON_CHECKED_IN,
+            (string) DB::table('appointment_status_history')
+                ->where('appointment_id', $appointment)
+                ->orderByDesc('occurred_at')
+                ->value('reason'),
+        );
+    }
+
     /** @return array{provider: string, branch: string, doctor: string, offering: string, patient: string} */
     private function centre(): array
     {
