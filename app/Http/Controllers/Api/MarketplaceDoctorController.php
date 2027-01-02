@@ -181,7 +181,6 @@ final class MarketplaceDoctorController extends Controller
             // The week is the doctor's in the branch: published per service row, so the
             // same doctor can have a week in one branch and none in another.
             $week = DoctorWeekScope::published($providerId, $doctorId, $offeringId, $branchId ?? '');
-            $hasSchedule = $hasSchedule || $week !== null;
 
             $timezone = $branchId === null
                 ? ($week === null || (string) $week['timezone'] === '' ? 'Africa/Cairo' : (string) $week['timezone'])
@@ -196,6 +195,12 @@ final class MarketplaceDoctorController extends Controller
 
             $times = $availability->timesFor($providerId, $offeringId, $from, $to);
             $available = $times->where('state', Availability::STATE_AVAILABLE);
+
+            // A published week whose cells were all cancelled is not a week to offer: the
+            // rows of a schedule the clinic has retired stay behind as cancelled, and a
+            // page that reads them as a schedule says «closed» about a branch that has
+            // nothing to do with the doctor any more.
+            $hasSchedule = $hasSchedule || $times->isNotEmpty();
 
             $key = $branchId ?? '';
             $branches[$key] ??= [

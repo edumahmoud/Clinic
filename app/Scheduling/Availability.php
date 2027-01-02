@@ -614,14 +614,23 @@ final class Availability
         CarbonImmutable $toUtc
     ): Collection {
         // The doctor's taken cells, whichever service they came from: a filling at 09:00
-        // takes the cleaning's 09:30 with it.
-        $doctorId = (string) DB::table('doctor_service_branches')
+        // takes the cleaning's 09:30 with it. They are this branch's cells: a visit the
+        // doctor is giving at another branch is that branch's taken time, and showing it
+        // here locks an hour he is free for at this one.
+        $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $providerId)
             ->where('id', $offeringId)
-            ->value('doctor_profile_id');
+            ->first(['doctor_profile_id', 'branch_id']);
+
+        $doctorId = (string) ($offering->doctor_profile_id ?? '');
+        $branchId = (string) ($offering->branch_id ?? '');
 
         return DB::table('appointment_slots as slots')
             ->where('slots.provider_id', $providerId)
+            ->when(
+                $branchId !== '',
+                static fn ($slots) => $slots->where('slots.branch_id', $branchId),
+            )
             ->where(function ($doctor) use ($doctorId, $offeringId): void {
                 $doctor->where('slots.doctor_profile_id', $doctorId)
                     ->orWhere(function ($legacy) use ($offeringId): void {
