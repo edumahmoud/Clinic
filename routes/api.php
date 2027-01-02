@@ -597,6 +597,10 @@ Route::prefix('v1')->group(function (): void {
             // The queue the centre works it from. A follow-up is worked like a booking:
             // it arrives in the same list and leaves it as a visit or as a cancellation,
             // so there is no separate «we rang» stage to record.
+            // The patient's own follow-ups, read where the desk already reads the patient:
+            // the record answers «who is coming back» for one person, in every state.
+            Route::get('providers/{provider}/patients/{patient}/follow-ups', [ProviderFollowUpController::class, 'forPatient'])
+                ->name('providers.patients.follow-ups');
             Route::get('providers/{provider}/follow-ups', [ProviderFollowUpController::class, 'index'])
                 ->middleware('provider.capability:calls')
                 ->name('providers.follow-ups.index');
@@ -989,28 +993,6 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('me/medical-file/consents/{consent}', [PatientMedicalFileConsentController::class, 'destroy'])
             ->name('me.medical-file.consents.destroy');
 
-        // The plan the doctor wrote for this patient: the items, the visits booked
-        // against them, and what each one costs and still owes. Read-only.
-        Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
-            ->name('me.treatment-plans.index');
-
-        // The doctor's side of a plan: he opens it, adds what it will take, and hangs each
-        // session on an item. A plan is his decision about a patient he is treating.
-        Route::post('providers/{provider}/treatment-plans', [ProviderTreatmentPlanController::class, 'open'])
-            ->middleware(['gate:G-06', 'provider.capability:clinical'])
-            ->name('providers.treatment-plans.open');
-        Route::get('providers/{provider}/treatment-plans/{plan}', [ProviderTreatmentPlanController::class, 'show'])
-            ->middleware(['gate:G-06', 'provider.capability:clinical'])
-            ->name('providers.treatment-plans.show');
-        Route::get('providers/{provider}/patients/{patient}/treatment-plans', [ProviderTreatmentPlanController::class, 'forPatient'])
-            ->middleware(['gate:G-06', 'provider.capability:clinical'])
-            ->name('providers.patients.treatment-plans');
-        Route::post('providers/{provider}/treatment-plans/{plan}/items', [ProviderTreatmentPlanController::class, 'addItem'])
-            ->middleware(['gate:G-06', 'provider.capability:clinical'])
-            ->name('providers.treatment-plans.items.store');
-        Route::post('providers/{provider}/appointments/{appointment}/plan-item', [ProviderTreatmentPlanController::class, 'attach'])
-            ->middleware(['gate:G-06', 'provider.capability:clinical'])
-            ->name('providers.appointments.plan-item');
         Route::get('me/appointments/{appointment}/prescriptions', [PrescriptionController::class, 'forPatient'])
             ->name('me.appointments.prescriptions');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])

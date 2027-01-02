@@ -187,7 +187,15 @@ final class BookingService
                     }
                 }
 
-                if ($planItemId === null && is_string($serviceKind) && $serviceKind !== 'direct') {
+                // A follow-up is its own classification, never a consultation: the doctor
+                // decides the patient comes back, and the desk books that service, so it
+                // needs no plan behind it. A patient cannot open one for themselves - it is
+                // the doctor's decision, taken after the visit it follows.
+                if (is_string($serviceKind) && $serviceKind === 'followup' && $actorRole === AppointmentHistory::PATIENT) {
+                    return new BookingResult('conflict', null, 'offering_not_bookable');
+                }
+
+                if ($planItemId === null && is_string($serviceKind) && $serviceKind !== 'direct' && $serviceKind !== 'followup') {
                     // A treatment is opened by the doctor after the examination, so the
                     // app sends the patient to the doctor instead of a checkout.
                     return new BookingResult(

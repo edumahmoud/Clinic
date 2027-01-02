@@ -49,6 +49,17 @@ final class ProviderFollowUpController extends Controller
         ]));
     }
 
+    /**
+     * One patient's follow-ups, as the record shows them: every state, newest day first,
+     * with the visit each one became when it has one.
+     */
+    public function forPatient(Request $request, string $provider, string $patient): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->followUps->forPatient($provider, $patient, $this->user($request)),
+        ]);
+    }
+
     public function store(FollowUpRequest $request, string $provider, string $appointment): JsonResponse
     {
         $note = $request->input('note');
