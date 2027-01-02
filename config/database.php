@@ -38,8 +38,14 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => 'InnoDB',
+            // Persistent connections: the database is a managed service reached
+            // over TLS, and a fresh handshake cost about three seconds on every
+            // request. A worker keeps one connection instead, so the pool holds at
+            // most one connection per php-fpm worker (ten) - well inside the
+            // server's max_connections of 46.
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', true),
             ], fn ($value) => $value !== null) : [],
             // Every stored DATETIME is UTC; branch timezones are IANA names.
             'timezone' => env('DB_TIMEZONE', '+00:00'),
