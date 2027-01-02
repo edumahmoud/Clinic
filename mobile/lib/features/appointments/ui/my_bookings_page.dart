@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/refresh.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../data/appointment_view.dart';
 import 'appointment_card.dart';
@@ -17,7 +18,8 @@ class MyBookingsPage extends StatefulWidget {
   State<MyBookingsPage> createState() => _MyBookingsPageState();
 }
 
-class _MyBookingsPageState extends State<MyBookingsPage> {
+class _MyBookingsPageState extends State<MyBookingsPage>
+    with AutoRefresh<MyBookingsPage> {
   bool _started = false;
   bool _loading = true;
   bool _past = false;
@@ -33,11 +35,22 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  Future<void> refreshQuietly() => _load(quiet: true);
+
+  /// The desk and the doctor move a visit along while the patient is looking at
+  /// this list, so it asks again every minute - and only while it is the screen
+  /// on top with the app in front.
+  @override
+  Duration? get pollEvery => const Duration(seconds: 60);
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final scope = AppScope.of(context);
     try {
       final page = await scope.appointments.list(past: _past);
@@ -54,6 +67,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         _loading = false;
       });
     } catch (error) {
+      if (quiet) {
+        return;
+      }
       if (!mounted) {
         return;
       }

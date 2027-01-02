@@ -5,6 +5,7 @@ import '../../../core/media.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/net/token_holder.dart';
 import '../../../core/storage/cache_store.dart';
+import '../../../core/refresh.dart';
 import '../../../core/storage/token_store.dart';
 import '../../roles/data/membership_repository.dart';
 import '../models/user.dart';
@@ -60,6 +61,7 @@ class SessionController extends ChangeNotifier {
   void markPhoneConfirmed() {
     _phoneConfirmedNow = true;
     notifyListeners();
+    DataRevision.changed();
   }
   PatientProfile? get profile => _profile;
 
@@ -199,6 +201,28 @@ class SessionController extends ChangeNotifier {
     _user = profile.user;
     _patient = profile.patient;
     notifyListeners();
+    DataRevision.changed();
+  }
+
+  /// Reads the profile again, so a screen that was away for a while shows what
+  /// the server holds now - a name, a number, a birth date changed on another
+  /// device. Quiet by nature: a failure keeps the profile already on screen.
+  Future<void> reloadProfile() async {
+    if (status != SessionStatus.signedIn) {
+      return;
+    }
+    try {
+      final profile = await _auth.profile();
+      if (profile == null) {
+        return;
+      }
+      _profile = profile;
+      _user = profile.user;
+      _patient = profile.patient;
+      notifyListeners();
+    } on ApiException {
+      // The screen keeps the profile it already had.
+    }
   }
 
   /// Uploads a picture and keeps the profile the server answers with, so every
@@ -224,6 +248,10 @@ class SessionController extends ChangeNotifier {
       _user = user;
       _patient = profile.patient;
       await _evictPhotos(<String?>[before, user.photoUrl]);
+      // No DataRevision bump here on purpose: the picture is on every screen
+      // through the session itself, and a re-read of the profile would bring
+      // back the profile the upload has not reached yet - the exact state that
+      // leaves the circle on the letters.
       notifyListeners();
     }
   }

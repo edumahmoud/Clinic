@@ -218,9 +218,9 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
       }
       setState(() {
         _busy = false;
-        _error = error.isValidation
-            ? L10n.of(context).t('auth.codeInvalid')
-            : describeFailure(context, error);
+        // The API's own reason first: an expired code and a number registered
+        // while this code was in flight are not "that code is not right".
+        _error = describeCodeRefusal(context, error);
       });
     }
   }

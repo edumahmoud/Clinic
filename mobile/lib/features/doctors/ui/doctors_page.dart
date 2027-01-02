@@ -2,7 +2,6 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-import '../../../app.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/format.dart';
@@ -12,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/service_thumb.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/refresh.dart';
 import '../../auth/models/user.dart';
 import '../../booking/ui/day_cards.dart';
 import '../../booking/ui/slot_picker_page.dart';
@@ -144,7 +144,7 @@ class DoctorsPage extends StatefulWidget {
 }
 
 class _DoctorsPageState extends State<DoctorsPage>
-    with SingleTickerProviderStateMixin, RouteAware {
+    with SingleTickerProviderStateMixin, AutoRefresh<DoctorsPage> {
   /// The list comes in rather than appearing: a short fade with a small rise,
   /// played every time the screen is shown, including the way back from a
   /// doctor's own page.
@@ -181,9 +181,11 @@ class _DoctorsPageState extends State<DoctorsPage>
     _entrance.forward();
   }
 
-  /// Back from a doctor's page: the list is shown again, so it comes in again.
+  /// Back from a doctor's page: the list is shown again, so it comes in again,
+  /// and what the doctor's page did (a booking) is read again quietly.
   @override
   void didPopNext() {
+    super.didPopNext();
     if (mounted) {
       _entrance.forward(from: 0);
     }
@@ -191,7 +193,6 @@ class _DoctorsPageState extends State<DoctorsPage>
 
   @override
   void dispose() {
-    appRouteObserver.unsubscribe(this);
     _entrance.dispose();
     _query.dispose();
     super.dispose();
@@ -200,21 +201,22 @@ class _DoctorsPageState extends State<DoctorsPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ModalRoute<void>? route = ModalRoute.of(context);
-    if (route != null) {
-      appRouteObserver.subscribe(this, route);
-    }
     if (!_started) {
       _started = true;
       _load();
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  Future<void> refreshQuietly() => _load(quiet: true);
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final catalogue = await AppScope.of(context).marketplace
           .catalogue(widget.providerId);
@@ -226,6 +228,9 @@ class _DoctorsPageState extends State<DoctorsPage>
         _loading = false;
       });
     } catch (error) {
+      if (quiet) {
+        return;
+      }
       if (!mounted) {
         return;
       }
